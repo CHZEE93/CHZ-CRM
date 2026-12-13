@@ -2,7 +2,7 @@
 
 2026-12-13 KST · 브랜치 `qa/p4-integration-qa2` · 독립 검수(제품·시험 코드 무변경). 1일차 원문은 [QA-P4-integration-day1.md](QA-P4-integration-day1.md).
 
-**권고: CONDITIONAL PASS.** 이 문서의 PASS는 이번 작업에서 직접 실행한 결과만 근거로 한다. 범위 1~3(SUMMARY 권한, 역할 4종 E2E, 보안)에서 제품 결함은 0건이다. 결함 3건은 모두 수동 실서버 흐름 스크립트의 결함(Low)이며 제품 동작에는 영향이 없다. 조건은 다음과 같다. ① MVP 추가 2건(구성원 비활성화 이관, 첫 로그인 비밀번호 변경 강제)이 develop에 병합되지 않아 미검수다. ② 성능(DE-2), 감사 1년 보존, 전 화면 디자인·접근성은 이번 검수에서 실행하지 않았다. ③ prod+http 기동 관찰 1건은 결정이 필요하다.
+**권고: CONDITIONAL PASS.** 이 문서의 PASS는 이번 작업에서 직접 실행한 결과만 근거로 한다. 범위 1~3(SUMMARY 권한, 역할 4종 E2E, 보안)에서 제품 결함은 0건이다. 결함 3건은 모두 수동 실서버 흐름 스크립트의 결함(Low)이며 제품 동작에는 영향이 없다. 조건은 다음과 같다. ① MVP 추가 2건(구성원 비활성화 이관, 첫 로그인 비밀번호 변경 강제)이 develop에 병합되지 않아 미검수다. ② 성능(DE-2), 감사 1년 보존, 전 화면 디자인·접근성은 이번 검수에서 실행하지 않았다. ③ prod+http 기동 관찰 1건(OBS-1)은 수용·후속(PM 결정: MVP는 운영 배포 범위 밖, 실제 ERP 어댑터 작업 때 결정 — PM item 136).
 
 ## 1. 대상과 이력
 
@@ -30,7 +30,7 @@
 | 9 | 필수 시나리오 수치 재확인 | [probes/required-recheck.mjs](p4-qa2/probes/required-recheck.mjs) | 1 | **6/6 PASS** |
 | 10 | 로그인 잠금·IP 제한(실서버) | [probes/lockout.mjs](p4-qa2/probes/lockout.mjs) | 1 | **8/8 PASS** |
 | 11 | 유휴 세션 만료(실서버) | api를 `CRM_SESSION_IDLE_TIMEOUT_MINUTES=1`로 임시 재기동 → [session-idle.mjs](p4-qa2/probes/session-idle.mjs) → 원래 api 복구 | 1 | **3/3 PASS** |
-| 12 | prod 가드 | [prod-guard.txt](p4-qa2/prod-guard.txt): `compose run --rm --no-deps` api·worker × CRM_ENV·어댑터 10조합 + 재확인 1 | 11 | 기대 조합 모두 일치, 관찰 1(§5 OBS-1) |
+| 12 | prod 가드 | [prod-guard.txt](p4-qa2/prod-guard.txt): `compose run --rm --no-deps` api·worker × CRM_ENV·어댑터 10조합 + 재확인 1 | 11 | 기대 조합 모두 일치, 관찰 1(§5 OBS-1, 수용·후속) |
 | 13 | 로그 비밀값 검사 | api·worker·db 컨테이너 로그에서 비밀번호·증빙·연락처·쿠키 문자열 grep([결과](p4-qa2/log-secret-scan.txt)) | 1 | **0건** |
 | 14 | 백엔드 보안 시험 부분 | `compose --profile test run test pytest tests/f04 tests/f03 tests/f06 tests/rbac tests/admin tests/test_erp_adapter_prod_guard.py tests/customer/test_contacts.py` | 1 | **2549 passed · 818 skipped · 0 failed**(450초). 건너뜀은 모두 rbac 교차 스위트의 설계상 매개변수 건너뜀("권한 없는 역할은 403 (위 테스트)") |
 
@@ -86,7 +86,7 @@ S4-3·S4-4 **PASS**(PM 판정 2026-12-13: 결정 D-11 A-1안에 따른 의도된
 | 민감 정보 가림 | [security-d3](p4-qa2/security-d3.txt): 소유자·영업 관리자는 증빙 참조를 보고, 다른 담당자는 404, 운영 관리자·연동 운영자는 403. 감사 조회 응답 전체(엔터티별 + 최근 200건)에 증빙 참조·업무 이메일·전화·비밀번호 원문이 없고 `quotation.accept` 항목의 증빙 필드는 `***`. 연동 운영자의 요청 목록·상세에 증빙 원문 없음. 컨테이너 로그 비밀값 0건 | PASS |
 | 로그인 잠금 | [lockout.txt](p4-qa2/lockout.txt): 연속 19회 실패 뒤 정답 200. 연속 20회 실패 뒤 정답 429 ACCOUNT_LOCKED, 약 50초에도 429, 약 62초에 200. 같은 IP 20회까지 401, 21번째 429 RATE_LIMITED, 창 경과 후 200 | PASS |
 | 세션 만료 | 실서버 유휴(1분으로 축소): 20초 간격 활동 세션 유지, 무활동 100초 세션 401. 30분 실값·절대 12시간은 pytest 고정 시계(`test_c2_idle_timeout_30_minutes`, `test_c7_absolute_timeout_12_hours_regardless_of_activity`) PASS | PASS(12시간 실서버는 미실행, 시간상) |
-| CRM_ENV=prod + mock | api·worker 모두 `ErpAdapterNotAllowedError`로 종료 코드 1. 어댑터 미지정(기본 mock)과 mock 명시 둘 다. 대조 dev+mock은 정상 기동. 대소문자 오입력은 설정 검증 오류로 시작 거부 | PASS. 관찰 OBS-1 |
+| CRM_ENV=prod + mock | api·worker 모두 `ErpAdapterNotAllowedError`로 종료 코드 1. 어댑터 미지정(기본 mock)과 mock 명시 둘 다. 대조 dev+mock은 정상 기동. 대소문자 오입력은 설정 검증 오류로 시작 거부 | PASS. 관찰 OBS-1(수용·후속) |
 
 ## 4. 필수 시나리오 11종 · 현재 SHA 재확인
 
@@ -130,10 +130,10 @@ S4-3·S4-4 **PASS**(PM 판정 2026-12-13: 결정 D-11 A-1안에 따른 의도된
 - 증거: [admin.r1.log](p4-qa2/e2e/admin.r1.log), [admin.r2.log](p4-qa2/e2e/admin.r2.log).
 - 담당 추정: Frontend(스크립트).
 
-### OBS-1 · CRM_ENV=prod + CRM_ERP_ADAPTER=http에서 api는 기동, Worker만 실패 · 관찰(결정 필요) · Backend/PM
+### OBS-1 · CRM_ENV=prod + CRM_ERP_ADAPTER=http에서 api는 기동, Worker만 실패 · 수용·후속 · Backend/PM
 - 사실: api는 `Application startup complete`로 기동했다(45초 유지). Worker는 가드가 아닌 `RuntimeError: ERP 어댑터 'http'는 아직 구현되지 않았다`로 종료했다([prod-guard.txt](p4-qa2/prod-guard.txt)).
 - 영향(추정): 이 조합으로 배포하면 api는 견적 수락을 받아 연동 요청을 PENDING으로 쌓지만 전달 Worker가 없어 진행되지 않는다. 가드 문구 "ERP 연결 전에는 운영을 시작할 수 없다"와 api 동작이 다르다. 1b4a534의 범위(prod + mock 거부)는 충족한다.
-- 권고: http 어댑터 구현 전까지 api도 prod+http를 거부할지 PM이 결정한다.
+- 판정: **수용·후속**(PM 결정). MVP는 운영 배포 범위 밖이므로 현재 동작(prod+http에서 api만 기동, Worker만 실패)을 수용한다. 실제 ERP 어댑터 작업 때 api도 일관되게 거부할지 결정한다(MVP 이후 백로그 PM item 136).
 
 ### 이전 결함 재검
 
@@ -160,13 +160,13 @@ S4-3·S4-4 **PASS**(PM 판정 2026-12-13: 결정 D-11 A-1안에 따른 의도된
 
 1. 수동 흐름 스크립트 3종은 CI 밖이라 깨져도 알 수 없다(QA2-01~03). 수정 전까지 같은 실패가 반복된다.
 2. V4 Task 건수 단언은 1회 통과만 확인했다. 부하 중 간헐 실패 재발 여부는 모른다.
-3. OBS-1: prod 배포 조합에 따라 연동 요청이 쌓일 수 있다.
+3. OBS-1(수용·후속): prod+http 조합에서 api만 기동해 연동 요청이 쌓일 수 있다. MVP는 운영 배포 범위 밖이라 현재 동작을 수용하고, 실제 ERP 어댑터 작업 때 api 일관 거부 여부를 결정한다(PM item 136).
 4. (해소) 공유 고객 아래 타 담당자 소유 담당자가 생기는 동작(S4-3)은 D-11 A-1안의 의도된 동작으로 PM이 판정했다(PASS).
 5. MVP 추가 2건 병합 뒤 권한·세션 경로가 바뀌므로 §3.1·§3.3 일부(사용자 비활성화·세션 무효화·로그인)는 재실행이 필요하다.
 
 ## 8. Quality Gate 권고
 
-**CONDITIONAL PASS**: 범위 1~3과 필수 11종은 현재 develop(2834c5e, 제품 코드 = 5f4706d)에서 PASS다. 미해결 Critical·High는 없다. 조건은 ① MVP 추가 2건 병합 후 해당 기능과 §3.3 세션·사용자 경로 재검수, ② QA2-01~03 스크립트 수정(P3), ③ OBS-1 결정, ④ 성능·보존·디자인 인수는 별도 증거로 판정이다.
+**CONDITIONAL PASS**: 범위 1~3과 필수 11종은 현재 develop(2834c5e, 제품 코드 = 5f4706d)에서 PASS다. 미해결 Critical·High는 없다. 조건은 ① MVP 추가 2건 병합 후 해당 기능과 §3.3 세션·사용자 경로 재검수, ② QA2-01~03 스크립트 수정(P3), ③ OBS-1은 수용·후속(PM item 136, 실제 ERP 어댑터 작업 때 결정), ④ 성능·보존·디자인 인수는 별도 증거로 판정이다.
 
 ## 9. RTM
 

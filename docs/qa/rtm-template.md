@@ -130,7 +130,7 @@ F-04 계정 잠금·IP 제한 및 세션 경계, F-06 보존, F-07 페이지 크
 | G4 | 오류 메시지·요청 참조·UI 상태 | PASS(부분) | E2E integration·dashboard(오류·빈 상태). 두 테마 5상태 전수·대비는 미실행(범위 밖) |
 | DE-1 | 유휴 30분·절대 12시간·잠금 20회/1분·보존 1년 | PASS(보존 제외) | LK·ID 실서버, PY test_c2·test_c7·test_c6_*. **1년 보존 미실행**(시험 없음) |
 | DE-2 | 성능 p95 ≤ 2초 | NOT VERIFIED | QA 미실행. 2834c5e perf 보고서는 다른 담당 실행이라 근거로 쓰지 않음 |
-| 운영 가드 | CRM_ENV=prod + Mock ERP 거부 | PASS | PG(api·worker 종료 코드 1). 관찰 OBS-1(prod+http에서 api만 기동) |
+| 운영 가드 | CRM_ENV=prod + Mock ERP 거부 | PASS | PG(api·worker 종료 코드 1). OBS-1(prod+http에서 api만 기동) 수용·후속 — PM 결정: MVP는 운영 배포 범위 밖, 실제 ERP 어댑터 작업 때 api 일관 거부 여부 결정(PM item 136) |
 | MVP+1 | 구성원 비활성화 시 이관 | 병합 대기 | task/P4-deactivation-guard·P4-B-FE 미병합(2834c5e) |
 | MVP+2 | 첫 로그인 비밀번호 변경 강제 | 병합 대기 | task/P4-must-change-password·P4-C-FE 미병합(2834c5e) |
 
