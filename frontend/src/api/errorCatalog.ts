@@ -17,6 +17,7 @@ export type Display = 'field' | 'banner' | 'dialog' | 'toast' | 'page';
 export const MESSAGES_KO = {
   'error.notFound': '찾을 수 없습니다. 삭제되었거나 접근할 수 없습니다.', // screen-spec §10
   'error.forbiddenAction': '권한이 없습니다.', // screen-spec §10 권한 없는 행위
+  'error.passwordChangeRequired': '비밀번호를 먼저 바꿔야 합니다.', // api-conventions §6.1 PASSWORD_CHANGE_REQUIRED(v1.0.22) — 화면은 변경 화면으로 보낸다
   'error.forbiddenPage': '이 화면을 볼 권한이 없습니다.', // FE-03a states.tsx (screen-spec §10)
   'error.versionConflict': '다른 사용자가 먼저 수정했습니다.', // screen-spec §10 동시 수정
   'error.validationSummary': '{n}개 항목을 확인해주세요.', // screen-spec §10 입력 오류
@@ -153,6 +154,7 @@ export const RESPONSE_CODES: Readonly<Record<string, CodeDef>> = {
   // 403
   FORBIDDEN: { status: 403, display: 'banner', messageKey: 'error.forbiddenAction' },
   CSRF_FAILED: { status: 403, display: 'banner', messageKey: null },
+  PASSWORD_CHANGE_REQUIRED: { status: 403, display: 'banner', messageKey: 'error.passwordChangeRequired' },
   // 404
   NOT_FOUND: { status: 404, display: 'page', messageKey: 'error.notFound' },
   // 405·406·413·415 (프레임워크 수준)

@@ -567,6 +567,8 @@ a.p-btn { text-decoration: none; }
 .c-login-actions { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
 .c-login-actions .c-f-hint { flex: 1; min-width: 0; }
 .c-login-retry { margin: 0; }
+/* 비밀번호 변경 화면(P4-C-FE)의 로그아웃 출구 — 주 버튼 줄과 띄운다 */
+.c-login-logout { margin-top: 12px; }
 
 /* ---------- 고객사·담당자 화면 (V1-FE) — 색은 토큰만 ---------- */
 .c-form-group { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 12px; }

@@ -13,6 +13,7 @@ export function offlineSession(): AuthSession {
     settings: { baseCurrency: 'KRW', currencyMinorUnit: 0, timezone: 'Asia/Seoul', locale: 'ko-KR' },
     stages: [],
     offline: true,
+    mustChangePassword: false,
     csrfToken: 'offline-dev-session', // 오프라인 개발 세션 — 서버가 없으니 값은 의미 없다
   };
 }

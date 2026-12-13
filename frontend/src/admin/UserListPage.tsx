@@ -27,7 +27,7 @@ import { useToast } from '../ui/toast';
 import { useSettleFocus } from '../ui/useSettleFocus';
 import { DASH, formatInstant } from './format';
 import { UserCreateModal, UserRenameModal, UserRolesModal, useRoleChoices } from './UserForm';
-import { ROLE_FILTER_OPTIONS, STATUS_LABEL, STATUS_OPTIONS, USER_LIST_PATH, USER_RESOURCE, prepareSetUserActive, roleName, userList, type AdminUser, type AdminUserDetail, type RoleChoice } from './users';
+import { MUST_CHANGE_PASSWORD_LABEL, ROLE_FILTER_OPTIONS, STATUS_LABEL, STATUS_OPTIONS, USER_LIST_PATH, USER_RESOURCE, prepareSetUserActive, roleName, userList, type AdminUser, type AdminUserDetail, type RoleChoice } from './users';
 
 const TEXTS = { loadingText: '사용자를 불러오는 중입니다.', emptyTitle: '등록된 사용자가 없습니다.', noResultsTitle: '조건에 맞는 사용자가 없습니다.' };
 
@@ -36,7 +36,23 @@ export function userColumns(o: { timezone?: string; roles?: readonly RoleChoice[
     { id: 'displayName', header: '표시명', sortable: true, cell: (u, ctx) => ctx.link(u.displayName) },
     { id: 'email', header: '이메일', sortable: true, cell: (u) => u.email },
     { id: 'roles', header: '역할', hideSm: true, cell: (u) => (u.roles.length ? u.roles.map((c) => roleName(c, o.roles)).join(', ') : DASH) },
-    { id: 'status', header: '상태', cell: (u) => <span className={`p-chip ${u.status === 'ACTIVE' ? 'success' : 'gray'}`}>{STATUS_LABEL[u.status]}</span> },
+    {
+      id: 'status',
+      header: '상태',
+      cell: (u) => (
+        <>
+          <span className={`p-chip ${u.status === 'ACTIVE' ? 'success' : 'gray'}`}>{STATUS_LABEL[u.status]}</span>
+          {u.mustChangePassword && (
+            <>
+              {' '}
+              <span className="p-chip info" data-slot="must-change-password">
+                {MUST_CHANGE_PASSWORD_LABEL}
+              </span>
+            </>
+          )}
+        </>
+      ),
+    },
     { id: 'lastLoginAt', header: '마지막 로그인', hideSm: true, cell: (u) => formatInstant(u.lastLoginAt, o.timezone) },
   ];
 }
@@ -121,7 +137,7 @@ export function UserListPage() {
           onSaved={(saved) => {
             void qc.invalidateQueries({ queryKey: [USER_RESOURCE] });
             flow.close();
-            toast(`'${saved.displayName}' 사용자를 등록했습니다.`);
+            toast(`'${saved.displayName}' 사용자를 등록했습니다. 첫 로그인 때 비밀번호를 바꿔야 합니다.`);
             void navigate({ pathname: USER_LIST_PATH, search: withUser(saved.id) });
           }}
         />
@@ -260,6 +276,12 @@ function Loaded({ u, roles, timezone, onClose }: { u: AdminUserDetail; roles?: r
           <dd data-slot="email">{u.email}</dd>
           <dt>역할</dt>
           <dd data-slot="roles">{u.roles.length ? u.roles.map((c) => roleName(c, roles)).join(', ') : DASH}</dd>
+          {u.mustChangePassword && (
+            <>
+              <dt>비밀번호</dt>
+              <dd data-slot="must-change-password">{MUST_CHANGE_PASSWORD_LABEL}</dd>
+            </>
+          )}
           <dt>마지막 로그인</dt>
           <dd data-slot="last-login">{formatInstant(u.lastLoginAt, timezone)}</dd>
           <dt>등록일</dt>
