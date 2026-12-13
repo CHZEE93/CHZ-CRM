@@ -1,16 +1,16 @@
 # 개발 프록시 실서버 흐름 (V5-FE)
 
-실행 2026-12-05T12:40:17.705Z · 개발 서버 → 실제 API(`CRM_DEV_API`) · 실제 PostgreSQL
+실행 2026-12-13T05:26:09.641Z · 개발 서버 → 실제 API(`CRM_DEV_API`) · 실제 PostgreSQL
 
 - ✅ 운영 관리자 로그인(UI) 성공
 - ✅ 목록에 신규 상품 버튼(운영 관리자)
 - ✅ 등록: 판매 단위 선택지 5개(이름 + 코드)
 - ✅ 등록: 기본 세율 기본값 "VAT10 10%"
-- ✅ 등록 성공(실서버 POST 201) → 상세 PX-mxaegz1h-B
+- ✅ 등록 성공(실서버 POST 201) → 상세 PX-mxlehq12-B
 - ✅ 등록: 판매 단위 선택지 5개(이름 + 코드)
 - ✅ 등록: 기본 세율 기본값 "VAT10 10%"
 - ✅ 등록 코드 중복: 실서버 422 → 코드 칸 아래 "이미 사용 중인 상품 코드입니다.", 초점 코드 칸 true
-- ✅ 등록 성공(실서버 POST 201) → 상세 PX-mxaegz1h-A
+- ✅ 등록 성공(실서버 POST 201) → 상세 PX-mxlehq12-A
 - ✅ 상품 목록: 검색(q) → 방금 등록한 2건
 - ✅ 상세 열림(실제 단건 응답)
 - ✅ 운영 관리자: 수정·비활성 버튼 보임
@@ -28,5 +28,5 @@
 4xx 응답 목록:
 - 401 GET /api/v1/auth/me
 - 422 POST /api/v1/products
-- 422 PATCH /api/v1/products/01a24637-fff0-76d8-a429-53cb9ca080af
+- 422 PATCH /api/v1/products/01a26ddd-87ac-73e1-b2ff-f8028d3a2feb
 - 401 GET /api/v1/auth/me (reader)

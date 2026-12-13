@@ -1,7 +1,7 @@
 // V5-FE 실서버 브라우저 대조 — 개발 서버(vite, `/api` 프록시)로 **실제 백엔드**에 붙어 한 번 통과한다(수동 실행, CI 아님).
 //
 //   (백엔드를 띄워 둔다: compose api + 시드 관리자·영업 담당자, CRM_AUTH_ALLOWED_ORIGINS에 http://localhost:5199)
-//   CRM_DEV_API=http://127.0.0.1:18182 CRM_LIVE_ADMIN_EMAIL=… CRM_LIVE_REP_EMAIL=… CRM_LIVE_USER_PASSWORD=… npm run live-catalog-flow
+//   CRM_DEV_API=http://127.0.0.1:18182 CRM_LIVE_ADMIN_EMAIL=… CRM_LIVE_ADMIN_PASSWORD=… CRM_LIVE_REP_EMAIL=… CRM_LIVE_USER_PASSWORD=… npm run live-catalog-flow
 //
 // 흐름: 운영 관리자 로그인(UI) → 목록 → 신규 상품 등록(단위·세율 선택 → 코드 중복 오류 → 정상 저장 → 상세, 두 번) → 목록 검색 → 상세 → 수정(코드 중복 오류 → 정상 저장)
 //       → 비활성 → 활성 → 영업 담당자 로그인으로 읽기 전용(편집 버튼 없음). 결과: docs/catalog-check/live-flow.md. 실패가 하나라도 있으면 종료 코드 1.
@@ -22,9 +22,10 @@ process.env.CRM_DEV_API = API;
 const ADMIN = process.env.CRM_LIVE_ADMIN_EMAIL;
 const REP = process.env.CRM_LIVE_REP_EMAIL;
 const PASS = process.env.CRM_LIVE_USER_PASSWORD;
+const ADMIN_PASS = process.env.CRM_LIVE_ADMIN_PASSWORD; // 운영 관리자 비밀번호(사용자 비밀번호와 별개 — 다른 흐름 스크립트와 같은 변수)
 const REP_PASS = process.env.CRM_LIVE_REP_PASSWORD ?? PASS; // 영업 담당자 비밀번호가 다르면 따로 준다
 const PORT = Number(process.env.CRM_FLOW_PORT ?? 5199);
-if (!ADMIN || !REP || !PASS) throw new Error('CRM_LIVE_ADMIN_EMAIL·CRM_LIVE_REP_EMAIL·CRM_LIVE_USER_PASSWORD가 필요하다');
+if (!ADMIN || !REP || !PASS || !ADMIN_PASS) throw new Error('CRM_LIVE_ADMIN_EMAIL·CRM_LIVE_ADMIN_PASSWORD·CRM_LIVE_REP_EMAIL·CRM_LIVE_USER_PASSWORD가 필요하다');
 
 const steps = [];
 const consoleMsgs = [];
@@ -95,7 +96,7 @@ async function main() {
     });
     page.on('pageerror', (e) => consoleMsgs.push(`[pageerror] ${e.message}`));
 
-    await login(page, base, ADMIN);
+    await login(page, base, ADMIN, ADMIN_PASS);
     ok('운영 관리자 로그인(UI) 성공');
     await page.goto(`${base}/products`, { waitUntil: 'networkidle' });
     await page.getByRole('button', { name: /신규 상품/ }).waitFor();
