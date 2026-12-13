@@ -528,6 +528,7 @@ def test_transfer_limit_exceeded_rejects_with_limit(
     manager = env.user("A", "manager")
     target = create_user(admin)
     heir = create_user(admin)
+    assert iam.TRANSFER_LIMIT == admin_users.TRANSFER_LIMIT == 500  # PM 결정(2026-12-13)
     for _ in range(3):
         create_lead(manager, ownerUserId=target["id"])
     monkeypatch.setattr(admin_users, "TRANSFER_LIMIT", 2)
@@ -537,6 +538,9 @@ def test_transfer_limit_exceeded_rejects_with_limit(
         data = res.json()
         assert data["code"] == "OPEN_RECORDS_OWNED" and data["transferLimit"] == 2
         assert data["openRecords"]["leads"] == 3
+        assert data["detail"] == (
+            "열린 소유 레코드가 한 번에 이관할 수 있는 2건을 넘습니다. 단건 이관으로 먼저 줄여 주세요."
+        )
     assert get_user(admin, target["id"])["status"] == "ACTIVE"
 
 
@@ -825,7 +829,11 @@ def _clone(
     )
 
 
-def test_bulk_transfer_of_1000_records_timing(env: Env, capsys: pytest.CaptureFixture[str]) -> None:
+def test_bulk_transfer_of_1000_records_timing(
+    env: Env, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """측정 기록용: 운영 상한(500)을 넘는 1,000건을 상한을 잠시 올려 잰다."""
+    monkeypatch.setattr(admin_users, "TRANSFER_LIMIT", 1000)
     admin = env.user("A", "admin")
     manager = env.user("A", "manager")
     target = create_user(admin)
