@@ -37,6 +37,8 @@ HOOK_POINTS: tuple[HookPoint[Any], ...] = (
     iam.COMPANY_REFERENCE_PROVIDER,
     iam.CODE_USAGE_GUARD,
     iam.BASE_CURRENCY_CHANGE_GUARD,
+    iam.OWNED_RECORD_COUNTER,
+    iam.OWNED_RECORD_TRANSFER,
     customer.ACCOUNT_ARCHIVE_GUARD,
     customer.ACCOUNT_RELATED_COUNTER,
     customer.CONTACT_RELATED_COUNTER,
@@ -155,6 +157,18 @@ def register_hook_implementations(registry: HookRegistry, settings: Settings | N
         sales.OPPORTUNITY_INTEGRATION_SUMMARY,
         integration.sales_order_summary(),
         provider="integration",
+    )
+    # P4 구성원 비활성화 가드(필수): 열린 소유 레코드 건수(customer·sales·activity·quotation)와 일괄 이관
+    # (customer ACCOUNT·LEAF, sales LEAD·OPPORTUNITY, activity LEAF — 견적은 기회 이관의 owners_changed가 옮긴다)
+    for provider, handler in (
+        ("customer", customer.owned_records()),
+        ("sales", sales.owned_records()),
+        ("activity", activity.owned_records()),
+    ):
+        registry.register(iam.OWNED_RECORD_COUNTER, handler, provider=provider)
+        registry.register(iam.OWNED_RECORD_TRANSFER, handler, provider=provider)
+    registry.register(
+        iam.OWNED_RECORD_COUNTER, quotation.owned_record_counter(), provider="quotation"
     )
     # V7 C-12: 고객 생성·연동 대상 변경·보관·재활성화 → Outbox `crm.customer.*`(필수, 연동이 구현)
     registry.register(
