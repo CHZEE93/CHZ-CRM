@@ -104,6 +104,11 @@ class AppUser(Base):
     #: 시스템 사용자(Worker 행위자 등, F-08 시드). 로그인할 수 없다.
     is_system: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    #: 첫 로그인 비밀번호 변경 강제(오너 결정 ②). 관리자 생성·재설정 때 켜지고 본인 변경 성공 때 꺼진다.
+    #: 켜진 세션은 비밀번호 변경·로그아웃·`/auth/me` 외 요청이 403 `PASSWORD_CHANGE_REQUIRED`(`guards`)
+    must_change_password: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 

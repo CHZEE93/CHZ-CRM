@@ -356,6 +356,7 @@ def _create_session(
             company_id=row.company_id,
             session_id=row.id,
             csrf_token_hash=row.csrf_token_hash,
+            must_change_password=user is not None and user.must_change_password,
         )
 
     principal: Principal = database.unit_of_work(now=now, tenant=tenant).run(create)
@@ -412,6 +413,7 @@ def authenticate(
             company_id=row.company_id,
             session_id=row.id,
             csrf_token_hash=row.csrf_token_hash,
+            must_change_password=user is not None and user.must_change_password,
         )
 
     result: Principal | _Rejection = database.unit_of_work(now=now, tenant=None).run(check)
@@ -598,6 +600,7 @@ def reset_password_by_email(
     user = repo.get_user(session, user.id, for_update=True) or user
     user.password_hash = passwords.hash_password(new_password)
     user.updated_at = now
+    user.must_change_password = True  # 관리자가 정한 비밀번호 - 본인이 첫 로그인에서 바꾼다
     session.flush()
     revoked = repo.revoke_sessions(
         session, user_id=user.id, now=now, reason=RevokeReason.PASSWORD_RESET.value
@@ -607,6 +610,91 @@ def reset_password_by_email(
     session.delete(throttle)
     record(EventType.PASSWORD_RESET, Reason.MANUAL, user.id)
     return PasswordResetResult(user_id=user.id, revoked_sessions=revoked, lock_cleared=cleared)
+
+
+# ---------------------------------------------------------------- 본인 비밀번호 변경
+
+
+#: 필드 오류 `(field, code, message)` - 호출하는 쪽이 한 번에 422로 돌려준다
+FieldProblem = tuple[str, str, str]
+
+
+def change_password(
+    database: Database,
+    hooks: HookRegistry,
+    principal: Principal,
+    *,
+    current_password: str,
+    new_password: str,
+    client_ip: str | None,
+    now: datetime,
+) -> list[FieldProblem]:
+    """본인 비밀번호 변경. 필드 오류가 있으면 아무것도 바꾸지 않고 오류 목록을 돌려준다(빈 목록 = 성공).
+
+    한 트랜잭션: 사용자 행 `FOR UPDATE` -> 현재 비밀번호 확인 + 새 비밀번호가 현재(= 관리자가 정한 초기)와 같은지 확인
+    (모든 필드 오류를 한 번에) -> 새 해시 저장 + `must_change_password` 해제 -> **다른 세션 폐기(현재 세션은 유지)**
+    -> 보안 이벤트 `PASSWORD_CHANGED`. 현재 비밀번호가 틀린 시도는 요청이 거부돼도 남도록
+    보조 풀에 `PASSWORD_CHANGE_FAILED`를 기록한다. 비밀번호는 응답·로그·이벤트·예외에 담지 않는다.
+    """
+
+    def apply(session: Session) -> tuple[list[FieldProblem], bool]:
+        user = repo.get_user(session, principal.user_id, for_update=True)
+        if user is None:
+            raise SessionRejected(UNAUTHENTICATED)
+        problems: list[FieldProblem] = []
+        wrong_current = not passwords.verify_password(user.password_hash, current_password)
+        if wrong_current:
+            problems.append(("currentPassword", "INVALID_VALUE", "현재 비밀번호가 맞지 않습니다."))
+        if new_password == current_password:
+            problems.append(
+                ("newPassword", "INVALID_VALUE", "현재 비밀번호와 다른 비밀번호를 입력해 주세요.")
+            )
+        if problems:
+            return problems, wrong_current
+        user.password_hash = passwords.hash_password(new_password)
+        user.must_change_password = False
+        user.updated_at = now
+        session.flush()
+        repo.revoke_sessions(
+            session,
+            user_id=user.id,
+            now=now,
+            reason=RevokeReason.PASSWORD_CHANGED.value,
+            except_session_id=principal.session_id,
+        )
+        _record(
+            hooks,
+            session,
+            contracts.SecurityEvent(
+                event_type=EventType.PASSWORD_CHANGED,
+                occurred_at=now,
+                user_id=user.id,
+                company_id=principal.company_id,
+                client_ip=client_ip,
+                session_id=principal.session_id,
+                actor_user_id=user.id,
+            ),
+        )
+        return [], False
+
+    problems, wrong_current = database.unit_of_work(now=now, tenant=None).run(apply)
+    if wrong_current:
+        database.unit_of_work(now=now, tenant=None, aux=True).run(
+            lambda s: _record(
+                hooks,
+                s,
+                contracts.SecurityEvent(
+                    event_type=EventType.PASSWORD_CHANGE_FAILED,
+                    occurred_at=now,
+                    user_id=principal.user_id,
+                    company_id=principal.company_id,
+                    client_ip=client_ip,
+                    session_id=principal.session_id,
+                    reason=Reason.WRONG_PASSWORD,
+                ),
+            )
+        )
+    return problems
 
 
 # ---------------------------------------------------------------- 현재 사용자 (/auth/me)
@@ -625,6 +713,7 @@ class MeView:
     locale: str
     authorization: contracts.AuthorizationSummary
     stages: tuple[contracts.StageSummary, ...]
+    must_change_password: bool = False
 
 
 def current_user(
@@ -653,6 +742,7 @@ def current_user(
                 hooks, session, company_id=company.id, user_id=user.id
             ),
             stages=ports.stages(hooks, session, company_id=company.id),
+            must_change_password=user.must_change_password,
         )
 
     view: MeView = database.unit_of_work(now=now, tenant=principal.tenant).run(read)

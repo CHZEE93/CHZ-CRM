@@ -1,4 +1,4 @@
-"""인증 API: `POST /auth/login`, `POST /auth/logout`, `GET /auth/me` (api-conventions §9, ADR-012).
+"""인증 API: `POST /auth/login`·`logout`·`password`, `GET /auth/me` (api-conventions §9, ADR-012).
 
 - 세션 쿠키: `HttpOnly; Secure; SameSite=Lax; Path=/`, `Max-Age` = 절대 만료(12시간).
 - 로그인 실패는 이유와 관계없이 같은 401(`UNAUTHENTICATED`, 같은 문구). 잠긴 계정은 429 `ACCOUNT_LOCKED`
@@ -29,7 +29,7 @@ from chz_crm.shared.command import (
     install_request_guards,
 )
 from chz_crm.shared.config import Settings
-from chz_crm.shared.errors import ApiError
+from chz_crm.shared.errors import ApiError, FieldError
 from chz_crm.shared.openapi import problem_responses
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -43,6 +43,13 @@ LOGIN_FAILED_DETAIL = "이메일 또는 비밀번호가 올바르지 않습니�
 class LoginIn(ApiRequest):
     email: str = Field(min_length=1, max_length=320)
     password: SecretStr = Field(min_length=1, max_length=1024)
+
+
+class PasswordChangeIn(ApiRequest):
+    #: 현재(관리자가 정해 준 초기) 비밀번호. 틀리면 422 `currentPassword`
+    current_password: SecretStr = Field(min_length=1, max_length=1024)
+    #: 새 비밀번호(최소 12자 - 사용자 생성·CLI 재설정과 같은 정책). 현재와 같으면 422 `newPassword`
+    new_password: SecretStr = Field(min_length=12, max_length=1024)
 
 
 class MeUserOut(ApiModel):
@@ -92,6 +99,9 @@ class MeOut(ApiModel):
     stages: list[StageOut]
     #: 상태 변경 요청의 `X-CSRF-Token` 헤더 값
     csrf_token: str
+    #: 비밀번호 변경 필요(관리자 생성·재설정 직후). true면 `POST /auth/password`·로그아웃·`/auth/me` 외 요청은 403
+    #: `PASSWORD_CHANGE_REQUIRED` - 화면은 비밀번호 변경 화면으로 보낸다
+    must_change_password: bool
 
     @classmethod
     def of(cls, view: auth_service.MeView, csrf_token: str) -> MeOut:
@@ -115,6 +125,7 @@ class MeOut(ApiModel):
             ),
             stages=[_stage(s) for s in view.stages],
             csrf_token=csrf_token,
+            must_change_password=view.must_change_password,
         )
 
 
@@ -262,11 +273,40 @@ def me(_: AuthenticatedTenant, request: Request) -> MeOut:
     return MeOut.of(view, tokens.csrf_token_for(token))
 
 
+@router.post("/password", status_code=204, responses=problem_responses(401, 403, 422))
+def change_password(body: PasswordChangeIn, _: AuthenticatedMutation, request: Request) -> Response:
+    """본인 비밀번호 변경(인증 -> CSRF).
+
+    `If-Match`·`Idempotency-Key`는 받지 않는다(로그인·로그아웃과 같은 인증 흐름 행위).
+    성공하면 `must_change_password`를 끄고 **다른 세션을 모두 폐기**한다(현재 세션은 유지).
+    보안 이벤트 `PASSWORD_CHANGED`.
+    """
+    problems = auth_service.change_password(
+        request.app.state.database,
+        request.app.state.hooks,
+        request.state.principal,
+        current_password=body.current_password.get_secret_value(),
+        new_password=body.new_password.get_secret_value(),
+        client_ip=client_ip(request),
+        now=request.state.business_now,
+    )
+    if problems:
+        raise ApiError(
+            422,
+            "VALIDATION_ERROR",
+            "Validation failed",
+            detail=f"{len(problems)}개 항목을 확인해 주세요.",
+            errors=[FieldError(field=f, code=c, message=m) for f, c, m in problems],
+            next_action="FIX_FIELDS",
+        )
+    return Response(status_code=204)
+
+
 def install_auth(app: FastAPI, *, prefix: str) -> None:
     """인증 가드·로그인 시도 제한기·라우터를 앱에 설치한다 (composition root `chz_crm.main`이 부른다)."""
     settings: Settings = app.state.settings
     auth_service.throttle_secret(settings)  # 실패 제한 키가 없으면 시작하지 않는다
-    install_request_guards(app, guards.build_request_guards())
+    install_request_guards(app, guards.build_request_guards(prefix))
     app.state.login_rate_limiter = LoginRateLimiter(
         max_attempts=settings.login_ip_max_attempts,
         window=timedelta(seconds=settings.login_ip_window_seconds),

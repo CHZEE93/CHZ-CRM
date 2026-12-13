@@ -261,7 +261,10 @@ def create_user(
     password: str,
     roles: Sequence[RoleCode],
 ) -> UserRow:
-    """사용자 생성(관리자가 정한 초기 비밀번호). 이미 있는 이메일은 422. 비밀번호는 해시만 저장한다."""
+    """사용자 생성(관리자가 정한 초기 비밀번호). 이미 있는 이메일은 409 `EMAIL_ALREADY_REGISTERED`.
+
+    비밀번호는 해시만 저장하고, 첫 로그인 비밀번호 변경을 강제한다(`must_change_password`).
+    """
     normalized = normalize_email(email)
     if repo.find_user_by_email(session, normalized) is not None:
         raise _email_taken()
@@ -269,6 +272,7 @@ def create_user(
         id=new_id(),
         email=normalized,
         password_hash=passwords.hash_password(password),
+        must_change_password=True,
         display_name=display_name,
         status=ACTIVE,
         is_system=False,
@@ -302,6 +306,7 @@ def create_user(
             "status": (None, ACTIVE),
             "displayName": (None, display_name),
             "roles": (None, [r.value for r in wanted]),
+            "mustChange": (None, True),
         },
         context=AuditContext(
             extra={

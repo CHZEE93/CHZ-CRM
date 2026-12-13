@@ -22,12 +22,12 @@ SENSITIVE_PATTERN = re.compile(
     r"email|phone|mobile|session|snapshot|response|address|registration"
 )
 
-#: 가리지 않는 민감 후보: (테이블, 컬럼) → 사유. 판단이 필요한 항목이라 가리지 않고 보고 대상으로 남긴다.
+#: 가리지 않는 민감 후보: (테이블, 컬럼) → 사유. 가리지 않기로 판단한 항목이다(근거: api-conventions §3.3).
 NOT_MASKED: dict[tuple[str, str], str] = {
     (
         "account",
         "registration_no",
-    ): "사업자등록번호 — 가릴지 오너 판단 필요(고객 화면에는 그대로 표시된다)",
+    ): "사업자등록번호 - 가리지 않음으로 결정(Architect 수용, 고객 화면에도 그대로 표시된다)",
     ("account", "registration_type"): "식별자 유형 코드(값 아님)",
 }
 

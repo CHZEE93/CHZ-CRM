@@ -102,6 +102,8 @@ USED_PROBLEM_CODES: set[str] = {
     # 인증·세션
     "SESSION_EXPIRED",
     "CSRF_FAILED",
+    # 첫 로그인 비밀번호 변경 강제 (403, 허용 경로 밖 요청)
+    "PASSWORD_CHANGE_REQUIRED",
     # 소유자·담당자 지정 (F-05 `iam.lock_assignable_member`)
     "INACTIVE_ASSIGNEE",
     # V9 시스템 관리 (사용자·역할·공통 코드·기업 설정)

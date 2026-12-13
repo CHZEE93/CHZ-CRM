@@ -53,6 +53,8 @@ class AdminUserItem(VersionedModel):
     last_login_at: datetime | None
     created_at: datetime
     deactivated_at: datetime | None
+    #: 비밀번호 변경 대기(관리자 생성·재설정 후 본인이 아직 바꾸지 않음). 읽기 전용
+    must_change_password: bool
 
 
 class AdminUserOut(AdminUserItem):

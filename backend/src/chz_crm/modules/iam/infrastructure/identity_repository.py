@@ -119,11 +119,14 @@ def revoke_sessions(
     now: datetime,
     reason: str,
     company_id: UUID | None = None,
+    except_session_id: UUID | None = None,
 ) -> int:
-    """사용자(기업을 주면 그 기업 membership)의 유효 세션을 모두 무효화한다. 무효화한 건수."""
+    """사용자(기업을 주면 그 기업 membership)의 유효 세션을 무효화한다(`except_session_id`는 남긴다). 건수."""
     stmt = update(UserSession).where(
         UserSession.user_id == user_id, UserSession.revoked_at.is_(None)
     )
+    if except_session_id is not None:
+        stmt = stmt.where(UserSession.id != except_session_id)
     if company_id is not None:
         stmt = stmt.where(UserSession.company_id == company_id)
     result = session.execute(

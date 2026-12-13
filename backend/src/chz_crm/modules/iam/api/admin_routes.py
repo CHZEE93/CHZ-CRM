@@ -87,6 +87,7 @@ def user_item(row: admin_users.UserRow) -> AdminUserItem:
         last_login_at=row.user.last_login_at,
         created_at=row.membership.created_at,
         deactivated_at=row.membership.deactivated_at,
+        must_change_password=row.user.must_change_password,
         version=row.membership.version,
     )
 
@@ -252,7 +253,10 @@ def build_router() -> APIRouter:
         responses=problem_responses(401, 403, 422),
     )
     def create_user(body: UserCreateIn, runner: CommandRunnerDep) -> Response:
-        """사용자 생성: 관리자가 이메일·표시명·초기 비밀번호·역할을 정한다. 이미 있는 이메일은 422."""
+        """사용자 생성: 관리자가 이메일·표시명·초기 비밀번호·역할을 정한다.
+
+        이미 있는 이메일은 409 `EMAIL_ALREADY_REGISTERED`. 생성된 사용자는 첫 로그인에서 비밀번호를 바꿔야 한다.
+        """
 
         def execute(ctx: CommandContext) -> CommandResult:
             auth = context_authorization(ctx)

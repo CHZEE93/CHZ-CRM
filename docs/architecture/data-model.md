@@ -1,6 +1,7 @@
 # CHZ CRM — Data Model / ERD
 
 - **버전 1.0 · 2026-11-30 · 오너 결정 반영** (작성: Architect)
+- v1.0.22 · 2026-12-13 · §3.1(`app_user.must_change_password` boolean NOT NULL DEFAULT false 추가 — 첫 로그인 비밀번호 변경 강제, 마이그레이션 0020; 기존 사용자 false). 근거: P4 오너 결정 ②.
 - v1.0.21 · 2026-12-13 · 문서 묶음 p4-batch-3 — §3.1(`company`·`company_membership`·`code_value` `version`, `company.settings` 허용 키·관리 화면 수정 3항목), §3.4(`integration_attempt.action_code`), §5(기간 입력 양끝 포함과 `[시작, 종료)` 변환, Lost 금액 = `expected_amount`, 담당자 진행 건수 = 현재 스냅샷, 통화 묶음). 근거: V7-BE(마이그레이션 0019)·V8-BE·V9-BE(마이그레이션 0018) 구현 — 구현된 내용 기재.
 - v1.0.14 · 2026-12-09 · 문서 묶음 p3-batch-2 — §3.2(`opportunity_stage_history.loss_reason_code`, Lead 상태 이력 = `audit_log`, Lead 필수 항목 = 회사명), §3.3(견적 전이표 철회 주체 = 견적 소유자, `decline` 권한). 근거: V2-BE, V3-BE, V6-BE — 구현된 내용 기재.
 - v1.0.9 · 2026-12-05 · P3-0a 상세 패널 API·대비 예외 — §3.2(`account.primary_contact_id`, 같은 고객 소속 복합 FK), §3.3(`quotation.latest_subtotal`·`latest_grand_total` 목록용 파생 값, 파생 값 갱신 규칙). 근거: P3-0a.
@@ -117,7 +118,7 @@ erDiagram
   currency ||--o{ company : base_currency
 
   company { uuid id PK; string name; string base_currency FK; string timezone; string locale; jsonb settings; string status "ACTIVE|INACTIVE"; int version }
-  app_user { uuid id PK; string email UK; string password_hash; string display_name; string status; boolean is_system; timestamptz last_login_at; timestamptz created_at; timestamptz updated_at }
+  app_user { uuid id PK; string email UK; string password_hash; string display_name; string status; boolean is_system; timestamptz last_login_at; boolean must_change_password; timestamptz created_at; timestamptz updated_at }
   user_session { uuid id PK; uuid user_id FK; uuid company_id; string token_hash UK; string csrf_token_hash; timestamptz created_at; timestamptz last_seen_at; timestamptz idle_expires_at; timestamptz absolute_expires_at; timestamptz revoked_at; string revoked_reason }
   company_membership { uuid id PK; uuid company_id FK; uuid user_id FK; string status "ACTIVE|INACTIVE"; boolean is_default; timestamptz deactivated_at; timestamptz created_at; timestamptz updated_at; int version }
   login_throttle { string key_hash PK "정규화 이메일 HMAC"; int failed_count; timestamptz locked_until; timestamptz updated_at }
