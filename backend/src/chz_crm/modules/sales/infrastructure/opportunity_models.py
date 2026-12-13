@@ -210,6 +210,12 @@ Index(
     Opportunity.stage_id,
     Opportunity.expected_close_date,
 )
+Index(
+    "ix_opportunity_company_id_expected_close_date_id",
+    Opportunity.company_id,
+    Opportunity.expected_close_date,
+    Opportunity.id,
+)
 Index("ix_opportunity_company_id_status", Opportunity.company_id, Opportunity.status)
 Index(
     "ix_opportunity_company_id_closed_at",

@@ -1,6 +1,7 @@
 # CHZ CRM — Data Model / ERD
 
 - **버전 1.0 · 2026-11-30 · 오너 결정 반영** (작성: Architect)
+- v1.0.23 · 2026-12-13 · §3.2(목록 정렬 인덱스 3개 추가 — `contact(company_id, name, id)`·`account(company_id, name, id)`·`opportunity(company_id, expected_close_date, id)`, 마이그레이션 0022; 컬럼 변경 없음). 근거: 성능 점검 P4(docs/qa/reports/perf-p4.md §4.2·§4.3).
 - v1.0.22 · 2026-12-13 · §3.1(`app_user.must_change_password` boolean NOT NULL DEFAULT false 추가 — 첫 로그인 비밀번호 변경 강제, 마이그레이션 0020; 기존 사용자 false). 근거: P4 오너 결정 ②. `company.updated_at`·`updated_by`(NULL 허용, 마이그레이션 0021 — 기업 설정 변경이 채움, API 응답에는 아직 없음; 기존 행은 NULL = 생성·시드 이후 변경 없음).
 - v1.0.21 · 2026-12-13 · 문서 묶음 p4-batch-3 — §3.1(`company`·`company_membership`·`code_value` `version`, `company.settings` 허용 키·관리 화면 수정 3항목), §3.4(`integration_attempt.action_code`), §5(기간 입력 양끝 포함과 `[시작, 종료)` 변환, Lost 금액 = `expected_amount`, 담당자 진행 건수 = 현재 스냅샷, 통화 묶음). 근거: V7-BE(마이그레이션 0019)·V8-BE·V9-BE(마이그레이션 0018) 구현 — 구현된 내용 기재.
 - v1.0.14 · 2026-12-09 · 문서 묶음 p3-batch-2 — §3.2(`opportunity_stage_history.loss_reason_code`, Lead 상태 이력 = `audit_log`, Lead 필수 항목 = 회사명), §3.3(견적 전이표 철회 주체 = 견적 소유자, `decline` 권한). 근거: V2-BE, V3-BE, V6-BE — 구현된 내용 기재.

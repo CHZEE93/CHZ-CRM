@@ -161,6 +161,8 @@ Index("ix_account_company_id_name_normalized", Account.company_id, Account.name_
 Index("ix_account_company_id_website_domain", Account.company_id, Account.website_domain)
 Index("ix_account_company_id_phone_e164", Account.company_id, Account.phone_e164)
 Index("ix_account_company_id_owner_user_id", Account.company_id, Account.owner_user_id)
+Index("ix_account_company_id_name_id", Account.company_id, Account.name, Account.id)
+Index("ix_contact_company_id_name_id", Contact.company_id, Contact.name, Contact.id)
 Index("ix_contact_company_id_account_id", Contact.company_id, Contact.account_id)
 Index("ix_contact_company_id_email_normalized", Contact.company_id, Contact.email_normalized)
 Index("ix_contact_company_id_owner_user_id", Contact.company_id, Contact.owner_user_id)
