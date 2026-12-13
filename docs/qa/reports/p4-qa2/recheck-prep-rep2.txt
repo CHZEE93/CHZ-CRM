@@ -1,0 +1,8 @@
+PASS  P-admin-login  운영 관리자 로그인 200
+PASS  P-create  관리자 생성 201·mustChangePassword=true
+PASS  P-rep2-login  담당자2 첫 로그인 200·mustChangePassword=true
+PASS  P-rep2-blocked  변경 전 POST /accounts 403 PASSWORD_CHANGE_REQUIRED (live-dashboard-flow 기본 경로가 받은 응답과 같은지)
+PASS  P-rep2-change  비밀번호 변경 2xx
+PASS  P-rep2-relogin  새 비밀번호 로그인 200·mustChangePassword=false
+
+[probe] 확인 6 · 실패 0

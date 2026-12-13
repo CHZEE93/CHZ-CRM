@@ -1,0 +1,4 @@
+Error: 시드 rep2 고객 실패 403 []
+    at must (file:///C:/Users/user/AppData/Local/Temp/claude/e214696d90a8ff6f/9acebdfa-e200-4fab-927a-d918f9f3a4bc/scratchpad/fe/frontend/scripts/live-dashboard-flow.mjs:134:33)
+    at seedOwn (file:///C:/Users/user/AppData/Local/Temp/claude/e214696d90a8ff6f/9acebdfa-e200-4fab-927a-d918f9f3a4bc/scratchpad/fe/frontend/scripts/live-dashboard-flow.mjs:137:15)
+    at async main (file:///C:/Users/user/AppData/Local/Temp/claude/e214696d90a8ff6f/9acebdfa-e200-4fab-927a-d918f9f3a4bc/scratchpad/fe/frontend/scripts/live-dashboard-flow.mjs:165:7)
