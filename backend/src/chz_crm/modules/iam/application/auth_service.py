@@ -619,9 +619,153 @@ def reset_password_by_email(
 FieldProblem = tuple[str, str, str]
 
 
+WRONG_CURRENT: FieldProblem = ("currentPassword", "INVALID_VALUE", "현재 비밀번호가 맞지 않습니다.")
+_SAME_PASSWORD: FieldProblem = (
+    "newPassword",
+    "INVALID_VALUE",
+    "현재 비밀번호와 다른 비밀번호를 입력해 주세요.",
+)
+PASSWORD_CHANGE_SCOPE = {"scope": "PASSWORD_CHANGE"}
+
+
+def _password_change_event(
+    principal: Principal,
+    event_type: EventType,
+    reason: Reason | None,
+    *,
+    now: datetime,
+    client_ip: str | None,
+    **kw: object,
+) -> contracts.SecurityEvent:
+    return contracts.SecurityEvent(
+        event_type=event_type,
+        occurred_at=now,
+        user_id=principal.user_id,
+        company_id=principal.company_id,
+        client_ip=client_ip,
+        session_id=principal.session_id,
+        reason=reason,
+        **kw,  # type: ignore[arg-type]
+    )
+
+
+def _locked_wait(state: LockoutState, now: datetime) -> int:
+    assert state.locked_until is not None  # noqa: S101 - is_locked가 보장
+    return max(1, math.ceil((state.locked_until - now).total_seconds()))
+
+
+def check_password_change_allowed(
+    database: Database,
+    hooks: HookRegistry,
+    policy: AuthPolicy,
+    principal: Principal,
+    *,
+    client_ip: str | None,
+    now: datetime,
+) -> None:
+    """요청 앞단(스키마 검증 전)의 잠금 확인. 잠겨 있으면 `AccountLocked`(429)와 거부 보안 이벤트
+    (`PASSWORD_CHANGE_FAILED`/`ACCOUNT_LOCKED`, 독립 커밋). 잠그지 않고 읽는다 - 한도를 넘겨 허용되지 않게 하는
+    판정은 `change_password`의 행 잠금 안에서 다시 한다."""
+    key = tokens.password_change_key(policy.throttle_secret, principal.user_id)
+
+    def read(session: Session) -> int | None:
+        row = repo.get_throttle(session, key)
+        if row is None:
+            return None
+        state = LockoutState(failed_count=row.failed_count, locked_until=row.locked_until)
+        if not state.is_locked(now):
+            return None
+        _record(
+            hooks,
+            session,
+            _password_change_event(
+                principal,
+                EventType.PASSWORD_CHANGE_FAILED,
+                Reason.ACCOUNT_LOCKED,
+                now=now,
+                client_ip=client_ip,
+            ),
+        )
+        return _locked_wait(state, now)
+
+    wait: int | None = database.unit_of_work(now=now, tenant=None, aux=True).run(read)
+    if wait is not None:
+        raise AccountLocked(wait)
+
+
+@dataclass(frozen=True)
+class _CurrentCheck:
+    #: 현재 비밀번호가 맞는다. 맞을 때 확인한 해시(그 뒤 다른 곳에서 바뀌지 않았는지 보는 데 쓴다)
+    ok: bool
+    verified_hash: str | None = None
+    #: 잠겨 있다(남은 초)
+    retry_after: int | None = None
+
+
+def _check_current_password(
+    session: Session,
+    hooks: HookRegistry,
+    policy: AuthPolicy,
+    principal: Principal,
+    *,
+    key: str,
+    current_password: str,
+    client_ip: str | None,
+    now: datetime,
+) -> _CurrentCheck:
+    """보조 풀 독립 트랜잭션(결과와 무관하게 커밋): 그 사용자 키 행을 **잠근 채** 잠금 판정과 현재 비밀번호 확인.
+
+    행 잠금이 같은 사용자의 동시 시도를 줄 세워 횟수가 유실되거나 한도를 넘어 확인되지 않는다.
+    틀리면 횟수 +1(한도에 닿으면 잠금). 맞으면 횟수는 그대로(성공 확정 뒤 `delete_throttle`로 초기화).
+    """
+
+    def event(event_type: EventType, reason: Reason | None, **kw: object) -> None:
+        _record(
+            hooks,
+            session,
+            _password_change_event(
+                principal, event_type, reason, now=now, client_ip=client_ip, **kw
+            ),
+        )
+
+    throttle = repo.lock_throttle(session, key, now)
+    state = LockoutState(failed_count=throttle.failed_count, locked_until=throttle.locked_until)
+    if state.is_locked(now):
+        event(EventType.PASSWORD_CHANGE_FAILED, Reason.ACCOUNT_LOCKED)
+        _purge(session, policy, now, key)
+        return _CurrentCheck(ok=False, retry_after=_locked_wait(state, now))
+    if state.lock_expired(now):
+        state = CLEARED
+        throttle.failed_count = 0
+        throttle.locked_until = None
+        throttle.updated_at = now
+        event(EventType.ACCOUNT_UNLOCKED, Reason.LOCK_EXPIRED, detail=PASSWORD_CHANGE_SCOPE)
+
+    user = repo.get_user(session, principal.user_id)
+    if user is None:
+        session.delete(throttle)
+        raise SessionRejected(UNAUTHENTICATED)
+    if passwords.verify_password(user.password_hash, current_password):
+        if state.failed_count == 0:
+            session.delete(throttle)  # 방금 만든 빈 행을 남기지 않는다
+        _purge(session, policy, now, key)
+        return _CurrentCheck(ok=True, verified_hash=user.password_hash)
+
+    nxt = after_failure(state, policy.lockout, now)
+    throttle.failed_count = nxt.failed_count
+    throttle.locked_until = nxt.locked_until
+    throttle.updated_at = now
+    event(EventType.PASSWORD_CHANGE_FAILED, Reason.WRONG_PASSWORD)
+    if nxt.locked_until is not None:
+        event(EventType.ACCOUNT_LOCKED, Reason.TOO_MANY_FAILURES, detail=PASSWORD_CHANGE_SCOPE)
+    _purge(session, policy, now, key)
+    return _CurrentCheck(ok=False)
+
+
 def change_password(
     database: Database,
     hooks: HookRegistry,
+    policy: AuthPolicy,
     principal: Principal,
     *,
     current_password: str,
@@ -630,25 +774,48 @@ def change_password(
     now: datetime,
 ) -> list[FieldProblem]:
     """본인 비밀번호 변경. 필드 오류가 있으면 아무것도 바꾸지 않고 오류 목록을 돌려준다(빈 목록 = 성공).
+    현재 비밀번호 오입력이 한도를 넘으면 `AccountLocked`(429, 로그인 제한과 같은 한도·창·잠금 시간).
 
-    한 트랜잭션: 사용자 행 `FOR UPDATE` -> 현재 비밀번호 확인 + 새 비밀번호가 현재(= 관리자가 정한 초기)와 같은지 확인
-    (모든 필드 오류를 한 번에) -> 새 해시 저장 + `must_change_password` 해제 -> **다른 세션 폐기(현재 세션은 유지)**
-    -> 보안 이벤트 `PASSWORD_CHANGED`. 현재 비밀번호가 틀린 시도는 요청이 거부돼도 남도록
-    보조 풀에 `PASSWORD_CHANGE_FAILED`를 기록한다. 비밀번호는 응답·로그·이벤트·예외에 담지 않는다.
+    1단계(보조 풀, 사용자 키 행 잠금): 잠금 판정 + 현재 비밀번호 확인 + 오입력 횟수 -> 요청이 거부돼도 커밋된다.
+    2단계(한 트랜잭션): 사용자 행 `FOR UPDATE` -> 새 비밀번호가 현재와 같은지 확인(모든 필드 오류를 한 번에) ->
+    새 해시 저장 + `must_change_password` 해제 -> **다른 세션 폐기(현재 세션은 유지)** -> 보안 이벤트
+    `PASSWORD_CHANGED`. 3단계: 성공하면 오입력 카운터 초기화. 비밀번호는 응답·로그·이벤트·예외에 담지 않는다.
     """
+    key = tokens.password_change_key(policy.throttle_secret, principal.user_id)
+    check: _CurrentCheck = database.unit_of_work(now=now, tenant=None, aux=True).run(
+        lambda s: _check_current_password(
+            s,
+            hooks,
+            policy,
+            principal,
+            key=key,
+            current_password=current_password,
+            client_ip=client_ip,
+            now=now,
+        )
+    )
+    if check.retry_after is not None:
+        raise AccountLocked(check.retry_after)
+    same_as_current = new_password == current_password
+    if not check.ok:
+        problems = [WRONG_CURRENT]
+        if same_as_current:
+            problems.append(_SAME_PASSWORD)
+        return problems
 
     def apply(session: Session) -> tuple[list[FieldProblem], bool]:
         user = repo.get_user(session, principal.user_id, for_update=True)
         if user is None:
             raise SessionRejected(UNAUTHENTICATED)
         problems: list[FieldProblem] = []
-        wrong_current = not passwords.verify_password(user.password_hash, current_password)
+        # 1단계 뒤 다른 세션이 비밀번호를 바꿨으면(해시가 다르면) 다시 확인한다
+        wrong_current = user.password_hash != check.verified_hash and not passwords.verify_password(
+            user.password_hash, current_password
+        )
         if wrong_current:
-            problems.append(("currentPassword", "INVALID_VALUE", "현재 비밀번호가 맞지 않습니다."))
-        if new_password == current_password:
-            problems.append(
-                ("newPassword", "INVALID_VALUE", "현재 비밀번호와 다른 비밀번호를 입력해 주세요.")
-            )
+            problems.append(WRONG_CURRENT)
+        if same_as_current:
+            problems.append(_SAME_PASSWORD)
         if problems:
             return problems, wrong_current
         user.password_hash = passwords.hash_password(new_password)
@@ -679,21 +846,25 @@ def change_password(
 
     problems, wrong_current = database.unit_of_work(now=now, tenant=None).run(apply)
     if wrong_current:
-        database.unit_of_work(now=now, tenant=None, aux=True).run(
-            lambda s: _record(
-                hooks,
+        # 드문 경합(1단계 뒤 비밀번호가 바뀜): 같은 확인을 다시 거쳐 오입력으로 센다
+        recheck: _CurrentCheck = database.unit_of_work(now=now, tenant=None, aux=True).run(
+            lambda s: _check_current_password(
                 s,
-                contracts.SecurityEvent(
-                    event_type=EventType.PASSWORD_CHANGE_FAILED,
-                    occurred_at=now,
-                    user_id=principal.user_id,
-                    company_id=principal.company_id,
-                    client_ip=client_ip,
-                    session_id=principal.session_id,
-                    reason=Reason.WRONG_PASSWORD,
-                ),
+                hooks,
+                policy,
+                principal,
+                key=key,
+                current_password=current_password,
+                client_ip=client_ip,
+                now=now,
             )
         )
+        if recheck.retry_after is not None:
+            raise AccountLocked(recheck.retry_after)
+    elif not problems:
+        database.unit_of_work(now=now, tenant=None, aux=True).run(
+            lambda s: repo.delete_throttle(s, key)
+        )  # 성공: 그 사용자 키의 오입력 횟수 초기화
     return problems
 
 
