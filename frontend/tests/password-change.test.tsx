@@ -6,7 +6,7 @@
  * 비밀번호는 전부 가상 값이다.
  */
 import { QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { createMemoryRouter, type RouteObject } from 'react-router';
@@ -308,6 +308,83 @@ describe('오류', () => {
     await waitFor(() => expect(field(/^현재 비밀번호/).value).toBe(''));
     expect(field(/^새 비밀번호(?! 확인)/).value).toBe('');
     expect(field(/새 비밀번호 확인/).value).toBe('');
+  });
+
+  it('429 ACCOUNT_LOCKED: 그 자리에서 변경 잠금 문구 하나만(전역 문구·로그인 잠금 문구 없음), 남은 시간, 입력 비움, 초점은 배너, 세션·화면 유지', async () => {
+    const user = userEvent.setup();
+    const srv = fakeServer({ mustChange: true });
+    srv.s.passwordReply = () => problem(429, 'ACCOUNT_LOCKED', { detail: PASSWORD_CHANGE_TEXT.locked, nextAction: 'RETRY_LATER' }, { 'Retry-After': '45' });
+    const { router, calls } = setup('/', srv);
+    await screen.findByRole('heading', { name: PASSWORD_CHANGE_TEXT.title });
+    await fillAll(user);
+    await user.click(submitBtn());
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain(PASSWORD_CHANGE_TEXT.locked);
+    expect(document.body.textContent).not.toContain('요청이 많습니다');
+    expect(document.body.textContent).not.toContain('로그인 시도');
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(document.querySelector('[data-slot="login-retry"]')!.textContent).toBe('45초 후 다시 시도할 수 있습니다.');
+    expect(router.state.location.pathname).toBe('/password-change');
+    expect(apiPaths(calls).filter((p) => p === 'GET /auth/me')).toHaveLength(1); // 세션 재조회·로그인 이동 없음
+    await waitFor(() => expect(field(/^현재 비밀번호/).value).toBe(''));
+    expect(field(/^새 비밀번호(?! 확인)/).value).toBe('');
+    expect(field(/새 비밀번호 확인/).value).toBe('');
+    await waitFor(() => expect(document.activeElement).toBe(alert));
+    expect(document.body.textContent).not.toContain(OLD_PW);
+  });
+
+  it('429 RATE_LIMITED(일반 속도 제한): 전역 문구 + 남은 시간, 화면 유지', async () => {
+    const user = userEvent.setup();
+    const srv = fakeServer({ mustChange: true });
+    srv.s.passwordReply = () => problem(429, 'RATE_LIMITED', { detail: '요청이 많습니다.' }, { 'Retry-After': '30' });
+    const { router } = setup('/', srv);
+    await screen.findByRole('heading', { name: PASSWORD_CHANGE_TEXT.title });
+    await fillAll(user);
+    await user.click(submitBtn());
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('요청이 많습니다. 잠시 후 다시 시도하세요.');
+    expect(alert.textContent).not.toContain(PASSWORD_CHANGE_TEXT.locked);
+    expect(document.querySelector('[data-slot="login-retry"]')!.textContent).toBe('30초 후 다시 시도할 수 있습니다.');
+    expect(router.state.location.pathname).toBe('/password-change');
+  });
+
+  it('429 잠금 동안 로그아웃 가능, 남은 시간이 줄어 0이 되면 안내가 바뀌고 다시 제출하면 성공한다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      const srv = fakeServer({ mustChange: true });
+      srv.s.passwordReply = () => problem(429, 'ACCOUNT_LOCKED', { detail: PASSWORD_CHANGE_TEXT.locked }, { 'Retry-After': '3' });
+      const { router } = setup('/', srv);
+      await screen.findByRole('heading', { name: PASSWORD_CHANGE_TEXT.title });
+      await fillAll(user);
+      await user.click(submitBtn());
+      const retry = () => document.querySelector('[data-slot="login-retry"]')!.textContent;
+      await waitFor(() => expect(retry()).toBe('3초 후 다시 시도할 수 있습니다.'));
+      expect((screen.getByRole('button', { name: '로그아웃' }) as HTMLButtonElement).disabled).toBe(false);
+      await act(async () => void vi.advanceTimersByTime(3500));
+      expect(retry()).toBe('지금 다시 시도할 수 있습니다.');
+      srv.s.passwordReply = null; // 잠금 해제 — 서버는 이제 204
+      await fillAll(user);
+      await user.click(submitBtn());
+      await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+      expect(screen.queryByRole('heading', { name: PASSWORD_CHANGE_TEXT.title })).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('429 잠금 중에도 로그아웃 출구가 동작한다', async () => {
+    const user = userEvent.setup();
+    const srv = fakeServer({ mustChange: true });
+    srv.s.passwordReply = () => problem(429, 'ACCOUNT_LOCKED', { detail: PASSWORD_CHANGE_TEXT.locked }, { 'Retry-After': '40' });
+    const { router, calls } = setup('/', srv);
+    await screen.findByRole('heading', { name: PASSWORD_CHANGE_TEXT.title });
+    await fillAll(user);
+    await user.click(submitBtn());
+    await screen.findByRole('alert');
+    await user.click(screen.getByRole('button', { name: '로그아웃' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
+    expect(apiPaths(calls)).toContain('POST /auth/logout');
   });
 
   it('204 뒤 /auth/me 재조회가 실패하면 완료로 보지 않고 다시 확인을 권한다', async () => {

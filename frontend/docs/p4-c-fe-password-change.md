@@ -30,9 +30,17 @@
 7. 204 뒤 `/auth/me` 재조회가 실패하면 완료로 보지 않고 `다시 확인` 배너를 보인다(비밀번호는 이미 바뀐 상태 안내).
 8. 비밀번호 값은 폼 입력 칸에만 있다(상태 저장소·URL·storage·콘솔 없음). `Submission`은 `canResend` false(같은 본문 자동 재전송 없음).
 
+## 429 오입력 제한 (fix/password-change-throttle-fe, 계약 06007b0)
+
+- 계약: `POST /auth/password` 429 = `ACCOUNT_LOCKED`(현재 비밀번호 오입력 한도, nextAction RETRY_LATER) 또는 `RATE_LIMITED`(IP 과다) + `Retry-After`. 새 오류 코드 없음.
+- 결정 9: `ACCOUNT_LOCKED`는 그 자리에서 이 화면 전용 문구(`PASSWORD_CHANGE_TEXT.locked`, 서버 detail과 같은 뜻·수치 없음) 배너 하나만 — 전역 `error.rateLimited` 문구·로그인 잠금 문구와 겹쳐 뜨지 않게 `ErrorBanner`를 직접 그린다(초점은 공통 `bannerId` 경로). `RATE_LIMITED`는 전역 문구 그대로(로그인 IP 제한과 같음).
+- 결정 10: 남은 시간은 로그인 화면의 `Countdown`(`auth/loginForm`, export만 추가)을 재사용해 필드 위에 보인다. 0이 되면 `지금 다시 시도할 수 있습니다.` 버튼은 잠그지 않는다(로그인과 같음 — 서버가 최종 판단).
+- 결정 11: 입력은 비운다(기존 비-422 처리 그대로), 세션·화면 유지(이동·`/auth/me` 재조회 없음), 로그아웃은 잠금 중에도 가능.
+- 실행: vitest `password-change` 429 4개(ACCOUNT_LOCKED·RATE_LIMITED·가짜 타이머 재시도·잠금 중 로그아웃), login-check 429 상태(`login-pwchange-fail-429-{1440,390}-{light,dark}.png`, 빈 칸). live 시험(21회 오입력)은 결합 단계에서 별도 판단.
+
 ## 건드린 공통 파일
 
-`src/api/client.ts`(403 코드 신호), `api/session.ts`, `api/errorCatalog.ts`(`PASSWORD_CHANGE_REQUIRED` + 문구), `src/app/routes.tsx`, `src/shell/AppShell.tsx`(FlashToast), `src/styles/crm-ext.css`(`.c-login-logout` 한 줄), `scripts/mock-auth.mjs`(mustChange·`/auth/password`), `scripts/login-check.mjs`(5번 흐름).
+`src/api/client.ts`(403 코드 신호), `api/session.ts`, `api/errorCatalog.ts`(`PASSWORD_CHANGE_REQUIRED` + 문구), `src/app/routes.tsx`, `src/shell/AppShell.tsx`(FlashToast), `src/styles/crm-ext.css`(`.c-login-logout` 한 줄), `src/auth/loginForm.tsx`(Countdown·errorId export만), `scripts/mock-auth.mjs`(mustChange·`/auth/password`·passwordMode lock), `scripts/login-check.mjs`(5번 흐름).
 
 ## 영향받는 live 파일·흐름 (수정은 결합 단계에서 — 목록만)
 

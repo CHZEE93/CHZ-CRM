@@ -50,7 +50,9 @@ async function newPage(browser, theme, width, label, auth = {}) {
   const page = await ctx.newPage();
   page.on('console', (m) => {
     // 모의 응답의 4xx는 브라우저가 자원 오류로 콘솔에 남긴다(의도한 401·429) — 앱 오류가 아니다
-    if (/Failed to load resource: the server responded with a status of (401|422|429)/.test(m.text())) return;
+    if (/Failed to load resource: the server responded with a status of (401|422)/.test(m.text())) return;
+    // 429는 로그인·비밀번호 변경 요청 주소에서만 기대한다
+    if (/Failed to load resource: the server responded with a status of 429/.test(m.text()) && /\/api\/v1\/auth\/(login|password)$/.test(m.location().url)) return;
     if (m.type() === 'error' || m.type() === 'warning') consoleMsgs.push(`${label} [${m.type()}] ${m.text()}`);
   });
   page.on('pageerror', (e) => consoleMsgs.push(`${label} [pageerror] ${e.message}`));
@@ -239,6 +241,33 @@ async function main() {
           await noHScroll(page, `${lbl} 422`);
           await scan(page, theme, `비밀번호 변경 422 ${width}`);
           await shot(page, 'pwchange-fail-422', width, theme); // 값은 가려진 점
+
+          // 429 ACCOUNT_LOCKED: 그 자리에서 변경 잠금 안내 하나(전역 문구·로그인 잠금 문구 없음) + 남은 시간, 입력 비움, 초점은 배너, 로그아웃 가능
+          state.passwordMode = 'lock';
+          await page.getByLabel('현재 비밀번호').fill(PASSWORD);
+          await page.getByLabel('새 비밀번호', { exact: true }).fill(`${PASSWORD}-new`);
+          await page.getByLabel('새 비밀번호 확인').fill(`${PASSWORD}-new`);
+          await page.keyboard.press('Enter');
+          await page.waitForSelector('[data-slot="form-banner"]');
+          const lockBanner = (await page.locator('[data-slot="form-banner"]').innerText()).replace(/\s+/g, ' ');
+          if (!lockBanner.includes('비밀번호를 변경할 수 없습니다')) fail(`${lbl} 429 안내 문구가 다름 — ${lockBanner}`);
+          if (/로그인|요청이 많습니다|20회|1분/.test(lockBanner)) fail(`${lbl} 429 안내에 로그인·전역 문구·수치가 섞임 — ${lockBanner}`);
+          if ((await page.locator('[data-slot="form-banner"]').count()) !== 1) fail(`${lbl} 429 안내가 둘 이상`);
+          if (!(await page.locator('[data-slot="login-retry"]').innerText()).includes('45초')) fail(`${lbl} 429 남은 시간 표시 없음`);
+          if (new URL(page.url()).pathname !== '/password-change') fail(`${lbl} 429 뒤 화면이 바뀜: ${page.url()}`);
+          if (!(await page.evaluate(() => document.activeElement?.getAttribute('data-slot') === 'form-banner'))) fail(`${lbl} 429 뒤 초점이 안내 배너가 아님`);
+          for (const n of ['현재 비밀번호', '새 비밀번호 확인']) if ((await page.getByLabel(n).inputValue()) !== '') fail(`${lbl} 429 뒤 ${n} 칸이 비워지지 않음`);
+          if (await page.getByRole('button', { name: '로그아웃', exact: true }).isDisabled()) fail(`${lbl} 429 뒤 로그아웃이 막힘`);
+          await noHScroll(page, `${lbl} 429`);
+          await scan(page, theme, `비밀번호 변경 429 ${width}`);
+          await shot(page, 'pwchange-fail-429', width, theme); // 빈 칸
+          // 잠금이 풀린 뒤(서버 응답 바뀜) 다시 제출하면 이전 시나리오로 이어진다: 422 상태를 복원
+          state.passwordMode = 'invalid';
+          await page.getByLabel('현재 비밀번호').fill(PASSWORD);
+          await page.getByLabel('새 비밀번호', { exact: true }).fill(`${PASSWORD}-new`);
+          await page.getByLabel('새 비밀번호 확인').fill(`${PASSWORD}-new`);
+          await page.keyboard.press('Enter');
+          await page.waitForSelector('[data-field="currentPassword"] .p-hint.err');
 
           // 확인 칸 불일치는 화면 검증(요청 없음)
           await page.getByLabel('새 비밀번호 확인').fill(`${PASSWORD}-x`);

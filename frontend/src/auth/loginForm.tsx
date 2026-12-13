@@ -101,7 +101,7 @@ export function useLoginForm(opts: {
 const errorIds = new WeakMap<object, number>();
 let nextErrorId = 0;
 /** 오류마다 하나씩 — 새 429가 오면 남은 시간 세기를 다시 시작한다 */
-function errorId(e: unknown): number {
+export function errorId(e: unknown): number {
   if (typeof e !== 'object' || e === null) return 0;
   let id = errorIds.get(e);
   if (id === undefined) errorIds.set(e, (id = ++nextErrorId));
@@ -109,7 +109,7 @@ function errorId(e: unknown): number {
 }
 
 /** 429의 남은 시간을 1초마다 줄여 보여 준다. 읽기 도우미에는 매초 알리지 않는다(aria-live off) */
-function Countdown({ seconds }: { seconds: number }) {
+export function Countdown({ seconds }: { seconds: number }) {
   const [until] = useState(() => Date.now() + seconds * 1000);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {

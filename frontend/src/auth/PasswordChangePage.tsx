@@ -18,6 +18,7 @@ import { LoadingBox } from '../ui/states';
 import { useAuth } from './AuthProvider';
 import { queueFlashToast } from './flash';
 import { safeReturnPath } from './LoginPage';
+import { Countdown, errorId } from './loginForm';
 import { postChangePassword } from './me';
 
 /** 새 비밀번호 최소 길이(api §9, OpenAPI PasswordChangeIn.newPassword.minLength) */
@@ -30,6 +31,8 @@ export const PASSWORD_CHANGE_TEXT = {
   tooShort: `새 비밀번호는 ${NEW_PASSWORD_MIN_LENGTH}자 이상이어야 합니다.`,
   done: '비밀번호를 바꿨습니다.',
   refreshFailed: '비밀번호는 바뀌었지만 로그인 상태를 확인하지 못했습니다.',
+  /** 429 ACCOUNT_LOCKED — 현재 비밀번호 오입력 한도. 로그인 잠금 문구가 아니다(서버 detail과 같은 뜻, 수치는 넣지 않는다) */
+  locked: '현재 비밀번호를 여러 번 잘못 입력해 잠시 비밀번호를 변경할 수 없습니다. 잠시 후 다시 시도해 주세요.',
 } as const;
 
 interface PasswordValues {
@@ -86,6 +89,8 @@ export function PasswordChangePage() {
 
   // 서버가 거절한 시도 — 422는 입력을 유지해 고치게 하고, 그 밖(429·서버 오류 …)은 비밀번호 칸을 비운다(로그인 화면과 같은 방식). 401은 인증 상태를 다시 읽어 로그인으로
   const err = form.problem?.error;
+  const rateLimit = isApiError(err) && err.problem.kind === 'rateLimited' ? err.problem : null;
+  const locked = rateLimit?.code === 'ACCOUNT_LOCKED';
   const handled = useRef<unknown>(null);
   const { setValue } = form.methods as UseFormReturn<PasswordValues>;
   const { refresh } = auth;
@@ -149,10 +154,18 @@ export function PasswordChangePage() {
                   display={{ ...describeError(refreshError), message: PASSWORD_CHANGE_TEXT.refreshFailed }}
                   actions={[{ key: 'retry', label: '다시 확인', onClick: () => void finish() }]}
                 />
+              ) : locked ? (
+                // 이 화면의 잠금 문구가 전역 문구(error.rateLimited)와 겹쳐 뜨지 않게 배너 하나만 — 초점은 공통 경로(bannerId)
+                <ErrorBanner display={{ ...form.problem!.display, message: PASSWORD_CHANGE_TEXT.locked }} bannerId={form.bannerId} />
               ) : (
                 <FormBanner form={form} />
               )}
               <FormScope form={form}>
+                {rateLimit && rateLimit.retryAfterSeconds !== null && (
+                  <p className="p-hint c-login-retry" role="status">
+                    <Countdown key={errorId(err)} seconds={rateLimit.retryAfterSeconds} />
+                  </p>
+                )}
                 <TextField name="currentPassword" label="현재 비밀번호" required type="password" autoComplete="current-password" maxLength={1024} />
                 <TextField
                   name="newPassword"

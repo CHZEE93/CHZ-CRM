@@ -37,7 +37,7 @@ const json = (status, body, headers = {}) => ({ status, contentType: status >= 4
 /** 컨텍스트의 `/api/v1/auth/*`를 대신 답한다. 기본: 로그인된 상태(GET me → 200). 반환 객체로 상태를 바꾼다. */
 export async function mockAuth(ctx, { role = 'SALES_REP' } = {}) {
   /** loginMode: ok | bad(401) | lock(429, 잠금) | ip(429, IP 제한) */
-  /** mustChange: 비밀번호 변경 필요 세션(P4-C-FE) — /auth/me·로그인 응답의 mustChangePassword. passwordMode: ok(204) | invalid(422 현재 비밀번호·새 비밀번호 둘 다) */
+  /** mustChange: 비밀번호 변경 필요 세션(P4-C-FE) — /auth/me·로그인 응답의 mustChangePassword. passwordMode: ok(204) | invalid(422 현재 비밀번호·새 비밀번호 둘 다) | lock(429 ACCOUNT_LOCKED, Retry-After = retryAfter) */
   const state = { role, authenticated: true, loginMode: 'ok', retryAfter: 45, mustChange: false, passwordMode: 'ok', calls: [] };
   // 고객사·담당자 목록(V1-FE)은 실제 화면이라 `/accounts`·`/contacts`를 열면 목록을 조회한다. 정적 서버(vite preview)에는 백엔드가 없어
   // 셸·로그인·테마 확인에는 빈 목록 응답을 준다(목록 화면 자체의 확인은 scripts/customer-check.mjs — 거기서 이 응답을 덮어쓴다).
@@ -103,6 +103,7 @@ export async function mockAuth(ctx, { role = 'SALES_REP' } = {}) {
       return route.fulfill(json(200, meFor(state.role, 'check-csrf-2', state.mustChange)));
     }
     if (p.endsWith('/auth/password')) {
+      if (state.passwordMode === 'lock') return route.fulfill(json(429, problem(429, 'ACCOUNT_LOCKED', '현재 비밀번호를 여러 번 잘못 입력해 잠시 비밀번호를 변경할 수 없습니다. 잠시 후 다시 시도해 주세요.'), { 'Retry-After': String(state.retryAfter) }));
       if (state.passwordMode === 'invalid') {
         const errors = [
           { field: 'currentPassword', code: 'INVALID_VALUE', message: '현재 비밀번호가 올바르지 않습니다.' },
