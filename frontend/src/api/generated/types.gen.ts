@@ -2556,6 +2556,24 @@ export type Money = {
     currency: string;
 };
 
+export type OpenRecordsOwnedProblem = Problem & {
+    /**
+     * OPEN_RECORDS_OWNED일 때만 있다. 대상 사용자의 열린 소유 레코드 종류별 건수(6개 키 항상, 0 포함). quotations는 표시만 — 영업기회 이관이 함께 옮긴다
+     */
+    openRecords?: {
+        accounts: number;
+        contacts: number;
+        leads: number;
+        opportunities: number;
+        quotations: number;
+        tasks: number;
+    };
+    /**
+     * OPEN_RECORDS_OWNED이고 한 번에 이관할 수 있는 건수(견적 제외 합계)를 넘을 때만 있다. 단건 이관으로 먼저 줄인다
+     */
+    transferLimit?: number;
+};
+
 /**
  * OpportunityCreateIn
  */
@@ -3107,7 +3125,7 @@ export type Problem = {
     /**
      * Code
      */
-    code: 'ACCOUNT_ARCHIVED' | 'ACCOUNT_HAS_OPEN_WORK' | 'ACCOUNT_LOCKED' | 'ALREADY_ACCEPTED' | 'ALREADY_CONVERTED' | 'BAD_REQUEST' | 'BASE_CURRENCY_LOCKED' | 'CODE_IN_USE' | 'CONTACT_NOT_IN_ACCOUNT' | 'CSRF_FAILED' | 'DUPLICATE_ACCOUNT' | 'DUPLICATE_REQUIRES_ADMIN' | 'EMAIL_ALREADY_REGISTERED' | 'FORBIDDEN' | 'HTTP_ERROR' | 'IDEMPOTENCY_IN_PROGRESS' | 'IDEMPOTENCY_KEY_REQUIRED' | 'IDEMPOTENCY_KEY_REUSED' | 'INACTIVE_ASSIGNEE' | 'INTEGRATION_NOT_RETRYABLE' | 'INTERNAL_ERROR' | 'INVALID_FILTER' | 'INVALID_SORT' | 'INVALID_STATE_TRANSITION' | 'LAST_ADMIN_REQUIRED' | 'LEAD_STEP_SKIPPED' | 'METHOD_NOT_ALLOWED' | 'NOT_ACCEPTABLE' | 'NOT_FOUND' | 'NOT_LATEST_REVISION' | 'OPEN_QUOTATION_EXISTS' | 'PAGE_SIZE_EXCEEDED' | 'PASSWORD_CHANGE_REQUIRED' | 'PAYLOAD_TOO_LARGE' | 'PRECONDITION_REQUIRED' | 'QUOTATION_EXPIRED' | 'QUOTATION_INCOMPLETE' | 'QUOTATION_NOT_EDITABLE' | 'RATE_LIMITED' | 'SECOND_QUOTATION_LINEAGE' | 'SELF_CHANGE_FORBIDDEN' | 'SELF_DECISION_FORBIDDEN' | 'SERVICE_UNAVAILABLE' | 'SESSION_EXPIRED' | 'STAGE_NOT_ALLOWED' | 'SYSTEM_CODE_PROTECTED' | 'TASK_CLOSED' | 'TASK_TARGET_CLOSED' | 'UNAUTHENTICATED' | 'UNSUPPORTED_MEDIA_TYPE' | 'VALIDATION_ERROR' | 'VERSION_CONFLICT';
+    code: 'ACCOUNT_ARCHIVED' | 'ACCOUNT_HAS_OPEN_WORK' | 'ACCOUNT_LOCKED' | 'ALREADY_ACCEPTED' | 'ALREADY_CONVERTED' | 'BAD_REQUEST' | 'BASE_CURRENCY_LOCKED' | 'CODE_IN_USE' | 'CONTACT_NOT_IN_ACCOUNT' | 'CSRF_FAILED' | 'DUPLICATE_ACCOUNT' | 'DUPLICATE_REQUIRES_ADMIN' | 'EMAIL_ALREADY_REGISTERED' | 'FORBIDDEN' | 'HTTP_ERROR' | 'IDEMPOTENCY_IN_PROGRESS' | 'IDEMPOTENCY_KEY_REQUIRED' | 'IDEMPOTENCY_KEY_REUSED' | 'INACTIVE_ASSIGNEE' | 'INTEGRATION_NOT_RETRYABLE' | 'INTERNAL_ERROR' | 'INVALID_FILTER' | 'INVALID_SORT' | 'INVALID_STATE_TRANSITION' | 'LAST_ADMIN_REQUIRED' | 'LEAD_STEP_SKIPPED' | 'METHOD_NOT_ALLOWED' | 'NOT_ACCEPTABLE' | 'NOT_FOUND' | 'NOT_LATEST_REVISION' | 'OPEN_QUOTATION_EXISTS' | 'OPEN_RECORDS_OWNED' | 'PAGE_SIZE_EXCEEDED' | 'PASSWORD_CHANGE_REQUIRED' | 'PAYLOAD_TOO_LARGE' | 'PRECONDITION_REQUIRED' | 'QUOTATION_EXPIRED' | 'QUOTATION_INCOMPLETE' | 'QUOTATION_NOT_EDITABLE' | 'RATE_LIMITED' | 'SECOND_QUOTATION_LINEAGE' | 'SELF_CHANGE_FORBIDDEN' | 'SELF_DECISION_FORBIDDEN' | 'SERVICE_UNAVAILABLE' | 'SESSION_EXPIRED' | 'STAGE_NOT_ALLOWED' | 'SYSTEM_CODE_PROTECTED' | 'TASK_CLOSED' | 'TASK_TARGET_CLOSED' | 'UNAUTHENTICATED' | 'UNSUPPORTED_MEDIA_TYPE' | 'VALIDATION_ERROR' | 'VERSION_CONFLICT';
     /**
      * Detail
      */
@@ -4934,6 +4952,22 @@ export type UserCreateIn = {
 };
 
 /**
+ * UserDeactivateIn
+ *
+ * 비활성화 요청 본문(선택). 본문이 없거나 `{}`이면 이관 없이 비활성화한다.
+ *
+ * 대상 사용자에게 열린 소유 레코드(Lead·고객·담당자·영업기회·Task, 견적은 영업기회를 따름)가 있으면
+ * `transferToUserId`(같은 기업의 활성 구성원, 영업 역할 보유 — `GET /lookups/assignable-members`)에게 같은
+ * 트랜잭션에서 모두 이관한 뒤 비활성화한다. 열린 레코드가 없으면 이 값은 무시한다.
+ */
+export type UserDeactivateIn = {
+    /**
+     * Transfertouserid
+     */
+    transferToUserId?: string | null;
+};
+
+/**
  * UserPatchIn
  *
  * 보낸 필드만 바꾼다. 상태는 PATCH로 바꾸지 않는다(`actions/deactivate`·`actions/reactivate`).
@@ -6721,7 +6755,10 @@ export type UpdateUserApiV1AdminUsersUserIdPatchResponses = {
 export type UpdateUserApiV1AdminUsersUserIdPatchResponse = UpdateUserApiV1AdminUsersUserIdPatchResponses[keyof UpdateUserApiV1AdminUsersUserIdPatchResponses];
 
 export type DeactivateUserApiV1AdminUsersUserIdActionsDeactivatePostData = {
-    body?: never;
+    /**
+     * Body
+     */
+    body?: UserDeactivateIn | null;
     headers?: {
         /**
          * Idempotency-Key
@@ -6760,9 +6797,9 @@ export type DeactivateUserApiV1AdminUsersUserIdActionsDeactivatePostErrors = {
      */
     404: Problem;
     /**
-     * 업무 규칙 거부·멱등 처리 중 (IDEMPOTENCY_IN_PROGRESS, …)
+     * 업무 규칙 거부: OPEN_RECORDS_OWNED(openRecords 포함, 상한 초과면 transferLimit), INACTIVE_ASSIGNEE, LAST_ADMIN_REQUIRED, SELF_CHANGE_FORBIDDEN, INVALID_STATE_TRANSITION, IDEMPOTENCY_IN_PROGRESS, …
      */
-    409: Problem;
+    409: OpenRecordsOwnedProblem;
     /**
      * If-Match 버전 불일치 (VERSION_CONFLICT, currentVersion 포함)
      */

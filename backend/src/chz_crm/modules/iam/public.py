@@ -479,6 +479,69 @@ BASE_CURRENCY_CHANGE_GUARD: HookPoint[BaseCurrencyChangeGuard] = HookPoint(
 )
 
 
+# ---------------------------------------------------------------- 구성원 비활성화 가드 (P4, rules §4 v1.0.22)
+# 비활성화(`POST /admin/users/{id}/actions/deactivate`)가 대상 membership 등을 `FOR UPDATE`로 잡은 뒤 부른다.
+# 읽기(건수)와 쓰기(일괄 이관)를 두 자리로 나눈다 — 견적은 세기만 하고 기회 이관이 함께 옮긴다.
+
+from chz_crm.modules.iam.domain.owned_records import (  # noqa: E402
+    TRANSFER_LIMIT,
+    OwnedRecordKind,
+    TransferPhase,
+)
+
+
+@runtime_checkable
+class OwnedRecordCounter(Protocol):
+    """비활성화 대상이 소유한 **열린** 레코드의 종류별 건수. 잠그지 않는다(읽기만). 범위 검사 없음(관리자 행위)."""
+
+    def count_open(
+        self, session: Session, *, company_id: UUID, user_id: UUID
+    ) -> Mapping[OwnedRecordKind, int]: ...
+
+
+OWNED_RECORD_COUNTER: HookPoint[OwnedRecordCounter] = HookPoint(
+    "iam.OwnedRecordCounter",
+    OwnedRecordCounter,
+    required=True,
+    required_providers=("customer", "sales", "activity", "quotation"),
+)
+
+
+@runtime_checkable
+class OwnedRecordTransfer(Protocol):
+    """열린 소유 레코드 일괄 이관(같은 세션·트랜잭션, 커밋·롤백 금지). iam이 `TransferPhase` 순서대로 부른다.
+
+    구현은 대상 키를 먼저 고른 뒤 id 오름차순으로 잠그고(rules §3.1), 잠근 뒤 다시 읽은 값으로 열린 상태·소유자를
+    확인한 다음 기존 단건 이관 함수(감사 포함)를 쓴다. 권한·행 범위는 보지 않는다(`admin.user.manage` 행위의 일부).
+    돌려주는 값은 종류별 이관 건수."""
+
+    def transfer_phases(self) -> tuple[TransferPhase, ...]: ...
+
+    def transfer_open(
+        self,
+        session: Session,
+        *,
+        phase: TransferPhase,
+        hooks: HookRegistry,
+        company_id: UUID,
+        from_user_id: UUID,
+        to_user_id: UUID,
+    ) -> Mapping[OwnedRecordKind, int]: ...
+
+
+@runtime_checkable
+class OwnedRecordHandler(OwnedRecordCounter, OwnedRecordTransfer, Protocol):
+    """두 자리를 함께 구현하는 모듈(sales·customer·activity)의 반환 타입."""
+
+
+OWNED_RECORD_TRANSFER: HookPoint[OwnedRecordTransfer] = HookPoint(
+    "iam.OwnedRecordTransfer",
+    OwnedRecordTransfer,
+    required=True,
+    required_providers=("customer", "sales", "activity"),
+)
+
+
 def company_reference_provider() -> CompanyReferenceProvider:
     """`/auth/me` 제공자의 통화 자릿수 부분(`currency` 테이블). composition이 `iam`으로 등록한다."""
     from chz_crm.modules.iam.application.reference_provider import CurrencyReference
@@ -704,6 +767,8 @@ __all__ = [
     "COMPANY_REFERENCE_PROVIDER",
     "DOC_TYPES",
     "INVALID_COMPANY_SETTINGS",
+    "OWNED_RECORD_COUNTER",
+    "OWNED_RECORD_TRANSFER",
     "PERMISSIONS",
     "RESOURCE_SCOPES",
     "ROLE_GRANTS",
@@ -711,6 +776,7 @@ __all__ = [
     "SECURITY_EVENT_RECORDER",
     "SUPPORTED_SCOPES",
     "SYSTEM_CODE_PROTECTED",
+    "TRANSFER_LIMIT",
     "AccessLevel",
     "Authorization",
     "AuthorizationProvider",
@@ -724,6 +790,10 @@ __all__ = [
     "EmptyCompanyReferenceProvider",
     "Grant",
     "NoopSecurityEventRecorder",
+    "OwnedRecordCounter",
+    "OwnedRecordHandler",
+    "OwnedRecordKind",
+    "OwnedRecordTransfer",
     "PasswordResetRefused",
     "PasswordResetResult",
     "Permission",
@@ -744,6 +814,7 @@ __all__ = [
     "SecurityEventType",
     "StageSummary",
     "TaxRateRef",
+    "TransferPhase",
     "UnitOfMeasureRef",
     "UnknownPermission",
     "allocate_gapless_number",

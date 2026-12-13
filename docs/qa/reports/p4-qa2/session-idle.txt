@@ -1,0 +1,5 @@
+PASS  I-setup  두 세션 로그인
+PASS  I-active  20초 간격 활동 세션은 100초 뒤에도 200(유휴 1분 미도달)
+PASS  I-idle  무활동 100초 세션은 401
+
+[probe] 확인 3 · 실패 0

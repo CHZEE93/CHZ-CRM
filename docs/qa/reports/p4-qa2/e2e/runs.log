@@ -1,0 +1,32 @@
+=== customer start 2026-12-13T04:00:38Z
+=== customer end rc=0 dur=14s tag=r1
+=== customer-lookups start 2026-12-13T04:01:53Z
+=== customer-lookups end rc=0 dur=13s tag=r1
+=== lead start 2026-12-13T04:03:08Z
+=== lead end rc=1 dur=7s tag=r1
+=== opportunity start 2026-12-13T04:04:16Z
+=== opportunity end rc=0 dur=15s tag=r1
+=== kanban-move start 2026-12-13T04:05:32Z
+=== kanban-move end rc=0 dur=17s tag=r1
+=== row-move start 2026-12-13T04:06:50Z
+=== row-move end rc=0 dur=12s tag=r1
+=== activity start 2026-12-13T04:08:03Z
+=== activity end rc=0 dur=16s tag=r1
+=== catalog start 2026-12-13T04:09:21Z
+=== catalog end rc=0 dur=18s tag=r1
+=== quotation start 2026-12-13T04:10:39Z
+=== quotation end rc=0 dur=19s tag=r1
+=== quotation-transition start 2026-12-13T04:11:59Z
+=== quotation-transition end rc=0 dur=96s tag=r1
+=== integration start 2026-12-13T04:14:36Z
+=== integration end rc=0 dur=33s tag=r1
+=== dashboard start 2026-12-13T04:16:10Z
+=== dashboard end rc=1 dur=37s tag=r1
+=== admin start 2026-12-13T04:17:48Z
+=== admin end rc=1 dur=38s tag=r1
+ALL DONE r1
+=== dashboard start 2026-12-13T04:23:28Z
+=== dashboard end rc=0 dur=36s tag=r2
+=== admin start 2026-12-13T04:25:05Z
+=== admin end rc=0 dur=16s tag=r2
+ALL DONE r2

@@ -270,3 +270,29 @@ def test_flag_and_password_never_appear_in_audit_or_responses(env: Env) -> None:
     # 감사의 생성 기록에 변경 강제 표시가 남는다
     logs = admin.get(AUDIT, action="membership.create", limit=200).json()["items"]
     assert any((log.get("changes") or {}).get("mustChange") == [None, True] for log in logs)
+
+
+def test_deactivation_guard_and_must_change_flag_do_not_interfere(env: Env) -> None:
+    """비밀번호를 아직 안 바꾼 사용자도 이관과 함께 비활성화할 수 있고(양쪽 플래그 유지), 이후 로그인은 거부된다."""
+    from tests.admin.test_deactivation_guard import KINDS, _deactivate, owners, seed
+
+    admin = env.user("A", "admin")
+    target = create_user(admin, ("SALES_REP",), name="변경 전 퇴사자")
+    heir = create_user(admin, ("SALES_MANAGER",), name="변경 전 인수자")
+    ids = seed(env, target["id"])
+    assert target["mustChangePassword"] is True and heir["mustChangePassword"] is True
+
+    guarded = _deactivate(admin, target["id"], target["version"])
+    assert guarded.status_code == 409 and guarded.json()["code"] == "OPEN_RECORDS_OWNED"
+    done = _deactivate(admin, target["id"], target["version"], {"transferToUserId": heir["id"]})
+    assert done.status_code == 200, done.text
+    assert done.json()["status"] == "INACTIVE" and done.json()["mustChangePassword"] is True
+    assert get_user(admin, heir["id"])["mustChangePassword"] is True  # 인수자 플래그 그대로
+    now = owners(env, ids)
+    assert all(set(now[k].values()) == {UUID(heir["id"])} for k in KINDS)
+
+    # 비활성 사용자는 초기 비밀번호가 맞아도 로그인되지 않는다
+    res = new_client(env.app).post(
+        LOGIN, json={"email": target["email"], "password": INITIAL_PASSWORD}
+    )
+    assert res.status_code == 401

@@ -1,0 +1,27 @@
+FAIL  SETUP-1  rep1 고객 생성 201  → 422
+FAIL  SETUP-2  rep1 담당자·기회·Lead·활동·Task·견적 생성 201  → [[422,"VALIDATION_ERROR"],[422,"VALIDATION_ERROR"],[201,null],[422,"VALIDATION_ERROR"],[201,null],[422,"VALIDATION_ERROR"]]
+FAIL  S1-1  rep2 고객 단건 = SUMMARY 5필드만, ETag 없음  → {"status":422,"keys":["code","detail","errors","nextAction","related","status","title","traceId","type"],"etag":null}
+PASS  S1-2  rep2 고객 단건에 등록번호·전화·도메인·주소·소유자 값 없음
+FAIL  S1-3  rep2 고객 목록·검색 항목도 SUMMARY 5필드  → {"items":[],"page":1,"pageSize":50,"total":0}
+FAIL  S1-4  rep2 담당자 단건 = SUMMARY 5필드(직함·소유자 없음), ETag 없음  → {"keys":["code","detail","errors","nextAction","related","status","title","traceId","type"],"etag":null}
+FAIL  S1-5  rep2 담당자 목록 항목 SUMMARY  → {"type":"https://chz-crm.invalid/problems/invalid-filter","title":"Bad Request","status":400,"code":"INVALID_FILTER","detail":"허용되지 않거나 올바르지 않은 필터가 있습니다.","traceId":"7c4c79f479bcff5b5ed1538ef0af8564","errors":[{"field":"accountId","code":"INVALID_FILTER_VALUE","message":"필터 값이 올바르지 않습니다: UUID 형식이 아님"}],"nextAction":null,"related":[]}
+PASS  S1-6  rep2 중복 확인에서 활성 타 소유 고객은 SUMMARY 형태로만
+FAIL  S2-1  rep2 고객 수정 → 404(존재 비노출)  → [422,"VALIDATION_ERROR"]
+FAIL  S2-2  rep2 고객 보관 → 404  → [422,"VALIDATION_ERROR"]
+FAIL  S2-3  rep2 고객 이관 → 403(권한 없음)  → [422,"VALIDATION_ERROR"]
+FAIL  S2-4  rep2 고객 재활성화 → 403  → [422,"VALIDATION_ERROR"]
+FAIL  S2-5  rep2 담당자 수정 → 404  → [422,"VALIDATION_ERROR"]
+FAIL  S2-6  rep2 담당자 비활성화 → 404  → [422,"VALIDATION_ERROR"]
+FAIL  S2-7  rep2 담당자 이관 → 403  → [422,"VALIDATION_ERROR"]
+FAIL  S2-8  거부 후 rep1 고객·담당자 version·값 그대로  → {"a":[null,null],"c":[null,null]}
+FAIL  S3-1  rep2 타 소유 기회 단건 → 404  → 422
+file:///C:/Users/user/orca/workspaces/chz-crm/qa2-p4-integration/docs/qa/reports/p4-qa2/probes/lib.mjs:79
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${id}  ${desc}${ok ? '' : '  → ' + JSON.stringify(detail).slice(0, 400)}`);
+                                                                                                 ^
+
+TypeError: Cannot read properties of undefined (reading 'slice')
+    at check (file:///C:/Users/user/orca/workspaces/chz-crm/qa2-p4-integration/docs/qa/reports/p4-qa2/probes/lib.mjs:79:98)
+    at file:///C:/Users/user/orca/workspaces/chz-crm/qa2-p4-integration/docs/qa/reports/p4-qa2/probes/summary-scope.mjs:78:1
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+
+Node.js v24.12.0

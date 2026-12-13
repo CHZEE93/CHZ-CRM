@@ -113,6 +113,8 @@ USED_PROBLEM_CODES: set[str] = {
     "CODE_IN_USE",
     "BASE_CURRENCY_LOCKED",
     "EMAIL_ALREADY_REGISTERED",
+    # P4 구성원 비활성화 가드: 열린 소유 레코드가 있는데 이관 대상 없이 비활성화(또는 이관 상한 초과)
+    "OPEN_RECORDS_OWNED",
     # V1 고객·담당자 (C-01·C-02)
     "INVALID_STATE_TRANSITION",
     "DUPLICATE_ACCOUNT",
