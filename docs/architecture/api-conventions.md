@@ -1,7 +1,7 @@
 # CHZ CRM — API Conventions
 
 - **버전 1.0 · 2026-11-30 · 오너 결정 반영** (작성: Architect)
-- v1.0.22 · 2026-12-13 · P4 구성원 비활성화 가드(오너 결정 ①) — §3.3(비활성화 본문 `{ transferToUserId? }`·검사 순서·열린 소유 레코드 정의·`admin.user.manage`만으로 일괄 이관 = 운영 관리자가 영업 레코드 소유자를 바꾸는 유일한 경로·이관 대상 영업 역할·상한 2,000·화면 흐름), §6.2(409 `OPEN_RECORDS_OWNED` 신규 + `openRecords`·`transferLimit`, `INACTIVE_ASSIGNEE` 이관 대상 포함). 근거: task/P4-deactivation-guard, Architect·Domain Expert 승인(2026-12-13). v1.0.16의 설계 이탈(이관 가드 없음)을 해소한다.
+- v1.0.22 · 2026-12-13 · P4 구성원 비활성화 가드(오너 결정 ①) — §3.3(비활성화 본문 `{ transferToUserId? }`·검사 순서·열린 소유 레코드 정의·`admin.user.manage`만으로 일괄 이관 = 운영 관리자가 영업 레코드 소유자를 바꾸는 유일한 경로·이관 대상 영업 역할·상한 500(PM 결정 — 1,000건 4.25s 측정 뒤 2,000에서 조정)·화면 흐름), §6.2(409 `OPEN_RECORDS_OWNED` 신규 + `openRecords`·`transferLimit`, `INACTIVE_ASSIGNEE` 이관 대상 포함). 근거: task/P4-deactivation-guard, Architect·Domain Expert 승인(2026-12-13). v1.0.16의 설계 이탈(이관 가드 없음)을 해소한다.
 - v1.0.21 · 2026-12-13 · 문서 묶음 p4-batch-3 — §3(시스템 관리 사용자 비활성·재활성 = 행위 엔드포인트), §3.3(사용자 생성 = 관리자 직접 생성·첫 로그인 변경 강제는 권고·미구현, 기업 설정 수정 3항목, 감사 조회 가림 목록 한 곳·`account.registration_no` 비가림·사용자 감사 `entityId` = membership id·`changes` 키 표기 결정 대기), §6.2(V9 409 코드 조건·문구, `EMAIL_ALREADY_REGISTERED` 기업 간 존재 노출 P1 백로그, `EXTERNAL_ID_ALREADY_LINKED` 해결 방법), §10(경로 목록에 `owner-performance`, 기간 경계 변환, 금액 통화 묶음). 근거: V7-BE·V8-BE·V9-BE 구현(develop 9921b3e) — 구현된 내용 기재, 새 코드·계약 변경 없음.
 - v1.0.20 · 2026-12-12 · `GET /admin/users` 정렬 키 오류를 422 `VALIDATION_ERROR`(INVALID_CHOICE)에서 다른 목록과 같은 400 `INVALID_SORT`(`errors[]` `sort`·`SORT_NOT_ALLOWED`)로(§3.3·§4). 근거: PM 결정(2026-12-12, Frontend 대조).
 - v1.0.19 · 2026-12-12 · V7-BE 매핑 정정 — §6.2 422 업무 세부 코드 `EXTERNAL_ID_ALREADY_LINKED` 신설(ERP ID가 다른 고객·품목에 이미 연결됨, `UNIQUE(company_id, system, target_id, entity_type, external_id)`). 근거: PM 승인(2026-12-12). (develop 병합 때 v1.0.17·v1.0.18에서 다시 매김)
@@ -175,7 +175,7 @@
 
 **구성원 비활성화와 열린 소유 레코드 이관** (v1.0.22, P4 오너 결정 ①, rules §4 `OwnedRecordCounter`·`OwnedRecordTransfer`):
 - 열린 소유 레코드: Lead `NEW`·`CONTACTING`·`QUALIFIED`, 고객 `ACTIVE`, 담당자 `ACTIVE`(활성 고객 소속), 영업기회 `OPEN`, Task `OPEN`(담당), 견적 계보 `latest_status` ∈ DRAFT·PENDING_APPROVAL·APPROVED·SENT(유효일 무관). 견적은 **세기만** 하고 따로 옮기지 않는다 — 견적 소유자는 영업기회 소유자를 따르므로 영업기회 이관이 함께 옮긴다. 종결 레코드(전환·부적격 Lead, 성공·실패 영업기회, 완료·취소 Task, 보관 고객과 그 담당자, 비활성 담당자)와 활동은 대상이 아니다.
-- 409 `OPEN_RECORDS_OWNED` 본문의 확장 멤버 `openRecords` = `{ leads, accounts, contacts, opportunities, quotations, tasks }`(6개 키 항상, 0 포함). `related[]`는 쓰지 않는다. 한 번에 이관할 건수(견적 제외 합계)가 상한 **2,000**을 넘으면 같은 409에 `transferLimit`(상한 값)이 붙고 이관하지 않는다 — 단건 이관으로 먼저 줄인다.
+- 409 `OPEN_RECORDS_OWNED` 본문의 확장 멤버 `openRecords` = `{ leads, accounts, contacts, opportunities, quotations, tasks }`(6개 키 항상, 0 포함). `related[]`는 쓰지 않는다. 한 번에 이관할 건수(견적 제외 합계)가 상한 **500**을 넘으면 같은 409에 `transferLimit`(상한 값)이 붙고 이관하지 않는다 — 단건 이관으로 먼저 줄인다.
 - **권한**: 이관은 `admin.user.manage`만으로 한다(`*.transfer` 권한·행 범위 검사 없음). 운영 관리자가 영업 레코드 소유자를 바꿀 수 있는 **유일한 경로**다. 레코드마다 기존 이관 감사(`lead.transfer`·`account.transfer`·`contact.transfer`·`opportunity.transfer`(+단계 이력 TRANSFER)·`quotation.owner_sync`·`task.reassign`, 행위자 = 운영 관리자)를 남기고, `membership.deactivate` 맥락 `extra`에 `transferToUserId`와 종류별 이관 건수 `transferred`를 남긴다.
 - 이관 대상 영업 역할 요구는 이 일괄 이관에만 적용한다(단건 이관 경로의 정책은 그대로).
 - 화면 흐름: 본문 없이 요청 → 409 `OPEN_RECORDS_OWNED`면 `openRecords` 표시 + `GET /lookups/assignable-members`에서 영업 역할 보유자 선택 → 같은 `If-Match`(거부는 버전을 올리지 않는다)·새 `Idempotency-Key`로 `{ transferToUserId }` 재요청.

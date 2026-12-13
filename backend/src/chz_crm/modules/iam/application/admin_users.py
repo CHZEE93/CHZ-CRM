@@ -7,16 +7,17 @@
   두 관리자를 동시에 내리는 요청은 같은 잠금 집합에서 직렬화돼 둘 다 통과하지 않는다.
 - **초기 비밀번호**는 Argon2id로 해시해 `app_user.password_hash`에만 저장한다. 응답·감사·로그·예외에 담지 않는다.
   사용자 생성 로직은 `create_user` 한 곳에 모았다(초대 방식으로 바뀌면 이 함수만 바꾼다).
-- 비활성화의 "열린 소유 레코드 이관 안내" 훅은 코드에 없다(설계 이탈로 보고) — 소유 레코드는 그대로 두고, 담당자 지정은
-  `lock_assignable_member`가 비활성 사용자를 거부한다.
+- **비활성화 가드(P4)**: 열린 소유 레코드(`iam.OWNED_RECORD_COUNTER`)가 있으면 이관 대상 없이 비활성화하지 않는다(409
+  `OPEN_RECORDS_OWNED`). 이관 대상이 있으면 같은 트랜잭션에서 `iam.OWNED_RECORD_TRANSFER`를 `TransferPhase` 순서로
+  부른 뒤 비활성화한다. 이후 담당자 지정은 `lock_assignable_member`가 비활성 사용자를 거부한다.
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from sqlalchemy import select
@@ -26,6 +27,7 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from chz_crm.modules.iam.application import auth_service, rbac_admin
 from chz_crm.modules.iam.domain.auth import mask_email, normalize_email
+from chz_crm.modules.iam.domain.owned_records import TRANSFER_LIMIT, OwnedRecordKind, TransferPhase
 from chz_crm.modules.iam.domain.rbac import Authorization, RoleCode
 from chz_crm.modules.iam.infrastructure import identity_repository as repo
 from chz_crm.modules.iam.infrastructure import passwords
@@ -395,17 +397,128 @@ def deactivate(
         raise _conflict(SELF_CHANGE, "자기 자신은 비활성화할 수 없습니다.")
     if _is_last_admin(session, row):
         raise _conflict(LAST_ADMIN, "마지막 운영 관리자는 비활성화할 수 없습니다.")
-    auth_service.deactivate_membership(
-        session, company_id=row.membership.company_id, user_id=row.user.id, now=now
-    )
+    company_id = row.membership.company_id
+    extra: dict[str, Any] = {"userId": str(row.user.id)}
+    # 건수는 membership `FOR UPDATE`(lock_row) 뒤의 새 문장 — 먼저 커밋된 배정은 보이고, 늦은 배정은 이 커밋 뒤
+    # `lock_assignable_member`가 비활성을 읽어 409 `INACTIVE_ASSIGNEE`로 거부된다(rules §3.2).
+    counts = count_open_records(session, hooks, company_id=company_id, user_id=row.user.id)
+    if any(counts.values()):
+        movable = sum(n for kind, n in counts.items() if kind is not OwnedRecordKind.QUOTATIONS)
+        over_limit = movable > TRANSFER_LIMIT
+        if transfer_to_user_id is None or over_limit:
+            raise _open_records_owned(counts, over_limit=over_limit)
+        _check_transfer_target(session, row, transfer_to_user_id)
+        assert hooks is not None  # noqa: S101 - 건수가 있으면 훅이 있다
+        transferred = _transfer_open_records(
+            session,
+            hooks,
+            company_id=company_id,
+            from_user_id=row.user.id,
+            to_user_id=transfer_to_user_id,
+        )
+        left = count_open_records(session, hooks, company_id=company_id, user_id=row.user.id)
+        if any(
+            left.values()
+        ):  # 이관 구현 누락 — 열린 레코드를 남긴 채 비활성화하지 않는다(전체 롤백)
+            raise RuntimeError(f"일괄 이관 뒤에도 열린 소유 레코드가 남았다: {dict(left)}")
+        extra["transferToUserId"] = str(transfer_to_user_id)
+        extra["transferred"] = {k.value: transferred.get(k, 0) for k in OwnedRecordKind}
+    auth_service.deactivate_membership(session, company_id=company_id, user_id=row.user.id, now=now)
     record_audit(
         session,
         "membership.deactivate",
         entity_id=row.membership.id,
         changes={"status": (ACTIVE, INACTIVE)},
-        context=AuditContext(extra={"userId": str(row.user.id)}),
+        context=AuditContext(extra=extra),
     )
     return row
+
+
+# ------------------------------------------------------------------ 비활성화 가드·일괄 이관 (P4, rules §4 v1.0.22)
+
+_SALES_ROLES = frozenset({RoleCode.SALES_REP, RoleCode.SALES_MANAGER})
+
+
+def count_open_records(
+    session: Session, hooks: HookRegistry | None, *, company_id: UUID, user_id: UUID
+) -> dict[OwnedRecordKind, int]:
+    """`OWNED_RECORD_COUNTER` 구현을 모두 불러 종류별 건수를 합친다(6키 항상). 훅이 없으면 모두 0."""
+    from chz_crm.modules.iam.public import OWNED_RECORD_COUNTER
+
+    counts = dict.fromkeys(OwnedRecordKind, 0)
+    if hooks is None:
+        return counts
+    for counter in hooks.implementations(OWNED_RECORD_COUNTER):
+        for kind, n in counter.count_open(session, company_id=company_id, user_id=user_id).items():
+            counts[kind] += n
+    return counts
+
+
+def _open_records_owned(counts: Mapping[OwnedRecordKind, int], *, over_limit: bool) -> ApiError:
+    ext: dict[str, Any] = {"openRecords": {k.value: counts.get(k, 0) for k in OwnedRecordKind}}
+    detail = "열린 소유 레코드가 있습니다. 이관받을 사용자를 선택해 주세요."
+    if over_limit:
+        ext["transferLimit"] = TRANSFER_LIMIT
+        detail = (
+            f"열린 소유 레코드가 한 번에 이관할 수 있는 {TRANSFER_LIMIT:,}건을 넘습니다. "
+            "단건 이관으로 먼저 줄여 주세요."
+        )
+    return ApiError(
+        409,
+        "OPEN_RECORDS_OWNED",
+        "Conflict",
+        detail=detail,
+        next_action="CHOOSE_ASSIGNEE",
+        extensions=ext,
+    )
+
+
+def _check_transfer_target(session: Session, row: UserRow, target_user_id: UUID) -> None:
+    """이관 대상: 같은 기업의 활성 구성원(없음·다른 기업·비활성·시스템 사용자 = 409 `INACTIVE_ASSIGNEE`, 존재 비노출),
+    비활성화 대상 자신이 아님·영업 역할 보유(422 `transferToUserId`·`INVALID_VALUE`, 한 번에).
+    대상 membership은 `lock_row(also_lock=…)`가 이미 `FOR UPDATE`로 잠갔다 — 최신 값으로 판정한다."""
+    company_id = row.membership.company_id
+    target = get_row(session, company_id=company_id, user_id=target_user_id)
+    if target is None or target.membership.status != ACTIVE or target.user.status != ACTIVE:
+        raise rbac_admin.inactive_assignee()
+    field = "transferToUserId"
+    errors: list[tuple[str, str, str]] = []
+    if target_user_id == row.user.id:
+        errors.append((field, "INVALID_VALUE", "비활성화할 사용자에게는 이관할 수 없습니다."))
+    if not _SALES_ROLES.intersection(target.roles):
+        errors.append((field, "INVALID_VALUE", "영업 역할이 있는 사용자에게만 이관할 수 있습니다."))
+    if errors:
+        raise invalid_many(errors)
+
+
+def _transfer_open_records(
+    session: Session,
+    hooks: HookRegistry,
+    *,
+    company_id: UUID,
+    from_user_id: UUID,
+    to_user_id: UUID,
+) -> dict[OwnedRecordKind, int]:
+    """`OWNED_RECORD_TRANSFER` 구현을 `TransferPhase` 순서(LEAD → ACCOUNT → OPPORTUNITY → LEAF)로 부른다."""
+    from chz_crm.modules.iam.public import OWNED_RECORD_TRANSFER
+
+    done = dict.fromkeys(OwnedRecordKind, 0)
+    implementations = hooks.implementations(OWNED_RECORD_TRANSFER)
+    for phase in TransferPhase:
+        for impl in implementations:
+            if phase not in impl.transfer_phases():
+                continue
+            moved = impl.transfer_open(
+                session,
+                phase=phase,
+                hooks=hooks,
+                company_id=company_id,
+                from_user_id=from_user_id,
+                to_user_id=to_user_id,
+            )
+            for kind, n in moved.items():
+                done[kind] += n
+    return done
 
 
 def reactivate(session: Session, row: UserRow, *, now: datetime) -> UserRow:

@@ -286,6 +286,7 @@ Mock 동작(설정으로 시나리오 전환, 테스트에서 주입). **Mock도
   - **이 규칙은 Mock 전용이며 운영 ERP 어댑터의 계약이 아니다.** 실제 ERP의 ID 형식·마스터 대조는 ERP 연결 때 정한다.
 - Mock은 운영 빌드에서 비활성(`ERP_ADAPTER=mock|http`).
   - (v1.0.21, 구현 기준) 설정 이름은 `CRM_ERP_ADAPTER`이고 MVP는 `mock`만 구현했다(`http`는 Worker 시작 실패). 시나리오는 설정 `CRM_ERP_MOCK_SCENARIO`(테스트는 생성자 주입).
+  - **운영 가드**: `CRM_ENV=prod`에서 `CRM_ERP_ADAPTER=mock`이면(기본값 mock에 명시하지 않은 경우 포함) api·Worker가 조립(`composition.assemble`)에서 시작 실패한다. 실 어댑터가 생기기 전 운영은 시작할 수 없다.
 
 ## 7. 카탈로그 ↔ ERP 품목 마스터 ID 매핑 정책 (ADR-015 요약)
 

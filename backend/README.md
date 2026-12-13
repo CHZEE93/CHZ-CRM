@@ -343,7 +343,7 @@ customer.ACCOUNT_ARCHIVE_GUARD
 - **Mock ERP 재현 방법**(integration-contract §6 "설정으로 시나리오 전환, 테스트에서 주입"을 따른다): 어댑터는
   `CRM_ERP_ADAPTER=mock|http`(http는 미구현 — Worker가 시작하지 않는다), 시나리오는 `CRM_ERP_MOCK_SCENARIO` 하나로 고른다 —
   `ACCEPT`(기본)·`ACCEPT_THEN_LOSE_RESPONSE`·`FAIL_N_TIMES:<n>`·`UNMAPPED_ITEM`·`UOM_MISMATCH`·`AMOUNT_MISMATCH`·`REJECT`·
-  `CRASH_DURING_PROCESSING`(형식이 틀리면 Worker 시작 실패). 기본 `ACCEPT`에서도 매핑 값으로 사유가 재현된다: Mock의
+  `CRASH_DURING_PROCESSING`(형식이 틀리면 Worker 시작 실패). **운영 가드**: `CRM_ENV=prod`에서 `CRM_ERP_ADAPTER=mock`(명시·미설정 기본값 모두)이면 api·Worker 모두 `composition.assemble`에서 시작 실패한다(`ErpAdapterNotAllowedError`). 실 ERP 어댑터(`http`)가 아직 없어 지금은 운영에서 시작 가능한 값이 없다 — ERP 연결 전에는 운영을 시작할 수 없다. 기본 `ACCEPT`에서도 매핑 값으로 사유가 재현된다: Mock의
   **가상 ERP 마스터는 ID 형식 규칙**이다 — 고객 `ERP-C-<숫자 4~8자리>`, 품목 `ERP-I-<판매 단위>-<숫자 4~8자리>`(예:
   `ERP-I-EA-0001`은 EA 품목). 매핑이 없거나 형식 밖이면 `UNMAPPED_CUSTOMER`/`UNMAPPED_ITEM`, 보낼 단위(`erpUom`, 없으면
   계약 단위)가 품목 ID의 단위와 다르면 `UOM_MISMATCH`. `RETRY_EXHAUSTED` = `FAIL_N_TIMES:4`, `REJECTED` = `REJECT`.

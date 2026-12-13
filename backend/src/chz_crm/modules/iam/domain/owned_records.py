@@ -32,5 +32,6 @@ class TransferPhase(enum.IntEnum):
 
 
 #: 한 번의 비활성화가 한 트랜잭션에서 이관하는 열린 레코드 수 상한(종류 합계, 견적 제외 — 영업기회를 따름).
-#: 넘으면 409 `OPEN_RECORDS_OWNED` + `transferLimit`. 근거: PM·Architect 결정(2026-12-13), 1,000건 측정 뒤 조정.
-TRANSFER_LIMIT = 2000
+#: 넘으면 409 `OPEN_RECORDS_OWNED` + `transferLimit`.
+#: 근거: PM 결정(2026-12-13) — 1,000건 일괄 이관 4.25s 측정 뒤 2,000 → 500.
+TRANSFER_LIMIT = 500
