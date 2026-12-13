@@ -38,6 +38,15 @@
 - 결정 11: 입력은 비운다(기존 비-422 처리 그대로), 세션·화면 유지(이동·`/auth/me` 재조회 없음), 로그아웃은 잠금 중에도 가능.
 - 실행: vitest `password-change` 429 4개(ACCOUNT_LOCKED·RATE_LIMITED·가짜 타이머 재시도·잠금 중 로그아웃), login-check 429 상태(`login-pwchange-fail-429-{1440,390}-{light,dark}.png`, 빈 칸). live 시험(21회 오입력)은 결합 단계에서 별도 판단.
 
+### 실서버 확인 (결합, e9dca98 + develop 957781b) — 재현 방법
+
+기본 한도(20회)에서는 21회 오입력이 필요해 저장소 스크립트·live 단계에는 넣지 않았다(Backend 테스트가 경계 19건을 검증). 한도를 낮춘 별도 compose 프로젝트에서만 확인한다.
+
+1. 별도 프로젝트 이름(`CRM_CI_PROJECT`와 겹치지 않게)·고유 포트로 db·migrate·시드(관리자)·api를 띄운다. api 환경에 `CRM_LOGIN_MAX_FAILURES=2`(잠금 시간 `CRM_LOGIN_LOCK_SECONDS` 기본 60초는 그대로). 이 값은 **로그인 잠금 한도도 같이 낮춘다** — ci.sh live 단계에는 적용하지 않는다. `CRM_AUTH_ALLOWED_ORIGINS`에 확인용 vite 주소를 넣는다.
+2. 관리자가 `POST /admin/users`로 새 사용자를 만든다(첫 로그인 = 변경 화면). 개발 서버(`CRM_DEV_API=<api 주소>`)로 로그인 → 현재 비밀번호를 틀리게 2회(422 필드 오류) → 3번째에 429.
+3. 확인: 429 `ACCOUNT_LOCKED`·nextAction `RETRY_LATER`·`Retry-After` 1~60, 화면 배너 하나 + 남은 시간(헤더 값과 일치), 변경 화면·세션 유지, 입력 비움, 초점 배너, 로그아웃 동작. 화면의 `지금 다시 시도할 수 있습니다.`가 뜰 때까지 기다린(고정 sleep 아님) 뒤 올바른 값으로 204.
+4. 결과(2026-12-13): 위 항목 전부 통과, 429 응답은 계약과 차이 없음(Retry-After 60, application/problem+json), 콘솔 오류 0(기대한 422·429·미로그인 /auth/me 401 제외). 스크린샷 `docs/screenshots/live-pwchange-429-1440-light.png`(빈 칸). 확인 뒤 프로젝트는 `down -v`.
+
 ## 건드린 공통 파일
 
 `src/api/client.ts`(403 코드 신호), `api/session.ts`, `api/errorCatalog.ts`(`PASSWORD_CHANGE_REQUIRED` + 문구), `src/app/routes.tsx`, `src/shell/AppShell.tsx`(FlashToast), `src/styles/crm-ext.css`(`.c-login-logout` 한 줄), `src/auth/loginForm.tsx`(Countdown·errorId export만), `scripts/mock-auth.mjs`(mustChange·`/auth/password`·passwordMode lock), `scripts/login-check.mjs`(5번 흐름).
