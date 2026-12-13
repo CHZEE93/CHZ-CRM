@@ -1,6 +1,7 @@
 # CHZ CRM — ERP Integration Contract
 
 - **버전 1.0 · 2026-11-30 · 오너 결정 반영** (작성: Architect). v1.0 변경: 재시도 3회(B-3)·판매주문 ERP 소유(D-7)·카탈로그 CRM 소유(D-8) 확정 표기, 매핑 정정·재시도 권한은 기본 역할 중 연동 운영자만 보유로 명시, Worker 단일 인스턴스 DB 잠금 강제(T-4).
+- v1.0.21 · 2026-12-13 · 문서 묶음 p4-batch-3 — §5.0(점유 토큰 = 요청 `version`, Worker 결과 기록 조건, 처리 중·성공 요청의 매핑 정정 409 `INTEGRATION_NOT_RETRYABLE`), §6(Mock 가상 ERP 마스터 = ID 형식 규칙, Mock 전용 명시, 어댑터 설정 이름). 근거: V7-BE(C-11·C-12) 구현 — 구현된 내용 기재, 새 코드 없음.
 - v1.0.14 · 2026-12-09 · 문서 묶음 p3-batch-2 — §5.0(ACTION_REQUIRED 조치 사유 코드별 사용자 문구 표). 근거: Domain Expert V7 (2026-12-09), 새 코드 없음.
 - v1.0.2 · 2026-11-30 · F-01 기술 사실 확인 반영 — §2 Outbox 처리 순서(UUIDv7 `id` 순 → `aggregate_version`·`(occurred_at, id)` 순), §3.1 Envelope을 "CloudEvents 1.0을 참고한 자체 형식"으로 낮추고 대응표 추가(D-4), §8 미확인 해소. 근거: tech-facts-verification.md §1 D-4·§3.1·§3.14 (8362723).
 - v1.0.5 · 2026-11-30 · F-09 검수 판단 반영 — §2 기록 주체(Integration이 Quotation·Customer의 필수 동기 훅 구현으로 같은 트랜잭션에 기록). 근거: F-09 (05398a6).
@@ -197,6 +198,8 @@ stateDiagram-v2
 - **응답 유실·점유 만료 복구** `[DE S09]`: PROCESSING에서 Worker가 죽어 `claim_expires_at`(예: 점유 후 5분)이 지나면 Worker가 RETRYABLE_FAILURE로 회수한다(V-18). 다음 시도는 항상 `ErpPort.lookup(idempotencyKey)`부터 한다. 이미 주문이 있으면 그 참조로 SUCCEEDED. 회수는 자동 재시도 횟수에 포함한다.
 - **수동 재시도·재개** (권한 `integration.retry`, 연동 운영자): ACTION_REQUIRED → PENDING. 자동 재시도 횟수를 0으로 되돌린다. 키·`event_id`·상업 스냅샷은 그대로이고 매핑만 다시 조회한다.
 - **SUCCEEDED는 종결**이다. 같은 키 조회는 첫 주문 참조를 돌려준다.
+- **점유 토큰 = 요청 행 `version`** (v1.0.21, V7-BE 구현 기준 — 새 컬럼 없음, rules §9): 점유 트랜잭션이 PROCESSING으로 바꾸면서 `version`이 1 오르고, 그 값이 점유 토큰이다. Worker의 결과 기록은 `id`·`status = PROCESSING`·`version = 점유 토큰`인 행만 다시 잠가 갱신한다. 점유 만료 회수·재개·매핑 정정이 먼저 행을 바꾸면 `version`이 달라져 **회수된 점유의 늦은 결과는 아무것도 쓰지 않는다**(경고 로그만). 같은 `version`이 API의 `If-Match` 대상이라, 운영자가 본 화면 뒤에 Worker가 상태를 바꿨으면 412로 다시 불러오게 된다.
+- **처리 중(PROCESSING)·성공(SUCCEEDED) 요청의 매핑 정정은 409 `INTEGRATION_NOT_RETRYABLE`** (v1.0.21, 구현 코드 이름 그대로 — api §6.2). PROCESSING은 Worker가 점유 토큰을 쥐고 있고, SUCCEEDED는 종결이다. 매핑 정정은 PENDING·RETRYABLE_FAILURE·ACTION_REQUIRED에서만 받는다.
 - **사용자 화면** (Frontend §4-1): 영업 담당자는 연동 요청 리소스 권한이 없으므로, 견적·기회 응답에 **연동 요청 요약**(`status`, `actionCode`, `externalOrderRef`, `isMock`)을 넣는다. 상세(시도 이력·오류·매핑)는 연동 운영자 화면. Mock 결과는 "모의 주문"으로 표시.
 - 연동 운영자가 보는 범위: 요청 ID·상태·외부 참조·오류 요약·매핑 상태. 증빙 전체·영업 메모는 거부 `[DE 인수 기준 G]`.
 
@@ -276,7 +279,13 @@ Mock 동작(설정으로 시나리오 전환, 테스트에서 주입). **Mock도
 - `UNMAPPED_ITEM` / `UOM_MISMATCH` / `AMOUNT_MISMATCH`: ACTION_REQUIRED → 매핑 정정 후 재시도 검증.
 - `REJECT`: PERMANENT_ERROR → ACTION_REQUIRED(`REJECTED`).
 - `CRASH_DURING_PROCESSING`: Worker 중단을 흉내 내 점유 만료 회수 경로 검증(V-18).
-- Mock의 가상 매핑(고객·품목)은 시드로 제공. Mock은 운영 빌드에서 비활성(`ERP_ADAPTER=mock|http`).
+- **가상 ERP 마스터 = ID 형식 규칙** (v1.0.21, V7-BE 구현 기준 — v1.0의 "가상 매핑은 시드로 제공"을 대체): Mock은 마스터 데이터를 시드로 두지 않고, 매핑된 ERP ID가 아래 형식이면 "ERP에 있는 대상"으로 본다(`infrastructure/mock_erp.py`).
+  - 고객: `ERP-C-` + 숫자 4~8자리(예 `ERP-C-0001`).
+  - 품목: `ERP-I-<판매 단위>-` + 숫자 4~8자리(예 `ERP-I-EA-0001` = EA 품목). 단위가 ID 안에 있다.
+  - 대조 결과(기본 시나리오 `ACCEPT`에서도 재현): 고객 매핑이 없거나 형식에 맞지 않음 → `UNMAPPED_CUSTOMER`, 라인의 품목 매핑이 없거나 형식에 맞지 않음 → `UNMAPPED_ITEM`(라인별), 보낼 단위(매핑 `erpUom`, 없으면 계약 단위 `uomCode`)가 품목 ID의 단위와 다름 → `UOM_MISMATCH`(라인별). 여러 문제가 있으면 `actionDetail.items`에 모두 담고 대표 사유는 고객 → 품목 → 단위 순의 첫 사유다. 개발 환경에서는 매핑 정정 API로 형식에 맞지 않는 ID나 다른 단위를 넣어 재현한다.
+  - **이 규칙은 Mock 전용이며 운영 ERP 어댑터의 계약이 아니다.** 실제 ERP의 ID 형식·마스터 대조는 ERP 연결 때 정한다.
+- Mock은 운영 빌드에서 비활성(`ERP_ADAPTER=mock|http`).
+  - (v1.0.21, 구현 기준) 설정 이름은 `CRM_ERP_ADAPTER`이고 MVP는 `mock`만 구현했다(`http`는 Worker 시작 실패). 시나리오는 설정 `CRM_ERP_MOCK_SCENARIO`(테스트는 생성자 주입).
 
 ## 7. 카탈로그 ↔ ERP 품목 마스터 ID 매핑 정책 (ADR-015 요약)
 
