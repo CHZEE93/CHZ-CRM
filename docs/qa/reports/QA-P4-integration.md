@@ -2,7 +2,7 @@
 
 2026-12-13 KST · 브랜치 `qa/p4-integration-qa2` · 독립 검수(제품·시험 코드 무변경). 1일차 원문은 [QA-P4-integration-day1.md](QA-P4-integration-day1.md).
 
-**권고: CONDITIONAL PASS.** 이 문서의 PASS는 이번 작업에서 직접 실행한 결과만 근거로 한다. 범위 1~3(SUMMARY 권한, 역할 4종 E2E, 보안)에서 제품 결함은 0건이다. 결함 3건은 모두 수동 실서버 흐름 스크립트의 결함(Low)이며 제품 동작에는 영향이 없다. 조건은 다음과 같다. ① MVP 추가 2건(구성원 비활성화 이관, 첫 로그인 비밀번호 변경 강제)이 develop에 병합되지 않아 미검수다. ② 성능(DE-2), 감사 1년 보존, 전 화면 디자인·접근성은 이번 검수에서 실행하지 않았다. ③ prod+http 기동 관찰 1건(OBS-1)은 수용·후속(PM 결정: MVP는 운영 배포 범위 밖, 실제 ERP 어댑터 작업 때 결정 — PM item 136).
+**권고: CONDITIONAL PASS.** 이 문서의 PASS는 이번 작업에서 직접 실행한 결과만 근거로 한다. 범위 1~3(SUMMARY 권한, 역할 4종 E2E, 보안)에서 제품 결함은 0건이다. 결함 3건은 모두 수동 실서버 흐름 스크립트의 결함(Low)이며 제품 동작에는 영향이 없다. 조건은 다음과 같다. ① MVP 추가 2건 중 구성원 비활성화 이관(①)은 87f4b66에서 검수해 PASS다(§10). 첫 로그인 비밀번호 변경 강제(②)는 develop에 병합되지 않아 미검수다. ② 성능(DE-2), 감사 1년 보존, 전 화면 디자인·접근성은 이번 검수에서 실행하지 않았다. ③ prod+http 기동 관찰 1건(OBS-1)은 수용·후속(PM 결정: MVP는 운영 배포 범위 밖, 실제 ERP 어댑터 작업 때 결정 — PM item 136).
 
 ## 1. 대상과 이력
 
@@ -148,7 +148,7 @@ S4-3·S4-4 **PASS**(PM 판정 2026-12-13: 결정 D-11 A-1안에 따른 의도된
 
 | 항목 | 이유 |
 |---|---|
-| MVP 추가 2건: 구성원 비활성화 시 이관(task/P4-deactivation-guard, P4-B-FE), 첫 로그인 비밀번호 변경 강제(task/P4-must-change-password, P4-C-FE) | 2834c5e 기준 develop 미병합 → **병합 대기** |
+| MVP 추가 ②: 첫 로그인 비밀번호 변경 강제(task/P4-must-change-password, P4-C-FE) | 87f4b66 기준 develop 미병합 → **병합 대기**. MVP 추가 ①(구성원 비활성화 이관)은 87f4b66에서 검수 완료(§10) |
 | 성능 DE-2(1만/5만/20만, 25명 p95 ≤ 2초) | QA 실행 안 함. 2834c5e에 perf 보고서가 있으나 다른 담당 실행이라 근거로 쓰지 않음 |
 | 감사·증빙 1년 보존·자동 삭제 없음(F-06) | 해당 시험을 찾지 못했고 실서버로 1년을 재현할 수 없음 |
 | 절대 12시간 세션 실서버 | 설정 최소 단위가 1시간이라 시간 부족. pytest 고정 시계 PASS로 대체 |
@@ -162,12 +162,62 @@ S4-3·S4-4 **PASS**(PM 판정 2026-12-13: 결정 D-11 A-1안에 따른 의도된
 2. V4 Task 건수 단언은 1회 통과만 확인했다. 부하 중 간헐 실패 재발 여부는 모른다.
 3. OBS-1(수용·후속): prod+http 조합에서 api만 기동해 연동 요청이 쌓일 수 있다. MVP는 운영 배포 범위 밖이라 현재 동작을 수용하고, 실제 ERP 어댑터 작업 때 api 일관 거부 여부를 결정한다(PM item 136).
 4. (해소) 공유 고객 아래 타 담당자 소유 담당자가 생기는 동작(S4-3)은 D-11 A-1안의 의도된 동작으로 PM이 판정했다(PASS).
-5. MVP 추가 2건 병합 뒤 권한·세션 경로가 바뀌므로 §3.1·§3.3 일부(사용자 비활성화·세션 무효화·로그인)는 재실행이 필요하다.
+5. MVP 추가 ②(첫 로그인 비밀번호 변경 강제) 병합 뒤 권한·세션 경로가 바뀌므로 §3.1·§3.3 일부(사용자 비활성화·세션 무효화·로그인)는 재실행이 필요하다.
 
 ## 8. Quality Gate 권고
 
-**CONDITIONAL PASS**: 범위 1~3과 필수 11종은 현재 develop(2834c5e, 제품 코드 = 5f4706d)에서 PASS다. 미해결 Critical·High는 없다. 조건은 ① MVP 추가 2건 병합 후 해당 기능과 §3.3 세션·사용자 경로 재검수, ② QA2-01~03 스크립트 수정(P3), ③ OBS-1은 수용·후속(PM item 136, 실제 ERP 어댑터 작업 때 결정), ④ 성능·보존·디자인 인수는 별도 증거로 판정이다.
+**CONDITIONAL PASS**: 범위 1~3과 필수 11종은 현재 develop(2834c5e, 제품 코드 = 5f4706d)에서 PASS다. 미해결 Critical·High는 없다. 조건은 ① MVP 추가 ② 병합 후 해당 기능과 §3.3 세션·사용자 경로 재검수(MVP 추가 ①은 §10 PASS), ② QA2-01~03 스크립트 수정(P3), ③ OBS-1은 수용·후속(PM item 136, 실제 ERP 어댑터 작업 때 결정), ④ 성능·보존·디자인 인수는 별도 증거로 판정이다.
 
 ## 9. RTM
 
 [rtm-template.md#p4-qa2](../rtm-template.md#p4-qa2)에 요구사항별 통과·실패·미실행(이유)과 근거 파일을 연결했다.
+
+## 10. MVP 추가 ① · 구성원 비활성화 시 이관(P4-B) — PASS
+
+2026-12-13 KST · 대상 `87f4b66`(develop. 브랜치를 ff로 맞춤, 12c7630 위). Compose `qa2` 재기동(db 55727·api 18727·Worker 1, 이미지는 87f4b66로 다시 빌드). 시드는 §1과 같은 README 절차를 따랐고, 관리자 API로 사용자 12명(A 11·B 1)을 만들었다. ci.sh live는 `qa2ci-live`에서 실행했다. 기대값은 **문서 기준**([api-conventions v1.0.22 §3.3·§6.2](../../architecture/api-conventions.md), [rules v1.0.22 §3.2·§4](../../architecture/transaction-and-consistency-rules.md))으로 정했다. DB 대조는 부트스트랩 계정 SELECT만 쓰는 [dbcount.sh](p4-qa2/probes/infra/dbcount.sh)로 했다.
+
+### 10.1 실행과 횟수
+
+| # | 무엇 | 실행 | 결과 |
+|---|---|---|---|
+| M1 | 실서버 API 검수 [deactivation.mjs](p4-qa2/probes/deactivation.mjs) → [txt](p4-qa2/mvp1-deactivation.txt)·[jsonl](p4-qa2/mvp1-deactivation.jsonl) | 1 | 33확인 중 **32 PASS · 1 FAIL**. FAIL은 D3-audit-main이며 내 기대 설정 오류다(아래 10.3 OBS-2). 제품 결함이 아니다 |
+| M2 | 감사 context DB 확인 [audit-context.sh](p4-qa2/probes/infra/audit-context.sh) → [결과](p4-qa2/mvp1-audit-context-db.txt) | 1 | 일괄 이관 3건 모두 `transferToUserId`·종류별 `transferred` 기록 |
+| M3 | 화면 흐름 `live-admin-flow`(87f4b66) | 2 | 1회 FAIL: Node 쪽 관리자 API 로그인이 403이었다. 스크립트 머리 주석의 전제 `CRM_AUTH_ALLOWED_ORIGINS`(vite 출처)를 내가 빠뜨린 **환경 오류**다. 2회는 api를 그 값으로 다시 만든 뒤 **35단계 PASS**([결과](p4-qa2/e2e/admin-check__live-flow.mvp1b.md), [선택 화면](p4-qa2/e2e/live-admin-user-transfer-light-1440.png), [완료 화면](p4-qa2/e2e/live-admin-user-transfer-done-light-1440.png)) |
+| M4 | pytest `tests/admin tests/rbac tests/f04`(test_deactivation_guard.py 24건 포함) | 1 | **2366 passed · 818 skipped · 0 failed**(321초). [로그](p4-qa2/mvp1-pytest-deactivation.txt) |
+| M5 | 회귀 `CRM_CI_PROJECT=qa2ci bash scripts/ci.sh live` @87f4b66 | 1 | **통과 235 · 실패 0 · 건너뜀 0**(최소 235), [로그](p4-qa2/mvp1-ci-live.txt) |
+
+합계 6회 실행, 최종 제품 실패 0. 기대 설정 오류 1건, 환경 오류로 인한 재실행 1회.
+
+### 10.2 시나리오별 판정
+
+| # | 시나리오 | 판정 | 관측(사실) |
+|---|---|---|---|
+| 1 | 열린 레코드 0건 비활성화 | PASS | 본문 없이 200·INACTIVE. 0건이면 `transferToUserId`(없는 ID)도 무시하고 200(문서 그대로) |
+| 2 | 종류별 보유 → 409 + 6키 = DB | PASS | U1: Lead 2(NEW·CONTACTING)·고객 2·담당자 2(타 담당 고객 소속 1 포함)·기회 2·견적 1(DRAFT)·Task 1. 닫힌 것(부적격 Lead, 보관 고객과 그 아래 담당자, 비활성 담당자, 실패 기회, 완료 Task)은 세지 않는다. 409 `OPEN_RECORDS_OWNED`·`nextAction` CHOOSE_ASSIGNEE, `openRecords` 6키가 DB와 같고 `transferLimit`은 없다. 거부 후 사용자 version이 그대로라 같은 If-Match를 다시 쓸 수 있다 |
+| 3 | 정상 이관 | PASS | 200(119ms), U1 INACTIVE, U1 열린 레코드 DB 0, 닫힌 레코드는 U1에 남음. T1 증가분 = 이관 전 열린 건수(견적 포함). 기회에 딸린 견적 소유자 T1로 동기화, 타 담당 고객 아래 U1 담당자만 T1로(고객 소유자는 그대로). 감사: 레코드마다 `lead.transfer`·`account.transfer`·`contact.transfer`·`opportunity.transfer`·`quotation.owner_sync`·`task.reassign`(행위자 = 관리자, `changes.owner_user_id` = [U1, T1], 같은 traceId). `membership.deactivate` 행 context에 `transferToUserId`·`transferred`(DB). 감사 응답에 U1 담당자 업무 이메일·전화 원문 없음 |
+| 4 | 대상 거부 | PASS | 자기 자신·영업 역할 없음(연동 운영자, 관리자 전용) → 422 `transferToUserId` INVALID_VALUE. 비활성·다른 기업·없는 ID → 409 `INACTIVE_ASSIGNEE`(다른 기업과 없는 ID 응답 동일). 6건 거부 후 DB 소유 건수(열린·전체)·상태·version 불변 |
+| 4b | 상한 경계 | PASS | 정확히 500건(Lead) → 200, 500건 모두 이동(966ms). 501건 → 409 `OPEN_RECORDS_OWNED` + `transferLimit` 500, `openRecords.leads` 501, 이동 0. 본문 없이도 같은 409 + `transferLimit` |
+| 5 | 롤백 | PASS(pytest) · 실서버 근사 PASS | 실서버에서 단계 중간 실패를 만들 수 없어 pytest `test_failure_in_any_stage_rolls_back_everything`(LEAD·ACCOUNT·OPPORTUNITY·QUOTATION_SYNC·LEAF_CONTACT·LEAF_TASK·DEACTIVATE 7단계 실패 주입)로 대체해 PASS를 확인했다(M4). 실서버 근사로 U3→T2 이관과 T2 비활성화를 동시에 보냈다. 관측된 순서는 T2 비활성 200 → U3 409 `INACTIVE_ASSIGNEE`, 변경 0이다. 부분 이관이나 비활성 소유자에게 남은 레코드는 없었다(반대 순서는 관측하지 못함, pytest `test_transferee_deactivated_concurrently_does_not_strand_records` PASS) |
+| 6 | 권한·기업 | PASS | 영업 담당자·영업 관리자·연동 운영자 → 403, B 관리자가 A 사용자 대상 → 404. 거부 후 DB 불변 |
+| 7 | 중복·동시 | PASS | 같은 Idempotency-Key 재전송은 첫 결과 재생 200, 새 키는 409 `INVALID_STATE_TRANSITION`이고 T1 건수 변화 없음. 같은 If-Match로 동시 2건을 보내면 200 1건 + 412/409 1건이며 T1 증가분 = U2 열린 건수(이중 이관 없음) |
+| 8 | 세션·로그인 | PASS | 비활성화 전 200이던 U1 세션은 비활성화 후 401, 재로그인도 401 |
+| 9 | 회귀 | PASS | ci.sh live 235/0/0, pytest admin·rbac·f04 0 failed |
+| 화면 | 관리자 서랍 | PASS | 열린 레코드 건수 안내("고객사 1건"), 이관 대상 목록은 영업 역할 보유자만·자기 제외, "이관하고 비활성화" 뒤 비활성 칩, 이관된 고객사 담당자 = 선택한 사용자, 비활성 필터에 표시 |
+
+**수용된 예외**: 재활성화 때 소유자 재지정은 MVP 이후로 미룬 사항이다(PM 수용). 검수하지 않았다.
+
+### 10.3 PM 요약과 문서의 차이(문서 기준 판정)
+
+1. "대상은 영업 역할만, 자기 자신 불가": 문서·실제는 **자기 자신·영업 역할 없음 = 422 `INVALID_VALUE`**, 비활성·다른 기업·없는 ID = 409 `INACTIVE_ASSIGNEE`로 코드가 둘로 나뉜다.
+2. "상한 500건": 문서·실제는 **견적을 뺀 합계**가 기준이고, 초과는 별도 코드가 아니라 같은 409 `OPEN_RECORDS_OWNED` + `transferLimit`이다(이관 대상이 있어도 마찬가지).
+3. 견적은 "세기만 하고 기회 이관으로 함께 옮긴다". 그래서 `membership.deactivate` context의 `transferred.quotations`는 0이다. 실제 동기화는 `quotation.owner_sync` 감사로 남는다(DB 확인).
+4. 열린 레코드가 0건이면 `transferToUserId`는 검증 없이 무시한다(PM 요약에는 없음).
+
+### 10.4 결함·관찰
+
+- 제품 결함 **0건**.
+- **OBS-2 · 일괄 이관 요약이 감사 조회 API에 나오지 않음 · 관찰(Low, 결정 선택) · Backend/PM**
+  - 사실: `membership.deactivate`의 `transferToUserId`·`transferred`는 DB `audit_log.context`에만 있다. `GET /audit-logs` 항목에는 context 필드가 없다(문서 §3.3의 항목 목록과 일치).
+  - 감사 화면에서 "누구에게 몇 건"을 보려면 같은 traceId의 레코드별 이관 항목을 세야 한다.
+  - 문서 위반이 아니다. 요약 노출이 필요한지는 PM이 판단한다.
+- **QA2-03 상태 갱신(사실)**: `live-admin-flow`의 `q=ci-admin` 고정은 87f4b66에서 `CRM_LIVE_ADMIN_EMAIL` 앞부분으로 바뀌었다. 이번 실행에서 `ci-admin`이 들어가지 않은 관리자로 PASS → **수정 확인**.
