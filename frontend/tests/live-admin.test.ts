@@ -76,7 +76,7 @@ describe.skipIf(!base || !adminEmail || !adminPassword || !devPassword)('실제 
     expect(all.page).toBe(1);
     expect(all.pageSize).toBe(50);
     expect(all.total).toBeGreaterThanOrEqual(5);
-    for (const u of all.items) expect(Object.keys(u).sort()).toEqual(['createdAt', 'deactivatedAt', 'displayName', 'email', 'id', 'lastLoginAt', 'roles', 'status', 'version']);
+    for (const u of all.items) expect(Object.keys(u).sort()).toEqual(['createdAt', 'deactivatedAt', 'displayName', 'email', 'id', 'lastLoginAt', 'mustChangePassword', 'roles', 'status', 'version']);
     const emails = all.items.map((u) => u.email);
     expect(emails).toEqual([...emails].sort());
     const byRole = (await admin.api.get<AdminUserPage>('/admin/users', { query: { role: 'SALES_REP' } })).data;
@@ -146,8 +146,10 @@ describe.skipIf(!base || !adminEmail || !adminPassword || !devPassword)('실제 
     const errs = async (body: object) => (await failure(target.api.post('/auth/password', body))).problem.body?.errors?.map((e: { field: string; code: string }) => `${e.field}:${e.code}`).sort();
     expect(await errs({ currentPassword: password, newPassword: 'x'.repeat(11) })).toEqual(['newPassword:TOO_SHORT']);
     expect(await errs({ currentPassword: '', newPassword })).toEqual(['currentPassword:TOO_SHORT']);
-    // 현재 비밀번호가 틀리고 새 비밀번호가 현재(실제 초기 비밀번호)와 같은 경우: 두 오류가 한 번에
-    expect(await errs({ currentPassword: `${newPassword}x`, newPassword: password })).toEqual(['currentPassword:INVALID_VALUE', 'newPassword:INVALID_VALUE']);
+    expect(await errs({ currentPassword: password, newPassword: 'x'.repeat(1025) })).toEqual(['newPassword:TOO_LONG']);
+    expect(await errs({ currentPassword: password })).toEqual(['newPassword:REQUIRED']);
+    // 현재 비밀번호가 틀리고 새 비밀번호가 보낸 현재 비밀번호와 같은 경우: 두 오류가 한 번에(실서버: 같음은 보낸 값과 비교 — 틀린 현재 + 실제 비밀번호는 불일치 하나만)
+    expect(await errs({ currentPassword: `${newPassword}x`, newPassword: `${newPassword}x` })).toEqual(['currentPassword:INVALID_VALUE', 'newPassword:INVALID_VALUE']);
     expect((await target.api.get<MeOut>('/auth/me')).data.mustChangePassword).toBe(true); // 실패는 플래그를 풀지 않는다
   });
 

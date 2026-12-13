@@ -112,8 +112,8 @@ async function main() {
       const umsgs = [];
       const business403 = [];
       up.on('console', (m) => {
-        // 의도한 422 응답은 브라우저가 자원 오류로 콘솔에 남긴다 — 앱 오류가 아니다
-        if (/Failed to load resource: the server responded with a status of 422/.test(m.text())) return;
+        // 의도한 401(로그인 전 /auth/me)·422 응답은 브라우저가 자원 오류로 콘솔에 남긴다 — 앱 오류가 아니다
+        if (/Failed to load resource: the server responded with a status of (401|422)/.test(m.text())) return;
         if (m.type() === 'error' || m.type() === 'warning') umsgs.push(`[${m.type()}] ${m.text()}`);
       });
       up.on('pageerror', (e) => umsgs.push(`[pageerror] ${e.message}`));
@@ -141,10 +141,10 @@ async function main() {
       check(apiPaths.length === 0 && business403.length === 0, `변경 화면 동안 업무 API 호출 0·403 0 (호출 ${apiPaths.length}, 403 ${business403.length})`);
       check((await up.evaluate(() => document.activeElement?.getAttribute('autocomplete'))) === 'current-password', '첫 초점이 현재 비밀번호 칸');
       await up.screenshot({ path: path.join(SHOTS, 'live-pwchange-page-light-1440.png') }); // 빈 칸
-      // 422: 현재 비밀번호 틀림 + 새 비밀번호가 실제 현재와 같음 → 두 필드 오류가 한 번에
+      // 422: 현재 비밀번호 틀림 + 새 비밀번호가 보낸 현재 비밀번호와 같음 → 두 필드 오류가 한 번에
       await up.getByLabel('현재 비밀번호').fill(`${NEW_PW}x`);
-      await up.getByLabel('새 비밀번호', { exact: true }).fill(NEW_PW);
-      await up.getByLabel('새 비밀번호 확인').fill(NEW_PW);
+      await up.getByLabel('새 비밀번호', { exact: true }).fill(`${NEW_PW}x`);
+      await up.getByLabel('새 비밀번호 확인').fill(`${NEW_PW}x`);
       await up.getByRole('button', { name: '비밀번호 변경', exact: true }).click();
       await up.waitForSelector('[data-field="currentPassword"] [data-field-error]');
       check(Boolean(await up.locator('[data-field="newPassword"] [data-field-error]').count()), '422: 현재 비밀번호·새 비밀번호 오류가 필드 아래에 함께');
@@ -207,7 +207,7 @@ async function main() {
     await page.waitForSelector('.c-drawer .p-chip.success:has-text("활성")');
     ok('재활성 → 서랍 칩 활성');
     // 본인 서랍: 막힌 버튼 + 사유
-    await page.goto(`${base}/admin/users?q=ci-admin`, { waitUntil: 'networkidle' });
+    await page.goto(`${base}/admin/users?q=${encodeURIComponent(ADMIN.split("@")[0])}`, { waitUntil: 'networkidle' });
     await page.locator('tr[data-row-id] [data-row-link]').first().click();
     await page.waitForSelector('.c-drawer [data-slot="email"]');
     const selfRoles = page.getByRole('button', { name: '역할 변경' });
