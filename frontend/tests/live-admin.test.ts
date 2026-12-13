@@ -12,7 +12,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { AdminCodeSetList, AdminCodeSetOut, AdminCodeValueList, AdminCodeValueOut, AdminCompanyOut, AdminUserOut, AdminUserPage, AuditLogItem, CursorPageAuditLogItem } from '../src/api/generated';
 import { summarizeChanges } from '../src/admin/audit';
 import { liveClient, liveSignIn } from './helpers/liveClient';
-import { failure, makeAccount } from './helpers/liveRecords';
+import { failure, fieldsOf, makeAccount } from './helpers/liveRecords';
 
 const base = process.env.CRM_LIVE_API;
 const adminEmail = process.env.CRM_LIVE_ADMIN_EMAIL;
@@ -304,5 +304,57 @@ describe.skipIf(!base || !adminEmail || !adminPassword || !devPassword)('실제 
         expect(flatValue, `${a.entityType}.${field}`).not.toMatch(/@[a-z0-9-]+\.[a-z]/i);
       }
     }
+  });
+});
+
+// ---------------------------------------------------------------- 비활성화 때 열린 소유 레코드 이관 (P4-B-FE)
+// 대상·이관받을 사용자·역할 없는 사용자는 모두 이 파일이 만든 사용자(시드 계정은 건드리지 않는다). 로그인은 하지 않는다 — 레코드는 영업 관리자가 만들어 대상에게 이관(transfer)해 둔다.
+describe.skipIf(!base || !adminEmail || !adminPassword || !devPassword)('실제 백엔드 — 비활성화 때 소유 레코드 이관 (P4-B-FE)', () => {
+  let admin: Client;
+  let manager: Client;
+  let owner: AdminUserOut; // 열린 레코드를 가진 영업 담당자(비활성화 대상)
+  let heir: AdminUserOut; // 이관받을 영업 담당자
+  let ops: AdminUserOut; // 영업 역할이 없는 사용자
+  let accountId: string;
+  const t = tag();
+  const mkUser = async (name: string, roles: string[]) => (await admin.api.prepareCreate<AdminUserOut>('/admin/users', { email: `tr-${name}-${t}@example.invalid`, displayName: `이관 ${name} ${t}`, password: randomBytes(12).toString('hex'), roles }).send()).data;
+  const deactivate = (body?: unknown) => admin.api.prepareAction<AdminUserOut>(`/admin/users/${owner.id}/actions/deactivate`, owner, body).send();
+
+  beforeAll(async () => {
+    admin = await liveSignIn(base!, adminEmail!, adminPassword!);
+    manager = await liveSignIn(base!, managerEmail, devPassword!);
+    owner = await mkUser('대상', ['SALES_REP']);
+    heir = await mkUser('수령', ['SALES_REP']);
+    ops = await mkUser('연동', ['INTEGRATION_OPERATOR']);
+    const acc = await makeAccount(manager, `이관대상고객${t}`);
+    accountId = acc.id;
+    await manager.api.prepareAction(`/accounts/${acc.id}/actions/transfer`, acc, { ownerUserId: owner.id }).send();
+  }, 30_000);
+
+  it('본문 없이 비활성화 → 409 OPEN_RECORDS_OWNED + openRecords 6개 키(상한 이하라 transferLimit 없음)', async () => {
+    const e = await failure(deactivate());
+    expect(e.problem.status).toBe(409);
+    expect(e.problem.code).toBe('OPEN_RECORDS_OWNED');
+    expect(e.problem.nextAction).toBe('CHOOSE_ASSIGNEE');
+    const body = e.problem.body as unknown as { openRecords: Record<string, number>; transferLimit?: number };
+    expect(Object.keys(body.openRecords).sort()).toEqual(['accounts', 'contacts', 'leads', 'opportunities', 'quotations', 'tasks']);
+    expect(body.openRecords.accounts).toBe(1);
+    expect(body.transferLimit).toBeUndefined();
+  });
+
+  it('이관 대상 오류: 영업 역할 없음·비활성화 대상 자신 = 422 transferToUserId INVALID_VALUE (거부는 version을 올리지 않는다)', async () => {
+    for (const target of [ops.id, owner.id]) {
+      const e = await failure(deactivate({ transferToUserId: target }));
+      expect(e.problem.status).toBe(422);
+      expect(fieldsOf(e)).toContain('transferToUserId:INVALID_VALUE');
+    }
+    expect((await admin.api.get<AdminUserOut>(`/admin/users/${owner.id}`)).data.version).toBe(owner.version);
+  });
+
+  it('같은 If-Match + transferToUserId로 재요청 → 200·비활성, 레코드 소유자가 바뀐다', async () => {
+    const res = await deactivate({ transferToUserId: heir.id });
+    expect(res.data.status).toBe('INACTIVE');
+    const acc = (await manager.api.get<{ owner: { id: string } }>(`/accounts/${accountId}`)).data;
+    expect(acc.owner.id).toBe(heir.id);
   });
 });

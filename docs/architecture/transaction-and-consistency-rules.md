@@ -1,6 +1,7 @@
 # CHZ CRM — 트랜잭션·정합성·격리 공통 규칙
 
 - **버전 1.0 · 2026-11-30 · 오너 결정 반영** (작성: Architect, v0.3 2026-11-29 신규)
+- v1.0.22 · 2026-12-13 · P4 구성원 비활성화 가드 — §3.2(비활성 membership 배정 금지 행: 비활성화 쪽 잠금 단계), §4(`MembershipDeactivationGuard` → 읽기 `OwnedRecordCounter`·쓰기 `OwnedRecordTransfer` 두 자리(필수 + 필수 구현 모듈 목록), `OpportunityOwnerChangedHook.owners_changed` 묶음 메서드). 근거: task/P4-deactivation-guard, Architect 승인(2026-12-13, 말단 contact를 기회·견적 뒤 LEAF 단계로 수정).
 - v1.0.21 · 2026-12-13 · 문서 묶음 p4-batch-3 — §4(`MembershipDeactivationGuard` 미구현·후속 백로그 표기), §9(수주 요청 점유 토큰 = 요청 `version`, Worker 결과 조건부 기록). 근거: V7-BE·V9-BE 구현 — 구현된 내용 기재.
 - v1.0.9 · 2026-12-05 · P3-0a 상세 패널 API·대비 예외 — §3.2(견적 계보 파생 값을 바꾸는 명령은 `quotation FOR UPDATE`, dm §3.3). 근거: P3-0a.
 - v1.0.8 · 2026-12-02 · PHASE 2 검수 판단 일괄 반영(DOC-P2) — §1(RLS 제외·기업 컬럼 예외에 `login_throttle`, `enable_worker_claim()`은 마이그레이션 트랜잭션 안에서만), §4(F-06·F-08 훅 기록), §5(방식 A 행 단위 좁힘 훅, `security_event` 추가 전용·기록 위치·기록 실패 처리, 감사 행위 등록 목록). 근거: F-02c, F-04, F-04b, F-06, F-06b, F-08.
@@ -119,7 +120,7 @@ company_membership → lead → account → opportunity → quotation → quotat
 | 발송은 `allows_quote_send` 단계에서만 `[DE B3]` | 발송: `opportunity FOR SHARE` → `quotation_revision FOR UPDATE` | 단계 변경: `opportunity FOR UPDATE` |
 | 열린 기회·미결 견적이 있으면 보관 거부 `[DE A1]` | 보관: `account FOR UPDATE` | 기회 생성·Lead 전환·견적 생성: `account FOR SHARE` |
 | 보관 고객에는 새 연결 금지 | (위와 같음) | 활동·담당자 연결: `account FOR SHARE` |
-| 비활성 membership에 배정 금지 `[DE C2]` | 비활성화: `company_membership FOR UPDATE` | 소유자 지정·이관·Task 배정: `company_membership FOR SHARE` |
+| 비활성 membership에 배정 금지 `[DE C2]` | 비활성화: `company_membership FOR UPDATE`(대상·기업 활성 ADMIN·이관 대상을 한 번에 id 오름차순, v1.0.22) → 열린 소유 레코드 건수(잠근 뒤 새 문장) → (이관) `lead FOR UPDATE` → 소유 `account FOR UPDATE`·소유 담당자의 소속 `account FOR SHARE`(합쳐 id 오름차순) → `opportunity FOR UPDATE` 전체 → `quotation FOR UPDATE`(묶음 동기화) → 말단 `contact`·`task FOR UPDATE` | 소유자 지정·이관·Task 배정: `company_membership FOR SHARE` |
 | Lead 전환은 한 번 `[DE B2]` | 전환: `lead FOR UPDATE` → (기존 고객이면) `account FOR SHARE` | — |
 | 견적 계보 파생 값(`latest_status`·`latest_revision_no`·`latest_expires_at`·`latest_subtotal`·`latest_grand_total`)은 최신 개정과 같다 (v1.0.9, P3-0a, dm §3.3) | 파생 값을 바꾸는 명령(제출·승인·반려·발송·수락·거절·철회·개정·라인 저장): `quotation FOR UPDATE` → `quotation_revision FOR UPDATE`(잠금 순서 §3.1) | 같은 계보의 다른 변경 명령: `quotation FOR UPDATE` |
 
@@ -143,8 +144,9 @@ architecture §4.3의 "하류 → 상류만 의존" 규칙은 유지한다. 그�
 | `customer.public.AccountArchiveGuard` | Sales, Quotation | 열린 기회·미결 견적이 있으면 차단 사유 반환 |
 | `sales.public.OpportunityLoseHook` | Quotation | 유효 PENDING_APPROVAL/APPROVED/SENT가 있으면 차단, 유효 DRAFT는 같은 트랜잭션에서 WITHDRAWN 처리 `[DE A-4]` |
 | `sales.public.OpportunityStageChangeGuard` | Quotation | (현재는 경합 잠금으로 충분, 확장용 예약) |
-| `sales.public.OpportunityOwnerChangedHook` | Quotation | 견적 소유자 동기화 |
-| `iam.public.MembershipDeactivationGuard` | Customer, Sales, Activity | 열린 소유 레코드 수 반환 → 관리자 이관 안내 `[DE C2]`. **(v1.0.21) 미구현 — 후속 백로그.** V9-BE 구성원 비활성화는 이 훅 없이 소유 레코드를 그대로 두고, 이후 담당자 지정에서 비활성 사용자를 409 `INACTIVE_ASSIGNEE`로 거부한다(api v1.0.16 설계 이탈) |
+| `sales.public.OpportunityOwnerChangedHook` | Quotation | 견적 소유자 동기화. (v1.0.22) 묶음 메서드 `owners_changed(opportunity_ids, owner)` — 여러 기회를 한 트랜잭션에서 이관할 때 기회 전체를 잠근 뒤 견적을 id 오름차순으로 한 번에(단건 반복은 opportunity → quotation → opportunity로 순서 위반) |
+| `iam.public.OwnedRecordCounter` (v1.0.22, 옛 이름 `MembershipDeactivationGuard`의 읽기 쪽) | Customer, Sales, Activity, Quotation | **필수**(필수 구현 모듈 4개). 비활성화 대상의 열린 소유 레코드 종류별 건수(잠그지 않는다) → 0이 아니고 이관 대상이 없으면 409 `OPEN_RECORDS_OWNED` `[DE C2]`. 견적 건수는 표시만 |
+| `iam.public.OwnedRecordTransfer` (v1.0.22, 쓰기 쪽) | Customer(ACCOUNT·LEAF), Sales(LEAD·OPPORTUNITY), Activity(LEAF) | **필수**(필수 구현 모듈 3개). 비활성화 트랜잭션 안에서 열린 소유 레코드를 이관 대상에게 일괄 이관. iam이 단계 `TransferPhase` = LEAD → ACCOUNT → OPPORTUNITY → LEAF 순으로 부르고(§3.1·§3.2 잠금표 행), 구현은 대상 키를 먼저 고른 뒤 id 오름차순으로 잠그고 기존 단건 이관 함수·감사를 쓴다. 영업기회 단계는 기회 전체를 잠근 뒤 `OpportunityOwnerChangedHook.owners_changed`로 견적을 한 번에 동기화한다 |
 | `quotation.public.QuotationAcceptedHandler` (v1.0.5) | Integration | **필수.** 도메인 이벤트 `QuotationAccepted`(수락 버전 ID, 상업 스냅샷 생성에 필요한 값)를 받아 **같은 트랜잭션에서** `integration_request`(상업 스냅샷·`event_id` 고정)와 Outbox `crm.quotation.accepted`를 삽입 (dm §3.3 수락 트랜잭션, ic §2) |
 | `customer.public.CustomerChangedHandler` (v1.0.5) | Integration | **필수.** Customer 생성·연동 대상 변경·비활성화 사실을 받아 **같은 트랜잭션에서** Outbox `crm.customer.*` 기록 (ic §3) |
 | `iam.public.SECURITY_EVENT_RECORDER` (v1.0.8, F-06) | Audit | 보안 이벤트를 `security_event`에 기록(iam → audit import 금지라 iam이 선언하고 audit가 구현, §5) |

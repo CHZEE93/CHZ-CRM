@@ -5,6 +5,7 @@
 //   CRM_DEV_API=http://127.0.0.1:19713 CRM_LIVE_ADMIN_EMAIL=… CRM_LIVE_ADMIN_PASSWORD=… CRM_LIVE_DEV_PASSWORD=… npm run live-admin-flow
 //
 // 흐름: 운영 관리자 로그인(UI) → 사용자 등록(가상 사용자, 비밀번호는 가려진 칸) → 역할 변경(세션 폐기 안내) → 비활성 → 재활성
+//       → 열린 레코드(영업 관리자가 API로 만든 고객사)가 있는 사용자 비활성화 → 건수 안내 → 이관 대상 선택 → 이관하고 비활성화 → 이관된 레코드 담당자 확인
 //       → 공통 코드 값 추가 → 사용 안 함 → 기업 설정 이름 수정(원래대로) → Audit Log에서 방금 조작 확인
 //       → 영업 담당자: 관리 메뉴 없음·주소 직접 접근은 권한 없음.
 // 비밀번호는 실행마다 만든 무작위 값이며 URL·저장소·콘솔에 남지 않는지 확인한다(값은 출력하지 않는다). 결과: docs/admin-check/live-flow.md. 실패가 하나라도 있으면 종료 코드 1.
@@ -27,6 +28,7 @@ const ADMIN = process.env.CRM_LIVE_ADMIN_EMAIL;
 const ADMIN_PW = process.env.CRM_LIVE_ADMIN_PASSWORD;
 const REP = process.env.CRM_LIVE_REP_EMAIL ?? 'sales-rep@example.invalid';
 const DEV_PW = process.env.CRM_LIVE_DEV_PASSWORD;
+const MANAGER = process.env.CRM_LIVE_MANAGER_EMAIL ?? 'sales-manager@example.invalid';
 const PORT = Number(process.env.CRM_FLOW_PORT ?? 5799);
 if (!ADMIN || !ADMIN_PW || !DEV_PW) throw new Error('CRM_LIVE_ADMIN_EMAIL·CRM_LIVE_ADMIN_PASSWORD·CRM_LIVE_DEV_PASSWORD가 필요하다');
 
@@ -50,6 +52,26 @@ async function login(page, base, email, password) {
   await page.getByLabel('비밀번호').fill(password);
   await page.getByRole('button', { name: '로그인' }).click();
   await page.waitForURL((u) => !u.pathname.startsWith('/login'));
+}
+
+/** Node 쪽 API 호출(브라우저 밖) — 영업 관리자로 로그인해 열린 레코드(고객사)를 만들어 대상 사용자에게 이관해 둔다. 비밀번호는 환경 변수에서만 */
+async function managerApi(base) {
+  const root = `${API}/api/v1`;
+  const headers = { 'Content-Type': 'application/json', Origin: base };
+  let cookie = '';
+  const call = async (method, p, body, extra = {}) => {
+    const res = await fetch(`${root}${p}`, { method, headers: { ...headers, ...(cookie ? { Cookie: cookie } : {}), ...extra }, body: body === undefined ? undefined : JSON.stringify(body) });
+    for (const c of res.headers.getSetCookie?.() ?? []) cookie = c.split(';')[0];
+    if (!res.ok) throw new Error(`${method} ${p} → ${res.status}`);
+    return { data: await res.json(), etag: res.headers.get('ETag') };
+  };
+  const me = (await call('POST', '/auth/login', { email: MANAGER, password: DEV_PW })).data;
+  const write = { 'X-CSRF-Token': me.csrfToken };
+  return {
+    get: (p) => call('GET', p),
+    create: (p, body) => call('POST', p, body, { ...write, 'Idempotency-Key': randomBytes(16).toString('hex') }),
+    action: (p, etag, body) => call('POST', p, body, { ...write, 'If-Match': etag, 'Idempotency-Key': randomBytes(16).toString('hex') }),
+  };
 }
 
 const dialog = (page) => page.locator('[role="dialog"]:not([hidden])').last();
@@ -135,8 +157,41 @@ async function main() {
     await dialog(page).getByRole('button', { name: '활성으로 바꾸기' }).click();
     await page.waitForSelector('.c-drawer .p-chip.success:has-text("활성")');
     ok('재활성 → 서랍 칩 활성');
+    // ---------------------------------------------------------------- 열린 레코드가 있는 사용자 비활성화 → 이관
+    {
+      const newId = new URL(page.url()).searchParams.get('user');
+      const mgr = await managerApi(base);
+      const acc = (await mgr.create('/accounts', { name: `이관흐름고객${tag}` })).data;
+      await mgr.action(`/accounts/${acc.id}/actions/transfer`, `"${acc.version}"`, { ownerUserId: newId });
+      await page.getByRole('button', { name: '비활성', exact: true }).click();
+      await dialog(page).getByRole('button', { name: '비활성으로 바꾸기' }).click();
+      await page.waitForSelector('[data-slot="open-records"]');
+      const counts = await page.locator('[data-slot="open-records"]').innerText();
+      check(/고객사\s*1건/.test(counts), `열린 레코드 건수 안내: "${counts.replace(/\s+/g, ' ')}"`);
+      const select = page.getByLabel(/이관받을 사용자/);
+      await page.waitForSelector('[data-state-region="transfer-target-select"] select option[value]:not([value=""])', { state: 'attached' });
+      const labels = await select.locator('option[value]:not([value=""])').allTextContents();
+      check(labels.length > 0 && labels.every((l) => /영업/.test(l)) && !labels.some((l) => l.includes(NEW_NAME)), `이관 대상은 영업 역할 보유자만, 자기 제외(${labels.length}명)`);
+      await select.selectOption({ index: 1 });
+      const chosen = labels[0].split(' · ')[0];
+      await page.screenshot({ path: path.join(SHOTS, 'live-admin-user-transfer-light-1440.png') });
+      await dialog(page).getByRole('button', { name: '이관하고 비활성화' }).click();
+      await page.waitForSelector('.c-drawer .p-chip.gray:has-text("비활성")');
+      ok('이관하고 비활성화 → 서랍 칩 비활성');
+      await page.screenshot({ path: path.join(SHOTS, 'live-admin-user-transfer-done-light-1440.png') });
+      const after = (await mgr.get(`/accounts/${acc.id}`)).data;
+      check(after.owner.id !== newId && after.owner.name === chosen, `이관된 고객사의 담당자: ${after.owner.name} (선택 ${chosen})`);
+      await page.goto(`${base}/admin/users?status=INACTIVE`, { waitUntil: 'networkidle' });
+      await page.waitForSelector(`tr[data-row-id]:has-text("${NEW_NAME}")`);
+      ok('목록의 비활성 필터에 이관·비활성화한 사용자가 보인다');
+      // 되돌려 두기(이후 감사 기록 단계는 사용자 재활성 기록을 이미 확인했다)
+      await page.locator(`tr[data-row-id]:has-text("${NEW_NAME}") [data-row-link]`).click();
+      await page.getByRole('button', { name: '재활성' }).click();
+      await dialog(page).getByRole('button', { name: '활성으로 바꾸기' }).click();
+      await page.waitForSelector('.c-drawer .p-chip.success:has-text("활성")');
+    }
     // 본인 서랍: 막힌 버튼 + 사유
-    await page.goto(`${base}/admin/users?q=ci-admin`, { waitUntil: 'networkidle' });
+    await page.goto(`${base}/admin/users?q=${encodeURIComponent(ADMIN.split("@")[0])}`, { waitUntil: 'networkidle' });
     await page.locator('tr[data-row-id] [data-row-link]').first().click();
     await page.waitForSelector('.c-drawer [data-slot="email"]');
     const selfRoles = page.getByRole('button', { name: '역할 변경' });

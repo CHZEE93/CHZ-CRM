@@ -6,7 +6,8 @@
  * - 비밀번호는 `prepareCreateUser`의 본문에만 들어간다. 이 모듈은 어디에도 기록·로그하지 않는다.
  */
 import type { ApiClient, ApiResponse, Submission as PostSubmission } from '../api/client';
-import type { AdminUserItem, AdminUserOut, RoleCode } from '../api/generated';
+import type { AdminUserItem, AdminUserOut, OpenRecordsOwnedProblem, RoleCode, UserDeactivateIn } from '../api/generated';
+import { isApiErrorOf } from '../api/problem';
 import type { ListParams } from '../api/list';
 import type { Submission } from '../forms/core';
 import type { ListDefinition } from '../list/listDef';
@@ -113,4 +114,42 @@ export function prepareSetUserActive(api: ApiClient, target: Pick<AdminUser, 'id
 /** 역할 이름: 서버가 준 선택지 → 없으면 대비값 */
 export function roleName(code: RoleCode, choices: readonly RoleChoice[] | undefined): string {
   return choices?.find((c) => c.code === code)?.name ?? ROLE_LABEL_FALLBACK[code];
+}
+
+// ---------------------------------------------------------------- 비활성화 때 소유 레코드 이관 (P4-B-FE)
+
+/** 이관을 받을 수 있는 역할(서버: 영업 역할 보유자 — 영업 담당자·영업 관리자). 화면은 `assignable-members`의 roles로 거른다 */
+export const TRANSFER_TARGET_ROLES: readonly RoleCode[] = ['SALES_REP', 'SALES_MANAGER'];
+
+/** 종류별 열린 레코드 건수 표시 순서·이름 */
+export const OPEN_RECORD_KINDS = [
+  { key: 'leads', label: 'Lead' },
+  { key: 'accounts', label: '고객사' },
+  { key: 'contacts', label: '담당자' },
+  { key: 'opportunities', label: '영업기회' },
+  { key: 'quotations', label: '견적' },
+  { key: 'tasks', label: 'Task' },
+] as const;
+export type OpenRecordKey = (typeof OPEN_RECORD_KINDS)[number]['key'];
+
+/** 409 `OPEN_RECORDS_OWNED` 본문 요지. `transferLimit`가 있으면 이 화면에서 진행할 수 없다 */
+export interface OwnedRecords {
+  counts: Record<OpenRecordKey, number>;
+  transferLimit: number | null;
+}
+
+const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
+
+/** 오류가 `OPEN_RECORDS_OWNED`이면 본문의 건수·상한을, 아니면 null */
+export function ownedRecordsOf(e: unknown): OwnedRecords | null {
+  if (!isApiErrorOf(e, 'conflict') || e.problem.code !== 'OPEN_RECORDS_OWNED') return null;
+  const raw = (e.problem.body ?? {}) as Partial<OpenRecordsOwnedProblem>;
+  const o: Partial<Record<string, unknown>> = raw.openRecords ?? {};
+  const counts = Object.fromEntries(OPEN_RECORD_KINDS.map((k) => [k.key, count(o[k.key])])) as Record<OpenRecordKey, number>;
+  return { counts, transferLimit: typeof raw.transferLimit === 'number' ? raw.transferLimit : null };
+}
+
+/** 이관하고 비활성화: 같은 If-Match(거부는 version을 올리지 않는다) + 새 멱등 키 */
+export function prepareDeactivateWithTransfer(api: ApiClient, target: Pick<AdminUser, 'id' | 'version'>, transferToUserId: string): PostSubmission<AdminUserDetail> {
+  return api.prepareAction<AdminUserDetail>(`${userPath(target.id)}/actions/deactivate`, target, { transferToUserId } satisfies UserDeactivateIn);
 }

@@ -362,6 +362,13 @@ def code_usage_guard() -> iam.CodeUsageGuard:
     return AccountCodeUsageGuard()
 
 
+def owned_records() -> iam.OwnedRecordHandler:
+    """`iam.OWNED_RECORD_COUNTER`·`iam.OWNED_RECORD_TRANSFER` 구현(고객·담당자, P4 구성원 비활성화 가드)."""
+    from chz_crm.modules.customer.application.owned_records import CustomerOwnedRecords
+
+    return CustomerOwnedRecords()
+
+
 __all__ = [
     "ACCOUNT_ARCHIVE_GUARD",
     "ACCOUNT_RELATED_COUNTER",
@@ -393,6 +400,7 @@ __all__ = [
     "create_contact",
     "is_active_contact_of",
     "lock_linkable_account",
+    "owned_records",
     "readable_account",
     "readable_contact",
 ]

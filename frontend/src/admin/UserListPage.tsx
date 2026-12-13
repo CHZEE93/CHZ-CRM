@@ -26,8 +26,9 @@ import { ErrorContent, LiveAnnouncer, LoadingBox } from '../ui/states';
 import { useToast } from '../ui/toast';
 import { useSettleFocus } from '../ui/useSettleFocus';
 import { DASH, formatInstant } from './format';
+import { UserDeactivateTransferModal, DEACTIVATE_TRANSFER_TEXT } from './UserDeactivateTransfer';
 import { UserCreateModal, UserRenameModal, UserRolesModal, useRoleChoices } from './UserForm';
-import { ROLE_FILTER_OPTIONS, STATUS_LABEL, STATUS_OPTIONS, USER_LIST_PATH, USER_RESOURCE, prepareSetUserActive, roleName, userList, type AdminUser, type AdminUserDetail, type RoleChoice } from './users';
+import { ROLE_FILTER_OPTIONS, STATUS_LABEL, STATUS_OPTIONS, USER_LIST_PATH, USER_RESOURCE, ownedRecordsOf, prepareSetUserActive, roleName, userList, type AdminUser, type AdminUserDetail, type OwnedRecords, type RoleChoice } from './users';
 
 const TEXTS = { loadingText: '사용자를 불러오는 중입니다.', emptyTitle: '등록된 사용자가 없습니다.', noResultsTitle: '조건에 맞는 사용자가 없습니다.' };
 
@@ -139,7 +140,7 @@ const SPECS: readonly ActionSpec[] = [
   { action: 'reactivate', label: '재활성', placement: 'primary' },
 ];
 
-type Flow = 'rename' | 'roles' | 'toggle';
+type Flow = 'rename' | 'roles' | 'toggle' | 'transfer';
 
 /** 행위 뒤 초점: 푸터에 남은 활성 행위, 없으면 서랍 제목 */
 function drawerNextTarget(): HTMLElement | null {
@@ -193,6 +194,8 @@ function Loaded({ u, roles, timezone, onClose }: { u: AdminUserDetail; roles?: r
   const [busy, setBusy] = useState(false);
   const [toggleError, setToggleError] = useState<unknown>(null);
   const [headerError, setHeaderError] = useState<unknown>(null);
+  /** 비활성화가 409 OPEN_RECORDS_OWNED로 거부됐을 때 받은 건수·상한(이관 단계) */
+  const [owned, setOwned] = useState<OwnedRecords | null>(null);
 
   // 이미 그 상태라 의미 없는 전환(활성 사용자의 재활성 등)은 서버가 INVALID_STATE_TRANSITION으로 비활성 표기한다 — 버튼으로 그리지 않는다
   const actions = resolveActions(
@@ -213,7 +216,12 @@ function Loaded({ u, roles, timezone, onClose }: { u: AdminUserDetail; roles?: r
       flow.closeSettled();
       toast(next ? `'${u.displayName}' 사용자를 활성으로 바꿨습니다.` : `'${u.displayName}' 사용자를 비활성으로 바꿨습니다.`);
     } catch (e) {
-      if (isApiErrorOf(e, 'versionConflict')) {
+      const o = next ? null : ownedRecordsOf(e);
+      if (o) {
+        // 열린 소유 레코드가 있다 — 같은 자리에서 이관 단계로(거부는 version을 올리지 않으므로 같은 If-Match)
+        setOwned(o);
+        flow.replace('transfer');
+      } else if (isApiErrorOf(e, 'versionConflict')) {
         setToggleError(e);
       } else {
         // 마지막 관리자·자기 자신(409)·권한 등은 창을 내리고 서랍에 같은 문구로 알린다
@@ -296,6 +304,28 @@ function Loaded({ u, roles, timezone, onClose }: { u: AdminUserDetail; roles?: r
           onClose={flow.close}
           returnFocus={flow.returnFocus}
           onSaved={(s) => saved(`'${s.displayName}' 사용자의 역할을 바꿨습니다. 해당 사용자는 다시 로그인해야 합니다.`)}
+        />
+      )}
+      {flow.key === 'transfer' && owned && (
+        <UserDeactivateTransferModal
+          api={api}
+          user={u}
+          owned={owned}
+          returnFocus={flow.returnFocus}
+          onClose={flow.close}
+          onDone={async (_saved, to) => {
+            await refresh();
+            settle();
+            flow.closeSettled();
+            toast(DEACTIVATE_TRANSFER_TEXT.done(u.displayName, to));
+          }}
+          onStale={async () => {
+            // 다른 사용자가 먼저 수정했다 — 사용자 정보를 다시 읽고 처음(확인 창)부터. 그사이 비활성이 됐으면 창을 닫는다
+            const fresh = await refetchDetail();
+            await refresh();
+            if (fresh.status === 'ACTIVE') flow.replace('toggle');
+            else flow.close();
+          }}
         />
       )}
       {flow.key === 'toggle' && (
