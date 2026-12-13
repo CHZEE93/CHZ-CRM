@@ -82,6 +82,11 @@ class Company(Versioned, Base):
     status: Mapped[str] = mapped_column(
         String(16), nullable=False, default="ACTIVE", server_default="ACTIVE"
     )
+    #: 마지막 기업 설정 변경 시각·행위자(0021). NULL = 생성·시드 이후 바뀐 적 없음. `update_company_settings`가 채운다
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_by: Mapped[UUID | None] = mapped_column(
+        Uuid, ForeignKey(f"{APP_USER_TABLE}.id"), nullable=True
+    )
 
 
 class AppUser(Base):

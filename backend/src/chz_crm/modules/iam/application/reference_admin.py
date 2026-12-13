@@ -22,7 +22,7 @@ from chz_crm.modules.iam.infrastructure.models import Company
 from chz_crm.modules.iam.infrastructure.reference_models import CodeSet, CodeValue, Currency
 from chz_crm.modules.iam.public import BASE_CURRENCY_CHANGE_GUARD, CODE_USAGE_GUARD
 from chz_crm.shared.hooks import HookRegistry
-from chz_crm.shared.tenancy import require_tenant
+from chz_crm.shared.tenancy import require_tenant, scope_of
 
 _UNSET: Any = object()
 
@@ -107,7 +107,8 @@ def update_company_settings(
 
     기업 설정 변경 API(PATCH, `If-Match`)는 별도 Task다 — `company`에 `version`을 추가하는 것도 그 Task다.
     """
-    if require_tenant(session).company_id != company_id:
+    tenant = require_tenant(session)
+    if tenant.company_id != company_id:
         raise ref.ReferenceDataError(ref.NOT_FOUND, "기업이 없다")
     company = session.get(Company, company_id)
     if company is None:
@@ -141,5 +142,9 @@ def update_company_settings(
         company.locale = new_locale
     if new_settings is not None:
         company.settings = new_settings
+    scope = scope_of(session)
+    if scope is not None and session.is_modified(company):
+        company.updated_at = scope.now  # 바뀐 값이 있을 때만 마지막 변경 시각·행위자를 남긴다(0021)
+        company.updated_by = tenant.user_id
     session.flush()
     return company
