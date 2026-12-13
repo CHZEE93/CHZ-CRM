@@ -1,0 +1,10 @@
+file:///C:/Users/user/orca/workspaces/chz-crm/qa2-p4-integration/docs/qa/reports/p4-qa2/probes/must-change.mjs:13
+const login = async (label, email, pw) => { const c = client(label); const r = await c.login(email, pw); if (r.status !== 200) throw new Error(`${label} login ${r.status} ${r.body?.code}`); return Object.assign(c, { me: r.body }); };
+                                                                                                                                     ^
+
+Error: adminA login 403 CSRF_FAILED
+    at login (file:///C:/Users/user/orca/workspaces/chz-crm/qa2-p4-integration/docs/qa/reports/p4-qa2/probes/must-change.mjs:13:134)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async file:///C:/Users/user/orca/workspaces/chz-crm/qa2-p4-integration/docs/qa/reports/p4-qa2/probes/must-change.mjs:29:17
+
+Node.js v24.12.0

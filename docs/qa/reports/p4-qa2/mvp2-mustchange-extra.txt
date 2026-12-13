@@ -1,0 +1,3 @@
+FAIL  F4-both-business  현재 틀림 + 새=현재(둘 다 12자 이상) → 422에 currentPassword·newPassword INVALID_VALUE 둘 다  → [422,["currentPassword:INVALID_VALUE"]]
+
+[probe] 확인 1 · 실패 1

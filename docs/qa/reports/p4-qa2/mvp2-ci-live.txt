@@ -1,0 +1,427 @@
+HEAD=4cf1b4b start=2026-12-13T06:06:09Z
+[compose] /mnt/c/Users/user/orca/workspaces/chz-crm/qa2-p4-integration/.env 없음 → /mnt/c/Users/user/orca/workspaces/chz-crm/qa2-p4-integration/.env.example(로컬 자리표시자) 사용
+
+=================================================================== [live] 실서버 대조 (api + worker + db)
+[live] 프로젝트 qa2ci-live · 이전 자원 삭제(빈 볼륨에서 시작)
+[ci] 프론트엔드 이미지 · node:24.12.0-slim 에서 npm ci
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 304B done
+#1 DONE 0.0s
+
+#2 [internal] load .dockerignore
+#2 transferring context: 230B 0.0s done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/node:24.12.0-slim
+#3 DONE 0.0s
+
+#4 [context backend_openapi] load .dockerignore
+#4 transferring backend_openapi: 0.0s
+#4 transferring backend_openapi: 2B 0.0s done
+#4 DONE 0.0s
+
+#5 [context api_docs] load .dockerignore
+#5 transferring api_docs: 2B 0.0s done
+#5 DONE 0.0s
+
+#6 [stage-0 1/7] FROM docker.io/library/node:24.12.0-slim
+#6 DONE 0.0s
+
+#7 [context backend_openapi] load from client
+#7 transferring backend_openapi: 809.08kB 0.0s done
+#7 DONE 0.1s
+
+#8 [context api_docs] load from client
+#8 transferring api_docs: 379.46kB 0.1s done
+#8 DONE 0.1s
+
+#9 [internal] load build context
+#9 transferring context: 65.06MB 4.4s done
+#9 DONE 4.4s
+
+#10 [stage-0 3/7] COPY package.json package-lock.json ./
+#10 CACHED
+
+#11 [stage-0 2/7] WORKDIR /app
+#11 CACHED
+
+#12 [stage-0 4/7] RUN npm ci --no-audit --no-fund
+#12 CACHED
+
+#13 [stage-0 5/7] COPY . .
+#13 DONE 0.4s
+
+#14 [stage-0 6/7] COPY --from=backend_openapi openapi.json /backend/openapi/openapi.json
+#14 DONE 0.1s
+
+#15 [stage-0 7/7] COPY --from=api_docs api-conventions.md /docs/architecture/api-conventions.md
+#15 DONE 0.1s
+
+#16 exporting to image
+#16 exporting layers
+#16 exporting layers 0.6s done
+#16 writing image sha256:5cd35219d406d0e66448b456a8d2191078a15d8fe7ac577a8740ee0880dcf1b4 done
+#16 naming to docker.io/library/qa2ci-frontend:check done
+#16 DONE 0.6s
+[live] 1. 백엔드 이미지 빌드·db·migrate 기동
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 1.74kB 0.0s done
+#1 DONE 0.1s
+
+#2 [internal] load .dockerignore
+#2 transferring context: 104B 0.0s done
+#2 DONE 0.1s
+
+#3 resolve image config for docker.io/docker/dockerfile:1
+#3 DONE 0.3s
+
+#4 docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#4 CACHED
+
+#5 [internal] load build definition from Dockerfile
+#5 DONE 0.0s
+
+#6 [internal] load metadata for docker.io/library/python:3.14-slim
+#6 DONE 0.0s
+
+#7 [internal] load metadata for ghcr.io/astral-sh/uv:0.13.10
+#7 DONE 0.0s
+
+#8 [internal] load .dockerignore
+#8 DONE 0.0s
+
+#9 [uv 1/1] FROM ghcr.io/astral-sh/uv:0.13.10
+#9 DONE 0.0s
+
+#10 [base 1/3] FROM docker.io/library/python:3.14-slim
+#10 DONE 0.0s
+
+#11 [internal] load build context
+#11 transferring context: 19.84kB 2.9s done
+#11 DONE 2.9s
+
+#12 [base 3/3] WORKDIR /app
+#12 CACHED
+
+#13 [runtime 5/7] COPY alembic.ini ./
+#13 CACHED
+
+#14 [runtime 2/7] RUN uv sync --frozen --no-dev --no-install-project
+#14 CACHED
+
+#15 [runtime 3/7] COPY src ./src
+#15 CACHED
+
+#16 [base 2/3] COPY --from=uv /uv /usr/local/bin/uv
+#16 CACHED
+
+#17 [runtime 1/7] COPY pyproject.toml uv.lock ./
+#17 CACHED
+
+#18 [runtime 6/7] RUN uv sync --frozen --no-dev
+#18 CACHED
+
+#19 [runtime 4/7] COPY migrations ./migrations
+#19 CACHED
+
+#20 [runtime 7/7] RUN useradd --system --uid 10001 crm
+#20 CACHED
+
+#21 exporting to image
+#21 exporting layers done
+#21 writing image sha256:5a780366c5bedf8cd655cb01aab39c2cc4fd33beccabfe2900cea1f76ad0262f done
+#21 naming to docker.io/library/qa2ci-backend:dev 0.0s done
+#21 DONE 0.0s
+ Network qa2ci-live_default  Creating
+ Network qa2ci-live_default  Created
+ Volume "qa2ci-live_db-data"  Creating
+ Volume "qa2ci-live_db-data"  Created
+ Container qa2ci-live-db-1  Creating
+ Container qa2ci-live-db-1  Created
+ Container qa2ci-live-migrate-1  Creating
+ Container qa2ci-live-migrate-1  Created
+ Container qa2ci-live-db-1  Starting
+ Container qa2ci-live-db-1  Started
+ Container qa2ci-live-db-1  Waiting
+ Container qa2ci-live-db-1  Healthy
+ Container qa2ci-live-migrate-1  Starting
+ Container qa2ci-live-migrate-1  Started
+[live] 2. 시드(README 절차): provisioning admin(기업 + 기준 정보 + 역할 + 최초 관리자) → provisioning dev-users
+ Container qa2ci-live-db-1  Running
+관리자 생성: ci-admin@example.invalid (user_id=01a26e02-b3ee-75b9-923a-98bbe3a37fc2, 역할 ADMIN)
+기업 01a26e02-b32b-7103-ae5d-e6bcd9c7c8b2 요약: code_sets=4, code_values=17, tax_rates=1, units_of_measure=5, roles=4, role_permissions=105, pipeline_stages=5
+ Container qa2ci-live-db-1  Running
+개발용 시드 사용자 3명 생성, 0명은 이미 있음 (영업 담당자·영업 관리자·연동 운영자)
+기업 01a26e02-b32b-7103-ae5d-e6bcd9c7c8b2 요약: code_sets=4, code_values=17, tax_rates=1, units_of_measure=5, roles=4, role_permissions=105, pipeline_stages=5
+ Container qa2ci-live-db-1  Running
+개발용 시드 사용자 0명 생성, 3명은 이미 있음 (영업 담당자·영업 관리자·연동 운영자)
+기업 01a26e02-b32b-7103-ae5d-e6bcd9c7c8b2 요약: code_sets=4, code_values=17, tax_rates=1, units_of_measure=5, roles=4, role_permissions=105, pipeline_stages=5
+ Container qa2ci-live-db-1  Running
+개발용 시드 사용자 1명 생성, 2명은 이미 있음 (영업 담당자·영업 관리자·연동 운영자)
+기업 01a26e02-b32b-7103-ae5d-e6bcd9c7c8b2 요약: code_sets=4, code_values=17, tax_rates=1, units_of_measure=5, roles=4, role_permissions=105, pipeline_stages=5
+[live] 3. api 기동·헬스 대기
+ Container qa2ci-live-api-1  Creating
+ Container qa2ci-live-api-1  Created
+ Container qa2ci-live-api-1  Starting
+ Container qa2ci-live-api-1  Started
+ Container qa2ci-live-worker-1  Creating
+ Container qa2ci-live-worker-1  Created
+ Container qa2ci-live-worker-1  Starting
+ Container qa2ci-live-worker-1  Started
+[live] 4. 프론트 실서버 대조 테스트 (tests/live-backend.test.ts tests/live-customer-lookups.test.ts tests/live-opportunity.test.ts tests/live-lead.test.ts tests/live-activity.test.ts tests/live-task.test.ts tests/live-quotation.test.ts tests/live-quotation-flow.test.ts tests/live-dashboard.test.ts tests/live-admin.test.ts tests/live-integration.test.ts tests/live-customer-rep.test.ts, CRM_LIVE_API=http://api:8000)
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90m/app[39m
+
+ [32m✓[39m tests/live-backend.test.ts [2m([22m[2m38 tests[22m[2m)[22m[33m 17060[2mms[22m[39m
+   [32m✓[39m 실제 백엔드 — 로그인·세션 (FE-04) [2m(5)[22m
+     [33m[2m✓[22m[39m 틀린 비밀번호 → 401(이유를 구분하지 않는 같은 문구), 쿠키 없음[33m 402[2mms[22m[39m
+     [33m[2m✓[22m[39m 로그인 → /auth/me: 사용자·기업·권한(accessLevel)·기업 설정·단계·CSRF → 화면용 세션과 ADMIN 메뉴[33m 1060[2mms[22m[39m
+     [33m[2m✓[22m[39m 로그아웃: CSRF 토큰 없이 → 403 CSRF_FAILED(세션 유지), 토큰과 함께 → 204 뒤 /auth/me 401[33m 1225[2mms[22m[39m
+   [32m✓[39m 실제 백엔드 — 상품 카탈로그 (V5-FE) [2m(12)[22m
+     [33m[2m✓[22m[39m 조회(V5-FE-b): 단위 전체 {id,code,name,decimalPlaces}, 세율 활성만·기본 세율이 먼저 {id,code,rate 문자열,isDefault} — 관리자·영업 담당자 모두 읽는다[33m 585[2mms[22m[39m
+     [33m[2m✓[22m[39m availableActions(단건): 관리자 활성 = update + deactivate, 비활성 = update + activate / 영업 담당자 = 행위 없음[33m 940[2mms[22m[39m
+     [33m[2m✓[22m[39m 목록: 검색(q)·필터(isActive·type)·정렬·페이지·version, total, 200 초과 pageSize는 400[33m 559[2mms[22m[39m
+     [33m[2m✓[22m[39m 목록 정렬: code 오름·내림은 서로 뒤집힌 순서(이 시험이 만든 상품만 q로 좁혀 비교 — 다른 파일이 동시에 만드는 상품에 흔들리지 않는다)[33m 841[2mms[22m[39m
+     [33m[2m✓[22m[39m 활성/비활성: 비활성 → 같은 상태로 다시 호출하면 200·version 그대로 → 활성[33m 624[2mms[22m[39m
+     [33m[2m✓[22m[39m 읽기 전용 역할(영업 담당자): 목록·단건 200, 등록·수정·행위는 403(catalog.manage 없음)[33m 673[2mms[22m[39m
+   [32m✓[39m 실제 백엔드 — 고객사·담당자 (V1-FE, 관리자) [2m(18)[22m
+     [33m[2m✓[22m[39m 등록 201: ETag = version, 등록번호 정규화(registrationNoNormalized), 주소 목록, 관리자 availableActions[33m 431[2mms[22m[39m
+     [33m[2m✓[22m[39m 목록: {items,page,pageSize,total}, FULL 항목에 version·owner·classification, q·status·정렬·페이지[33m 734[2mms[22m[39m
+     [33m[2m✓[22m[39m 목록 정렬: 화면이 쓰는 정렬 키 name·accountNumber·updatedAt(오름·내림)은 200[33m 1256[2mms[22m[39m
+     [33m[2m✓[22m[39m 목록 페이지·허용 밖 값: pageSize 1, 허용 밖 정렬(lastActivityAt) 400, 201건 400[33m 554[2mms[22m[39m
+     [33m[2m✓[22m[39m 중복 확인: 응답 필드 이름(firmKeyConflict·overrideReasonRequired·restrictedMatch …)과 확정 키·약한 후보 모델[33m 405[2mms[22m[39m
+     [33m[2m✓[22m[39m 저장 시 409 DUPLICATE_ACCOUNT(candidates, active=true) · 약한 후보는 사유 없으면 422 REASON_REQUIRED, 있으면 201[33m 618[2mms[22m[39m
+     [33m[2m✓[22m[39m PATCH 200: 바뀐 필드만(phone), 주소는 목록 전체 교체, 지우기는 null, version+1·ETag[33m 398[2mms[22m[39m
+     [33m[2m✓[22m[39m 담당자: 등록(소속 고객)·accountId 필터·같은 이메일 후보(등록은 허용)·수정·주요 담당자(다른 고객 담당자는 409 CONTACT_NOT_IN_ACCOUNT)[33m 738[2mms[22m[39m
+     [33m[2m✓[22m[39m 주요 담당자: 다른 고객 담당자는 409 CONTACT_NOT_IN_ACCOUNT, 같은 고객이면 지정된다[33m 552[2mms[22m[39m
+     [33m[2m✓[22m[39m 보관: 412(낡은 버전) → 200, 보관 뒤 availableActions·담당자 추가 409 ACCOUNT_ARCHIVED·수정 409·보관 고객과 확정 키 충돌(active=false)[33m 643[2mms[22m[39m
+     [33m[2m✓[22m[39m 보관 목록 필터, 보관 고객과 확정 키 충돌(active=false) → 저장은 409[33m 351[2mms[22m[39m
+     [33m[2m✓[22m[39m 재활성화: 관리자 200 → 활성, 다시 재활성화는 409 INVALID_STATE_TRANSITION, 보관 상태에서 또 보관도 409[33m 396[2mms[22m[39m
+     [33m[2m✓[22m[39m 없는·형식 틀린 id: 404 NOT_FOUND(같은 화면 문구), 담당자 단건·없는 고객 소속 등록[33m 335[2mms[22m[39m
+ [32m✓[39m tests/live-admin.test.ts [2m([22m[2m31 tests[22m[2m)[22m[33m 20296[2mms[22m[39m
+   [32m✓[39m 실제 백엔드 — 시스템 관리·감사 (V9-FE) [2m(28)[22m
+     [33m[2m✓[22m[39m 권한 없는 역할(영업 담당자)은 관리·감사 조회가 모두 403[33m 630[2mms[22m[39m
+     [33m[2m✓[22m[39m 목록: 응답 모양·정렬·role·q 필터[33m 484[2mms[22m[39m
+     [33m[2m✓[22m[39m 목록: status·page, pageSize 200 초과는 400, 허용 밖 정렬은 422[33m 854[2mms[22m[39m
+     [33m[2m✓[22m[39m 역할 선택지 4종과 availableActions: 자기 자신은 SELF_CHANGE_FORBIDDEN, 다른 활성 사용자는 가능[33m 744[2mms[22m[39m
+     [33m[2m✓[22m[39m 이름 수정: If-Match 412(최신 버전 안내), 성공 시 버전 증가[33m 479[2mms[22m[39m
+     [33m[2m✓[22m[39m 첫 로그인: 새 사용자는 mustChangePassword true(로그인·me·관리자 단건), 업무 API는 403 PASSWORD_CHANGE_REQUIRED, me는 허용[33m 1006[2mms[22m[39m
+     [33m[2m✓[22m[39m 비밀번호 변경 422: 스키마 오류(짧음·빈 값)는 따로, 불일치·같음은 한 응답에 함께[33m 722[2mms[22m[39m
+     [33m[2m✓[22m[39m 비밀번호 변경 204: me는 false, 업무 API 통과, 관리자 단건도 false, 응답·기록에 비밀번호 없음[33m 1013[2mms[22m[39m
+     [33m[2m✓[22m[39m 역할 변경: 대상 사용자의 세션이 실제로 끊긴다(다음 요청 401)[33m 448[2mms[22m[39m
+     [33m[2m✓[22m[39m 비활성: availableActions 전환(비활성 사용자의 로그인 거부는 live-admin-flow 브라우저 흐름에서 — 로그인 한도)[33m 407[2mms[22m[39m
+     [33m[2m✓[22m[39m 재활성: 다시 활성[33m 314[2mms[22m[39m
+     [33m[2m✓[22m[39m 기업 설정: 조회 모양, 422 INVALID_CHOICE(시간대·통화), 낡은 버전 412[33m 614[2mms[22m[39m
+     [33m[2m✓[22m[39m 기업 설정: 이름 수정(If-Match) 뒤 원래대로[33m 601[2mms[22m[39m
+     [33m[2m✓[22m[39m 공통 코드: 중복 코드 422, 수정하면 업무 화면 선택지(lookups)에 바뀐 표시명으로[33m 498[2mms[22m[39m
+     [33m[2m✓[22m[39m 공통 코드: 비활성이면 선택지에서 빠지고 활성으로 돌리면 다시 보인다[33m 568[2mms[22m[39m
+     [33m[2m✓[22m[39m 공통 코드: 시스템 값은 코드 변경·삭제 409 SYSTEM_CODE_PROTECTED, availableActions의 delete 사유[33m 418[2mms[22m[39m
+     [33m[2m✓[22m[39m 공통 코드: 쓰이지 않는 값은 삭제 204(낡은 버전 412)[33m 453[2mms[22m[39m
+     [33m[2m✓[22m[39m 감사 기록: 기업 설정·공통 코드 기록과 대상 종류·행위자 필터[33m 359[2mms[22m[39m
+     [33m[2m✓[22m[39m 감사 기록: 기간 [gte, lt) 필터[33m 370[2mms[22m[39m
+     [33m[2m✓[22m[39m 감사 기록의 민감 항목: 연락처(email·phone·mobile) 키는 값이 ***로 가려지고, 이메일 모양 값이 풀려 있지 않다[33m 525[2mms[22m[39m
+   [32m✓[39m 실제 백엔드 — 비활성화 때 소유 레코드 이관 (P4-B-FE) [2m(3)[22m
+     [33m[2m✓[22m[39m 이관 대상 오류: 영업 역할 없음·비활성화 대상 자신 = 422 transferToUserId INVALID_VALUE (거부는 version을 올리지 않는다)[33m 570[2mms[22m[39m
+     [33m[2m✓[22m[39m 같은 If-Match + transferToUserId로 재요청 → 200·비활성, 레코드 소유자가 바뀐다[33m 452[2mms[22m[39m
+ [32m✓[39m tests/live-quotation.test.ts [2m([22m[2m22 tests[22m[2m)[22m[33m 23288[2mms[22m[39m
+   [32m✓[39m 실제 백엔드 — 견적 (V6-FE-a) [2m(22)[22m
+     [33m[2m✓[22m[39m 준비: 운영 관리자는 견적 권한이 없다(목록·생성 403)[33m 359[2mms[22m[39m
+     [33m[2m✓[22m[39m 생성: validUntil 과거는 422 OUT_OF_RANGE(칸 validUntil), 필수 누락 REQUIRED / 201 + Location + ETag(계보 version) / 담당자 기본값 = 영업기회의 고객 담당자 / 행 없는 개정 1[33m 849[2mms[22m[39m
+     [33m[2m✓[22m[39m 단건·개정 단건: ETag가 각각 계보 version·개정 version, 개정 목록, 단건 availableActions(update·save-lines enabled / revise INVALID_STATE_TRANSITION)[33m 814[2mms[22m[39m
+     [32m✓[39m 조건 수정(PATCH) [2m(2)[22m
+       [33m[2m✓[22m[39m 보낸 필드만 / If-Match는 개정 version(계보 version이면 412) / validUntil 과거 OUT_OF_RANGE·null은 REQUIRED[33m 1731[2mms[22m[39m
+       [33m[2m✓[22m[39m contactId null로 지우기 / 다른 고객의 담당자 409 CONTACT_NOT_IN_ACCOUNT / 되돌리기[33m 1429[2mms[22m[39m
+     [32m✓[39m 행 저장(PUT lines) [2m(3)[22m
+       [33m[2m✓[22m[39m 금액·세율을 보내면 거부(UNKNOWN_FIELD · TAX_RATE_READ_ONLY)[33m 654[2mms[22m[39m
+       [33m[2m✓[22m[39m 전체 교체·서버 계산(행별 반올림 후 합)[33m 721[2mms[22m[39m
+       [33m[2m✓[22m[39m 빈 목록 허용(전체 교체 — 같은 내용도 version은 오른다) / 옛 version 412 / If-Match 없이는 428[33m 898[2mms[22m[39m
+     [33m[2m✓[22m[39m 행 id 유지 = 스냅샷 유지: 상품 이름·기준가가 바뀌어도 id를 보낸 행은 그대로, id 없는 새 행은 새 값[33m 1023[2mms[22m[39m
+     [32m✓[39m calculate [2m(4)[22m
+       [33m[2m✓[22m[39m 정상: 저장과 같은 값(멱등 키·If-Match 없이), 빈 목록 허용[33m 332[2mms[22m[39m
+       [33m[2m✓[22m[39m 잘못된 행 = 금액 null + errors[] 경로, 같은 본문을 저장하면 같은 경로·코드의 422(같은 검증 함수)[33m 455[2mms[22m[39m
+       [33m[2m✓[22m[39m 문서 한도: 합이 넘으면 totals(응답은 200 + 합계 null, 저장은 422 마지막 오류)[33m 616[2mms[22m[39m
+       [33m[2m✓[22m[39m 행 수 한도(200) — 201행은 lines 오류 / 서버가 모르는 최상위 필드는 거부[33m 332[2mms[22m[39m
+     [32m✓[39m 비활성이 된 품목 [2m(2)[22m
+       [33m[2m✓[22m[39m 기존 행(id + 같은 품목)은 그대로 계산(편집 중인 개정을 지정할 때) / 개정을 지정하지 않으면 새 행으로 보아 INACTIVE_PRODUCT[33m 380[2mms[22m[39m
+       [33m[2m✓[22m[39m 기존 행은 그대로 저장 / 새 행·id 없는 같은 품목은 INACTIVE_PRODUCT / 모르는 품목은 INVALID_VALUE[33m 725[2mms[22m[39m
+     [32m✓[39m 목록 [2m(2)[22m
+       [33m[2m✓[22m[39m 필터(opportunityId·accountId)·항목 모양(availableActions 없음)·정렬(견적 번호 오름·내림, 유효기한)[33m 712[2mms[22m[39m
+       [33m[2m✓[22m[39m q = 견적 번호·status 필터·허용 밖 정렬 400·페이지 크기 400, 영업 관리자는 같은 기업의 견적을 본다[33m 556[2mms[22m[39m
+     [33m[2m✓[22m[39m 두 번째 계보는 409 SECOND_QUOTATION_LINEAGE(related = 기존 견적, nextAction OPEN_EXISTING) / 작성중에서 개정 작성은 409 INVALID_STATE_TRANSITION(사유 없이도 상태가 먼저)[33m 605[2mms[22m[39m
+     [32m✓[39m 영업기회 단건 — create-quotation [2m(3)[22m
+       [33m[2m✓[22m[39m relatedCounts.quotations가 숫자, create-quotation = SECOND_QUOTATION_LINEAGE(계보 있음) / 새 기회는 enabled[33m 358[2mms[22m[39m
+       [33m[2m✓[22m[39m 종결된 영업기회는 INVALID_STATE_TRANSITION, 그 견적은 만들 수 없다(409)[33m 307[2mms[22m[39m
+       [33m[2m✓[22m[39m 고객 보관은 ACCOUNT_ARCHIVED(종결보다 우선) — 요청도 409, 고객 단건 건수도 숫자[33m 593[2mms[22m[39m
+     [32m✓[39m 종결된 영업기회의 기존 견적 [2m(1)[22m
+       [33m[2m✓[22m[39m 읽기만: update·save-lines enabled:false QUOTATION_NOT_EDITABLE(실패 처리가 작성중 견적을 철회했다 — C-09), 저장은 409[33m 462[2mms[22m[39m
+ [32m✓[39m tests/live-lead.test.ts [2m([22m[2m26 tests[22m[2m)[22m[33m 22040[2mms[22m[39m
+   [32m✓[39m 실제 백엔드 — Lead 상태 머신·전환 (V2-FE, 영업 담당자·영업 관리자) [2m(15)[22m
+     [33m[2m✓[22m[39m 등록: 201 + Location + ETag, 필수는 회사명뿐, 신규 상태의 availableActions(역할별: 담당자는 reopen·transfer 없음)[33m 782[2mms[22m[39m
+     [32m✓[39m 수정 [2m(1)[22m
+       [33m[2m✓[22m[39m PATCH(If-Match)로 버전이 오르고, 지운 칸은 null, 422 필드 경로, 412 currentVersion + RELOAD, If-Match 없으면 428[33m 706[2mms[22m[39m
+     [32m✓[39m 목록 [2m(3)[22m
+       [33m[2m✓[22m[39m version 포함 항목, 정렬(서버 정렬 그대로)·검색(q), 영업 담당자는 자기 소유만·관리자는 전체[33m 385[2mms[22m[39m
+       [33m[2m✓[22m[39m 필터: sourceCode·ownerUserId·status[33m 620[2mms[22m[39m
+       [33m[2m✓[22m[39m 페이지·허용 밖 값: 페이지 1건씩, 201건은 400 PAGE_SIZE_EXCEEDED, 허용 밖 정렬 400 INVALID_SORT[33m 501[2mms[22m[39m
+     [32m✓[39m 남의 Lead [2m(1)[22m
+       [33m[2m✓[22m[39m (영업 담당자)·없는 Lead는 404 NOT_FOUND(같은 문구)[33m 384[2mms[22m[39m
+     [32m✓[39m start-contact → qualify [2m(1)[22m
+       [33m[2m✓[22m[39m 신규에서 qualify는 409 LEAD_STEP_SKIPPED(화면 문구), 순서대로는 통과하고 availableActions가 바뀐다[33m 1217[2mms[22m[39m
+     [32m✓[39m 부적격 [2m(3)[22m
+       [33m[2m✓[22m[39m 사유 필수·`기타`는 비고 필수(422 note), 처리하면 DISQUALIFIED + 사유·비고, 상태 행위는 모두 읽기 전용(활동 기록만 가능)[33m 779[2mms[22m[39m
+       [33m[2m✓[22m[39m 처리 뒤: 담당자의 재개·이관은 403, 수정은 409 INVALID_STATE_TRANSITION[33m 386[2mms[22m[39m
+     [32m✓[39m 재개·이관(영업 관리자) [2m(2)[22m
+       [33m[2m✓[22m[39m 재개: 사유 필수(422 reason), 성공하면 접촉중 + 사유·비고 비움[33m 400[2mms[22m[39m
+       [33m[2m✓[22m[39m 이관: 관리자 200(소유자 바뀜), 이관된 Lead를 담당자는 못 본다(404), 없는·비활성 사용자에게는 이관 불가[33m 440[2mms[22m[39m
+   [32m✓[39m 실제 백엔드 — Lead 전환 (V2-FE, 영업 담당자) [2m(11)[22m
+     [33m[2m✓[22m[39m 전환: 새 고객 + 새 담당자 + 영업기회 → 200, CONVERTED, conversion(고객·담당자·영업기회), 읽기 전용, 영업기회가 /opportunities/{id}로 조회된다[33m 343[2mms[22m[39m
+     [33m[2m✓[22m[39m 전환 결과 조회: 영업기회(sourceLeadId·예상 금액)·고객(등록번호)·Lead 읽기 전용(수정은 409)[33m 590[2mms[22m[39m
+     [33m[2m✓[22m[39m 멱등: 같은 키 재시도 = 같은 결과(새 기록 없음), 같은 입력·새 키도 첫 결과, 다른 입력은 409 ALREADY_CONVERTED + related(전환 결과)[33m 700[2mms[22m[39m
+     [33m[2m✓[22m[39m 기존 고객 + 새 담당자: 새 담당자가 그 고객 아래 생기고 고객은 그대로(기존 값 덮어쓰지 않음)[33m 607[2mms[22m[39m
+     [33m[2m✓[22m[39m 중복 고객 409 DUPLICATE_ACCOUNT: candidates(활성·일치 신호) → 기존 고객 연결(EXISTING)로 바꿔 전환된다[33m 539[2mms[22m[39m
+     [33m[2m✓[22m[39m 약한 중복(표시명 일치): 422 account.duplicateOverrideReason(REASON_REQUIRED) → 사유와 함께 새 고객으로 전환[33m 743[2mms[22m[39m
+     [33m[2m✓[22m[39m 영업기회 소유자 생략 시 Lead 소유자[33m 549[2mms[22m[39m
+ [32m✓[39m tests/live-opportunity.test.ts [2m([22m[2m17 tests[22m[2m)[22m[33m 10294[2mms[22m[39m
+   [32m✓[39m 실제 백엔드 — 영업기회 (V3-FE) [2m(17)[22m
+     [33m[2m✓[22m[39m 등록: 201 + Location + ETag(= version), 첫 진행 단계·OPEN·소유자 = 나 / 422 필드 경로(금액 자릿수·날짜 형식·통화·필수) / 다른 고객의 담당자 409[33m 664[2mms[22m[39m
+     [33m[2m✓[22m[39m 목록: Page 형태·version·검색(q)·상태/단계/소유자 필터·정렬, 허용 밖 정렬 400 INVALID_SORT, 200 초과 pageSize 400 / 운영 관리자 403[33m 400[2mms[22m[39m
+     [33m[2m✓[22m[39m 목록: 소유자·상태 필터, 정렬·pageSize[33m 490[2mms[22m[39m
+     [33m[2m✓[22m[39m stage-summary: 목록과 같은 필터에서 건수·합계 일치(status=OPEN이면 진행 단계만, 기회 없는 단계도 0), 합계 = 금액 문자열[33m 358[2mms[22m[39m
+     [33m[2m✓[22m[39m 단건: ETag = version, availableActions — 영업 담당자(update·change-stage·lose만) / 영업 관리자(+ reopen enabled:false INVALID_STATE_TRANSITION, transfer) / 없는 id 404[33m 425[2mms[22m[39m
+     [33m[2m✓[22m[39m 수정: 옛 version → 412 VERSION_CONFLICT + currentVersion / 200 version+1·ETag / 바꾼 필드만 / null로 지우기 / 통화 제약 422[33m 444[2mms[22m[39m
+     [33m[2m✓[22m[39m 단계 이동: 건너뛰기 허용(자격 확인 → 협상) / 역행은 사유 필수(422 reason:REASON_REQUIRED, 공백도) / 수주·실주 지정 422 stageId:INVALID_CHOICE / 같은 단계 409[33m 687[2mms[22m[39m
+     [33m[2m✓[22m[39m 단계 이동(이어서): 수주·실주 지정 422 stageId:INVALID_CHOICE / 같은 단계 409 / 낡은 version 412[33m 725[2mms[22m[39m
+     [33m[2m✓[22m[39m 실패 처리: 사유 필수(REQUIRED)·모르는 코드 422·OTHER는 메모 필수(note:NOTE_REQUIRED) / 200 → LOST·사유·종료일·직전 단계 / 종결 뒤 수정·이동·실패 409 / availableActions[33m 361[2mms[22m[39m
+     [33m[2m✓[22m[39m 종결 뒤: 수정·이동·실패는 409 INVALID_STATE_TRANSITION, availableActions(활동 기록만 가능), 목록 LOST 항목[33m 562[2mms[22m[39m
+     [33m[2m✓[22m[39m 재개: 영업 담당자 403(availableActions에도 없음) / 영업 관리자 — 사유 없으면 422 reason:REASON_REQUIRED, 직전 단계와 다른 targetStageId 422 INVALID_CHOICE, 200 → 직전 단계로 OPEN / 진행 중 재개 409[33m 1305[2mms[22m[39m
+     [33m[2m✓[22m[39m 이관: 영업 담당자·운영 관리자 403 / 비활성·모르는 사용자 409 INACTIVE_ASSIGNEE / 영업 관리자 200 → 새 소유자 + 이력 / 이전 소유자(영업 담당자)는 404·목록에서 사라짐[33m 740[2mms[22m[39m
+     [33m[2m✓[22m[39m 이관(이어서): 영업 관리자 200 → 새 소유자 + version+1 / 이전 소유자(영업 담당자)는 404·목록에서 사라짐 / 영업 관리자는 전체[33m 1027[2mms[22m[39m
+     [33m[2m✓[22m[39m 단계 이력: 시각 오름차순·전이 종류(ADVANCE·REGRESS·LOSE·REOPEN·TRANSFER)·사유·실패 사유 / 조회만으로는 이력이 늘지 않는다[33m 633[2mms[22m[39m
+ [32m✓[39m tests/live-activity.test.ts [2m([22m[2m24 tests[22m[2m)[22m[33m 21790[2mms[22m[39m
+   [32m✓[39m 실제 백엔드 — 활동 (V4-FE) [2m(24)[22m
+     [33m[2m✓[22m[39m 기록 — 유형별 필수: 메모는 body, 그 외는 subject / 연결 없음 422 REQUIRED(field accountId) / 모르는 유형 422[33m 446[2mms[22m[39m
+     [33m[2m✓[22m[39m 기록 — 201 + Location + ETag, 서버가 발생 시각(지금)·작성자를 채우고 단건 availableActions는 [update][33m 349[2mms[22m[39m
+     [33m[2m✓[22m[39m 기록 — 연결 자동 채움: 영업기회만 → 고객, 담당자만 → 고객, Lead만 → 고객 없음[33m 738[2mms[22m[39m
+     [33m[2m✓[22m[39m 기록 — 409: 다른 고객의 담당자 CONTACT_NOT_IN_ACCOUNT(errors[] 여부 기록), 비활성 담당자, 없는 대상 404[33m 733[2mms[22m[39m
+     [32m✓[39m 목록 — cursor [2m(2)[22m
+       [33m[2m✓[22m[39m limit·nextCursor·정렬(-occurredAt, 동률은 id), 끝에서 nextCursor null, 같은 요청은 같은 순서[33m 486[2mms[22m[39m
+     [33m[2m✓[22m[39m 목록 — 필터: accountId·contactId·leadId·activityType·q[33m 612[2mms[22m[39m
+     [33m[2m✓[22m[39m 목록 — 필터: ownerUserId·occurredAt[gte|lt], 허용 밖 필터 400[33m 616[2mms[22m[39m
+     [32m✓[39m 수정 [2m(3)[22m
+       [33m[2m✓[22m[39m If-Match 필수(428)·옛 버전 412(currentVersion)·제목/내용/발생 시각만, 통화는 제목 필수[33m 541[2mms[22m[39m
+     [32m✓[39m 종결 대상 [2m(1)[22m
+       [33m[2m✓[22m[39m 종결 대상에도 활동을 기록한다: 전환 완료·부적격 Lead, 실패한 영업기회 — 대상 상태는 바뀌지 않는다[33m 959[2mms[22m[39m
+     [32m✓[39m relatedCounts.activities [2m(2)[22m
+       [33m[2m✓[22m[39m 고객사·담당자·Lead·영업기회 단건에 숫자(목록 건수와 같다)[33m 612[2mms[22m[39m
+       [33m[2m✓[22m[39m Lead·영업기회 단건 건수(원본 Lead 활동 포함), 새 활동을 기록하면 건수가 하나 는다[33m 1185[2mms[22m[39m
+     [32m✓[39m 단건 availableActions의 log-activity(235b84c) [2m(3)[22m
+       [33m[2m✓[22m[39m 가능: 고객·담당자·Lead·영업기회, 종결 대상도 가능(활동은 사후 기록 허용)[33m 971[2mms[22m[39m
+       [33m[2m✓[22m[39m 비활성 담당자는 CONTACT_NOT_IN_ACCOUNT, 권한 없는 역할(운영 관리자: activity.create 없음)은 항목 자체가 없다[33m 369[2mms[22m[39m
+       [33m[2m✓[22m[39m 보관 고객: 고객·그 담당자·(종결된) 영업기회 모두 ACCOUNT_ARCHIVED, 같은 판단으로 요청도 거부된다[33m 950[2mms[22m[39m
+     [33m[2m✓[22m[39m 멱등: 같은 Idempotency-Key로 다시 보내면 같은 활동(새 기록 없음)[33m 637[2mms[22m[39m
+ [32m✓[39m tests/live-task.test.ts [2m([22m[2m22 tests[22m[2m)[22m[33m 18664[2mms[22m[39m
+   [32m✓[39m 실제 백엔드 — Task (V4-FE) [2m(22)[22m
+     [33m[2m✓[22m[39m 등록 — 기한은 정확히 하나: 둘 다·둘 다 없음 422(필드 경로) / 제목 필수 / dueDate = 날짜만, dueAt = 시각 포함[33m 604[2mms[22m[39m
+     [33m[2m✓[22m[39m 목록: Page 형태(page·pageSize·total)·q 필터·기한 정렬(오름·내림)·status·dueBucket 조합[33m 510[2mms[22m[39m
+     [33m[2m✓[22m[39m 목록: ownerUserId·status·opportunityId·leadId 필터와 페이지 나누기[33m 724[2mms[22m[39m
+     [33m[2m✓[22m[39m 목록: dueBucket 단독 200·비열림 status와는 400 INVALID_FILTER(Backend 4a2ff3a), 허용 밖 정렬 400, 200 초과 400[33m 432[2mms[22m[39m
+     [33m[2m✓[22m[39m 수정(PATCH): If-Match 필수(428)·옛 버전 412·제목/메모만 — 기한은 change-due로[33m 338[2mms[22m[39m
+     [33m[2m✓[22m[39m 기한 변경: 정확히 하나(둘 다 422), 날짜만 → 시각 포함으로 바뀌고 isOverdue·dueBucket을 서버가 다시 판정한다[33m 517[2mms[22m[39m
+     [33m[2m✓[22m[39m 재배정: 영업 담당자 403 / 영업 관리자 200(소유자 바뀜)·없는 구성원 422[33m 649[2mms[22m[39m
+     [33m[2m✓[22m[39m 완료: 200 → DONE·completedAt, isOverdue false·dueBucket null, 종결 뒤 availableActions 모두 enabled=false(TASK_CLOSED), 다시 행위하면 409 TASK_CLOSED + CREATE_FOLLOW_UP[33m 944[2mms[22m[39m
+     [33m[2m✓[22m[39m 취소: 사유 누락·null·빈 문자열·공백 모두 422 reason:REASON_REQUIRED → 사유가 있으면 CANCELLED + cancelReason, 종결 뒤 TASK_CLOSED[33m 612[2mms[22m[39m
+     [32m✓[39m TASK_TARGET_CLOSED [2m(3)[22m
+       [33m[2m✓[22m[39m 전환 완료 Lead → related에 진행 중 영업기회(링크로 바꿔 다시 저장 가능)[33m 338[2mms[22m[39m
+       [33m[2m✓[22m[39m 부적격 Lead·실패한 영업기회 → 빈 related, 연결 대상이 여럿이면 하나라도 종결이면 거부[33m 435[2mms[22m[39m
+       [33m[2m✓[22m[39m 이미 있던 Task의 완료는 대상이 종결돼도 되고, 활동은 종결 대상에 된다(활동 시험이 이미 다룸 — 여기서는 대조만)[33m 452[2mms[22m[39m
+     [33m[2m✓[22m[39m 보관 고객 → 409 ACCOUNT_ARCHIVED, 비활성 담당자 배정 409 INACTIVE_ASSIGNEE는 만들 수 있을 때만(시드에 비활성 구성원 없음 — 미대조)[33m 796[2mms[22m[39m
+     [32m✓[39m 단건 availableActions의 add-task(235b84c) [2m(4)[22m
+       [33m[2m✓[22m[39m 가능: 고객·Lead·영업기회 / Lead 종결(CONVERTED·DISQUALIFIED)·영업기회 LOST는 TASK_TARGET_CLOSED[33m 1216[2mms[22m[39m
+       [33m[2m✓[22m[39m 가능은 요청도 통과, 불가는 같은 코드(TASK_TARGET_CLOSED)로 거부[33m 346[2mms[22m[39m
+       [33m[2m✓[22m[39m 보관 고객은 ACCOUNT_ARCHIVED — 고객 보관이 종결보다 우선(종결된 영업기회도)[33m 425[2mms[22m[39m
+     [33m[2m✓[22m[39m relatedCounts.openTasks: 고객사·Lead·영업기회 단건의 열린 Task 수(목록과 같다), Task를 만들면 는다[33m 1462[2mms[22m[39m
+ [32m✓[39m tests/live-customer-rep.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 2221[2mms[22m[39m
+   [32m✓[39m 실제 백엔드 — 고객사·담당자 (V1-FE, 영업 담당자 두 명: 요약 보기·접근 제한) [2m(3)[22m
+     [33m[2m✓[22m[39m 내 고객은 FULL, 다른 영업 담당자에게는 SUMMARY(코드·표시명·활성만, ETag 없음) — 목록·단건·담당자[33m 827[2mms[22m[39m
+     [33m[2m✓[22m[39m 남의 고객 수정은 404(존재 노출 없음), 재활성화는 403(권한 없음)[33m 391[2mms[22m[39m
+     [33m[2m✓[22m[39m 남의 보관 고객과 확정 키 충돌: 확인 응답은 restrictedMatch(행·건수 없음), 저장은 409 DUPLICATE_REQUIRES_ADMIN — 내 보관 고객과는 DUPLICATE_ACCOUNT(active=false)[33m 588[2mms[22m[39m
+ [32m✓[39m tests/live-dashboard.test.ts [2m([22m[2m2 tests[22m[2m)[22m[33m 1400[2mms[22m[39m
+   [32m✓[39m 실제 백엔드 — 대시보드 집계 (V8-FE) [2m(2)[22m
+     [33m[2m✓[22m[39m 영업 관리자: 네 응답의 모양(머리·통화별 금액 배열·성공률 문자열|null·모든 견적 상태)과 기간 파라미터[33m 841[2mms[22m[39m
+ [32m✓[39m tests/live-customer-lookups.test.ts [2m([22m[2m16 tests[22m[2m)[22m[33m 10502[2mms[22m[39m
+   [32m✓[39m 실제 백엔드 — 조회·소유자·이관·분류·담당자 비활성화 (V1-FE-b) [2m(16)[22m
+     [33m[2m✓[22m[39m assignable-members: 4개 역할 모두 로그인만으로 200, {userId, displayName, roles:[{code,name}]}, 시드 사용자와 역할이 보인다[33m 633[2mms[22m[39m
+     [33m[2m✓[22m[39m code-sets/ACCOUNT_CLASS: 실제 값·정렬 순서·requiresNote, 없는 코드셋은 404[33m 659[2mms[22m[39m
+     [32m✓[39m 소유자 지정·분류 [2m(2)[22m
+       [33m[2m✓[22m[39m 등록: ownerUserId 지정 → 그 사람이 소유자, 분류 id 저장 → label, 목록 classificationCode 필터로 실제로 걸러진다[33m 648[2mms[22m[39m
+     [32m✓[39m 고객 이관 [2m(1)[22m
+       [33m[2m✓[22m[39m 영업 담당자는 transfer 행위가 없고 호출은 403, 영업 관리자는 200(If-Match·version+1), 낡은 If-Match는 412[33m 577[2mms[22m[39m
+     [32m✓[39m 이관 뒤 접근 수준 [2m(2)[22m
+       [33m[2m✓[22m[39m 넘긴 영업 담당자는 FULL → SUMMARY(코드·표시명·활성만)[33m 325[2mms[22m[39m
+       [33m[2m✓[22m[39m 담당자 이관: 낡은 버전 412, 성공 200, 넘긴 영업 담당자는 SUMMARY·다시 이관하면 403 또는 404[33m 742[2mms[22m[39m
+     [32m✓[39m 담당자 비활성화 [2m(2)[22m
+       [33m[2m✓[22m[39m 성공 시 INACTIVE·version+1·availableActions 바뀜, 비활성 담당자 수정·재비활성화는 409[33m 352[2mms[22m[39m
+     [32m✓[39m 재활성 [2m(2)[22m
+       [33m[2m✓[22m[39m 영업 관리자는 사유 필수 → 200 ACTIVE, 활성에 다시 재활성은 409[33m 372[2mms[22m[39m
+     [32m✓[39m 보관 고객 아래 담당자 [2m(2)[22m
+       [33m[2m✓[22m[39m 대표 담당자 비활성화는 대표 지정 해제(고객 version +1)[33m 465[2mms[22m[39m
+       [33m[2m✓[22m[39m update·deactivate는 enabled:false + ACCOUNT_ARCHIVED, 호출은 409 ACCOUNT_ARCHIVED[33m 343[2mms[22m[39m
+ [32m✓[39m tests/live-quotation-flow.test.ts [2m([22m[2m20 tests[22m[2m)[22m[33m 33344[2mms[22m[39m
+   [32m✓[39m 실제 백엔드 — 견적 상태 전이·수락 (V6-FE-b) [2m(20)[22m
+     [32m✓[39m 제출·승인 [2m(5)[22m
+       [33m[2m✓[22m[39m 제출: 품목 0건이면 availableActions 사유 QUOTATION_INCOMPLETE(VALIDATION_ERROR가 아니다), 실제 제출 요청은 422 errors[](lines REQUIRED)[33m 363[2mms[22m[39m
+       [33m[2m✓[22m[39m 제출: If-Match = 개정 version — 어긋나면 412 VERSION_CONFLICT, 없으면 428(또는 400)[33m 380[2mms[22m[39m
+       [33m[2m✓[22m[39m 제출: 응답으로 개정 version +1·계보 version +1, 상태 이력, 승인대기 availableActions(제출자 본인은 승인·반려 항목 없음)[33m 632[2mms[22m[39m
+       [33m[2m✓[22m[39m 제출자 본인 승인·반려: 영업 관리자가 만든 견적을 직접 제출하면 SELF_DECISION_FORBIDDEN(availableActions 사유와 실제 요청)[33m 375[2mms[22m[39m
+     [32m✓[39m 반려·개정 [2m(2)[22m
+       [33m[2m✓[22m[39m 반려: 사유 누락 422 REASON_REQUIRED(칸 reason) → 사유와 함께 반려됨(상태 이력 포함)[33m 589[2mms[22m[39m
+       [33m[2m✓[22m[39m 개정 작성: 사유 필수 → 새 초안(2번 개정), 이전 개정은 모든 행위가 NOT_LATEST_REVISION[33m 1197[2mms[22m[39m
+     [32m✓[39m 발송 [2m(3)[22m
+       [33m[2m✓[22m[39m 발송: 영업기회가 자격 확인 단계면 STAGE_NOT_ALLOWED(availableActions 사유와 실제 요청)[33m 316[2mms[22m[39m
+       [33m[2m✓[22m[39m 발송: 영업기회가 제안 단계면 가능, sentAt 범위·channel 30자 검증 뒤 발송됨[33m 543[2mms[22m[39m
+       [33m[2m✓[22m[39m 발송됨에서 개정 작성: 철회 + 새 초안을 한 번에(reason = 철회 사유), 거절 기록·철회는 사유 필수[33m 802[2mms[22m[39m
+     [32m✓[39m 철회·거절 [2m(3)[22m
+       [33m[2m✓[22m[39m 승인대기 철회(제출자): 철회 가능 → 사유와 함께 WITHDRAWN[33m 301[2mms[22m[39m
+       [33m[2m✓[22m[39m 영업기회 lose + withdrawQuotation(견적 철회 + 실패 처리 한 트랜잭션), 사유 없이 lose는 409 OPEN_QUOTATION_EXISTS[33m 653[2mms[22m[39m
+ [32m✓[39m tests/live-integration.test.ts [2m([22m[2m16 tests[22m[2m)[22m[33m 20405[2mms[22m[39m
+   [32m✓[39m 실제 백엔드 — ERP 연동 요청 (V7-FE) [2m(16)[22m
+     [32m✓[39m 전달 Worker: 수락 뒤 상태 변화·조회·건수·단건·권한 [2m(7)[22m
+       [33m[2m✓[22m[39m 목록: 견적 번호 + 개정·고객·합계, 개정 id 필터, 상태 필터[33m 387[2mms[22m[39m
+       [33m[2m✓[22m[39m 권한: 영업 담당자는 연동 요청 목록·건수·상세 모두 403(requestId를 알아도), 연동 운영자는 견적 상세를 읽지 못한다[33m 312[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m12 passed[39m[22m[90m (12)[39m
+[2m      Tests [22m [1m[32m237 passed[39m[22m[90m (237)[39m
+[2m   Start at [22m 06:07:18
+[2m   Duration [22m 56.28s[2m (tests 96%, transform 2%, import 2%)[22m
+
+JSON report written to /tmp/live.json
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90m/app[39m
+
+ [32m✓[39m tests/live-serial-dashboard.test.ts [2m([22m[2m1 test[22m[2m)[22m[33m 439[2mms[22m[39m
+   [32m✓[39m 실제 백엔드 — 대시보드 건수 대조 (V8-FE, 순차 그룹) [2m(1)[22m
+     [33m[2m✓[22m[39m 단계별 건수는 영업기회 목록(진행 중, 같은 단계)의 total과 같은 정의 — 기간 없음, 영업 담당자는 자기 범위(OWN)[33m 320[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m   Start at [22m 06:08:15
+[2m   Duration [22m 866ms[2m (tests 63%, transform 18%, import 17%, worker 2%)[22m
+
+JSON report written to /tmp/live-serial.json
+[live] 작업자 상한 4 · 가장 느린 테스트 본문 8개(ms, 제한 5000):
+  1731 live-quotation.test.ts :: 보낸 필드만 / If-Match는 개정 version(계보 version이면 412) / validUntil
+  1462 live-task.test.ts :: relatedCounts.openTasks: 고객사·Lead·영업기회 단건의 열린 Task 수(목록과 같다)
+  1429 live-quotation.test.ts :: contactId null로 지우기 / 다른 고객의 담당자 409 CONTACT_NOT_IN_ACCOUNT 
+  1305 live-opportunity.test.ts :: 재개: 영업 담당자 403(availableActions에도 없음) / 영업 관리자 — 사유 없으면 422 
+  1256 live-backend.test.ts :: 목록 정렬: 화면이 쓰는 정렬 키 name·accountNumber·updatedAt(오름·내림)은 200
+  1225 live-backend.test.ts :: 로그아웃: CSRF 토큰 없이 → 403 CSRF_FAILED(세션 유지), 토큰과 함께 → 204 뒤 /a
+  1217 live-lead.test.ts :: 신규에서 qualify는 409 LEAD_STEP_SKIPPED(화면 문구), 순서대로는 통과하고 avail
+  1216 live-task.test.ts :: 가능: 고객·Lead·영업기회 / Lead 종결(CONVERTED·DISQUALIFIED)·영업기회 LOST
+[live] 파일별 소요(ms, 훅 포함): live-activity.test.ts 19283 · live-admin.test.ts 15532 · live-backend.test.ts 17052 · live-customer-lookups.test.ts 9451 · live-customer-rep.test.ts 1806 · live-dashboard.test.ts 1110 · live-integration.test.ts 11176 · live-lead.test.ts 20872 · live-opportunity.test.ts 9380 · live-quotation-flow.test.ts 31994 · live-quotation.test.ts 19502 · live-task.test.ts 16512 · live-serial-dashboard.test.ts 320
+[live] 통과 238 · 실패 0 · 건너뜀 0 (최소 통과 238)
+
+=================================================================== [ci] 요약
+PASS  live-contract (128s)
+[ci] 결과: 통과
+[compose] 정리: 프로젝트 qa2ci 의 컨테이너·네트워크·볼륨 삭제
+exit=0 end=2026-12-13T06:08:22Z
