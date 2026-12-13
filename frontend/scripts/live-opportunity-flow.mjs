@@ -106,7 +106,12 @@ async function main() {
     const stageNames = await page.locator('[data-slot="stage-bar"] button.c-step').allTextContents();
     ok(`상세 열림, 진행 막대 단계(서버 표시명): ${stageNames.map((s) => s.replace(/\s+/g, ' ').trim()).join(' | ')}`);
     check(await page.getByRole('button', { name: '실패 처리' }).isVisible(), '영업 담당자: 헤더에 수정·바 끝 실패 처리, 재개·이관 없음');
-    check((await page.getByRole('button', { name: '재개' }).count()) === 0 && (await page.locator('.c-rh-title').getByRole('button', { name: '더보기' }).count()) === 0, '영업 담당자에게 재개·소유자 이관(⋯) 없음');
+    // 근거: api-conventions §3.1·§3.2 availableActions — 영업 담당자는 create-quotation만 서버가 허용, reopen·transfer는 영업 관리자 전용(OpportunityDetailPage 명세: 견적 작성=more, 재개=secondary, 이관=more)
+    check((await page.getByRole('button', { name: '재개' }).count()) === 0, '영업 담당자에게 재개 버튼 없음');
+    await page.locator('.c-rh-title').getByRole('button', { name: '더보기' }).click();
+    check((await page.getByRole('menuitem', { name: /견적 작성/ }).count()) === 1, '영업 담당자 ⋯ 메뉴: 견적 작성 항목 있음');
+    check((await page.getByRole('menuitem', { name: '소유자 이관' }).count()) === 0 && (await page.getByRole('menuitem', { name: '재개' }).count()) === 0, '영업 담당자 ⋯ 메뉴: 소유자 이관·재개 없음');
+    await page.keyboard.press('Escape');
 
     // 다음 단계(확인 창)
     const nextBtn = page.locator('[data-slot="stage-bar"] button.c-step').nth(1);
