@@ -73,6 +73,16 @@ async function waitToast(page, re) {
   await page.waitForFunction((src) => new RegExp(src).test(document.querySelector('[data-state-region="toast"]')?.textContent ?? ''), re.source, { timeout: 8000 });
 }
 
+/** 조건 대기 단언: 기대 텍스트가 될 때까지 기다리고, 끝내 아니면 마지막으로 읽은 값을 남기며 실패 */
+async function expectText(page, selector, expected, label) {
+  try {
+    await page.waitForFunction(([s, e]) => document.querySelector(s)?.textContent === e, [selector, expected]);
+  } catch {
+    const last = await page.locator(selector).first().textContent().catch(() => null);
+    throw new Error(label + ' — 기대 ' + expected + ', 마지막 읽은 값 ' + last);
+  }
+}
+
 async function main() {
   const server = await createServer({ root: FRONTEND_DIR, logLevel: 'error', server: { port: PORT, strictPort: true, host: 'localhost' } });
   await server.listen();
@@ -151,6 +161,8 @@ async function main() {
     await noteBtn.click();
     await dlg2.waitFor({ state: 'detached' });
     await page.getByRole('tab', { name: /^활동 2$/ }).waitFor();
+    // 탭 건수(상세 조회)와 타임라인(활동 목록 조회)은 서로 다른 조회 — 목록이 따라올 때까지 조건 대기(끝내 아니면 아래 check가 읽은 값을 남기며 실패)
+    await page.waitForFunction(() => { const t = [...document.querySelectorAll('[data-activity-id]')].map((e) => e.getAttribute('data-type')); return t[0] === 'NOTE' && t[1] === 'CALL'; }).catch(() => {});
     const order = await page.locator('[data-activity-id]').evaluateAll((els) => els.map((e) => e.getAttribute('data-type')));
     check(order[0] === 'NOTE' && order[1] === 'CALL', `타임라인 최신순: ${order.join(' → ')} · 탭 건수 활동 2`);
     await shot(page, 'account-activities-light-1440');
@@ -168,7 +180,8 @@ async function main() {
     await tdlg.getByRole('button', { name: '등록' }).click();
     await tdlg.waitFor({ state: 'detached' });
     await panel.getByText(`${NAME} 견적서 발송`).waitFor();
-    check((await panel.locator('.p-count').textContent()) === '1', '패널 건수 1(relatedCounts.openTasks) + 목록에 새 Task');
+    await expectText(page, '[data-section="r-tasks"] .p-count', '1', '패널 건수');
+    ok('패널 건수 1(relatedCounts.openTasks) + 목록에 새 Task');
     await shot(page, 'account-open-tasks-light-1440');
     await panel.getByRole('button', { name: '＋ Task' }).click();
     const tdlg2 = page.getByRole('dialog', { name: 'Task를 등록합니다.' });
