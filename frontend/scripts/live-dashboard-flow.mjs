@@ -8,6 +8,7 @@
 // 로그인(UI): 영업 담당자 2 · 영업 관리자 · 운영 관리자 · 연동 운영자 = 5회(+ 시작할 때 두 영업 담당자가 자기 고객·영업기회·견적을 API로 만든다 — 빈 DB에서도 통과해야 하므로 기존 데이터를 전제하지 않는다).
 // 결과: docs/dashboard-check/live-flow.md, 스크린샷 docs/screenshots/dashboard-live-*.png. 실패가 하나라도 있으면 종료 코드 1.
 import { chromium } from '@playwright/test';
+import { randomBytes } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -42,7 +43,7 @@ const fact = (m) => facts.push(m);
 const consoleMsgs = [];
 const reportReqs = [];
 
-async function newPage(browser, base, key, width = 1440) {
+async function newPage(browser, base, key, width = 1440, passwordOverride) {
   const ctx = await browser.newContext({ viewport: { width, height: 900 } });
   const page = await ctx.newPage();
   page.on('console', (m) => {
@@ -54,7 +55,7 @@ async function newPage(browser, base, key, width = 1440) {
   });
   await page.goto(`${base}/login`, { waitUntil: 'networkidle' });
   await page.getByLabel('이메일').fill(ACCOUNTS[key][0]);
-  await page.getByLabel('비밀번호').fill(ACCOUNTS[key][1]);
+  await page.getByLabel('비밀번호').fill(passwordOverride ?? ACCOUNTS[key][1]);
   await page.getByRole('button', { name: '로그인' }).click();
   await page.waitForURL((u) => !u.pathname.startsWith('/login'));
   consoleMsgs.length = 0; // 로그인 화면의 로그아웃 상태 /auth/me 401은 정상
@@ -159,6 +160,15 @@ async function main() {
       if (r.status !== 201) throw new Error(`시드 두 번째 영업 담당자 만들기 실패 ${r.status} ${JSON.stringify(r.body?.errors ?? r.body?.code ?? '')}`);
       ACCOUNTS.rep2[0] = email;
       await ctx.close();
+      // 관리자가 만든 사용자는 첫 로그인 뒤 비밀번호를 바꿔야 업무 API를 쓸 수 있다(P4-C, 403 PASSWORD_CHANGE_REQUIRED) — 실행마다 만든 값으로 바꾼다(출력 안 함)
+      const newPw = randomBytes(12).toString('hex');
+      const first = await newPage(browser, base, 'rep2', 1440, PASS);
+      const ch = await call(first.page, 'POST', '/auth/password', { currentPassword: PASS, newPassword: newPw });
+      if (ch.status !== 204) throw new Error(`시드 두 번째 영업 담당자 비밀번호 변경 실패 ${ch.status} ${JSON.stringify(ch.body?.errors ?? ch.body?.code ?? '')}`);
+      const meAfter = await api(first.page, '/auth/me');
+      if (meAfter.status !== 200 || meAfter.body?.mustChangePassword !== false) throw new Error(`시드 두 번째 영업 담당자 비밀번호 변경 뒤 mustChangePassword가 false가 아니다(me ${meAfter.status}, ${meAfter.body?.mustChangePassword})`);
+      ACCOUNTS.rep2[1] = newPw;
+      await first.ctx.close();
     }
     for (const [key, amount] of [['rep1', '2000000'], ['rep2', '3000000']]) {
       const { ctx, page } = await newPage(browser, base, key);
