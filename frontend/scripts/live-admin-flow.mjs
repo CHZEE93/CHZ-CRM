@@ -7,6 +7,7 @@
 // 흐름: 운영 관리자 로그인(UI) → 사용자 등록(가상 사용자, 비밀번호는 가려진 칸) → 역할 변경(세션 폐기 안내) → 비활성 → 재활성
 //       → 공통 코드 값 추가 → 사용 안 함 → 기업 설정 이름 수정(원래대로) → Audit Log에서 방금 조작 확인
 //       → 영업 담당자: 관리 메뉴 없음·주소 직접 접근은 권한 없음.
+// P4-C: 등록한 사용자로 첫 로그인 → 비밀번호 변경 화면으로 보내짐(직접 주소·새로 고침 포함) → 422(불일치·같음 동시) → 변경 성공 → 첫 화면.
 // 비밀번호는 실행마다 만든 무작위 값이며 URL·저장소·콘솔에 남지 않는지 확인한다(값은 출력하지 않는다). 결과: docs/admin-check/live-flow.md. 실패가 하나라도 있으면 종료 코드 1.
 import { chromium } from '@playwright/test';
 import { randomBytes } from 'node:crypto';
@@ -39,6 +40,7 @@ const check = (cond, m) => (cond ? ok(m) : bad(m));
 
 const tag = Date.now().toString(36);
 const NEW_PW = randomBytes(12).toString('hex');
+const NEW_PW2 = randomBytes(12).toString('hex'); // 첫 로그인 뒤 바꾼 비밀번호
 const NEW_EMAIL = `flow-${tag}@example.invalid`;
 const NEW_NAME = `흐름 사용자 ${tag}`;
 const CODE = `FL${tag}`.toUpperCase().slice(0, 12);
@@ -101,6 +103,75 @@ async function main() {
     check((await page.locator('.c-drawer [data-slot="email"]').textContent()) === NEW_EMAIL, '등록 성공 → 서랍에 새 사용자');
     check((await page.locator('input[type="password"]').count()) === 0 || (await page.locator('input[type="password"]').evaluateAll((els) => els.every((e) => e.value === ''))), '등록 뒤 화면에 비밀번호 값이 남지 않음');
 
+    check(Boolean(await page.locator('.c-drawer [data-slot="must-change-password"]').count()), '서랍에 비밀번호 변경 필요 표시(읽기 전용)');
+
+    // ---------------------------------------------------------------- 첫 로그인 비밀번호 변경 강제 (별도 브라우저 컨텍스트 = 새 사용자의 세션)
+    {
+      const uctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
+      const up = await uctx.newPage();
+      const umsgs = [];
+      const business403 = [];
+      up.on('console', (m) => {
+        // 의도한 422 응답은 브라우저가 자원 오류로 콘솔에 남긴다 — 앱 오류가 아니다
+        if (/Failed to load resource: the server responded with a status of 422/.test(m.text())) return;
+        if (m.type() === 'error' || m.type() === 'warning') umsgs.push(`[${m.type()}] ${m.text()}`);
+      });
+      up.on('pageerror', (e) => umsgs.push(`[pageerror] ${e.message}`));
+      up.on('framenavigated', (fr) => urls.push(fr.url()));
+      up.on('response', (r) => {
+        const p = new URL(r.url()).pathname;
+        if (r.status() === 403 && p.startsWith('/api/')) business403.push(p);
+      });
+      const apiPaths = [];
+      up.on('request', (r) => {
+        const p = new URL(r.url()).pathname;
+        if (p.startsWith('/api/') && !p.startsWith('/api/v1/auth/')) apiPaths.push(p);
+      });
+      await login(up, base, NEW_EMAIL, NEW_PW);
+      await up.waitForSelector('[data-slot="password-change-form"]');
+      check(new URL(up.url()).pathname === '/password-change', '새 사용자 첫 로그인 → 비밀번호 변경 화면');
+      check((await up.locator('nav[aria-label="주 메뉴"]').count()) === 0, '변경 화면에는 셸 메뉴가 없다');
+      // 직접 주소·새로 고침
+      await up.goto(`${base}/accounts?x=1`, { waitUntil: 'networkidle' });
+      await up.waitForSelector('[data-slot="password-change-form"]');
+      check(new URL(up.url()).pathname === '/password-change', '직접 주소(/accounts) 입력도 변경 화면으로');
+      await up.reload({ waitUntil: 'networkidle' });
+      await up.waitForSelector('[data-slot="password-change-form"]');
+      check(new URL(up.url()).pathname === '/password-change', '새로 고침해도 변경 화면');
+      check(apiPaths.length === 0 && business403.length === 0, `변경 화면 동안 업무 API 호출 0·403 0 (호출 ${apiPaths.length}, 403 ${business403.length})`);
+      check((await up.evaluate(() => document.activeElement?.getAttribute('autocomplete'))) === 'current-password', '첫 초점이 현재 비밀번호 칸');
+      await up.screenshot({ path: path.join(SHOTS, 'live-pwchange-page-light-1440.png') }); // 빈 칸
+      // 422: 현재 비밀번호 틀림 + 새 비밀번호가 실제 현재와 같음 → 두 필드 오류가 한 번에
+      await up.getByLabel('현재 비밀번호').fill(`${NEW_PW}x`);
+      await up.getByLabel('새 비밀번호', { exact: true }).fill(NEW_PW);
+      await up.getByLabel('새 비밀번호 확인').fill(NEW_PW);
+      await up.getByRole('button', { name: '비밀번호 변경', exact: true }).click();
+      await up.waitForSelector('[data-field="currentPassword"] [data-field-error]');
+      check(Boolean(await up.locator('[data-field="newPassword"] [data-field-error]').count()), '422: 현재 비밀번호·새 비밀번호 오류가 필드 아래에 함께');
+      const e1 = await up.locator('[data-field="currentPassword"] [data-field-error]').textContent();
+      const e2 = await up.locator('[data-field="newPassword"] [data-field-error]').textContent();
+      ok(`422 문구 — 현재 비밀번호: "${e1}" / 새 비밀번호: "${e2}"`);
+      check((await up.evaluate(() => document.activeElement?.getAttribute('autocomplete'))) === 'current-password', '422 뒤 첫 오류 칸(현재 비밀번호)에 초점');
+      check(new URL(up.url()).pathname === '/password-change', '422 뒤 화면 유지');
+      await up.screenshot({ path: path.join(SHOTS, 'live-pwchange-422-light-1440.png') }); // 값은 가려진 점
+      // 성공
+      await up.getByLabel('현재 비밀번호').fill(NEW_PW);
+      await up.getByLabel('새 비밀번호', { exact: true }).fill(NEW_PW2);
+      await up.getByLabel('새 비밀번호 확인').fill(NEW_PW2);
+      await up.getByRole('button', { name: '비밀번호 변경', exact: true }).click();
+      await up.waitForSelector('nav[aria-label="주 메뉴"]');
+      check(new URL(up.url()).pathname !== '/password-change' && !new URL(up.url()).pathname.startsWith('/login'), `변경 성공 → 첫 화면(${new URL(up.url()).pathname})`);
+      check(Boolean(await up.getByText('비밀번호를 바꿨습니다.').count()), '성공 알림');
+      await up.goto(`${base}/password-change`, { waitUntil: 'networkidle' });
+      check(new URL(up.url()).pathname !== '/password-change', '변경 뒤 변경 화면 주소는 첫 화면으로 돌려보냄');
+      check(!up.url().includes(NEW_PW) && !up.url().includes(NEW_PW2), 'URL에 비밀번호 없음');
+      for (const m of umsgs) bad(`새 사용자 컨텍스트 콘솔: ${m.replaceAll(NEW_PW, '***').replaceAll(NEW_PW2, '***')}`);
+      await uctx.close();
+    }
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForSelector('.c-drawer [data-slot="email"]');
+    check((await page.locator('.c-drawer [data-slot="must-change-password"]').count()) === 0, '변경 뒤 서랍의 비밀번호 변경 필요 표시가 사라짐');
+
     // ---------------------------------------------------------------- 역할 변경(세션 폐기 안내)
     await page.getByRole('button', { name: '역할 변경' }).click();
     const rdlg = dialog(page);
@@ -125,7 +196,7 @@ async function main() {
       const dp = await dctx.newPage();
       await dp.goto(`${base}/login`, { waitUntil: 'networkidle' });
       await dp.getByLabel('이메일').fill(NEW_EMAIL);
-      await dp.getByLabel('비밀번호').fill(NEW_PW);
+      await dp.getByLabel('비밀번호').fill(NEW_PW2);
       await dp.getByRole('button', { name: '로그인' }).click();
       await dp.waitForSelector('[role="alert"], .p-hint.err, [data-state="error"]');
       check(new URL(dp.url()).pathname.startsWith('/login'), '비활성 사용자의 로그인은 거부되어 로그인 화면에 머문다');
@@ -183,7 +254,7 @@ async function main() {
     for (const want of ['사용자 등록', '역할 변경', '사용자 비활성', '사용자 재활성']) check(text.includes(want), `감사 기록에 "${want}"`);
     check(text.includes('역할: 영업 담당자 → 영업 담당자, 영업 관리자') || text.includes('영업 관리자'), '역할 변경 요약이 이름으로 읽힌다');
     check(!text.includes('복합 값'), '요약에 (복합 값) 표기 없음');
-    check(!text.includes(NEW_PW), '감사 기록 화면에 비밀번호 없음');
+    check(!text.includes(NEW_PW) && !text.includes(NEW_PW2), '감사 기록 화면에 비밀번호 없음');
     await page.screenshot({ path: path.join(SHOTS, 'live-admin-audit-light-1440.png') });
     await page.goto(`${base}/admin/audit-log`, { waitUntil: 'networkidle' });
     const rows = await page.locator('tr[data-row-id]').count();
@@ -191,9 +262,9 @@ async function main() {
 
     // ---------------------------------------------------------------- 비밀번호가 남지 않았는지
     const store = await page.evaluate(() => JSON.stringify({ l: { ...localStorage }, s: { ...sessionStorage } }));
-    check(!store.includes(NEW_PW), '로컬·세션 저장소에 비밀번호 없음');
-    check(!urls.some((u) => u.includes(NEW_PW)), 'URL 이동 기록에 비밀번호 없음');
-    check(!consoleMsgs.some((m) => m.includes(NEW_PW)), '콘솔 메시지에 비밀번호 없음');
+    check(!store.includes(NEW_PW) && !store.includes(NEW_PW2), '로컬·세션 저장소에 비밀번호 없음');
+    check(!urls.some((u) => u.includes(NEW_PW) || u.includes(NEW_PW2)), 'URL 이동 기록에 비밀번호 없음');
+    check(!consoleMsgs.some((m) => m.includes(NEW_PW) || m.includes(NEW_PW2)), '콘솔 메시지에 비밀번호 없음');
     await ctx.close();
 
     // ---------------------------------------------------------------- 영업 담당자
