@@ -1,0 +1,5 @@
+Error: POST /auth/login → 403
+    at call (file:///C:/Users/user/AppData/Local/Temp/claude/e214696d90a8ff6f/6c05910e-05c3-4d71-8977-c823515b4880/scratchpad/fe2/frontend/scripts/live-admin-flow.mjs:65:24)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async managerApi (file:///C:/Users/user/AppData/Local/Temp/claude/e214696d90a8ff6f/6c05910e-05c3-4d71-8977-c823515b4880/scratchpad/fe2/frontend/scripts/live-admin-flow.mjs:68:15)
+    at async main (file:///C:/Users/user/AppData/Local/Temp/claude/e214696d90a8ff6f/6c05910e-05c3-4d71-8977-c823515b4880/scratchpad/fe2/frontend/scripts/live-admin-flow.mjs:163:19)

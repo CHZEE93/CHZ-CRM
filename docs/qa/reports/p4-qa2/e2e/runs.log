@@ -30,3 +30,9 @@ ALL DONE r1
 === admin start 2026-12-13T04:25:05Z
 === admin end rc=0 dur=16s tag=r2
 ALL DONE r2
+=== admin start 2026-12-13T05:10:25Z
+=== admin end rc=1 dur=15s tag=mvp1
+ALL DONE mvp1
+=== admin start 2026-12-13T05:12:01Z
+=== admin end rc=0 dur=19s tag=mvp1b
+ALL DONE mvp1b

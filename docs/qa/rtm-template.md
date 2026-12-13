@@ -131,7 +131,7 @@ F-04 계정 잠금·IP 제한 및 세션 경계, F-06 보존, F-07 페이지 크
 | DE-1 | 유휴 30분·절대 12시간·잠금 20회/1분·보존 1년 | PASS(보존 제외) | LK·ID 실서버, PY test_c2·test_c7·test_c6_*. **1년 보존 미실행**(시험 없음) |
 | DE-2 | 성능 p95 ≤ 2초 | NOT VERIFIED | QA 미실행. 2834c5e perf 보고서는 다른 담당 실행이라 근거로 쓰지 않음 |
 | 운영 가드 | CRM_ENV=prod + Mock ERP 거부 | PASS | PG(api·worker 종료 코드 1). OBS-1(prod+http에서 api만 기동) 수용·후속 — PM 결정: MVP는 운영 배포 범위 밖, 실제 ERP 어댑터 작업 때 api 일관 거부 여부 결정(PM item 136) |
-| MVP+1 | 구성원 비활성화 시 이관 | 병합 대기 | task/P4-deactivation-guard·P4-B-FE 미병합(2834c5e) |
+| MVP+1 | 구성원 비활성화 시 이관 | PASS (87f4b66) | [보고서 §10](reports/QA-P4-integration.md) — [실서버 API 33확인 32 PASS·1 기대 설정 오류](reports/p4-qa2/mvp1-deactivation.txt)(409·6키 = DB, 대상 거부 422/409, 상한 500 통과·501 거부, 권한 403/404, 재전송·동시 이중 이관 없음, 세션 401), [감사 context DB](reports/p4-qa2/mvp1-audit-context-db.txt), 화면 [live-admin-flow 35](reports/p4-qa2/e2e/admin-check__live-flow.mvp1b.md), 롤백은 [pytest 7단계 실패 주입](reports/p4-qa2/mvp1-pytest-deactivation.txt)으로 대체(2366 passed/0 failed), 회귀 [ci.sh live 235/0/0](reports/p4-qa2/mvp1-ci-live.txt). 관찰 OBS-2(일괄 이관 요약은 DB context에만 있음). 재활성화 시 소유자 지정은 수용된 예외(MVP 이후) |
 | MVP+2 | 첫 로그인 비밀번호 변경 강제 | 병합 대기 | task/P4-must-change-password·P4-C-FE 미병합(2834c5e) |
 
 결함: QA2-01(live-lead-flow), QA2-02(live-dashboard-flow), QA2-03(live-admin-flow). 모두 Low이고 테스트 스크립트 결함이다. 제품 결함은 0건이다. 1일차 QA4-01·02·03과 V1은 수정 후 PASS다(QA4-03은 1회 실행).

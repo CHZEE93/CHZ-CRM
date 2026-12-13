@@ -1,0 +1,7 @@
+2026-12-13 05:08:27.257025+00|01a26dcd-64c6-71f6-bf24-9c1a487a7891|{"status": ["ACTIVE", "INACTIVE"]}|{"userId": "01a26dcd-6482-70f9-871c-71bb78c73241"}
+2026-12-13 05:08:29.369294+00|01a26dcd-61da-776c-92f8-dd88c0747e37|{"status": ["ACTIVE", "INACTIVE"]}|{"userId": "01a26dcd-6196-7577-a790-3e480ed8ec21"}
+2026-12-13 05:08:29.455015+00|01a26dcd-6244-765a-8b03-84ffa2d648f6|{"status": ["ACTIVE", "INACTIVE"]}|{"userId": "01a26dcd-6204-7748-bf6a-406e0828510b"}
+2026-12-13 05:08:32.005173+00|01a26dcd-629c-728d-8db9-0046accaf924|{"status": ["ACTIVE", "INACTIVE"]}|{"userId": "01a26dcd-6264-7337-9ff4-ff2afdc78c8b", "transferred": {"leads": 2, "tasks": 1, "accounts": 2, "contacts": 2, "quotations": 0, "opportunities": 2}, "transferToUserId": "01a26dcd-6368-7173-88d9-f2522248a340"}
+2026-12-13 05:08:36.225943+00|01a26dcd-62fa-76e8-b930-1f2a119f18fc|{"status": ["ACTIVE", "INACTIVE"]}|{"userId": "01a26dcd-62bd-7490-a964-6f0c1b4b69b5", "transferred": {"leads": 3, "tasks": 0, "accounts": 1, "contacts": 0, "quotations": 0, "opportunities": 1}, "transferToUserId": "01a26dcd-6368-7173-88d9-f2522248a340"}
+2026-12-13 05:08:38.416846+00|01a26dcd-6403-70d7-91c0-aaa4377fb856|{"status": ["ACTIVE", "INACTIVE"]}|{"userId": "01a26dcd-63c8-742b-927e-11e2b9e29f63"}
+2026-12-13 05:09:06.206031+00|01a26dcd-6522-763c-9f7e-316a102c6d67|{"status": ["ACTIVE", "INACTIVE"]}|{"userId": "01a26dcd-64e2-7301-bfd4-8e0b2e3c9ec6", "transferred": {"leads": 500, "tasks": 0, "accounts": 0, "contacts": 0, "quotations": 0, "opportunities": 0}, "transferToUserId": "01a26dcd-6368-7173-88d9-f2522248a340"}

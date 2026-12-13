@@ -1,0 +1,35 @@
+PASS  PREP-in  이관 대상 후보 "비활성 사용자" 준비(레코드 0 → 비활성화 200)
+PASS  PREP-u1  U1 열린 레코드 DB = 기대(Lead 2·고객 2·담당자 2(타 고객 소속 1 포함)·기회 2·견적 1·Task 1), 닫힌 것 별도
+PASS  D1-zero  열린 레코드 0건 구성원 비활성화(본문 없음) → 200·INACTIVE
+PASS  D1-ignore  레코드 0건이면 transferToUserId(없는 ID)도 무시하고 200
+PASS  D2-409  열린 레코드 보유 + 이관 대상 없음 → 409 OPEN_RECORDS_OWNED, nextAction CHOOSE_ASSIGNEE
+PASS  D2-6keys  openRecords 6키(0 포함)·transferLimit 없음
+PASS  D2-db  openRecords 건수 = DB 열린 건수(닫힌·보관·비활성 담당자 제외)
+PASS  D2-nochange  거부 후 사용자 ACTIVE·version 불변(같은 If-Match 재사용 가능)
+PASS  D4-self  자기 자신 → 422 transferToUserId INVALID_VALUE
+PASS  D4-nonsales  영업 역할 없는 사용자(연동 운영자·관리자 전용) → 422 INVALID_VALUE
+PASS  D4-inactive  비활성 사용자 → 409 INACTIVE_ASSIGNEE
+PASS  D4-othercompany  다른 기업 사용자 → 409 INACTIVE_ASSIGNEE(존재 비노출)
+PASS  D4-nonexistent  없는 ID → 409 INACTIVE_ASSIGNEE(다른 기업과 같은 응답)
+PASS  D4-nochange  거부 6건 후 U1 DB 소유 건수(열린·전체) 불변, ACTIVE·version 불변
+PASS  D6-perm  영업 담당자·영업 관리자·연동 운영자 → 403, 다른 기업 관리자 → 404
+PASS  D6-nochange  권한 거부 후 U1 DB 불변
+PASS  D3-200  이관 + 비활성화 200·U1 INACTIVE (119ms)
+PASS  D3-src-zero  U1 열린 소유 레코드 DB 0건
+PASS  D3-closed-stay  닫힌 레코드(부적격 Lead·보관 고객과 그 담당자·비활성 담당자·실패 기회·완료 Task)는 U1에 남음
+PASS  D3-target  T1 열린 레코드 증가분 = U1의 이관 전 열린 건수(견적 포함)
+PASS  D3-quote  기회1 소유자 T1, 딸린 견적 소유자 T1(동기화), 실패 기회는 U1 유지
+PASS  D3-contact-other  타 고객(rep 소유) 아래 U1 담당자는 T1로, 그 고객 소유자는 rep 유지
+FAIL  D3-audit-main  membership.deactivate 감사: 행위자 관리자, transferToUserId = T1, 종류별 transferred 건수  → undefined
+PASS  D3-audit-each  레코드별 이관 감사(lead.transfer·account.transfer·contact.transfer·opportunity.transfer·quotation.owner_sync·task.reassign) 존재
+PASS  D3-mask  감사 응답에 U1 담당자 업무 이메일·전화 원문 없음
+PASS  D7-replay  같은 Idempotency-Key 재전송 → 첫 결과 재생(200), 새 키 재요청 → 409 INVALID_STATE_TRANSITION, T1 건수 변화 없음
+PASS  D8-session  비활성화 전 유효 세션 → 비활성화 후 401, 재로그인 401
+PASS  D7-concurrent  동시 2건: 하나만 200, 다른 하나 412/409, T1 증가분 = U2 열린 건수(이중 이관 없음)
+PASS  D5-race  이관 대상 동시 비활성화: 전부 이관(U3 비활성·T2는 레코드 보유로 409) 또는 전무(U3 409·변경 0) — 부분 이관·비활성 소유자에게 남은 레코드 없음
+PASS  PREP-bulk  대량 Lead DB 500 / 501
+PASS  D4-501  501건 → 409 OPEN_RECORDS_OWNED + transferLimit 500, openRecords.leads 501, 이동 0
+PASS  D4-501-nobody  501건 본문 없음 → 409 + transferLimit 500
+PASS  D4-500  정확히 500건 → 200, 500건 모두 T1로(966ms)
+
+[probe] 확인 33 · 실패 1
