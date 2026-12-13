@@ -124,7 +124,7 @@ F-04 계정 잠금·IP 제한 및 세션 경계, F-06 보존, F-07 페이지 크
 | E1·E2 | 카탈로그·스냅샷·매핑 | PASS | E2E catalog 20·integration(매핑 정정 → 재개 → 성공), SEC A-mapping |
 | F1 | 파이프라인 집계 | PASS | E2E dashboard r2 52(단계 건수·금액 = 목록·Kanban), SS S6-1 |
 | F2·F3 | 기간 실적·견적 현황 | PASS(조건부) | E2E dashboard r2(빈 기간·월·분기·전체). 고객 현황 신규 수는 별도 대조 안 함 |
-| G1 | 역할·범위·SUMMARY·격리·세션 | PASS | SS 35, UI 6, SEC A-*·B-*·C-*, LK 8, ID 3, PY 2549/0 |
+| G1 | 역할·범위·SUMMARY·격리·세션 | PASS | SS 35(S4-3 타 담당 고객 아래 자기 담당자 생성 201 = PASS, D-11 A-1안 · [owner-decisions D-11](../architecture/owner-decisions.md)·[ADR-013](../architecture/adr/ADR-013-rbac-data-scope.md)), UI 6, SEC A-*·B-*·C-*, LK 8, ID 3, PY 2549/0 |
 | G2 | 감사·민감 정보 가림 | PASS | SEC D-*·d3(증빙 `***`, 연락처·비밀번호 원문 0), [로그 검사](reports/p4-qa2/log-secret-scan.txt) 0건 |
 | G3 | 버전 충돌·중복 재사용 | PASS | RR R11(412·428), E2E integration(412 입력 유지), RR R10 |
 | G4 | 오류 메시지·요청 참조·UI 상태 | PASS(부분) | E2E integration·dashboard(오류·빈 상태). 두 테마 5상태 전수·대비는 미실행(범위 밖) |
