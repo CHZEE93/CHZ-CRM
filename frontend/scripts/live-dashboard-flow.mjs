@@ -8,6 +8,7 @@
 // 로그인(UI): 영업 담당자 2 · 영업 관리자 · 운영 관리자 · 연동 운영자 = 5회(+ 시작할 때 두 영업 담당자가 자기 고객·영업기회·견적을 API로 만든다 — 빈 DB에서도 통과해야 하므로 기존 데이터를 전제하지 않는다).
 // 결과: docs/dashboard-check/live-flow.md, 스크린샷 docs/screenshots/dashboard-live-*.png. 실패가 하나라도 있으면 종료 코드 1.
 import { chromium } from '@playwright/test';
+import { randomBytes } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -42,7 +43,7 @@ const fact = (m) => facts.push(m);
 const consoleMsgs = [];
 const reportReqs = [];
 
-async function newPage(browser, base, key, width = 1440) {
+async function newPage(browser, base, key, width = 1440, passwordOverride) {
   const ctx = await browser.newContext({ viewport: { width, height: 900 } });
   const page = await ctx.newPage();
   page.on('console', (m) => {
@@ -54,7 +55,7 @@ async function newPage(browser, base, key, width = 1440) {
   });
   await page.goto(`${base}/login`, { waitUntil: 'networkidle' });
   await page.getByLabel('이메일').fill(ACCOUNTS[key][0]);
-  await page.getByLabel('비밀번호').fill(ACCOUNTS[key][1]);
+  await page.getByLabel('비밀번호').fill(passwordOverride ?? ACCOUNTS[key][1]);
   await page.getByRole('button', { name: '로그인' }).click();
   await page.waitForURL((u) => !u.pathname.startsWith('/login'));
   consoleMsgs.length = 0; // 로그인 화면의 로그아웃 상태 /auth/me 401은 정상
@@ -106,6 +107,12 @@ const api = (page, p) =>
     const res = await fetch(`/api/v1${p}`);
     return { status: res.status, body: await res.json().catch(() => null) };
   }, p);
+
+/** 조건 대기: 화면 텍스트에 기대 문구가 나타날 때까지(기본 제한 시간 안에서) 기다린다. 끝내 안 나타나면 false — 호출한 쪽의 check가 실패로 남긴다 */
+const waitText = (page, selector, text) =>
+  page
+    .waitForFunction(([s, t]) => [...document.querySelectorAll(s)].some((e) => (e.textContent ?? '').includes(t)), [selector, text])
+    .then(() => true, () => false);
 
 const moneyDigits = (s) => s.replace(/[^0-9.]/g, '');
 
@@ -159,6 +166,15 @@ async function main() {
       if (r.status !== 201) throw new Error(`시드 두 번째 영업 담당자 만들기 실패 ${r.status} ${JSON.stringify(r.body?.errors ?? r.body?.code ?? '')}`);
       ACCOUNTS.rep2[0] = email;
       await ctx.close();
+      // 관리자가 만든 사용자는 첫 로그인 뒤 비밀번호를 바꿔야 업무 API를 쓸 수 있다(P4-C, 403 PASSWORD_CHANGE_REQUIRED) — 실행마다 만든 값으로 바꾼다(출력 안 함)
+      const newPw = randomBytes(12).toString('hex');
+      const first = await newPage(browser, base, 'rep2', 1440, PASS);
+      const ch = await call(first.page, 'POST', '/auth/password', { currentPassword: PASS, newPassword: newPw });
+      if (ch.status !== 204) throw new Error(`시드 두 번째 영업 담당자 비밀번호 변경 실패 ${ch.status} ${JSON.stringify(ch.body?.errors ?? ch.body?.code ?? '')}`);
+      const meAfter = await api(first.page, '/auth/me');
+      if (meAfter.status !== 200 || meAfter.body?.mustChangePassword !== false) throw new Error(`시드 두 번째 영업 담당자 비밀번호 변경 뒤 mustChangePassword가 false가 아니다(me ${meAfter.status}, ${meAfter.body?.mustChangePassword})`);
+      ACCOUNTS.rep2[1] = newPw;
+      await first.ctx.close();
     }
     for (const [key, amount] of [['rep1', '2000000'], ['rep2', '3000000']]) {
       const { ctx, page } = await newPage(browser, base, key);
@@ -240,7 +256,8 @@ async function main() {
       const inputs = page.locator('[data-slot="period"] input[type="date"]');
       await inputs.nth(0).fill('2026-12-10');
       await inputs.nth(1).fill('2026-12-01');
-      await page.waitForTimeout(600);
+      await waitText(page, '[role="alert"]', '시작일이 종료일보다 늦을 수 없습니다.');
+      await page.waitForLoadState('networkidle');
       g = await grab(page);
       const sent = reportReqs.slice(before).filter((r) => r.url.includes('from=2026-12-10') && r.url.includes('to=2026-12-01') && !r.url.includes('quotation'));
       check(sent.length === 0, '시작일 > 종료일: 서버 요청을 보내지 않는다(제출 전 차단)');
@@ -250,9 +267,6 @@ async function main() {
       // 서버 422 — 화면이 막는 값을 실제 서버에 보낸다: 조회 주소의 from·to를 바꿔 실제 서버가 422를 돌려주게 한다(응답은 서버 것 그대로)
       await open(page, base, '');
       let seen422 = null;
-      page.on('response', async (res) => {
-        if (res.url().includes('/reports/') && res.status() === 422) seen422 = await res.json().catch(() => null);
-      });
       await page.route('**/api/v1/reports/*', async (route) => {
         const u = new URL(route.request().url());
         if (u.pathname.endsWith('quotation-summary')) return route.fallback();
@@ -260,8 +274,11 @@ async function main() {
         u.searchParams.set('to', '2026-12-01');
         return route.continue({ url: u.toString() });
       });
+      const resp422 = page.waitForResponse((res) => res.url().includes('/reports/') && res.status() === 422).then((res) => res.json().catch(() => null), () => null);
       await page.getByRole('button', { name: '다음 기간' }).click();
-      await page.waitForTimeout(1500);
+      seen422 = await resp422;
+      if (seen422?.errors?.[0]?.message) await waitText(page, '[role="alert"]', seen422.errors[0].message);
+      await page.waitForLoadState('networkidle');
       g = await grab(page);
       fact(`[mgr] 실제 서버 422 본문: ${JSON.stringify(seen422?.errors)} / 화면 알림 ${JSON.stringify(g.alerts)} / 영역 ${Object.values(g.areas).map((a) => a.state).join('/')}`);
       check(seen422?.errors?.[0]?.field === 'from' && seen422.errors[0].code === 'OUT_OF_RANGE', '실제 서버가 422 OUT_OF_RANGE(field from)를 돌려줬다');
@@ -317,7 +334,8 @@ async function main() {
       await shot(page, `${key}-home-menu`, { fullPage: false });
       const before = reportReqs.length;
       await page.goto(`${base}/dashboard`, { waitUntil: 'networkidle' });
-      await page.waitForTimeout(800);
+      await waitText(page, 'main, body', '이 화면을 볼 권한이 없습니다.');
+      await page.waitForLoadState('networkidle');
       const g = await grab(page);
       const reqs = reportReqs.slice(before);
       fact(`[${key}] 직접 주소: 보고서 요청 ${reqs.length}건(${reqs.map((r) => r.url.split('?')[0].split('/').pop()).join(',')}) · 영역 ${JSON.stringify(Object.fromEntries(Object.entries(g.areas).map(([k, a]) => [k, a.text])))} · 본문 ${g.body.slice(0, 160)}`);
