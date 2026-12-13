@@ -4,7 +4,7 @@
  * 응답은 계약(2333c5c) 기준 가짜 응답 — 고정 시각(2026-12-09)·고정 데이터. **실서버 대조는 live 시험**(live-dashboard-flow).
  */
 import { QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -245,6 +245,33 @@ describe('대시보드 화면', () => {
     await waitFor(() => expect(region('dashboard-quotations').getAttribute('data-state')).toBe('success'));
     expect(screen.getByRole('alert').textContent).toContain('시작일이 종료일보다 늦을 수 없습니다.');
     expect(fx.calls.some((c) => c.url.includes('pipeline-summary'))).toBe(false);
+  });
+
+  it('직접 입력: 다시 그려지기 전의 빠른 연속 입력(시작일→종료일)이 앞 입력을 잃지 않는다 — 갱신은 그 순간의 최신 값 기준', async () => {
+    const fx = server();
+    renderDash(fx, '/dashboard?period=custom&from=2026-12-01&to=2026-12-31');
+    await waitFor(() => expect(region('dashboard-owners').getAttribute('data-state')).toBe('success'));
+    const [from, to] = [...document.querySelectorAll<HTMLInputElement>('.c-dash-custom input[type="date"]')];
+    // 한 act 안: 첫 변경이 주소에 반영돼 다시 그려지기 전에 둘째 변경이 일어난다
+    act(() => {
+      fireEvent.change(from!, { target: { value: '2026-12-05' } });
+      fireEvent.change(to!, { target: { value: '2026-12-20' } });
+    });
+    expect(screen.getByTestId('loc').textContent).toBe('/dashboard?period=custom&from=2026-12-05&to=2026-12-20');
+    await waitFor(() => expect(queryOf(fx, 'pipeline-summary')!.get('from')).toBe('2026-12-05'));
+    expect(queryOf(fx, 'pipeline-summary')!.get('to')).toBe('2026-12-20');
+  });
+
+  it('기간 종류 전환·이전 기간 이동도 다시 그려지기 전의 연속 조작이 최신 값 기준이다', async () => {
+    const fx = server();
+    renderDash(fx);
+    await waitFor(() => expect(region('dashboard-owners').getAttribute('data-state')).toBe('success'));
+    const prev = screen.getByRole('button', { name: '이전 기간' });
+    act(() => {
+      fireEvent.click(prev);
+      fireEvent.click(prev);
+    });
+    expect(screen.getByTestId('loc').textContent).toBe('/dashboard?at=2026-10');
   });
 
   it('영역 단위 상태: 한 영역이 실패·없음이어도 나머지는 그려진다(종료 0건이어도 성공률 자료 없음으로 그린다)', async () => {

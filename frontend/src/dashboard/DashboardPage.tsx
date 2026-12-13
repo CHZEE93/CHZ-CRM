@@ -12,7 +12,7 @@
  * 막대는 CSS(폭 = 비율)이고 장식이다(aria-hidden) — 같은 값이 옆 글자·표에 있다. 막대 비율만 숫자로 계산한다(금액은 기업 기준 통화만).
  */
 import { useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { clockIn, dayKey } from '../activity/time';
 import { formatMoney } from '../api/decimal';
@@ -322,15 +322,14 @@ function QuotationBody({ data }: { data: QuotationSummary }) {
 
 // ---------------------------------------------------------------- 기간 필터
 
-function PeriodBar({ period, today, tz, message, onChange, onRefresh }: { period: Period; today: string; tz?: string; message?: string; onChange: (p: Period) => void; onRefresh: () => void }) {
+function PeriodBar({ period, today, tz, message, onChange, onRefresh }: { period: Period; today: string; tz?: string; message?: string; onChange: (update: (cur: Period) => Period) => void; onRefresh: () => void }) {
   const stepper = period.kind === 'month' || period.kind === 'quarter';
-  const step = (d: number) => {
-    if (period.kind !== 'month' && period.kind !== 'quarter') return;
-    onChange(periodFromParams(new URLSearchParams({ period: period.kind, at: shiftAt(period.kind, period.at, d) }), today));
-  };
+  // 갱신은 그려진 시점의 period가 아니라 호출 순간의 최신 기간(cur)을 기준으로 한다
+  const step = (d: number) =>
+    onChange((cur) => (cur.kind !== 'month' && cur.kind !== 'quarter' ? cur : periodFromParams(new URLSearchParams({ period: cur.kind, at: shiftAt(cur.kind, cur.at, d) }), today)));
   return (
     <section className="p-card c-dash-filter" aria-label="기간 필터" data-slot="period">
-      <SegmentFilter label="기간 종류" name="period" options={KIND_OPTIONS} value={period.kind} onChange={(v) => onChange(periodOfKind(v as PeriodKind, today, period))} />
+      <SegmentFilter label="기간 종류" name="period" options={KIND_OPTIONS} value={period.kind} onChange={(v) => onChange((cur) => periodOfKind(v as PeriodKind, today, cur))} />
       {stepper && (
         <span className="c-dash-step">
           <button className="p-btn icon" type="button" aria-label="이전 기간" onClick={() => step(-1)} data-action="period-prev">
@@ -346,11 +345,11 @@ function PeriodBar({ period, today, tz, message, onChange, onRefresh }: { period
         <span className="c-dash-custom">
           <label>
             <span className="c-dash-k">시작일</span>
-            <input className="p-input" type="date" value={period.from} onChange={(e) => onChange({ ...period, from: e.target.value })} />
+            <input className="p-input" type="date" value={period.from} onChange={(e) => { const from = e.target.value; onChange((cur) => ({ ...cur, from })); }} />
           </label>
           <label>
             <span className="c-dash-k">종료일</span>
-            <input className="p-input" type="date" value={period.to} onChange={(e) => onChange({ ...period, to: e.target.value })} />
+            <input className="p-input" type="date" value={period.to} onChange={(e) => { const to = e.target.value; onChange((cur) => ({ ...cur, to })); }} />
           </label>
         </span>
       )}
@@ -382,6 +381,14 @@ export function DashboardPage() {
   const today = useMemo(() => dayKey(clock().toISOString(), tz) ?? '', [clock, tz]);
   const [sp, setSp] = useSearchParams();
   const period = periodFromParams(sp, today);
+  // 최신 기간: 주소가 바뀌어 다시 그려지기 전에 연달아 오는 입력도 앞 입력을 이어받게 한다.
+  // react-router의 setSearchParams(함수형)는 그려진 시점의 값을 주므로(8.5.3 확인) 쓰지 않고 직접 들고 있는다.
+  // 아직 주소에 반영되지 않은 마지막 갱신(pending)만 들고, 주소가 그 값에 도달하면 비운다(낡은 렌더가 끼어도 앞선 갱신을 지우지 않는다).
+  const pending = useRef<{ key: string; period: Period } | null>(null);
+  const spKey = sp.toString();
+  useEffect(() => {
+    if (pending.current?.key === spKey) pending.current = null;
+  }, [spKey]);
   const range: ReportRange = { from: period.from, to: period.to };
   const invalid = customInvalid(period);
   const pipeline = useReport<PipelineSummary>(api, 'pipeline-summary', range, !invalid);
@@ -395,7 +402,12 @@ export function DashboardPage() {
   const serverRange = [pipeline, close, owners].map((q) => q.error).filter(isApiError).flatMap((e) => (e.status === 422 ? e.problem.errors : [])).find((f) => f.field === 'from' || f.field === 'to')?.message;
   const rangeMessage = invalid ? DASHBOARD_TEXTS.invalidRange : serverRange;
   const disabled = rangeMessage;
-  const setPeriod = (p: Period) => setSp(periodToParams(p, today), { replace: true });
+  const setPeriod = (update: (cur: Period) => Period) => {
+    const next = update(pending.current?.period ?? period);
+    const params = periodToParams(next, today);
+    pending.current = params.toString() === spKey ? null : { key: params.toString(), period: next };
+    setSp(params, { replace: true });
+  };
   if (forbidden) {
     return (
       <div className="c-page c-dash" data-screen="dashboard">

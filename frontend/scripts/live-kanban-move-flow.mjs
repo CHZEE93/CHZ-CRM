@@ -55,6 +55,16 @@ async function stageOf(page, id) {
   return { status: r.body.status, stage: r.body.stage?.label, version: r.body.version, body: r.body };
 }
 const colOf = (page, id) => page.evaluate((i) => document.querySelector(`.c-kcard[data-card-id="${i}"]`)?.closest('.c-kcol')?.querySelector('.c-kl1')?.textContent?.replace(/\s*\d+건\s*$/, '').trim() ?? null, id);
+/** 드래그 한 번의 결과가 화면에 자리 잡을 때까지 기다린다: change-stage 응답 → 카드가 응답 결과(성공이면 도착 열, 거절이면 출발 열)에 있다. 제한 시간은 기본값 그대로 */
+async function dragSettled(page, id, targetLabel, drag) {
+  const from = await colOf(page, id);
+  const resp = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes(`/opportunities/${id}/actions/change-stage`));
+  await drag();
+  const r = await resp;
+  const expected = r.ok() ? targetLabel : from;
+  await page.waitForFunction(([i, label]) => document.querySelector(`.c-kcard[data-card-id="${i}"]`)?.closest('.c-kcol')?.querySelector('.c-kl1')?.textContent?.startsWith(label), [id, expected]);
+  return r;
+}
 const headers = (page) => page.evaluate(() => [...document.querySelectorAll('.c-kcol')].map((c) => ({ stage: c.querySelector('.c-kl1').childNodes[0].textContent.trim(), count: c.querySelector('.c-kn').textContent, sum: c.querySelector('.c-ksum').textContent })));
 
 async function main() {
@@ -130,7 +140,16 @@ async function main() {
     await page.waitForFunction(([id, label]) => document.querySelector(`.c-kcard[data-card-id="${id}"]`)?.closest('.c-kcol')?.querySelector('.c-kl1')?.textContent?.startsWith(label), [A.id, open[1].label]);
     const srv1 = await stageOf(page, A.id);
     check(srv1.stage === open[1].label, `① 서버 단계 = ${srv1.stage}`);
-    await page.waitForTimeout(800);
+    // 열 머리 건수는 stage-summary 재조회 뒤에 바뀐다 — 출발·도착 열의 건수가 이동 전과 달라질 때까지 기다린다(안 바뀌면 아래 sumOk가 실패로 남긴다)
+    await page
+      .waitForFunction(
+        ([from, to, c0, c1]) => {
+          const cnt = (l) => [...document.querySelectorAll('.c-kcol')].find((c) => c.querySelector('.c-kl1').childNodes[0].textContent.trim() === l)?.querySelector('.c-kn').textContent;
+          return cnt(from) !== c0 && cnt(to) !== c1;
+        },
+        [open[0].label, open[1].label, before.find((h) => h.stage === open[0].label)?.count, before.find((h) => h.stage === open[1].label)?.count],
+      )
+      .catch(() => {});
     const after = await headers(page);
     const summary = await api(page, 'GET', '/opportunities/stage-summary?status=OPEN');
     const sumOk = summary.body.items.filter((it) => it.stage.category === 'OPEN' || it.count > 0).every((it) => after.find((h) => h.stage === it.stage.label)?.count === `${it.count}건`);
@@ -140,8 +159,7 @@ async function main() {
     // ② 단계 건너뛰기: 첫 단계 → 마지막 진행 단계
     if (open.length >= 3) {
       const last = open[open.length - 1];
-      await card(B.id).dragTo(col(last.label));
-      await page.waitForTimeout(1500);
+      await dragSettled(page, B.id, last.label, () => card(B.id).dragTo(col(last.label)));
       const srv2 = await stageOf(page, B.id);
       const toastTxt = (await page.locator('.p-toast').first().textContent().catch(() => '')) ?? '';
       const moved = srv2.stage === last.label;
@@ -185,7 +203,7 @@ async function main() {
     await page.mouse.move(bb.x + bb.width + 40, bb.y + 200, { steps: 6 }); // 보드 밖(성공 영역 없음)
     await shot(page, '7-no-won-target');
     await page.mouse.up();
-    await page.waitForTimeout(600);
+    await page.waitForFunction(() => !document.querySelector('.c-kcard[data-dragging]')); // 드래그가 끝났다(dragend → 표시 해제)
     check((await stageOf(page, D.id)).status === 'OPEN', '④ 보드 밖에 놓아도 변화 없음(서버 OPEN)');
 
     // ⑤ 메뉴(키보드): 실패 처리
@@ -219,8 +237,7 @@ async function main() {
     const cur = await stageOf(page, A.id);
     const patch = await api(page, 'PATCH', `/opportunities/${A.id}`, { name: `${N('드래그 전진')} (수정)` }, { 'If-Match': cur.version != null ? `"${cur.version}"` : '' });
     ok(`412 시험 준비: 다른 곳에서 먼저 수정(PATCH ${patch.status})`);
-    await card(A.id).dragTo(col(open[open.length - 1].label));
-    await page.waitForTimeout(1200);
+    await dragSettled(page, A.id, open[open.length - 1].label, () => card(A.id).dragTo(col(open[open.length - 1].label)));
     const errToast = await page.locator('.p-toast[data-tone="error"]').first().textContent().catch(() => null);
     const aCol = await colOf(page, A.id);
     const aSrv = await stageOf(page, A.id);
@@ -229,7 +246,7 @@ async function main() {
 
     // ⑥ 390폭 메뉴 이동
     await page.setViewportSize({ width: 390, height: 900 });
-    await page.waitForTimeout(300);
+    await page.waitForFunction(() => window.innerWidth === 390 && !document.querySelector('[data-state-region="kanban-column"][data-state="loading"]')); // 폭 변경이 반영되고 열이 다시 그려졌다
     const first = open[0].label;
     const target = await page.evaluate(() => [...document.querySelectorAll('.c-kcard')].map((c) => ({ id: c.dataset.cardId, name: c.querySelector('a').textContent })).filter((c) => c.name.startsWith('드래그 역행'))[0]);
     await page.locator(`.c-kcard[data-card-id="${target.id}"] button.c-kmenu`).click();
