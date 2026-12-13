@@ -173,7 +173,7 @@ async function main() {
       const labels = await select.locator('option[value]:not([value=""])').allTextContents();
       check(labels.length > 0 && labels.every((l) => /영업/.test(l)) && !labels.some((l) => l.includes(NEW_NAME)), `이관 대상은 영업 역할 보유자만, 자기 제외(${labels.length}명)`);
       await select.selectOption({ index: 1 });
-      const chosen = labels[0].split(' · ')[0];
+      const chosen = labels[0].slice(0, labels[0].lastIndexOf(' · '));
       await page.screenshot({ path: path.join(SHOTS, 'live-admin-user-transfer-light-1440.png') });
       await dialog(page).getByRole('button', { name: '이관하고 비활성화' }).click();
       await page.waitForSelector('.c-drawer .p-chip.gray:has-text("비활성")');
