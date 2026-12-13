@@ -6,7 +6,7 @@
 //
 // 흐름(UI): 영업 담당자 — 신규 견적 → 품목 추가 → 임시 저장 → 승인 요청(견적 B는 같은 방식으로 API 시드) /
 //           영업 관리자 — 승인함에서 열기 → 승인, 다른 견적은 반려 + 사유 / 영업 담당자 — 발송 기록 → 고객 수락 기록(증빙 참조) →
-//           견적 수락됨·ERP 요청 대기 칩·수락 증빙 카드 → 영업기회 성공·ERP 상태. 증빙 문자열(가상 값)이 URL·콘솔에 남지 않는지 확인.
+//           견적 수락됨·ERP 요청 상태 칩(허용 전이 상태)·수락 증빙 카드 → 영업기회 성공·ERP 상태. 증빙 문자열(가상 값)이 URL·콘솔에 남지 않는지 확인.
 // 로그인(UI): 운영 관리자·영업 담당자·영업 관리자 각 1회 = 3회(이 스크립트가 만드는 로그인 수 전부).
 // 결과: docs/quotation-check/live-transition-flow.md, 스크린샷 docs/screenshots/quotation-transition-live-*.png. 실패가 하나라도 있으면 종료 코드 1.
 import { chromium } from '@playwright/test';
@@ -246,17 +246,26 @@ async function main() {
     await waitToast(r, '수락을 기록했습니다. 영업기회가 성공 처리되었습니다.');
     check(await chipIs(r, '수락됨'), '수락 뒤 상태 칩 수락됨');
     await r.waitForSelector('[data-chip="erp"]');
-    check((await r.locator('[data-chip="erp"]').first().textContent()).includes('ERP 요청 대기'), '헤더에 `ERP 요청 대기` 칩');
+    // 전달 Worker가 떠 있어 수락 직후 상태가 이미 넘어갈 수 있다 — 허용 전이 상태 중 하나인지로 검증(§7.4 칩 문구)
+    const ERP_CHIP = { PENDING: 'ERP 요청 대기', PROCESSING: 'ERP 처리중', ACTION_REQUIRED: 'ERP 조치 필요', SUCCEEDED: 'ERP 성공' };
+    const headChip = r.locator('[data-chip="erp"]').first();
+    const headStatus = await headChip.getAttribute('data-erp-status');
+    const headText = ((await headChip.textContent()) ?? '').replace('⚠ ', '');
+    check(Object.hasOwn(ERP_CHIP, headStatus ?? '') && headText.includes(ERP_CHIP[headStatus]), `헤더 ERP 칩: 허용 상태(${headStatus}) + §7.4 문구 일치`);
+    const quoteDetail = (await call(r, 'GET', `/quotations/${qA}`)).body;
+    const reqId = quoteDetail.integration?.requestId;
+    check(!!reqId && Object.hasOwn(ERP_CHIP, quoteDetail.integration?.status ?? ''), `서버: 견적 integration requestId 있음, 상태 ${quoteDetail.integration?.status} 허용 목록 안`);
     await r.waitForSelector('[data-slot="acceptance-evidence"], [data-state-region="acceptance-evidence"]').catch(() => {});
     const cardText = (await r.locator('body').textContent()) ?? '';
     check(cardText.includes(EVIDENCE), '수락 증빙 카드에 증빙 참조(소유 담당자)');
     check((await actionsBar(r).getByRole('button', { name: /수락|발송|승인|반려|철회|개정/ }).count()) === 0, '수락됨: 주 버튼 없음');
     await shot(r, '11-accepted', { fullPage: true });
     const oppDetail = (await call(r, 'GET', `/opportunities/${oppA.id}`)).body;
-    check(oppDetail.status === 'WON' && oppDetail.integration?.status === 'PENDING', '서버: 영업기회 성공 + integration PENDING');
+    check(oppDetail.status === 'WON' && oppDetail.integration?.requestId === reqId && Object.hasOwn(ERP_CHIP, oppDetail.integration?.status ?? ''), `서버: 영업기회 성공 + 같은 requestId, integration ${oppDetail.integration?.status} 허용 목록 안`);
     await r.goto(`${base}/opportunities/${oppA.id}`, { waitUntil: 'networkidle' });
     await r.waitForSelector('[data-slot="related-quotation"] [data-chip="erp"]');
-    check(((await r.locator('[data-slot="related-quotation"]').textContent()) ?? '').includes('ERP 요청 대기'), '영업기회 관련 패널 견적 요약에 ERP 요청 대기');
+    const relText = (await r.locator('[data-slot="related-quotation"]').textContent()) ?? '';
+    check(Object.values(ERP_CHIP).some((t) => relText.includes(t)), '영업기회 관련 패널 견적 요약에 허용 상태의 ERP 칩 문구');
     check((await r.locator('.c-rh-title').first().textContent()).includes('성공') || ((await r.locator('body').textContent()) ?? '').includes('성공'), '영업기회 성공 표시');
     await shot(r, '12-opportunity-won', { fullPage: true });
 
