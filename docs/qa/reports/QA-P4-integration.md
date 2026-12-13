@@ -2,7 +2,7 @@
 
 2026-12-13 KST · 브랜치 `qa/p4-integration-qa2` · 독립 검수(제품·시험 코드 무변경). 1일차 원문은 [QA-P4-integration-day1.md](QA-P4-integration-day1.md).
 
-**권고: CONDITIONAL PASS.** 이 문서의 PASS는 이번 작업에서 직접 실행한 결과만 근거로 한다. 범위 1~3(SUMMARY 권한, 역할 4종 E2E, 보안)에서 제품 결함은 0건이다. 결함 3건은 모두 수동 실서버 흐름 스크립트의 결함(Low)이며 제품 동작에는 영향이 없다. 조건은 다음과 같다. ① MVP 추가 2건 중 구성원 비활성화 이관(①)은 87f4b66에서 검수해 PASS다(§10). 첫 로그인 비밀번호 변경 강제(②)는 develop에 병합되지 않아 미검수다. ② 성능(DE-2), 감사 1년 보존, 전 화면 디자인·접근성은 이번 검수에서 실행하지 않았다. ③ prod+http 기동 관찰 1건(OBS-1)은 수용·후속(PM 결정: MVP는 운영 배포 범위 밖, 실제 ERP 어댑터 작업 때 결정 — PM item 136).
+**권고: CONDITIONAL PASS.** 이 문서의 PASS는 이번 작업에서 직접 실행한 결과만 근거로 한다. 범위 1~3(SUMMARY 권한, 역할 4종 E2E, 보안)에서 제품 결함은 0건이다. 결함 4건은 모두 수동 실서버 흐름 스크립트의 결함(Low)이며 제품 동작에는 영향이 없다. QA2-01·02·03은 수정 확인(재검증 PASS)으로 닫았다. 재확인(d5c7a5d, §12)에서 새로 나온 QA2-04(live-dashboard-flow의 담당자2 자동 생성 경로가 P4-C와 충돌)는 열려 있다. 조건은 다음과 같다. ① MVP 추가 2건은 모두 검수해 PASS다: 구성원 비활성화 이관(①, 87f4b66, §10), 첫 로그인 비밀번호 변경 강제(②, 4cf1b4b, §11). 비밀번호 변경 오입력 제한(429)은 후속 브랜치라 병합 대기다. ② 성능(DE-2), 감사 1년 보존, 전 화면 디자인·접근성은 이번 검수에서 실행하지 않았다. ③ 관찰 OBS-1·OBS-2는 수용·후속(PM item 136), OBS-3은 수용(변경 없음)이다.
 
 ## 1. 대상과 이력
 
@@ -62,7 +62,7 @@ S4-3·S4-4 **PASS**(PM 판정 2026-12-13: 결정 D-11 A-1안에 따른 의도된
 |---|---|---|---|
 | customer(영업 담당자·운영 관리자) | PASS 10 | | |
 | customer-lookups(담당자·관리자) | PASS 9 | | 이관 뒤 FULL → SUMMARY 화면 전환 포함 |
-| lead(담당자·관리자) | **FAIL** 7/8 | — | QA2-01. 전환 결과 단계에서 중단되어 이후 고객 링크 이동·부적격·관리자 재개 UI는 미실행(API는 ci live live-lead 26건 PASS) |
+| lead(담당자·관리자) | **FAIL** 7/8 | — | QA2-01. 전환 결과 단계에서 중단되어 이후 고객 링크 이동·부적격·관리자 재개 UI는 미실행(API는 ci live live-lead 26건 PASS). **재확인(§12): 911ab19 수정 후 새 시드에서 PASS 10/10**(부적격·관리자 재개 UI 포함) |
 | opportunity(담당자·관리자) — **V3 재검** | PASS 26 | | 영업 담당자 ⋯ 메뉴: 견적 작성 있음, 이관·재개 없음. 관리자 재개·이관 |
 | kanban-move / row-move(담당자) | PASS 22 / 19 | | |
 | activity(담당자) — **V4 재검** | PASS 27 | | 탭·패널 건수 1→2 조건 대기 단언 통과(1회 실행. 간헐성 해소의 통계적 확인은 아님) |
@@ -70,7 +70,7 @@ S4-3·S4-4 **PASS**(PM 판정 2026-12-13: 결정 D-11 A-1안에 따른 의도된
 | quotation(담당자·관리자) | PASS 37 | | 화면 행 공급가·세액 = 서버 계산 |
 | quotation-transition(담당자·관리자·운영 관리자) — **V6 재검** | PASS 33 | | Worker 가동 중 견적 PENDING → 기회 WON + 같은 requestId, ACTION_REQUIRED 허용 상태 |
 | integration(4역할 + 연동 운영자) | PASS 42 | | 412 후 입력 유지·재저장, 영업 담당자 requestId 403 |
-| dashboard(4역할) | **FAIL** 49/52 | PASS 52/52 | QA2-02. rep2에 견적·12월 기회를 만든 뒤 통과 |
+| dashboard(4역할) | **FAIL** 49/52 | PASS 52/52 | QA2-02. rep2에 견적·12월 기회를 만든 뒤 통과. **재확인(§12): 업무 데이터 0건 DB에서 REP2 지정 PASS 53/53, REP2 미지정(자동 생성) FAIL → QA2-04** |
 | admin(운영 관리자) | **FAIL**(30초 대기 초과) | PASS 30 | QA2-03. 관리자 이메일에 `ci-admin`이 들어가게 한 뒤 통과 |
 | ci.sh live(12+1 파일) @281168b | 232/0/0 | | **V1 live-customer-rep 3/3 PASS**(develop 반영 확인: b31ba84, ci.sh 편입·L87 기대 목록 수정) |
 
@@ -115,6 +115,7 @@ S4-3·S4-4 **PASS**(PM 판정 2026-12-13: 결정 D-11 A-1안에 따른 의도된
 - 원인(사실): 6bfea43(2026-12-05 11:54)에서 전환 결과의 영업기회를 링크로 바꿨다. 스크립트(2192b6e, 같은 날 11:05)는 "영업기회는 텍스트"를 전제로 한다. 기회명 기본값이 회사명과 같아 두 링크가 같은 이름 패턴에 걸린다.
 - 증거: [lead.r1.log](p4-qa2/e2e/lead.r1.log), [lead-check__live-flow.md](p4-qa2/e2e/lead-check__live-flow.md). [전환 결과 화면](p4-qa2/e2e/lead-converted.png)에서 고객사·담당자·영업기회 세 링크가 보인다. API 경로는 ci live live-lead PASS.
 - 담당 추정: Frontend(스크립트). CI 대상 아님(수동 흐름).
+- **상태: 수정 확인(재검증 PASS)** — 835858d(develop 911ab19). 새 시드에서 10/10 PASS(§12).
 
 ### QA2-02 · live-dashboard-flow가 데이터 존재를 전제함 · Low · 테스트(Frontend)
 - 재현: 새로 시드한 서버에서 다른 흐름 실행 후 `npm run live-dashboard-flow`(REP2 = 견적 없는 영업 담당자).
@@ -122,6 +123,15 @@ S4-3·S4-4 **PASS**(PM 판정 2026-12-13: 결정 D-11 A-1안에 따른 의도된
 - 실제(사실): rep2 견적 영역 `empty` → "네 영역 모두 정상" FAIL, 같은 영역 ⓘ 미표시 → "정의 본문" FAIL. 12월 예상 수주일 기회가 없어 파이프라인 `empty` → "직접 입력 12월: 네 영역 정상" FAIL(49/52). rep2 견적 1건과 12월 기회를 만든 r2는 52/52 PASS. 빈 상태 표시는 화면 명세의 정상 상태다.
 - 증거: [dashboard.r1.log](p4-qa2/e2e/dashboard.r1.log), [dashboard.r2.log](p4-qa2/e2e/dashboard.r2.log), [flow-data-r2.mjs](p4-qa2/probes/flow-data-r2.mjs).
 - 담당 추정: Frontend(스크립트).
+- **상태: 수정 확인(재검증 PASS)** — 835858d(develop 911ab19). 업무 데이터 0건 DB에서 스크립트가 고객·기회·견적을 직접 만들고 53/53 PASS(REP2 지정, §12). 함께 들어온 "REP2 미지정 시 담당자2 자동 생성" 경로는 실패하며 별도 결함 QA2-04로 기록했다.
+
+### QA2-04 · live-dashboard-flow의 담당자2 자동 생성 경로가 첫 로그인 비밀번호 변경 강제와 충돌 · Low · 테스트(Frontend)
+- 재현: 새 시드(업무 데이터 0건) + `CRM_LIVE_REP2_EMAIL` 미지정 → `npm run live-dashboard-flow`(d5c7a5d).
+- 기대: 스크립트 머리말대로 운영 관리자 API로 두 번째 영업 담당자를 만들고 그 담당자로 시드·확인을 이어 간다.
+- 실제(사실): `Error: 시드 rep2 고객 실패 403 []`로 종료 코드 1, 확인 단계 0개 실행([dashboard.fix1.log](p4-qa2/e2e/dashboard.fix1.log)). DB에서 만든 사용자 `must_change_password=t`, API 로그 `POST /api/v1/accounts 403`. 같은 조건을 API로 재현하면 `403 PASSWORD_CHANGE_REQUIRED`다([recheck-prep-rep2.txt](p4-qa2/recheck-prep-rep2.txt) P-rep2-blocked).
+- 원인(사실): 835858d는 87f4b66 위에서 작성됐고, 4cf1b4b(P4-C)부터 관리자가 만든 사용자는 첫 로그인 뒤 비밀번호를 바꾸기 전까지 업무 API가 막힌다. 스크립트는 만든 뒤 바로 업무 API를 부른다. 제품 동작은 P4-C 명세대로다. 오류 메시지의 `[]`는 `r.body?.errors ?? r.body?.code`가 빈 배열에서 멈춘 것이라 원인 코드가 보이지 않는다.
+- 우회(확인함): 비밀번호 변경까지 마친 담당자를 `CRM_LIVE_REP2_EMAIL`로 주면 53/53 PASS.
+- 담당 추정: Frontend(스크립트). CI 대상 아님(수동 흐름).
 
 ### QA2-03 · live-admin-flow가 본인 검색어 `ci-admin`을 고정함 · Low · 테스트(Frontend)
 - 재현: `CRM_LIVE_ADMIN_EMAIL`을 `ci-admin`이 들어가지 않는 관리자로 주고 `npm run live-admin-flow`.
@@ -148,25 +158,24 @@ S4-3·S4-4 **PASS**(PM 판정 2026-12-13: 결정 D-11 A-1안에 따른 의도된
 
 | 항목 | 이유 |
 |---|---|
-| MVP 추가 ②: 첫 로그인 비밀번호 변경 강제(task/P4-must-change-password, P4-C-FE) | 87f4b66 기준 develop 미병합 → **병합 대기**. MVP 추가 ①(구성원 비활성화 이관)은 87f4b66에서 검수 완료(§10) |
+| 비밀번호 변경 오입력 제한(429) | 후속 브랜치 미병합 → **병합 대기**. MVP 추가 ①(87f4b66, §10)·②(4cf1b4b, §11)는 검수 완료 |
 | 성능 DE-2(1만/5만/20만, 25명 p95 ≤ 2초) | QA 실행 안 함. 2834c5e에 perf 보고서가 있으나 다른 담당 실행이라 근거로 쓰지 않음 |
 | 감사·증빙 1년 보존·자동 삭제 없음(F-06) | 해당 시험을 찾지 못했고 실서버로 1년을 재현할 수 없음 |
 | 절대 12시간 세션 실서버 | 설정 최소 단위가 1시간이라 시간 부족. pytest 고정 시계 PASS로 대체 |
 | 전 화면 디자인·대비·390px·키보드 초점(FE-03 인수표) | 이번 범위 밖 |
-| lead 흐름 QA2-01 이후 UI 단계(부적격·관리자 재개) | 스크립트 중단. 같은 규칙은 ci live live-lead에서 API로 PASS |
 | ci.sh 전체(백엔드 전 단계·화면 점검) | 검증 1회 원칙. 제품 코드 변경 없음. live 단계만 직접 실행 |
 
 ## 7. 잔여 위험
 
-1. 수동 흐름 스크립트 3종은 CI 밖이라 깨져도 알 수 없다(QA2-01~03). 수정 전까지 같은 실패가 반복된다.
+1. 수동 흐름 스크립트는 CI 밖이라 깨져도 알 수 없다. QA2-01~03은 수정 확인했지만, 수정 브랜치가 P4-C 이전 기준이라 병합 뒤 새 실패(QA2-04)가 생겼다. 병합 뒤 실서버 재실행 없이는 같은 일이 반복된다.
 2. V4 Task 건수 단언은 1회 통과만 확인했다. 부하 중 간헐 실패 재발 여부는 모른다.
-3. OBS-1(수용·후속): prod+http 조합에서 api만 기동해 연동 요청이 쌓일 수 있다. MVP는 운영 배포 범위 밖이라 현재 동작을 수용하고, 실제 ERP 어댑터 작업 때 api 일관 거부 여부를 결정한다(PM item 136).
-4. (해소) 공유 고객 아래 타 담당자 소유 담당자가 생기는 동작(S4-3)은 D-11 A-1안의 의도된 동작으로 PM이 판정했다(PASS).
-5. MVP 추가 ②(첫 로그인 비밀번호 변경 강제) 병합 뒤 권한·세션 경로가 바뀌므로 §3.1·§3.3 일부(사용자 비활성화·세션 무효화·로그인)는 재실행이 필요하다.
+3. OBS-1(수용·후속): prod+http 조합에서 api만 기동해 연동 요청이 쌓일 수 있다. MVP는 운영 배포 범위 밖이라 현재 동작을 수용하고, 실제 ERP 어댑터 작업 때 api 일관 거부 여부를 결정한다(PM item 136). OBS-2(수용·후속, PM item 136): 감사 화면에서 일괄 이관 요약을 보려면 traceId로 레코드별 항목을 세야 한다.4. (해소) 공유 고객 아래 타 담당자 소유 담당자가 생기는 동작(S4-3)은 D-11 A-1안의 의도된 동작으로 PM이 판정했다(PASS).
+5. (갱신) MVP 추가 ② 병합 뒤 세션·로그인 경로는 4cf1b4b에서 pytest f04·f06·admin·rbac(2549/0)와 ci.sh live(238/0/0)로 재확인했다. §3.3의 QA 직접 보안 프로브 전체는 다시 돌리지 않았다. 비밀번호 변경 오입력 제한(429)은 병합 뒤 검수가 필요하다.
+6. 대시보드 흐름의 기간 상수(직접 입력 2026-12-01~31, 시드 예상 수주일 2026-12-20)는 고정이다. 2027년 이후 실행에서는 "이번 달" 기본 단계의 파이프라인이 시드 기회를 기간 밖으로 둘 수 있다(추정, 미실행).
 
 ## 8. Quality Gate 권고
 
-**CONDITIONAL PASS**: 범위 1~3과 필수 11종은 현재 develop(2834c5e, 제품 코드 = 5f4706d)에서 PASS다. 미해결 Critical·High는 없다. 조건은 ① MVP 추가 ② 병합 후 해당 기능과 §3.3 세션·사용자 경로 재검수(MVP 추가 ①은 §10 PASS), ② QA2-01~03 스크립트 수정(P3), ③ OBS-1은 수용·후속(PM item 136, 실제 ERP 어댑터 작업 때 결정), ④ 성능·보존·디자인 인수는 별도 증거로 판정이다.
+**CONDITIONAL PASS**(최종, d5c7a5d 기준 · MVP 추가 2건 포함): 범위 1~3과 필수 11종(2834c5e)이 PASS이고, MVP 추가 ①(87f4b66, §10)·②(4cf1b4b, §11)도 PASS다. d5c7a5d 회귀는 ci.sh live 238/0/0이다(4cf1b4b에서 pytest f04·f06·admin·rbac 2549/0, 이후 제품 코드 변경 없음). 미해결 Critical·High·Medium 제품 결함은 없다. 흐름 스크립트 결함 QA2-01·02·03은 수정 확인(재검증 PASS, §12)으로 조건에서 뺐다. 남은 조건은 다섯 가지다. ① 비밀번호 변경 오입력 제한(429)은 병합 대기(병합 후 검수). ② 성능(DE-2)·감사 1년 보존·전 화면 디자인·접근성은 QA 미실행이라 별도 증거로 판정. ③ 재활성화 시 소유자 재지정은 수용된 예외(MVP 이후). ④ 재확인에서 나온 흐름 스크립트 결함 QA2-04(Low, live-dashboard-flow 담당자2 자동 생성 경로, 우회 있음) 수정. ⑤ 관찰은 판정 완료: OBS-1·OBS-2 수용·후속(PM item 136), OBS-3 수용(변경 없음).
 
 ## 9. RTM
 
@@ -216,8 +225,89 @@ S4-3·S4-4 **PASS**(PM 판정 2026-12-13: 결정 D-11 A-1안에 따른 의도된
 ### 10.4 결함·관찰
 
 - 제품 결함 **0건**.
-- **OBS-2 · 일괄 이관 요약이 감사 조회 API에 나오지 않음 · 관찰(Low, 결정 선택) · Backend/PM**
+- **OBS-2 · 일괄 이관 요약이 감사 조회 API에 나오지 않음 · 관찰(Low) · 수용·후속(PM 결정: 현재 동작 수용, 백로그 PM item 136) · Backend/PM**
   - 사실: `membership.deactivate`의 `transferToUserId`·`transferred`는 DB `audit_log.context`에만 있다. `GET /audit-logs` 항목에는 context 필드가 없다(문서 §3.3의 항목 목록과 일치).
   - 감사 화면에서 "누구에게 몇 건"을 보려면 같은 traceId의 레코드별 이관 항목을 세야 한다.
   - 문서 위반이 아니다. 요약 노출이 필요한지는 PM이 판단한다.
 - **QA2-03 상태 갱신(사실)**: `live-admin-flow`의 `q=ci-admin` 고정은 87f4b66에서 `CRM_LIVE_ADMIN_EMAIL` 앞부분으로 바뀌었다. 이번 실행에서 `ci-admin`이 들어가지 않은 관리자로 PASS → **수정 확인**.
+
+## 11. MVP 추가 ② · 첫 로그인 비밀번호 변경 강제(P4-C) — PASS
+
+2026-12-13 KST · 대상 `4cf1b4b`(develop. 브랜치를 ff로 맞춤, f4780d5 위). Compose `qa2` 재기동(db 55727·api 18727·Worker 1, 이미지는 4cf1b4b로 다시 빌드). 시드는 §1 README 절차를 따랐다. api는 `CRM_AUTH_ALLOWED_ORIGINS=["http://localhost:17727","http://127.0.0.1:18727"]`로 다시 만들었다(화면 흐름의 vite 출처 + 직접 API 호출 출처). ci.sh live는 `qa2ci-live`에서 실행했다. 기대값은 **문서 기준**([api-conventions v1.0.23 §3.3·§6.1·§8·§9](../../architecture/api-conventions.md), [data-model v1.0.22 §3.1](../../architecture/data-model.md), [rules v1.0.23 §7](../../architecture/transaction-and-consistency-rules.md))이다.
+
+### 11.1 실행과 횟수
+
+| # | 무엇 | 실행 | 결과 |
+|---|---|---|---|
+| P1 | API 1단계 [must-change.mjs phase1](p4-qa2/probes/must-change.mjs) | 2 | 1회: 첫 로그인 403 `CSRF_FAILED`로 중단. **환경 오류**다(내가 허용 출처를 vite 출처 하나로만 줘서 직접 호출 출처가 막힘, [기록](p4-qa2/mvp2-mustchange-phase1.run1-env-error.txt)). 2회: **31확인 30 PASS · 1 FAIL**([txt](p4-qa2/mvp2-mustchange-phase1.txt)·[jsonl](p4-qa2/mvp2-mustchange.jsonl)). FAIL F4-both는 내 기대 오류다(아래 OBS-3) |
+| P2 | 422 보강 [must-change-extra.mjs](p4-qa2/probes/must-change-extra.mjs) | 1 | 1확인 FAIL. **내 기대 오류**다(아래 OBS-3. 서버가 "같음"을 입력한 현재 비밀번호와 비교하므로 비밀번호 추측 단서를 주지 않는다) |
+| P3 | CLI 재설정 [reset-cli.sh](p4-qa2/probes/infra/reset-cli.sh) → phase2 | 1 | 재설정 출력 "세션 2개 무효화"([기록](p4-qa2/mvp2-reset-cli.txt)), **5/5 PASS**([txt](p4-qa2/mvp2-mustchange-phase2.txt)) |
+| P4 | 보안 이벤트·원문 검사 [mvp2-db-logs.sh](p4-qa2/probes/infra/mvp2-db-logs.sh) | 1 | `PASSWORD_CHANGED` 3·`PASSWORD_CHANGE_FAILED`(WRONG_PASSWORD) 2·`PASSWORD_RESET` 1. 사용한 비밀번호 5종의 원문이 security_event·audit_log·api/worker/db 로그 어디에도 0건([결과](p4-qa2/mvp2-db-logs.txt)) |
+| P5 | 화면 [must-change-ui.mjs](p4-qa2/probes/must-change-ui.mjs) | 1 | **15/15 PASS**([결과](p4-qa2/ui-mc/ui-mc-result.txt), [화면·네트워크](p4-qa2/ui-mc/)) |
+| P6 | 화면 흐름 `live-admin-flow`(4cf1b4b) | 1 | **51단계 PASS**(생성 서랍의 "비밀번호 변경 필요" 표시 → 첫 로그인 변경 화면 → 422 두 필드 동시 표시·초점 → 변경 뒤 표시 해제, [결과](p4-qa2/e2e/admin-check__live-flow.mvp2.md)) |
+| P7 | pytest `tests/f04 tests/f06 tests/admin tests/rbac`(test_must_change_password 13건 포함) | 1 | **2549 passed · 818 skipped · 0 failed**(446초), [로그](p4-qa2/mvp2-pytest.txt) |
+| P8 | 회귀 `ci.sh live` @4cf1b4b | 1 | **통과 238 · 실패 0 · 건너뜀 0**(최소 238), [로그](p4-qa2/mvp2-ci-live.txt) |
+
+합계 실행 9회. 환경 오류 1회, 기대 오류 2확인. 최종 제품 실패 0.
+
+### 11.2 시나리오별 판정
+
+| # | 시나리오 | 판정 | 관측(사실) |
+|---|---|---|---|
+| 1 | 플래그 설정 경로 | PASS | 관리자 생성 6명(4역할 포함)은 생성 응답·관리자 목록 모두 `true`. 생성 감사 `changes`에 `mustChange [null,true]`, 비밀번호 값 없음. 시드 4명(최초 관리자·개발 3명)은 `false`. CLI 재설정(sales-rep)은 기존 세션 401, 새 비밀번호 로그인 시 `true`, 업무 API 차단, 관리자 목록 `true`. 본인 변경 뒤 해제. **관리자 화면·API 재설정 경로는 없다**(문서: P1). 그래서 대상이 없다 |
+| 2 | 차단 범위·우회 | PASS | 대표 API 14종(고객 조회·생성·수정, 기회, Lead 생성, 품목, 조회 목록, 보고서, 연동, 사용자 목록·역할 변경, 코드 삭제, 감사, 단계) → 모두 403 `PASSWORD_CHANGE_REQUIRED`(`nextAction` null). 권한 없는 역할에도 같은 코드라 CSRF·권한보다 앞이다. `/auth/me` 200(true). 우회 14종에서 업무 데이터 2xx 0건: 끝 슬래시 307(리다이렉트 후 차단), 대소문자·이중 슬래시·`..`·인코딩·접두사 없음 404, 쿼리 끼우기 403, HEAD·OPTIONS·메서드 바꾸기 405, CSRF 없는 POST도 403 `PASSWORD_CHANGE_REQUIRED`. 같은 사용자의 두 번째 세션도 차단 |
+| 3 | 변경 성공 | PASS | 새 비밀번호 정확히 12자 → 204. 현재 세션 유지(`/auth/me` false, 업무 API 200), 같은 사용자의 다른 세션 401. 새 비밀번호 로그인 200(false), 옛 비밀번호 401. 관리자 단건 false. 플래그 없는 사용자의 자발적 변경도 204. 기록은 보안 이벤트 `PASSWORD_CHANGED`(행위자·세션·IP·traceId, 비밀번호 원문 없음) |
+| 4 | 422 | PASS | 현재 틀림 → `currentPassword` INVALID_VALUE. 새 11자 → `newPassword` TOO_SHORT. 새 = 현재 → `newPassword` INVALID_VALUE. 1025자·필드 누락 → 422. CSRF 없음 403 `CSRF_FAILED`, 무세션 401. 실패 후 플래그 유지·계속 차단. 현재 틀림은 `PASSWORD_CHANGE_FAILED`로 기록 |
+| 5 | 화면 | PASS | 영업 담당자·운영 관리자 각각: 로그인 직후 `/password-change`, 주소 8개(`/`·고객·관리·Kanban·대시보드·없는 고객·연동·없는 페이지) 직접 입력 → 모두 변경 화면, 뒤로가기·새로고침도 변경 화면. 변경 전 업무 API 호출 0건. 틀린 현재 비밀번호 → 오류 문구·화면 유지. 올바른 변경 → 셸 진입·새로고침 유지. 콘솔은 로그인 전 `/auth/me` 401과 의도한 422 자원 오류만 |
+| 6 | 역할 4종 | PASS | 영업 담당자·영업 관리자·연동 운영자·운영 관리자 모두 2번과 같은 결과 |
+| 7 | 기업 간 | PASS | B 관리자가 만든 사용자는 B에서만 `true`. A 목록·플래그에 영향 없음, B 관리자가 A 사용자 조회 시 404 |
+| 8 | 회귀 | PASS | ci.sh live 238/0/0, pytest 2549/0 |
+| — | 오입력 제한(429) | **병합 대기** | 후속 브랜치(PM). 이번 대상 아님 |
+
+### 11.3 PM 요약과 문서의 차이(문서 기준 판정)
+
+1. **"감사 기록"**: 문서·실제 모두 비밀번호 변경 기록은 감사(audit_log)가 아니라 **보안 이벤트 `PASSWORD_CHANGED`·`PASSWORD_CHANGE_FAILED`**(security_event)다. 감사 조회 화면에는 나오지 않는다. 감사에 남는 것은 사용자 생성의 `mustChange`다.
+2. **허용 목록**: 문서는 `GET /auth/me`·`POST /auth/password`·`POST /auth/logout` 셋뿐이다(인증 밖 `/health`, 세션을 만드는 `/auth/login`은 원래 해당 없음).
+3. **422 "한 번에 모든 필드 오류"**: 스키마 검증(길이·필수)이 먼저 끝나면 업무 검증(현재 불일치·같음)은 그 응답에 없다. 또 "같음"은 저장된 비밀번호가 아니라 **입력한 현재 비밀번호와 비교**한다(OBS-3).
+4. **관리자 재설정 경로**: 문서상 관리자용 재설정 API는 없다(P1). 플래그를 켜는 경로는 생성과 CLI 둘뿐이다.
+
+### 11.4 결함·관찰
+
+- 제품 결함 **0건**.
+- **OBS-3 · 비밀번호 변경 422가 두 단계로 나뉨 · 관찰(Low) · 수용(PM 결정: 현재 동작 수용, 변경 없음) · Backend/Domain**
+  - 사실: 현재 틀림 + 새 비밀번호 5자는 `newPassword` TOO_SHORT 하나만 돌려준다. 고친 뒤 다시 보내야 `currentPassword` 오류가 나온다.
+  - 판단: 문서의 "한 번에"를 업무 오류 묶음으로 읽으면 맞다. 화면에서 길이를 미리 막는지는 확인하지 않았다. 사용자 영향은 다시 보내는 한 번으로 작다(추정). 현재가 틀릴 때 새 비밀번호를 저장된 값과 비교하지 않는 것은 안전한 쪽이다.
+
+## 12. 흐름 스크립트 수정 재확인(QA2-01·02 + 이관 라벨) — PASS, 새 결함 1건(QA2-04)
+
+2026-12-13 KST · 대상 `d5c7a5d`(origin/develop, `911ab19` fix/qa2-flow-scripts 포함, fast-forward) · 실서버 Compose `qa2`(API 18727, 매 실행 전 `down -v` 후 시드) · 화면은 HEAD `frontend` 사본에서 실행(추적 파일 덮어쓰기 방지). 실행 기록 [runs.log](p4-qa2/e2e/runs.log).
+
+### 12.1 수정 diff 판단(911ab19 = 835858d + de48df1) — 단언 약화 없음
+
+| 스크립트 | 바뀐 것 | 판단 |
+|---|---|---|
+| live-lead-flow | "영업기회는 텍스트" 단언 → 영업기회 **링크**의 `O-연도-번호`를 단언하고, 그 링크를 눌러 `/opportunities/<id>` 상세와 제목(회사명)을 기다린다. 고객사 링크는 이름이 회사명으로 **시작**하는 링크로 좁혔다 | **강화**. 기존 단언(번호 형식·고객 상세 이동·담당자 링크)은 그대로이고 영업기회 상세 이동 확인이 새로 붙었다. 선택자를 좁힌 것은 strict mode 다중 일치 해소용이며 다른 링크를 허용하지 않는다 |
+| live-dashboard-flow | 시작 시 두 영업 담당자가 각자 고객·영업기회(예상 수주일 2026-12-20, 200만/300만)·견적을 API로 만든다. 직접 입력 기간을 상수로 묶었다. `CRM_LIVE_REP2_EMAIL`을 선택으로 바꾸고 없으면 관리자 API로 만든다 | **유지**. 기존 `check()` 단언은 하나도 빠지거나 바뀌지 않았다(diff는 추가와 기간 상수 치환뿐). 시드는 단언 대상이 빈 상태가 아니게 할 뿐 기대값을 바꾸지 않는다. 확인 수는 52 → 53(시드 확인 1 추가). 단, 자동 생성 경로는 P4-C와 충돌(QA2-04) |
+| live-admin-flow | 이관 선택지 라벨에서 이름을 `split(' · ')[0]` → 마지막 ` · ` 앞까지로 자른다 | **정확도 개선**. 이름에 ` · `가 들어간 사용자(`영업 관리자(개발용 · sales-manager)`)를 고르면 예전 방식은 이름을 잘라 담당자 일치 단언이 틀린 값과 비교된다. 단언 자체(이관된 고객 담당자 = 고른 사람)는 그대로 |
+
+### 12.2 실행 결과(모든 실행을 적는다)
+
+| # | 흐름 · 조건 | 결과 | 증거 |
+|---|---|---|---|
+| R1 | lead · 새 시드 | **환경 오류**(실패 2: 로그인 403). 스크립트가 고정 포트 5173을 쓰는데 허용 출처에 5173을 넣지 않았다. 제품·스크립트 판정에서 뺀다 | [lead.fix1-env-error.log](p4-qa2/e2e/lead.fix1-env-error.log) |
+| R2 | lead · 허용 출처 수정, `down -v` 후 새 시드(업무 데이터 0건) | **PASS 10/10**. 전환 결과 영업기회 링크 → 상세, 고객사·담당자 링크, 부적격, 관리자 재개 포함(QA2-01로 미실행이던 UI 단계 첫 실행) | [lead.fix2.log](p4-qa2/e2e/lead.fix2.log), [결과](p4-qa2/e2e/lead-check__live-flow.fix2.md), [영업기회 상세](p4-qa2/e2e/lead-opportunity-from-conversion.png) |
+| R3 | dashboard · 새 시드(업무 데이터 0건), REP2 미지정 | **FAIL**(확인 0, 시드 단계 중단) → QA2-04 | [dashboard.fix1.log](p4-qa2/e2e/dashboard.fix1.log) |
+| R4 | 보조 API · 새 시드에 담당자2 생성 → 첫 로그인 → 변경 전 차단 → 비밀번호 변경 → 재로그인 | 6확인 6 PASS(변경 전 `POST /accounts` 403 PASSWORD_CHANGE_REQUIRED로 R3 원인 재현) | [prep-rep2.mjs](p4-qa2/probes/prep-rep2.mjs), [recheck-prep-rep2.txt](p4-qa2/recheck-prep-rep2.txt) |
+| R5 | dashboard · R4 DB(업무 데이터 0건), REP2 지정 | **PASS 53/53**. 시드 후 rep1 1건 200만·rep2 1건 300만·관리자 2건 500만, 견적 1/1/2, 빈 기간 empty, 직접 입력 12월 | [dashboard.fix2-rep2.log](p4-qa2/e2e/dashboard.fix2-rep2.log), [결과](p4-qa2/e2e/dashboard-check__live-flow.fix2-rep2.md) |
+| R6 | admin · R5 DB | PASS 51단계. 단 이관 대상 이름에 ` · `가 없어 라벨 수정은 행사되지 않았다 | [admin.fix1.log](p4-qa2/e2e/admin.fix1.log), [결과](p4-qa2/e2e/admin-check__live-flow.fix1.md) |
+| R7 | admin · `down -v` 후 새 시드 | **PASS 51단계**. 이관 대상 `영업 관리자(개발용 · sales-manager)` = 이관된 고객 담당자(라벨 수정 행사) | [admin.fix2.log](p4-qa2/e2e/admin.fix2.log), [결과](p4-qa2/e2e/admin-check__live-flow.fix2.md) |
+| R8 | `ci.sh live` 전체(qa2ci, d5c7a5d) | **238 통과 · 0 실패 · 0 건너뜀**, 종료 코드 0 | [recheck-ci-live.txt](p4-qa2/recheck-ci-live.txt) |
+
+합계: 흐름·보조 실행 7회(환경 오류 1, 실패 1 = QA2-04, 통과 5) + ci.sh live 1회(통과). 종료 시 `qa2` `down -v`, `qa2ci`는 ci.sh가 정리했다.
+
+### 12.3 판정
+
+- QA2-01: **수정 확인(재검증 PASS)**.
+- QA2-02: **수정 확인(재검증 PASS)** — 데이터 0건 DB에서 스크립트가 필요한 데이터를 스스로 만든다(R5).
+- 이관 라벨(de48df1): **수정 확인**(R7).
+- QA2-04(신규, Low, 테스트): REP2 미지정 자동 생성 경로 실패(R3). 우회 R5. 조건으로 남긴다(§8).

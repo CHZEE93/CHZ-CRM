@@ -1,0 +1,155 @@
+[
+  {
+    "id": "U0",
+    "desc": "플래그 켜진 사용자 2명 생성(영업 담당자·운영 관리자)",
+    "ok": true,
+    "detail": [
+      {
+        "k": "rep",
+        "email": "qa2-mcui-rep-c024f0@example.invalid",
+        "flag": true
+      },
+      {
+        "k": "adm",
+        "email": "qa2-mcui-adm-c024f0@example.invalid",
+        "flag": true
+      }
+    ]
+  },
+  {
+    "id": "U1-rep",
+    "desc": "rep: 로그인 직후 /password-change",
+    "ok": true,
+    "detail": "http://localhost:17727/password-change"
+  },
+  {
+    "id": "U2-rep",
+    "desc": "rep: 주소 8개 직접 입력 → 모두 /password-change",
+    "ok": true,
+    "detail": {
+      "/": "/password-change",
+      "/accounts": "/password-change",
+      "/admin/users": "/password-change",
+      "/opportunities?view=kanban": "/password-change",
+      "/dashboard": "/password-change",
+      "/accounts/c760b0e8-d3fd-40c5-98e5-571b3b2b208f": "/password-change",
+      "/integration/requests": "/password-change",
+      "/no-such-page": "/password-change"
+    }
+  },
+  {
+    "id": "U3-rep",
+    "desc": "rep: 뒤로가기·새로고침 → /password-change",
+    "ok": true,
+    "detail": {
+      "back": "/password-change",
+      "reload": "/password-change"
+    }
+  },
+  {
+    "id": "U4-rep",
+    "desc": "rep: 변경 전 업무 API 호출 0건(인증 API만)",
+    "ok": true,
+    "detail": {
+      "biz": [],
+      "pcr": 0
+    }
+  },
+  {
+    "id": "U5-rep",
+    "desc": "rep: 틀린 현재 비밀번호 → 화면에 오류, 변경 화면 유지",
+    "ok": true,
+    "detail": "CHZ CRM\n비밀번호 변경\n\n처음 로그인했거나 관리자가 비밀번호를 재설정한 계정입니다. 비밀번호를 바꾼 뒤에 사용할 수 있습니다.\n\n⚠\n1개 항목을 확인해주세요.\n요청 참조 c6d401145a9b28d0437bba68a0ff32bc 복사\n현재 비밀번호\n현재 비밀번호가 맞지 않습니다.\n새 비밀번호\n12자 이상\n새 비밀번호 확인\n비밀번호 변경\n로그아웃\n화면 "
+  },
+  {
+    "id": "U6-rep",
+    "desc": "rep: 올바른 변경 → 변경 화면을 벗어나 셸 진입, 새로고침 후에도 정상",
+    "ok": true,
+    "detail": {
+      "afterPath": "/integration/requests",
+      "afterReload": "/integration/requests",
+      "navVisible": true,
+      "disabledOrErr": true
+    }
+  },
+  {
+    "id": "U7-rep",
+    "desc": "rep: 콘솔 오류·경고(로그인 전 401·의도한 422 제외) 0건",
+    "ok": true,
+    "detail": {
+      "all": [
+        "[error] Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "[error] Failed to load resource: the server responded with a status of 422 (Unprocessable Content)"
+      ],
+      "relevant": []
+    }
+  },
+  {
+    "id": "U1-adm",
+    "desc": "adm: 로그인 직후 /password-change",
+    "ok": true,
+    "detail": "http://localhost:17727/password-change"
+  },
+  {
+    "id": "U2-adm",
+    "desc": "adm: 주소 8개 직접 입력 → 모두 /password-change",
+    "ok": true,
+    "detail": {
+      "/": "/password-change",
+      "/accounts": "/password-change",
+      "/admin/users": "/password-change",
+      "/opportunities?view=kanban": "/password-change",
+      "/dashboard": "/password-change",
+      "/accounts/53200a72-2cd5-430e-b604-9ef4056e90b2": "/password-change",
+      "/integration/requests": "/password-change",
+      "/no-such-page": "/password-change"
+    }
+  },
+  {
+    "id": "U3-adm",
+    "desc": "adm: 뒤로가기·새로고침 → /password-change",
+    "ok": true,
+    "detail": {
+      "back": "/password-change",
+      "reload": "/password-change"
+    }
+  },
+  {
+    "id": "U4-adm",
+    "desc": "adm: 변경 전 업무 API 호출 0건(인증 API만)",
+    "ok": true,
+    "detail": {
+      "biz": [],
+      "pcr": 0
+    }
+  },
+  {
+    "id": "U5-adm",
+    "desc": "adm: 틀린 현재 비밀번호 → 화면에 오류, 변경 화면 유지",
+    "ok": true,
+    "detail": "CHZ CRM\n비밀번호 변경\n\n처음 로그인했거나 관리자가 비밀번호를 재설정한 계정입니다. 비밀번호를 바꾼 뒤에 사용할 수 있습니다.\n\n⚠\n1개 항목을 확인해주세요.\n요청 참조 ab477fd4ae040f5503bff52ef44fae9d 복사\n현재 비밀번호\n현재 비밀번호가 맞지 않습니다.\n새 비밀번호\n12자 이상\n새 비밀번호 확인\n비밀번호 변경\n로그아웃\n화면 "
+  },
+  {
+    "id": "U6-adm",
+    "desc": "adm: 올바른 변경 → 변경 화면을 벗어나 셸 진입, 새로고침 후에도 정상",
+    "ok": true,
+    "detail": {
+      "afterPath": "/integration/requests",
+      "afterReload": "/integration/requests",
+      "navVisible": true,
+      "disabledOrErr": true
+    }
+  },
+  {
+    "id": "U7-adm",
+    "desc": "adm: 콘솔 오류·경고(로그인 전 401·의도한 422 제외) 0건",
+    "ok": true,
+    "detail": {
+      "all": [
+        "[error] Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "[error] Failed to load resource: the server responded with a status of 422 (Unprocessable Content)"
+      ],
+      "relevant": []
+    }
+  }
+]

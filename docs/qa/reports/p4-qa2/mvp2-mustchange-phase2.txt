@@ -1,0 +1,7 @@
+PASS  F1-cli-revoke  CLI 재설정 전 세션 → 401
+PASS  F1-cli-flag  CLI 재설정 사용자 로그인 → mustChangePassword=true
+PASS  F1-cli-block  CLI 재설정 사용자 업무 API 403 PASSWORD_CHANGE_REQUIRED
+PASS  F1-cli-admin  관리자 목록에서도 true
+PASS  F1-cli-selfchange  본인 변경 뒤 플래그 해제·업무 API 200
+
+[probe] 확인 5 · 실패 0

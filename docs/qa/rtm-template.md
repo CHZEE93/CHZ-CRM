@@ -109,7 +109,7 @@ F-04 계정 잠금·IP 제한 및 세션 경계, F-06 보존, F-07 페이지 크
 | A3 | 약한 후보 신호 | PASS(조건부) | 유사 이름 신규 등록 시 422 duplicateOverrideReason REASON_REQUIRED 관측([SS 2회차](reports/p4-qa2/summary-scope.run2-harness-error.jsonl)). 도메인·전화 신호별 변형은 미실행(1일차 T weak_candidates 참고) |
 | A4 | 검색·정렬·필터·고객별 이력 | PASS | E2E customer-lookups(분류 필터), SS S4-6 relatedCounts 범위, UI U5 |
 | A5 | 담당자 비활성·재활성(사유) | PASS | E2E customer-lookups(비활성 사유 필수 → 관리자 재활성), SS S2-6(타 담당 비활성 404) |
-| B1 | Lead 상태 흐름·부적격 사유·재개 | PASS(UI 일부 미실행) | LIVE live-lead 26. E2E lead 접촉→적격 ✓. 부적격·관리자 재개 UI는 QA2-01로 미실행 |
+| B1 | Lead 상태 흐름·부적격 사유·재개 | PASS | LIVE live-lead 26. E2E lead 접촉→적격 ✓. 부적격·관리자 재개 UI는 QA2-01 수정 후 [재확인 10/10](reports/p4-qa2/e2e/lead-check__live-flow.fix2.md)(d5c7a5d, 보고서 §12) |
 | B2 | 전환 검증·재사용 | PASS | E2E lead 전환 ✓(새 고객·담당자·기회), LIVE live-lead |
 | B3 | 단계 이동 | PASS | E2E opportunity 26·kanban-move 22·row-move 19 |
 | B4 | Won/Lost·재개 | PASS | E2E opportunity(관리자 재개), SEC d3·RR(수락 → Won), E2E quotation-transition |
@@ -123,7 +123,7 @@ F-04 계정 잠금·IP 제한 및 세션 경계, F-06 보존, F-07 페이지 크
 | D6 | 수락·Won·ERP 요청 원자·중복 방지 | PASS | RR R10(재전송 200·다른 증빙 409·요청 1건), E2E quotation-transition·integration 42 |
 | E1·E2 | 카탈로그·스냅샷·매핑 | PASS | E2E catalog 20·integration(매핑 정정 → 재개 → 성공), SEC A-mapping |
 | F1 | 파이프라인 집계 | PASS | E2E dashboard r2 52(단계 건수·금액 = 목록·Kanban), SS S6-1 |
-| F2·F3 | 기간 실적·견적 현황 | PASS(조건부) | E2E dashboard r2(빈 기간·월·분기·전체). 고객 현황 신규 수는 별도 대조 안 함 |
+| F2·F3 | 기간 실적·견적 현황 | PASS(조건부) | E2E dashboard r2(빈 기간·월·분기·전체), QA2-02 수정 후 업무 데이터 0건 DB [재확인 53/53](reports/p4-qa2/e2e/dashboard-check__live-flow.fix2-rep2.md)(d5c7a5d, REP2 지정, 보고서 §12). 고객 현황 신규 수는 별도 대조 안 함 |
 | G1 | 역할·범위·SUMMARY·격리·세션 | PASS | SS 35(S4-3 타 담당 고객 아래 자기 담당자 생성 201 = PASS, D-11 A-1안 · [owner-decisions D-11](../architecture/owner-decisions.md)·[ADR-013](../architecture/adr/ADR-013-rbac-data-scope.md)), UI 6, SEC A-*·B-*·C-*, LK 8, ID 3, PY 2549/0 |
 | G2 | 감사·민감 정보 가림 | PASS | SEC D-*·d3(증빙 `***`, 연락처·비밀번호 원문 0), [로그 검사](reports/p4-qa2/log-secret-scan.txt) 0건 |
 | G3 | 버전 충돌·중복 재사용 | PASS | RR R11(412·428), E2E integration(412 입력 유지), RR R10 |
@@ -131,7 +131,8 @@ F-04 계정 잠금·IP 제한 및 세션 경계, F-06 보존, F-07 페이지 크
 | DE-1 | 유휴 30분·절대 12시간·잠금 20회/1분·보존 1년 | PASS(보존 제외) | LK·ID 실서버, PY test_c2·test_c7·test_c6_*. **1년 보존 미실행**(시험 없음) |
 | DE-2 | 성능 p95 ≤ 2초 | NOT VERIFIED | QA 미실행. 2834c5e perf 보고서는 다른 담당 실행이라 근거로 쓰지 않음 |
 | 운영 가드 | CRM_ENV=prod + Mock ERP 거부 | PASS | PG(api·worker 종료 코드 1). OBS-1(prod+http에서 api만 기동) 수용·후속 — PM 결정: MVP는 운영 배포 범위 밖, 실제 ERP 어댑터 작업 때 api 일관 거부 여부 결정(PM item 136) |
-| MVP+1 | 구성원 비활성화 시 이관 | PASS (87f4b66) | [보고서 §10](reports/QA-P4-integration.md) — [실서버 API 33확인 32 PASS·1 기대 설정 오류](reports/p4-qa2/mvp1-deactivation.txt)(409·6키 = DB, 대상 거부 422/409, 상한 500 통과·501 거부, 권한 403/404, 재전송·동시 이중 이관 없음, 세션 401), [감사 context DB](reports/p4-qa2/mvp1-audit-context-db.txt), 화면 [live-admin-flow 35](reports/p4-qa2/e2e/admin-check__live-flow.mvp1b.md), 롤백은 [pytest 7단계 실패 주입](reports/p4-qa2/mvp1-pytest-deactivation.txt)으로 대체(2366 passed/0 failed), 회귀 [ci.sh live 235/0/0](reports/p4-qa2/mvp1-ci-live.txt). 관찰 OBS-2(일괄 이관 요약은 DB context에만 있음). 재활성화 시 소유자 지정은 수용된 예외(MVP 이후) |
-| MVP+2 | 첫 로그인 비밀번호 변경 강제 | 병합 대기 | task/P4-must-change-password·P4-C-FE 미병합(2834c5e) |
+| MVP+1 | 구성원 비활성화 시 이관 | PASS (87f4b66) | [보고서 §10](reports/QA-P4-integration.md) — [실서버 API 33확인 32 PASS·1 기대 설정 오류](reports/p4-qa2/mvp1-deactivation.txt)(409·6키 = DB, 대상 거부 422/409, 상한 500 통과·501 거부, 권한 403/404, 재전송·동시 이중 이관 없음, 세션 401), [감사 context DB](reports/p4-qa2/mvp1-audit-context-db.txt), 화면 [live-admin-flow 35](reports/p4-qa2/e2e/admin-check__live-flow.mvp1b.md), 롤백은 [pytest 7단계 실패 주입](reports/p4-qa2/mvp1-pytest-deactivation.txt)으로 대체(2366 passed/0 failed), 회귀 [ci.sh live 235/0/0](reports/p4-qa2/mvp1-ci-live.txt). 관찰 OBS-2(일괄 이관 요약은 DB context에만 있음, 수용·후속 PM item 136). 재활성화 시 소유자 지정은 수용된 예외(MVP 이후) |
+| MVP+2 | 첫 로그인 비밀번호 변경 강제 | PASS (4cf1b4b) | [보고서 §11](reports/QA-P4-integration.md) — [API 1단계 31확인 30 PASS·1 기대 오류](reports/p4-qa2/mvp2-mustchange-phase1.txt)(생성·CLI 경로 true, 시드 false, 역할 4종 대표 API 14종 403 PASSWORD_CHANGE_REQUIRED, 우회 14종 2xx 0, 422 현재 틀림·11자·같음·1025자, 12자 경계 204, 다른 세션 401·현재 유지), [CLI 경로 5/5](reports/p4-qa2/mvp2-mustchange-phase2.txt), [보안 이벤트·비밀번호 원문 0](reports/p4-qa2/mvp2-db-logs.txt), 화면 [15/15](reports/p4-qa2/ui-mc/ui-mc-result.txt)·[live-admin-flow 51](reports/p4-qa2/e2e/admin-check__live-flow.mvp2.md), 회귀 [ci.sh live 238/0/0](reports/p4-qa2/mvp2-ci-live.txt)·[pytest 2549/0](reports/p4-qa2/mvp2-pytest.txt). 관찰 OBS-3(422 단계 검증, 수용·변경 없음) |
+| MVP+2a | 비밀번호 변경 오입력 제한(429) | 병합 대기 | 후속 브랜치 미병합(4cf1b4b) — 병합 후 검수 |
 
-결함: QA2-01(live-lead-flow), QA2-02(live-dashboard-flow), QA2-03(live-admin-flow). 모두 Low이고 테스트 스크립트 결함이다. 제품 결함은 0건이다. 1일차 QA4-01·02·03과 V1은 수정 후 PASS다(QA4-03은 1회 실행).
+결함: QA2-01(live-lead-flow), QA2-02(live-dashboard-flow), QA2-03(live-admin-flow)은 **수정 확인(재검증 PASS)**이다(QA2-01·02는 911ab19, d5c7a5d에서 재실행. QA2-03은 87f4b66). 재확인에서 QA2-04(live-dashboard-flow의 REP2 미지정 담당자2 자동 생성 경로가 P4-C 첫 로그인 비밀번호 변경 강제로 403)가 새로 나와 열려 있다. 모두 Low이고 테스트 스크립트 결함이다. 제품 결함은 0건이다. 관찰: OBS-1·OBS-2 수용·후속(PM item 136), OBS-3 수용(변경 없음). 재확인 회귀 [ci.sh live 238/0/0](reports/p4-qa2/recheck-ci-live.txt)(d5c7a5d). 1일차 QA4-01·02·03과 V1은 수정 후 PASS다(QA4-03은 1회 실행).
