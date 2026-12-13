@@ -1,0 +1,21 @@
+== 측정시작 2026-12-13T03:47:49Z
+nproc=12
+               total        used        free      shared  buff/cache   available
+Mem:            7834        2216        1709         205        4306        5618
+loadavg=2.99 6.27 7.17 2/1079 22882
+qap4c-test-run-c19df218bff5 cpu=87.12% mem=285.7MiB / 7.651GiB
+qap4c-db-1 cpu=21.18% mem=88.53MiB / 7.651GiB
+perfp4a1-api-1 cpu=0.13% mem=160MiB / 7.651GiB
+perfp4a1-db-1 cpu=0.00% mem=233MiB / 7.651GiB
+== 측정종료 2026-12-13T03:54:48Z
+nproc=12
+               total        used        free      shared  buff/cache   available
+Mem:            7834        3444         459         265        4411        4390
+loadavg=8.70 6.67 6.81 5/1259 28529
+wizardly_volhard cpu=122.01% mem=919.6MiB / 7.651GiB
+chz-p4cfe-api-1 cpu=5.41% mem=110.3MiB / 7.651GiB
+chz-p4cfe-worker-1 cpu=2.03% mem=86.34MiB / 7.651GiB
+chz-p4cfe-db-1 cpu=10.51% mem=86.2MiB / 7.651GiB
+qap4c-db-1 cpu=0.00% mem=84.33MiB / 7.651GiB
+perfp4a1-api-1 cpu=0.14% mem=163.7MiB / 7.651GiB
+perfp4a1-db-1 cpu=9.60% mem=238.3MiB / 7.651GiB

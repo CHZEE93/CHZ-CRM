@@ -1,0 +1,24 @@
+# PHASE 4 성능 측정 전용 덮어쓰기. 저장소 루트 compose.yaml 위에 겹쳐 쓴다(제품 compose·코드는 건드리지 않음).
+# - 이미지 이름을 따로 써서 다른 작업의 chz-crm-backend:dev 를 덮어쓰지 않는다.
+# - db: pg_stat_statements 로 요청당 쿼리 수·DB 시간을 잰다(나머지 Postgres 설정은 기본 그대로).
+# - api: 로그인 IP 제한(기본 분당 20)만 올린다 — 동시 25 세션을 만들기 위함. 그 밖의 설정·풀 크기는 기본.
+services:
+  migrate:
+    image: ${PERF_IMAGE:-chz-crm-perf-backend:p4}
+  api:
+    image: ${PERF_IMAGE:-chz-crm-perf-backend:p4}
+    environment:
+      CRM_LOGIN_IP_MAX_ATTEMPTS: "1000"
+  worker:
+    image: ${PERF_IMAGE:-chz-crm-perf-backend:p4}
+  db:
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - pg_stat_statements.track=all
+      - -c
+      - pg_stat_statements.max=10000
+  test:
+    image: ${PERF_TEST_IMAGE:-chz-crm-perf-backend:p4test}

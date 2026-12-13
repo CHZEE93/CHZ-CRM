@@ -1,0 +1,24 @@
+== 측정시작 2026-12-13T04:18:36Z
+nproc=12
+               total        used        free      shared  buff/cache   available
+Mem:            7834        2821        1689         271        3847        5013
+loadavg=3.83 6.03 5.99 4/1282 31427
+hungry_leavitt cpu=55.58% mem=552.6MiB / 7.651GiB
+qa2-worker-1 cpu=0.93% mem=89.48MiB / 7.651GiB
+qa2-api-1 cpu=0.14% mem=120.2MiB / 7.651GiB
+qa2-db-1 cpu=0.15% mem=122MiB / 7.651GiB
+p4bfe-db-1 cpu=5.70% mem=88.27MiB / 7.651GiB
+perfp4a1-api-1 cpu=13.36% mem=165.5MiB / 7.651GiB
+perfp4a1-db-1 cpu=0.05% mem=231.7MiB / 7.651GiB
+== 측정종료 2026-12-13T04:22:50Z
+nproc=12
+               total        used        free      shared  buff/cache   available
+Mem:            7834        2893        1581         272        3883        4941
+loadavg=4.68 4.85 5.46 2/1304 31589
+hungry_leavitt cpu=58.66% mem=591.2MiB / 7.651GiB
+qa2-worker-1 cpu=0.79% mem=90.2MiB / 7.651GiB
+qa2-api-1 cpu=0.12% mem=124.2MiB / 7.651GiB
+qa2-db-1 cpu=0.15% mem=125.1MiB / 7.651GiB
+p4bfe-db-1 cpu=0.00% mem=88.53MiB / 7.651GiB
+perfp4a1-api-1 cpu=12.24% mem=176.9MiB / 7.651GiB
+perfp4a1-db-1 cpu=6.27% mem=236MiB / 7.651GiB
