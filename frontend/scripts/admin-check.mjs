@@ -6,7 +6,7 @@
 //
 // 확인: 라이트·다크 × 1440·1100·1024·390 — 사용자 목록·서랍·등록 모달·역할 변경 모달·기업 설정·공통 코드(+편집 모달)·Audit Log 각각
 //       가로 스크롤 없음, 콘솔 오류·경고 0, 그려진 값 대비 전수(예외 제외 4.5:1).
-//       키보드만으로: 사용자 등록 → 역할 변경 → 비활성, 각 창을 닫은 뒤 초점 복귀.
+//       키보드만으로: 사용자 등록 → 역할 변경 → 비활성, 비활성 → 건수 안내 → 이관 대상 선택 → 이관하고 비활성화, 각 창을 닫은 뒤 초점 복귀.
 // 비밀번호 칸이 채워진 장면은 `type=password`로 가려진 상태로만 찍는다(가상 값 — 실제 비밀번호처럼 보이지 않는 자리 표시 문자열).
 // 실패가 하나라도 있으면 종료 코드 1.
 import { chromium } from '@playwright/test';
@@ -41,6 +41,11 @@ const ROLES = [
 const mkUser = (id, n, over = {}) => ({ id, email: `user${n}@example.invalid`, displayName: ['', '서하린', '다른 관리자', '지은솔', '한도윤'][n] ?? `사용자 ${n}`, status: 'ACTIVE', roles: ['SALES_REP'], lastLoginAt: '2026-12-01T01:30:00Z', createdAt: '2026-11-01T00:00:00Z', deactivatedAt: null, version: 1, ...over });
 const mkVal = (n, over = {}) => ({ id: ID(30 + n), codeSetId: ID(20), code: `C${n}`, label: ['', '가격 이견', '경쟁사 선택', '예산 부족', '기타'][n] ?? `코드 ${n}`, isActive: n !== 3, isSystem: n === 1, requiresNote: n === 4, sortOrder: n * 10, version: 1, ...over });
 
+const OWNED = {
+  [ID(4)]: { counts: { leads: 3, accounts: 2, contacts: 0, opportunities: 4, quotations: 5, tasks: 7 } },
+  [ID(3)]: { counts: { leads: 900, accounts: 400, contacts: 300, opportunities: 250, quotations: 80, tasks: 300 }, limit: 2000 },
+};
+
 function fakeApi() {
   // 로그인한 관리자 본인의 id는 mock-auth의 `u-admin`
   const users = [mkUser('u-admin', 1, { roles: ['ADMIN'] }), mkUser(ID(2), 2, { roles: ['ADMIN'] }), mkUser(ID(3), 3), mkUser(ID(4), 4, { roles: ['SALES_MANAGER'] }), mkUser(ID(5), 5, { status: 'INACTIVE', deactivatedAt: '2026-12-02T00:00:00Z' })];
@@ -70,6 +75,18 @@ function fakeApi() {
     const ifMatch = req.headers()['if-match'];
 
     if (p === '/admin/roles') return reply(200, { items: ROLES });
+    if (p === '/lookups/assignable-members') {
+      const role = (code) => ({ code, name: ROLES.find((r) => r.code === code).name });
+      return reply(200, {
+        items: [
+          { userId: 'u-admin', displayName: '서하린', roles: [role('ADMIN')] },
+          { userId: ID(2), displayName: '다른 관리자', roles: [role('ADMIN')] },
+          { userId: ID(3), displayName: '지은솔', roles: [role('SALES_REP')] },
+          { userId: ID(4), displayName: '한도윤', roles: [role('SALES_MANAGER')] },
+          { userId: ID(6), displayName: '박서연', roles: [role('SALES_REP')] },
+        ],
+      });
+    }
     if (p === '/admin/users' && method === 'GET') {
       const st = url.searchParams.get('status');
       const role = url.searchParams.get('role');
@@ -90,6 +107,10 @@ function fakeApi() {
       if (!u) return reply(404, problemBody(404, 'NOT_FOUND'));
       if (method === 'GET') return reply(200, userOut(u), { ETag: `"${u.version}"` });
       if (ifMatch !== `"${u.version}"`) return reply(412, problemBody(412, 'VERSION_CONFLICT', { currentVersion: u.version }));
+      if (um[3] === 'deactivate' && OWNED[u.id] && !body().transferToUserId) {
+        // 열린 소유 레코드가 있는 사용자(한도윤 = 이관 가능, 지은솔 = 상한 초과)
+        return reply(409, problemBody(409, 'OPEN_RECORDS_OWNED', { nextAction: 'CHOOSE_ASSIGNEE', openRecords: OWNED[u.id].counts, ...(OWNED[u.id].limit ? { transferLimit: OWNED[u.id].limit } : {}) }));
+      }
       if (um[3]) u.status = um[3] === 'deactivate' ? 'INACTIVE' : 'ACTIVE';
       else if (um[2] === '/roles') u.roles = body().roles;
       else Object.assign(u, body());
@@ -142,7 +163,7 @@ async function newPage(browser, theme, width, msgs, label) {
   await mockAuth(ctx, { role: 'ADMIN' });
   const fake = fakeApi();
   // mock-auth의 기본 빈 응답보다 뒤에 등록해 이 화면 경로를 이 대역이 답한다
-  await ctx.route(/\/api\/v1\/(admin\/(users|roles|company|code-sets)|audit-logs)/, fake);
+  await ctx.route(/\/api\/v1\/(admin\/(users|roles|company|code-sets)|audit-logs|lookups\/assignable-members)/, fake);
   await ctx.addInitScript(() => {
     try {
       sessionStorage.clear();
@@ -152,6 +173,8 @@ async function newPage(browser, theme, width, msgs, label) {
   });
   const page = await ctx.newPage();
   page.on('console', (m) => {
+    // 이관 단계를 열려고 일부러 받는 409 OPEN_RECORDS_OWNED는 브라우저가 자원 오류로 콘솔에 남긴다 — 기대한 응답이다
+    if (/status of 409 \(Conflict\)/.test(m.text())) return;
     if (m.type() === 'error' || m.type() === 'warning') msgs.push(`${label} [${m.type()}] ${m.text()}`);
   });
   page.on('pageerror', (e) => msgs.push(`${label} [pageerror] ${e.message}`));
@@ -226,6 +249,24 @@ async function main() {
           await page.waitForSelector(`${dialogOpen} [data-role]`);
           await page.waitForTimeout(250);
         });
+        // 비활성화 → 열린 레코드 이관 단계(한도윤) · 상한 초과(지은솔)
+        for (const [name, id, ready] of [
+          ['user-transfer', ID(4), `${dialogOpen} [data-slot="open-records"]`],
+          ['user-transfer-limit', ID(3), `${dialogOpen} [data-slot="transfer-limit"]`],
+        ]) {
+          await page.goto(`${base}/admin/users?user=${id}`, { waitUntil: 'networkidle' });
+          await page.waitForSelector('.c-drawer [data-slot="email"]');
+          await page.getByRole('button', { name: '비활성', exact: true }).click();
+          await page.getByRole('button', { name: '비활성으로 바꾸기' }).click();
+          await step(name, async () => {
+            await page.waitForSelector(ready);
+            if (name === 'user-transfer') {
+              await page.waitForSelector('[data-state-region="transfer-target-select"] select option[value]:not([value=""])', { state: 'attached' });
+              await page.getByLabel(/이관받을 사용자/).selectOption({ index: 1 });
+            }
+            await page.waitForTimeout(250);
+          });
+        }
         // 등록 모달(비밀번호 칸은 가려진 채로 채운다)
         await page.goto(`${base}/admin/users`, { waitUntil: 'networkidle' });
         await page.getByRole('button', { name: /사용자 등록/ }).click();
@@ -321,11 +362,40 @@ async function main() {
     const inFooter = await page.evaluate(() => !!document.activeElement?.closest('.c-drawer-f'));
     steps.push(`비활성 전환 뒤 초점: ${settled}`);
     if (!inFooter || settled.includes('비활성')) fail(`키보드: 비활성 전환 뒤 초점이 서랍의 다음 행위가 아님(${settled})`);
+    // 비활성화 → 건수 안내 → 이관 대상 선택 → 이관하고 비활성화 → 초점 복귀(한도윤)
+    await page.goto(`${base}/admin/users?user=${ID(4)}`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('.c-drawer [data-slot="email"]');
+    const r3 = await tabTo(page, () => (document.activeElement?.textContent ?? '').trim() === '비활성');
+    if (!r3) fail('키보드(이관): 비활성 버튼에 닿지 못함');
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('[role="dialog"]:has-text("비활성으로 바꿉니다")');
+    await page.getByRole('button', { name: '비활성으로 바꾸기' }).focus();
+    await page.keyboard.press('Enter');
+    await page.waitForSelector(`${dialogOpen} [data-slot="open-records"]`);
+    await page.waitForSelector('[data-state-region="transfer-target-select"] select option[value]:not([value=""])', { state: 'attached' });
+    await page.waitForTimeout(150);
+    const countText = await page.locator('[data-slot="open-records"]').textContent();
+    steps.push(`이관 단계 건수 안내: "${countText}"`);
+    if (!countText.includes('영업기회') || countText.includes('담당자')) fail(`키보드(이관): 건수 안내가 기대와 다름(${countText})`);
+    const first = await active(page);
+    steps.push(`이관 단계 첫 초점: ${first}`);
+    if (!first.startsWith('select')) fail(`키보드(이관): 이관 단계 첫 초점이 선택 칸이 아님(${first})`);
+    const submitDisabled = await page.getByRole('button', { name: '이관하고 비활성화' }).isDisabled();
+    if (!submitDisabled) fail('키보드(이관): 대상을 고르기 전에 진행 버튼이 켜져 있음');
+    await page.keyboard.press('ArrowDown');
+    await page.getByRole('button', { name: '이관하고 비활성화' }).focus();
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('.c-drawer .p-chip.gray:has-text("비활성")');
+    await page.waitForTimeout(150);
+    const settled2 = await active(page);
+    const inFooter2 = await page.evaluate(() => !!document.activeElement?.closest('.c-drawer-f'));
+    steps.push(`이관하고 비활성화 뒤 초점: ${settled2}`);
+    if (!inFooter2 || settled2.includes('비활성')) fail(`키보드(이관): 성공 뒤 초점이 서랍의 다음 행위가 아님(${settled2})`);
     await ctx.close();
 
     writeFileSync(
       path.join(OUT, 'summary.md'),
-      ['# 시스템 관리 브라우저 확인 (V9-FE)', '', '| 테마 | 폭 | 가로 스크롤 | 대비 검사 항목 수(사용자/서랍/본인 서랍/역할/등록/기업/코드/코드편집/Audit) |', '|---|---|---|---|', ...rows, '', '## 키보드 흐름', '', ...steps.map((s) => `- ${s}`), '', `## 콘솔 오류·경고: ${msgs.length}건`, ...msgs.map((m) => `- ${m}`), '', `## 실패: ${failures.length}건`, ...failures.map((f) => `- ${f}`), ''].join('\n'),
+      ['# 시스템 관리 브라우저 확인 (V9-FE)', '', '| 테마 | 폭 | 가로 스크롤 | 대비 검사 항목 수(사용자/서랍/본인 서랍/역할/이관/이관 상한/등록/기업/코드/코드편집/Audit) |', '|---|---|---|---|', ...rows, '', '## 키보드 흐름', '', ...steps.map((s) => `- ${s}`), '', `## 콘솔 오류·경고: ${msgs.length}건`, ...msgs.map((m) => `- ${m}`), '', `## 실패: ${failures.length}건`, ...failures.map((f) => `- ${f}`), ''].join('\n'),
     );
     for (const m of msgs) fail(`콘솔: ${m}`);
   } finally {
