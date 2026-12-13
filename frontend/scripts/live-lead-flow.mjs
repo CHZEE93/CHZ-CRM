@@ -141,11 +141,18 @@ async function main() {
       await page.locator('[data-state-region="lead-conversion"]').waitFor();
       await shot(page, 'converted');
     });
-    await step('전환 결과: 고객사 링크 → 고객사 상세, 담당자 링크, 영업기회는 텍스트(O-… 번호)', async () => {
+    await step('전환 결과: 영업기회 링크(O-… 번호) → 영업기회 상세, 고객사 링크 → 고객사 상세, 담당자 링크', async () => {
       const card = page.locator('[data-state-region="lead-conversion"]');
-      const opp = await card.locator('[data-slot="conversion-opportunity"]').textContent();
+      const oppLink = card.locator('[data-slot="conversion-opportunity"]').getByRole('link');
+      const opp = await oppLink.textContent();
       if (!/O-\d{4}-\d+/.test(opp)) throw new Error(`영업기회 표시: ${opp}`);
-      await card.getByRole('link', { name: new RegExp(COMPANY) }).click();
+      // 기회명 기본값이 회사명이라 영업기회 링크(`O-… 회사명`)도 회사명을 품는다 — 고객사 링크(`회사명 고객번호`)는 이름이 회사명으로 시작하는 쪽으로 가른다
+      await oppLink.click();
+      await page.waitForURL(/\/opportunities\/[0-9a-f-]+$/);
+      await page.locator('.c-rh-title h2', { hasText: COMPANY }).waitFor();
+      await shot(page, 'opportunity-from-conversion');
+      await page.goBack();
+      await card.getByRole('link', { name: new RegExp(`^${COMPANY}`) }).click();
       await page.waitForURL(/\/accounts\/[0-9a-f-]+$/);
       accountUrl = page.url();
       await page.locator('.c-rh-title h2', { hasText: COMPANY }).waitFor();
