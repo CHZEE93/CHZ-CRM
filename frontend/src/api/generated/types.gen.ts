@@ -7112,7 +7112,7 @@ export type LoginApiV1AuthLoginPostErrors = {
      */
     422: Problem;
     /**
-     * 로그인 시도 제한 (RATE_LIMITED: IP 과다 시도, ACCOUNT_LOCKED: 계정 잠금, Retry-After 헤더)
+     * 시도 제한 (RATE_LIMITED: IP 과다 시도, ACCOUNT_LOCKED: 로그인 계정 잠금·비밀번호 변경 현재 비밀번호 오입력 한도, Retry-After 헤더)
      */
     429: Problem;
 };
@@ -7202,6 +7202,10 @@ export type ChangePasswordApiV1AuthPasswordPostErrors = {
      * 입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)
      */
     422: Problem;
+    /**
+     * 시도 제한 (RATE_LIMITED: IP 과다 시도, ACCOUNT_LOCKED: 로그인 계정 잠금·비밀번호 변경 현재 비밀번호 오입력 한도, Retry-After 헤더)
+     */
+    429: Problem;
 };
 
 export type ChangePasswordApiV1AuthPasswordPostError = ChangePasswordApiV1AuthPasswordPostErrors[keyof ChangePasswordApiV1AuthPasswordPostErrors];

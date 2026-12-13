@@ -11,11 +11,11 @@
 from __future__ import annotations
 
 from datetime import timedelta
-from typing import Literal
+from typing import Annotated, Literal
 from urllib.parse import urlsplit
 from uuid import UUID
 
-from fastapi import APIRouter, FastAPI, Request, Response
+from fastapi import APIRouter, Depends, FastAPI, Request, Response
 from pydantic import Field, SecretStr
 
 from chz_crm.modules.iam import public as contracts
@@ -273,23 +273,48 @@ def me(_: AuthenticatedTenant, request: Request) -> MeOut:
     return MeOut.of(view, tokens.csrf_token_for(token))
 
 
-@router.post("/password", status_code=204, responses=problem_responses(401, 403, 422))
-def change_password(body: PasswordChangeIn, _: AuthenticatedMutation, request: Request) -> Response:
-    """본인 비밀번호 변경(인증 -> CSRF).
+PASSWORD_CHANGE_LOCKED_DETAIL = (
+    "현재 비밀번호를 여러 번 잘못 입력해 잠시 비밀번호를 변경할 수 없습니다. 잠시 후 다시 시도해 주세요."
+)
+
+
+def _password_change_not_locked(_: AuthenticatedMutation, request: Request) -> None:
+    """인증 -> CSRF 다음, 본문 스키마 검증 앞의 잠금 확인(의존성은 본문 검증보다 먼저 푼다)."""
+    settings: Settings = request.app.state.settings
+    try:
+        auth_service.check_password_change_allowed(
+            request.app.state.database,
+            auth_service.policy_from_settings(settings),
+            request.state.principal,
+            now=request.state.business_now,
+        )
+    except auth_service.AccountLocked as exc:
+        raise _too_many(
+            "ACCOUNT_LOCKED", exc.retry_after_seconds, PASSWORD_CHANGE_LOCKED_DETAIL
+        ) from None
+
+
+@router.post("/password", status_code=204, responses=problem_responses(401, 403, 422, 429))
+def change_password(
+    body: PasswordChangeIn,
+    _: AuthenticatedMutation,
+    __: Annotated[None, Depends(_password_change_not_locked)],
+    request: Request,
+) -> Response:
+    """본인 비밀번호 변경(인증 -> CSRF -> 제한 확인 -> 스키마 검증 -> 현재 비밀번호 확인).
 
     `If-Match`·`Idempotency-Key`는 받지 않는다(로그인·로그아웃과 같은 인증 흐름 행위).
     성공하면 `must_change_password`를 끄고 **다른 세션을 모두 폐기**한다(현재 세션은 유지).
-    보안 이벤트 `PASSWORD_CHANGED`.
+    보안 이벤트 `PASSWORD_CHANGED`. 현재 비밀번호를 20회 넘게 틀리면 429 `ACCOUNT_LOCKED` + `Retry-After`
+    (로그인 실패 제한과 같은 한도·창·잠금 시간, 로그인 잠금과는 별개 카운터).
     """
-    problems = auth_service.change_password(
-        request.app.state.database,
-        request.app.state.hooks,
-        request.state.principal,
-        current_password=body.current_password.get_secret_value(),
-        new_password=body.new_password.get_secret_value(),
-        client_ip=client_ip(request),
-        now=request.state.business_now,
-    )
+    settings: Settings = request.app.state.settings
+    try:
+        problems = _change_password(body, request, settings)
+    except auth_service.AccountLocked as exc:
+        raise _too_many(
+            "ACCOUNT_LOCKED", exc.retry_after_seconds, PASSWORD_CHANGE_LOCKED_DETAIL
+        ) from None
     if problems:
         raise ApiError(
             422,
@@ -300,6 +325,21 @@ def change_password(body: PasswordChangeIn, _: AuthenticatedMutation, request: R
             next_action="FIX_FIELDS",
         )
     return Response(status_code=204)
+
+
+def _change_password(
+    body: PasswordChangeIn, request: Request, settings: Settings
+) -> list[auth_service.FieldProblem]:
+    return auth_service.change_password(
+        request.app.state.database,
+        request.app.state.hooks,
+        auth_service.policy_from_settings(settings),
+        request.state.principal,
+        current_password=body.current_password.get_secret_value(),
+        new_password=body.new_password.get_secret_value(),
+        client_ip=client_ip(request),
+        now=request.state.business_now,
+    )
 
 
 def install_auth(app: FastAPI, *, prefix: str) -> None:

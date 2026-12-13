@@ -177,6 +177,11 @@ def lock_throttle(session: Session, key_hash: str, now: datetime) -> LoginThrott
     return row
 
 
+def get_throttle(session: Session, key_hash: str) -> LoginThrottle | None:
+    """잠그지 않고 읽는다(요청 앞단의 잠금 여부 확인용). 없으면 None."""
+    return session.get(LoginThrottle, key_hash, populate_existing=True)
+
+
 def delete_throttle(session: Session, key_hash: str) -> None:
     session.execute(
         delete(LoginThrottle)
