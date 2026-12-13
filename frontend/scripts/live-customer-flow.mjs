@@ -1,7 +1,7 @@
 // V1-FE 실서버 브라우저 대조 — 개발 서버(vite, `/api` 프록시)로 **실제 백엔드**에 붙어 한 번 통과한다(수동 실행, CI 아님).
 //
 //   (백엔드를 띄워 둔다: 저장소 compose api + 같은 기업의 SALES_REP·ADMIN 사용자, CRM_AUTH_ALLOWED_ORIGINS에 http://localhost:5173)
-//   CRM_DEV_API=http://127.0.0.1:18391 CRM_LIVE_REP_EMAIL=… CRM_LIVE_ADMIN_EMAIL=… CRM_LIVE_USER_PASSWORD=… npm run live-customer-flow
+//   CRM_DEV_API=http://127.0.0.1:18391 CRM_LIVE_REP_EMAIL=… CRM_LIVE_ADMIN_EMAIL=… CRM_LIVE_ADMIN_PASSWORD=… CRM_LIVE_USER_PASSWORD=… npm run live-customer-flow
 //
 // 흐름: 영업 담당자 로그인(UI) → 고객사 등록 → 확정 키 중복 경고 → 번호를 고쳐 등록 → 수정 → 담당자 추가 → 보관 → (운영 관리자로 로그인) 재활성화.
 // 결과: docs/customer-check/live-flow.md, 스크린샷 docs/screenshots/v1fe-live-*.png. 실패가 하나라도 있으면 종료 코드 1.
@@ -21,8 +21,9 @@ const API = process.env.CRM_DEV_API ?? 'http://127.0.0.1:8000';
 process.env.CRM_DEV_API = API;
 const REP = process.env.CRM_LIVE_REP_EMAIL;
 const ADMIN = process.env.CRM_LIVE_ADMIN_EMAIL;
-const PASS = process.env.CRM_LIVE_USER_PASSWORD;
-if (!REP || !ADMIN || !PASS) throw new Error('CRM_LIVE_REP_EMAIL·CRM_LIVE_ADMIN_EMAIL·CRM_LIVE_USER_PASSWORD가 필요하다');
+const PASS = process.env.CRM_LIVE_USER_PASSWORD; // 영업 담당자 비밀번호
+const ADMIN_PASS = process.env.CRM_LIVE_ADMIN_PASSWORD; // 운영 관리자 비밀번호(사용자 비밀번호와 별개 — 다른 흐름 스크립트와 같은 변수)
+if (!REP || !ADMIN || !PASS || !ADMIN_PASS) throw new Error('CRM_LIVE_REP_EMAIL·CRM_LIVE_ADMIN_EMAIL·CRM_LIVE_ADMIN_PASSWORD·CRM_LIVE_USER_PASSWORD가 필요하다');
 
 const steps = [];
 const consoleMsgs = [];
@@ -35,10 +36,10 @@ const REG1 = reg(n);
 const REG2 = reg(String(Math.floor(Math.random() * 9e8) + 1e8));
 const NAME = `브라우저대조${n.slice(0, 5)}`;
 
-async function login(page, base, email) {
+async function login(page, base, email, password = PASS) {
   await page.goto(`${base}/login`, { waitUntil: 'networkidle' });
   await page.getByLabel('이메일').fill(email);
-  await page.getByLabel('비밀번호').fill(PASS);
+  await page.getByLabel('비밀번호').fill(password);
   await page.getByRole('button', { name: '로그인' }).click();
   await page.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 15000 });
 }
@@ -157,7 +158,7 @@ async function main() {
 
     const adm = await mk();
     await step('운영 관리자 로그인 → 보관 고객 상세 → 재활성화', async () => {
-      await login(adm.page, base, ADMIN);
+      await login(adm.page, base, ADMIN, ADMIN_PASS);
       await adm.page.goto(accountUrl, { waitUntil: 'networkidle' });
       await adm.page.locator('.c-rh-title h2', { hasText: NAME }).waitFor();
       await adm.page.locator('.c-rh-title').getByRole('button', { name: '더보기' }).click();

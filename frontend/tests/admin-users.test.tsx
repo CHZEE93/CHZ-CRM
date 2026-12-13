@@ -37,6 +37,7 @@ interface U {
   lastLoginAt: string | null;
   createdAt: string;
   deactivatedAt: string | null;
+  mustChangePassword: boolean;
   version: number;
 }
 const mk = (n: number, over: Partial<U> = {}): U => ({
@@ -48,6 +49,7 @@ const mk = (n: number, over: Partial<U> = {}): U => ({
   lastLoginAt: '2026-12-01T01:30:00Z',
   createdAt: '2026-11-01T00:00:00Z',
   deactivatedAt: null,
+  mustChangePassword: false,
   version: 1,
   ...over,
 });
@@ -214,6 +216,16 @@ describe('사용자 목록', () => {
     expect(within(document.querySelector('tr[data-row-id="' + ID(3) + '"]')!).getByText('영업 담당자')).toBeTruthy();
   });
 
+  it('비밀번호 변경 필요(mustChangePassword) 사용자에게만 읽기 전용 칩이 보인다', async () => {
+    server.rows[2]!.mustChangePassword = true;
+    renderAt('/admin/users');
+    await waitFor(() => expect(rowIds()).toHaveLength(4));
+    const chip = (n: number) => document.querySelector(`tr[data-row-id="${ID(n)}"] [data-slot="must-change-password"]`);
+    expect(chip(3)?.textContent).toBe('비밀번호 변경 필요');
+    expect(chip(3)?.tagName).toBe('SPAN'); // 버튼·입력이 아니다(읽기 전용)
+    for (const n of [1, 2, 4]) expect(chip(n)).toBeNull();
+  });
+
   it('조건 ↔ URL: 상태·역할·검색어·정렬이 URL과 요청에 오간다', async () => {
     const user = userEvent.setup();
     const { router } = renderAt('/admin/users');
@@ -297,6 +309,7 @@ describe('사용자 등록', () => {
     expect(c.body).toEqual({ email: 'new@example.test', displayName: '새 사용자', password: PW_OK, roles: ['SALES_REP'] });
     expect(c.headers.get('Idempotency-Key')).toBeTruthy();
     await waitFor(() => expect(router.state.location.search).toBe(`?user=${ID(9)}`));
+    expect(await screen.findByText("'새 사용자' 사용자를 등록했습니다. 첫 로그인 때 비밀번호를 바꿔야 합니다.")).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: /사용자를 등록합니다/ })).toBeNull();
     // 비밀번호는 URL·저장소·콘솔 어디에도 없다
     expect(router.state.location.search + router.state.location.hash).not.toContain(PW_OK);
@@ -323,6 +336,15 @@ describe('사용자 등록', () => {
 });
 
 describe('사용자 서랍 · 수정 · 역할 · 상태', () => {
+  it('서랍: 비밀번호 변경 필요면 행으로 표시하고, 아니면 행이 없다', async () => {
+    server.rows[2]!.mustChangePassword = true;
+    await openDrawer(3);
+    expect(within(drawer()).getByText('비밀번호 변경 필요')).toBeTruthy();
+    cleanup();
+    await openDrawer(2);
+    expect(within(drawer()).queryByText('비밀번호 변경 필요')).toBeNull();
+  });
+
   it('다른 사용자: 이름 수정·역할 변경·비활성 버튼이 켜져 있고 재활성은 없다', async () => {
     await openDrawer(3);
     const d = within(drawer());

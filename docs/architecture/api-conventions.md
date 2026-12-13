@@ -1,6 +1,7 @@
 # CHZ CRM — API Conventions
 
 - **버전 1.0 · 2026-11-30 · 오너 결정 반영** (작성: Architect)
+- v1.0.23 · 2026-12-13 · 첫 로그인 비밀번호 변경 강제(오너 결정 ②) — §3.3(사용자 생성 시 `mustChangePassword` 켜짐, 사용자 단건·목록 항목 `mustChangePassword` 읽기 전용), §6.1(403 `PASSWORD_CHANGE_REQUIRED` 신규), §8(검사 순서: 인증 단계 안에서 비밀번호 변경 강제 확인), §9(`POST /auth/password` 신규, `/auth/login`·`/auth/me` 응답 `mustChangePassword`, 허용 경로·해제 조건). 근거: P4 오너 결정 ②. 설계 판단: 새 `nextAction` 없음(`null`), 비밀번호 변경 API는 `If-Match`·`Idempotency-Key`를 받지 않음(인증 흐름 행위), 관리자용 비밀번호 재설정 API는 만들지 않음(CLI 재설정만 플래그를 켬 - 범위 결정 대기).
 - v1.0.22 · 2026-12-13 · P4 구성원 비활성화 가드(오너 결정 ①) — §3.3(비활성화 본문 `{ transferToUserId? }`·검사 순서·열린 소유 레코드 정의·`admin.user.manage`만으로 일괄 이관 = 운영 관리자가 영업 레코드 소유자를 바꾸는 유일한 경로·이관 대상 영업 역할·상한 500(PM 결정 — 1,000건 4.25s 측정 뒤 2,000에서 조정)·화면 흐름), §6.2(409 `OPEN_RECORDS_OWNED` 신규 + `openRecords`·`transferLimit`, `INACTIVE_ASSIGNEE` 이관 대상 포함). 근거: task/P4-deactivation-guard, Architect·Domain Expert 승인(2026-12-13). v1.0.16의 설계 이탈(이관 가드 없음)을 해소한다.
 - v1.0.21 · 2026-12-13 · 문서 묶음 p4-batch-3 — §3(시스템 관리 사용자 비활성·재활성 = 행위 엔드포인트), §3.3(사용자 생성 = 관리자 직접 생성·첫 로그인 변경 강제는 권고·미구현, 기업 설정 수정 3항목, 감사 조회 가림 목록 한 곳·`account.registration_no` 비가림·사용자 감사 `entityId` = membership id·`changes` 키 표기 결정 대기), §6.2(V9 409 코드 조건·문구, `EMAIL_ALREADY_REGISTERED` 기업 간 존재 노출 P1 백로그, `EXTERNAL_ID_ALREADY_LINKED` 해결 방법), §10(경로 목록에 `owner-performance`, 기간 경계 변환, 금액 통화 묶음). 근거: V7-BE·V8-BE·V9-BE 구현(develop 9921b3e) — 구현된 내용 기재, 새 코드·계약 변경 없음.
 - v1.0.20 · 2026-12-12 · `GET /admin/users` 정렬 키 오류를 422 `VALIDATION_ERROR`(INVALID_CHOICE)에서 다른 목록과 같은 400 `INVALID_SORT`(`errors[]` `sort`·`SORT_NOT_ALLOWED`)로(§3.3·§4). 근거: PM 결정(2026-12-12, Frontend 대조).
@@ -161,8 +162,8 @@
 | 리소스 | 경로 | 권한 | 비고 |
 |---|---|---|---|
 | 역할 선택지 | `GET /admin/roles` | `admin.user.manage` | MVP 고정 4종 `{ items: [{ code, name }] }` — 사용자 생성·역할 배정 폼의 조회(lookup) 경로 |
-| 사용자 | `GET /admin/users`(`q`·`status`·`role`·`sort`=`displayName`\|`email`\|`createdAt`(키 하나, 허용 밖은 400 `INVALID_SORT` — v1.0.20)·`page`·`pageSize`) · `GET /admin/users/{id}` | `admin.user.manage` | `id` = 사용자 id, `version` = membership 버전. 응답에 비밀번호·해시 없음 |
-| 사용자 생성 | `POST /admin/users` `{ email, displayName, password, roles[] }` → 201 | `admin.user.manage` | **관리자 직접 생성**(초대 흐름 없음, v1.0.21): 관리자가 정한 초기 비밀번호(최소 12자)를 Argon2id 해시로만 저장하고 응답·감사·로그·예외에 남기지 않는다. 첫 로그인 때 비밀번호 변경 강제는 **권고·미구현**. 이미 있는 이메일은 409 `EMAIL_ALREADY_REGISTERED` |
+| 사용자 | `GET /admin/users`(`q`·`status`·`role`·`sort`=`displayName`\|`email`\|`createdAt`(키 하나, 허용 밖은 400 `INVALID_SORT` — v1.0.20)·`page`·`pageSize`) · `GET /admin/users/{id}` | `admin.user.manage` | `id` = 사용자 id, `version` = membership 버전. 응답에 비밀번호·해시 없음. 항목·단건에 `mustChangePassword`(boolean, 읽기 전용 — 생성·CLI 재설정 뒤 본인이 아직 안 바꿈, v1.0.22) |
+| 사용자 생성 | `POST /admin/users` `{ email, displayName, password, roles[] }` → 201 | `admin.user.manage` | **관리자 직접 생성**(초대 흐름 없음, v1.0.21): 관리자가 정한 초기 비밀번호(최소 12자)를 Argon2id 해시로만 저장하고 응답·감사·로그·예외에 남기지 않는다. **첫 로그인 때 비밀번호 변경을 강제한다**(v1.0.23): 생성된 사용자는 `mustChangePassword = true`로 시작하고(§9), 본인이 `POST /auth/password`로 바꾸면 꺼진다. 이미 있는 이메일은 409 `EMAIL_ALREADY_REGISTERED` |
 | 사용자 수정 | `PATCH /admin/users/{id}` `{ displayName? }` | `admin.user.manage` | 상태·역할은 PATCH로 바꾸지 않는다 |
 | 역할 배정 | `PUT /admin/users/{id}/roles` `{ roles[] }`(전체 교체) | `admin.role.manage` | `iam.assign_roles`. 바뀌면 그 사용자의 세션을 모두 무효화. 마지막 활성 ADMIN의 ADMIN 제거 409 `LAST_ADMIN_REQUIRED`, 자기 자신 409 `SELF_CHANGE_FORBIDDEN` |
 | 비활성·재활성 | `POST /admin/users/{id}/actions/deactivate` `{ transferToUserId? }`(본문 선택, v1.0.22)·`reactivate` | `admin.user.manage` | 비활성화는 세션 즉시 폐기. 검사 순서(v1.0.22): 이미 그 상태면 409 `INVALID_STATE_TRANSITION` → 자기 자신 409 `SELF_CHANGE_FORBIDDEN` → 마지막 활성 관리자 409 `LAST_ADMIN_REQUIRED` → **열린 소유 레코드**(아래)가 있는데 `transferToUserId`가 없으면 409 `OPEN_RECORDS_OWNED` → 이관 대상이 없음·다른 기업·비활성이면 409 `INACTIVE_ASSIGNEE`, 비활성화 대상 자신이거나 영업 역할(SALES_REP·SALES_MANAGER)이 없으면 422 `transferToUserId`·`INVALID_VALUE`(한 번에) → 같은 트랜잭션에서 모두 이관한 뒤 비활성화(어느 단계든 실패하면 전부 롤백). 열린 레코드가 없으면 `transferToUserId`는 무시한다 |
@@ -279,7 +280,7 @@ F-01에서 확인됨 [사실]: RFC 9457(RFC 7807 대체)의 표준 멤버는 `ty
 |---|---|---|
 | 400 | `BAD_REQUEST`, `INVALID_FILTER`, `INVALID_SORT`, `PAGE_SIZE_EXCEEDED`, `IDEMPOTENCY_KEY_REQUIRED` | 형식 오류(**본문이 JSON으로 해석되지 않음** = `BAD_REQUEST` + `errors[].code` `MALFORMED_JSON`, 헤더 형식 오류), 허용되지 않은 필터·정렬, 페이지 크기 초과, 필수 멱등 키 누락 (v1.0.6, §6.3) |
 | 401 | `UNAUTHENTICATED`, `SESSION_EXPIRED` | 세션 없음/만료 → 재로그인 안내 |
-| 403 | `FORBIDDEN`, `CSRF_FAILED` | 행위 권한 없음 |
+| 403 | `FORBIDDEN`, `CSRF_FAILED`, `PASSWORD_CHANGE_REQUIRED` | 행위 권한 없음. `PASSWORD_CHANGE_REQUIRED`(v1.0.23) = 비밀번호 변경이 필요한 세션이 허용 경로(§9) 밖을 호출 — `nextAction` 없음, 화면은 비밀번호 변경 화면으로 보낸다 |
 | 404 | `NOT_FOUND` | 없음 또는 범위 밖 |
 | 405 | `METHOD_NOT_ALLOWED` | 경로는 있으나 메서드가 없음 (v1.0.2, F-01 구현) |
 | 406 | `NOT_ACCEPTABLE` | `Accept`로 낼 수 있는 표현이 없음 (v1.0.2) |
@@ -403,12 +404,17 @@ F-07 공통 모듈(`shared/error_codes.py`·`decimals.py`·`listing.py`·`concur
 - 화면 규칙(Frontend §2.3 제안에 동의): "보내기" 한 번마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송, 본문이 바뀌면 새 키. 이미 처리된 대상은 업무 멱등이 판정한다(같은 입력 200, 다른 입력 409).
   - (v1.0.8, FE-03b) **게이트웨이 502·503·504**는 요청이 서버에 닿았는지 알 수 없는 경우라 "응답을 못 받음"과 같이 보고 **같은 키로 재전송을 허용**한다.
 - (v1.0.8, FE-03b) 키를 받는 엔드포인트와 필수 여부는 OpenAPI에 엔드포인트별로 선언한다(§1, PHASE 3 인수 조건).
-- 검사 순서: 인증 → CSRF → 전송 멱등 재생 → 권한 → 데이터 범위 → 업무 멱등 → `If-Match` → 상태·규칙.
+- 검사 순서: 인증(+ 비밀번호 변경 강제 확인, v1.0.23 — 허용 경로 밖이면 403 `PASSWORD_CHANGE_REQUIRED`, §9) → CSRF → 전송 멱등 재생 → 권한 → 데이터 범위 → 업무 멱등 → `If-Match` → 상태·규칙.
 
 ## 9. 인증·세션
 
 - 세션 쿠키(HttpOnly, Secure, SameSite=Lax), 상태 변경 요청은 `X-CSRF-Token` 필수.
-- `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`.
+- `POST /auth/login`, `POST /auth/logout`, `POST /auth/password`(v1.0.23), `GET /auth/me`.
+- **첫 로그인 비밀번호 변경 강제** (v1.0.23, 오너 결정 ②): `app_user.must_change_password`(기본 false)는 **관리자 사용자 생성**(`POST /admin/users`)과 **운영 명령 비밀번호 재설정**(`chz_crm.reset_password` CLI)이 켠다. 관리자용 재설정 API는 없다(P1 — 만들 때 같은 규칙을 적용). 개발 시드·최초 관리자 시드 계정은 false.
+  - 표시: `POST /auth/login`·`GET /auth/me` 응답에 `mustChangePassword: boolean`, 관리자 사용자 목록 항목·단건에도(읽기 전용).
+  - 강제: 켜진 세션은 **인증 직후 한 곳**(`iam.api.guards`, 허용 목록 상수 `PASSWORD_CHANGE_ALLOWED_ROUTES`)에서 허용 경로 — `GET /auth/me`·`POST /auth/password`·`POST /auth/logout` — 밖의 모든 요청을 **403 `PASSWORD_CHANGE_REQUIRED`**(`nextAction` 없음)로 막는다. CSRF·멱등·권한 검사보다 앞이다. 엔드포인트마다 검사를 넣지 않는다.
+  - `POST /auth/password` `{ currentPassword, newPassword }` → 204. 인증 → CSRF만 거치고 `If-Match`·`Idempotency-Key`는 받지 않는다(로그인·로그아웃과 같은 인증 흐름 행위). 새 비밀번호 최소 12자(사용자 생성·CLI 재설정과 같은 정책). 한 번에 모든 필드 오류를 422로: 현재 비밀번호 불일치 `currentPassword` `INVALID_VALUE`, 새 비밀번호가 현재(관리자가 정한 초기) 비밀번호와 같음 `newPassword` `INVALID_VALUE`. 성공하면 플래그 해제 + **그 사용자의 다른 세션 모두 폐기(현재 세션 유지)** + 보안 이벤트 `PASSWORD_CHANGED`(실패는 `PASSWORD_CHANGE_FAILED`). 비밀번호는 응답·로그·감사·이벤트에 남지 않는다.
+  - 사용자 생성 감사(`membership.create`)의 `changes`에 `mustChange: [null, true]`가 남는다.
 - `/auth/me` 응답 (Frontend §2.4-3): 사용자, 현재 기업, 권한(행위·범위), **기업 설정 요약 `{ baseCurrency, currencyMinorUnit, timezone, locale }`**, 단계 목록(`stageKey, label, category, allowsQuoteSend, sortOrder`), CSRF 토큰. 메뉴·버튼 노출용이며 최종 판단은 서버.
 - 응답 헤더 `X-Trace-Id`(오류 본문 `traceId`와 같은 값, 32자리 16진). 요청 헤더 `X-Trace-Id`는 무시하고 서버가 새로 만든다(§6, v1.0.2).
 - `GET /api/v1/health`는 이 절의 세션·CSRF 검사 밖이다(§2).

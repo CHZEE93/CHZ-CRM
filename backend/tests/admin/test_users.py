@@ -104,7 +104,7 @@ def test_list_filters_search_and_page(env: Env) -> None:
     assert "availableActions" not in body["items"][0]  # 목록 항목에는 없다
     page2 = admin.get(USERS, q=marker, sort="displayName", pageSize=2, page=2).json()
     assert [i["displayName"] for i in page2["items"]] == [f"목록검색 {marker} 2"]
-    assert all("password" not in str(i).lower() for i in body["items"])
+    assert all("passwordhash" not in str(i).lower() for i in body["items"])
     assert admin.get(USERS, pageSize=201).status_code == 400
     assert admin.get(USERS, pageSize=201).json()["code"] == "PAGE_SIZE_EXCEEDED"
     only_inactive = admin.get(USERS, status="INACTIVE", pageSize=200).json()["items"]
@@ -135,7 +135,7 @@ def test_create_user_logs_in_and_never_returns_password(env: Env) -> None:
     admin = env.user("A", "admin")
     created = create_user(admin, ("SALES_MANAGER", "SALES_REP"), name="신규 관리자")
     assert created["status"] == "ACTIVE" and created["roles"] == ["SALES_MANAGER", "SALES_REP"]
-    assert INITIAL_PASSWORD not in str(created) and "password" not in str(created).lower()
+    assert INITIAL_PASSWORD not in str(created) and "passwordhash" not in str(created).lower()
     assert created["version"] == 1
     res = call(
         admin,

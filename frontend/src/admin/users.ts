@@ -22,6 +22,9 @@ export const ROLES_RESOURCE = 'admin/roles';
 /** 초기 비밀번호 최소 길이(api §3.3) */
 export const MIN_PASSWORD_LENGTH = 12;
 
+/** 관리자 목록·서랍의 읽기 전용 표시(서버 mustChangePassword — 생성·CLI 재설정 뒤 본인이 아직 안 바꿈) */
+export const MUST_CHANGE_PASSWORD_LABEL = '비밀번호 변경 필요';
+
 export const STATUS_LABEL: Record<AdminUser['status'], string> = { ACTIVE: '활성', INACTIVE: '비활성' };
 /** 역할 이름의 대비값(서버 이름을 못 받았을 때) */
 export const ROLE_LABEL_FALLBACK: Record<RoleCode, string> = {

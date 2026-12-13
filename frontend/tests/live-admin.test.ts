@@ -9,7 +9,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { AdminCodeSetList, AdminCodeSetOut, AdminCodeValueList, AdminCodeValueOut, AdminCompanyOut, AdminUserOut, AdminUserPage, AuditLogItem, CursorPageAuditLogItem } from '../src/api/generated';
+import type { MeOut, AdminCodeSetList, AdminCodeSetOut, AdminCodeValueList, AdminCodeValueOut, AdminCompanyOut, AdminUserOut, AdminUserPage, AuditLogItem, CursorPageAuditLogItem } from '../src/api/generated';
 import { summarizeChanges } from '../src/admin/audit';
 import { liveClient, liveSignIn } from './helpers/liveClient';
 import { failure, fieldsOf, makeAccount } from './helpers/liveRecords';
@@ -35,6 +35,8 @@ describe.skipIf(!base || !adminEmail || !adminPassword || !devPassword)('실제 
   const password = randomBytes(12).toString('hex'); // 테스트가 만드는 사용자의 초기 비밀번호(24자, 실행마다 새 값)
   const email = `live-${t}@example.invalid`;
   let created: AdminUserOut;
+  let target: Client; // 테스트가 만든 사용자의 세션(첫 로그인 → 비밀번호 변경 → 역할 변경 때 끊김). 이 파일의 추가 로그인 1회
+  const newPassword = randomBytes(12).toString('hex'); // 첫 로그인 뒤 바꿀 새 비밀번호(실행마다 새 값, 저장·출력하지 않음)
   let originalCompanyName = '';
   let cls: AdminCodeSetOut;
   let sys: AdminCodeSetOut;
@@ -74,7 +76,7 @@ describe.skipIf(!base || !adminEmail || !adminPassword || !devPassword)('실제 
     expect(all.page).toBe(1);
     expect(all.pageSize).toBe(50);
     expect(all.total).toBeGreaterThanOrEqual(5);
-    for (const u of all.items) expect(Object.keys(u).sort()).toEqual(['createdAt', 'deactivatedAt', 'displayName', 'email', 'id', 'lastLoginAt', 'roles', 'status', 'version']);
+    for (const u of all.items) expect(Object.keys(u).sort()).toEqual(['createdAt', 'deactivatedAt', 'displayName', 'email', 'id', 'lastLoginAt', 'mustChangePassword', 'roles', 'status', 'version']);
     const emails = all.items.map((u) => u.email);
     expect(emails).toEqual([...emails].sort());
     const byRole = (await admin.api.get<AdminUserPage>('/admin/users', { query: { role: 'SALES_REP' } })).data;
@@ -127,10 +129,42 @@ describe.skipIf(!base || !adminEmail || !adminPassword || !devPassword)('실제 
     expect(created.version).toBe(2);
   });
 
+  // ------------------------------------------------------------ 첫 로그인 비밀번호 변경 강제 (P4-C, 계약 7cad0f6)
+  it('첫 로그인: 새 사용자는 mustChangePassword true(로그인·me·관리자 단건), 업무 API는 403 PASSWORD_CHANGE_REQUIRED, me는 허용', async () => {
+    expect(created.mustChangePassword).toBe(true);
+    target = liveClient(base!);
+    const login = (await target.api.post<MeOut>('/auth/login', { email, password })).data; // 이 파일의 추가 로그인 1
+    target.setCsrf(login.csrfToken);
+    expect(login.mustChangePassword).toBe(true);
+    expect((await target.api.get<MeOut>('/auth/me')).data.mustChangePassword).toBe(true);
+    const blocked = await failure(target.api.get('/accounts'));
+    expect(blocked.problem).toMatchObject({ status: 403, code: 'PASSWORD_CHANGE_REQUIRED', nextAction: null });
+    expect((await admin.api.get<AdminUserOut>(`/admin/users/${created.id}`)).data.mustChangePassword).toBe(true);
+  });
+
+  it('비밀번호 변경 422: 스키마 오류(짧음·빈 값)는 따로, 불일치·같음은 한 응답에 함께', async () => {
+    const errs = async (body: object) => (await failure(target.api.post('/auth/password', body))).problem.body?.errors?.map((e: { field: string; code: string }) => `${e.field}:${e.code}`).sort();
+    expect(await errs({ currentPassword: password, newPassword: 'x'.repeat(11) })).toEqual(['newPassword:TOO_SHORT']);
+    expect(await errs({ currentPassword: '', newPassword })).toEqual(['currentPassword:TOO_SHORT']);
+    expect(await errs({ currentPassword: password, newPassword: 'x'.repeat(1025) })).toEqual(['newPassword:TOO_LONG']);
+    expect(await errs({ currentPassword: password })).toEqual(['newPassword:REQUIRED']);
+    // 현재 비밀번호가 틀리고 새 비밀번호가 보낸 현재 비밀번호와 같은 경우: 두 오류가 한 번에(실서버: 같음은 보낸 값과 비교 — 틀린 현재 + 실제 비밀번호는 불일치 하나만)
+    expect(await errs({ currentPassword: `${newPassword}x`, newPassword: `${newPassword}x` })).toEqual(['currentPassword:INVALID_VALUE', 'newPassword:INVALID_VALUE']);
+    expect((await target.api.get<MeOut>('/auth/me')).data.mustChangePassword).toBe(true); // 실패는 플래그를 풀지 않는다
+  });
+
+  it('비밀번호 변경 204: me는 false, 업무 API 통과, 관리자 단건도 false, 응답·기록에 비밀번호 없음', async () => {
+    const res = await target.api.post('/auth/password', { currentPassword: password, newPassword });
+    expect(res.status).toBe(204);
+    expect((await target.api.get<MeOut>('/auth/me')).data.mustChangePassword).toBe(false);
+    expect((await target.api.get<{ items: unknown[] }>('/accounts', { query: { pageSize: 1 } })).status).toBe(200);
+    const after = (await admin.api.get<AdminUserOut>(`/admin/users/${created.id}`)).data;
+    expect(after.mustChangePassword).toBe(false);
+    expect(JSON.stringify(after)).not.toContain(newPassword);
+  });
+
   it('역할 변경: 대상 사용자의 세션이 실제로 끊긴다(다음 요청 401)', async () => {
-    const other = liveClient(base!);
-    const me = (await other.api.post<{ csrfToken: string }>('/auth/login', { email, password })).data; // 이 파일의 추가 로그인 1
-    other.setCsrf(me.csrfToken);
+    const other = target;
     expect((await other.api.get<{ user: { id: string } }>('/auth/me')).data.user.id).toBe(created.id);
     created = (await admin.api.put<AdminUserOut>(`/admin/users/${created.id}/roles`, created, { roles: ['SALES_MANAGER', 'SALES_REP'] })).data;
     expect([...created.roles].sort()).toEqual(['SALES_MANAGER', 'SALES_REP']);

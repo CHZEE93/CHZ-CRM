@@ -15,7 +15,7 @@ const FULL = {
 const ID = { SALES_REP: 'u-eunsol', SALES_MANAGER: 'u-manager', ADMIN: 'u-admin' };
 const NAME = { SALES_REP: '지은솔', SALES_MANAGER: '한도윤', ADMIN: '서하린', INTEGRATION_OPERATOR: '문재희' };
 
-export function meFor(role = 'SALES_REP', csrfToken = 'check-csrf-1') {
+export function meFor(role = 'SALES_REP', csrfToken = 'check-csrf-1', mustChangePassword = false) {
   return {
     user: { id: ID[role] ?? `check-${role}`, email: `${role.toLowerCase()}@example.invalid`, displayName: NAME[role] },
     company: COMPANY,
@@ -27,6 +27,7 @@ export function meFor(role = 'SALES_REP', csrfToken = 'check-csrf-1') {
       { stageKey: 'PROPOSAL', label: '제안', category: 'OPEN', allowsQuoteSend: true, sortOrder: 20 },
     ],
     csrfToken,
+    mustChangePassword,
   };
 }
 
@@ -36,7 +37,8 @@ const json = (status, body, headers = {}) => ({ status, contentType: status >= 4
 /** 컨텍스트의 `/api/v1/auth/*`를 대신 답한다. 기본: 로그인된 상태(GET me → 200). 반환 객체로 상태를 바꾼다. */
 export async function mockAuth(ctx, { role = 'SALES_REP' } = {}) {
   /** loginMode: ok | bad(401) | lock(429, 잠금) | ip(429, IP 제한) */
-  const state = { role, authenticated: true, loginMode: 'ok', retryAfter: 45, calls: [] };
+  /** mustChange: 비밀번호 변경 필요 세션(P4-C-FE) — /auth/me·로그인 응답의 mustChangePassword. passwordMode: ok(204) | invalid(422 현재 비밀번호·새 비밀번호 둘 다) */
+  const state = { role, authenticated: true, loginMode: 'ok', retryAfter: 45, mustChange: false, passwordMode: 'ok', calls: [] };
   // 고객사·담당자 목록(V1-FE)은 실제 화면이라 `/accounts`·`/contacts`를 열면 목록을 조회한다. 정적 서버(vite preview)에는 백엔드가 없어
   // 셸·로그인·테마 확인에는 빈 목록 응답을 준다(목록 화면 자체의 확인은 scripts/customer-check.mjs — 거기서 이 응답을 덮어쓴다).
   await ctx.route(/\/api\/v1\/(accounts|contacts|leads)(\?|$)/, (route) =>
@@ -91,14 +93,25 @@ export async function mockAuth(ctx, { role = 'SALES_REP' } = {}) {
     const p = new URL(req.url()).pathname;
     state.calls.push(`${req.method()} ${p}`);
     if (p.endsWith('/auth/me')) {
-      return route.fulfill(state.authenticated ? json(200, meFor(state.role)) : json(401, problem(401, 'UNAUTHENTICATED')));
+      return route.fulfill(state.authenticated ? json(200, meFor(state.role, 'check-csrf-1', state.mustChange)) : json(401, problem(401, 'UNAUTHENTICATED')));
     }
     if (p.endsWith('/auth/login')) {
       if (state.loginMode === 'bad') return route.fulfill(json(401, problem(401, 'UNAUTHENTICATED', '이메일 또는 비밀번호가 올바르지 않습니다.')));
       if (state.loginMode === 'lock') return route.fulfill(json(429, problem(429, 'ACCOUNT_LOCKED', '로그인 시도가 많아 잠시 잠겼습니다.'), { 'Retry-After': String(state.retryAfter) }));
       if (state.loginMode === 'ip') return route.fulfill(json(429, problem(429, 'RATE_LIMITED', '로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.'), { 'Retry-After': String(state.retryAfter) }));
       state.authenticated = true;
-      return route.fulfill(json(200, meFor(state.role, 'check-csrf-2')));
+      return route.fulfill(json(200, meFor(state.role, 'check-csrf-2', state.mustChange)));
+    }
+    if (p.endsWith('/auth/password')) {
+      if (state.passwordMode === 'invalid') {
+        const errors = [
+          { field: 'currentPassword', code: 'INVALID_VALUE', message: '현재 비밀번호가 올바르지 않습니다.' },
+          { field: 'newPassword', code: 'INVALID_VALUE', message: '새 비밀번호는 현재 비밀번호와 달라야 합니다.' },
+        ];
+        return route.fulfill(json(422, problem(422, 'VALIDATION_ERROR', '입력을 확인해 주세요.', { errors })));
+      }
+      state.mustChange = false;
+      return route.fulfill({ status: 204 });
     }
     if (p.endsWith('/auth/logout')) {
       state.authenticated = false;

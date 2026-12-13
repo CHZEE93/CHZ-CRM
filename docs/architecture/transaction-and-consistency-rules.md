@@ -1,6 +1,7 @@
 # CHZ CRM — 트랜잭션·정합성·격리 공통 규칙
 
 - **버전 1.0 · 2026-11-30 · 오너 결정 반영** (작성: Architect, v0.3 2026-11-29 신규)
+- v1.0.23 · 2026-12-13 · §7(검사 순서의 인증 단계에 비밀번호 변경 강제 확인 포함 — 첫 로그인 비밀번호 변경 강제, 오너 결정 ②). 근거: P4 오너 결정 ②.
 - v1.0.22 · 2026-12-13 · P4 구성원 비활성화 가드 — §3.2(비활성 membership 배정 금지 행: 비활성화 쪽 잠금 단계), §4(`MembershipDeactivationGuard` → 읽기 `OwnedRecordCounter`·쓰기 `OwnedRecordTransfer` 두 자리(필수 + 필수 구현 모듈 목록), `OpportunityOwnerChangedHook.owners_changed` 묶음 메서드). 근거: task/P4-deactivation-guard, Architect 승인(2026-12-13, 말단 contact를 기회·견적 뒤 LEAF 단계로 수정).
 - v1.0.21 · 2026-12-13 · 문서 묶음 p4-batch-3 — §4(`MembershipDeactivationGuard` 미구현·후속 백로그 표기), §9(수주 요청 점유 토큰 = 요청 `version`, Worker 결과 조건부 기록). 근거: V7-BE·V9-BE 구현 — 구현된 내용 기재.
 - v1.0.9 · 2026-12-05 · P3-0a 상세 패널 API·대비 예외 — §3.2(견적 계보 파생 값을 바꾸는 명령은 `quotation FOR UPDATE`, dm §3.3). 근거: P3-0a.
@@ -260,7 +261,7 @@ idempotency_record(
 ### 검사 순서
 
 ```
-인증 → CSRF → 전송 멱등 재생(재생 시 권한 재검사) → 권한(행위) → 데이터 범위 → 업무 멱등 → If-Match 버전 → 상태·업무 규칙
+인증(+ 비밀번호 변경 강제 확인 — 허용 경로 밖이면 403 `PASSWORD_CHANGE_REQUIRED`, api-conventions §9) → CSRF → 전송 멱등 재생(재생 시 권한 재검사) → 권한(행위) → 데이터 범위 → 업무 멱등 → If-Match 버전 → 상태·업무 규칙
 ```
 응답이 유실된 뒤의 재시도는 옛 버전의 `If-Match`를 들고 온다. 그래서 버전 검사보다 멱등 판정을 먼저 한다.
 

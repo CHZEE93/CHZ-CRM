@@ -11,6 +11,7 @@ import { describeError } from '../api';
 import { ThemeSetting } from '../theme/ThemeChoice';
 import { LoadingBox } from '../ui/states';
 import { useAuth } from './AuthProvider';
+import { PASSWORD_CHANGE_PATH } from './paths';
 import { LoginFields, LoginNoticeBanner, useLoginForm } from './loginForm';
 
 /** 로그인 뒤 돌아갈 경로: 앱 안 경로만(같은 출처 `/…`), 로그인 화면 자신·`//` 시작은 홈으로 */
@@ -43,7 +44,9 @@ export function LoginPage() {
   const form = useLoginForm({
     login: auth.login,
     // 같은 사용자의 만료 뒤 재로그인이면 원래 경로, 다른 사용자면 홈(이전 사용자의 화면·캐시를 잇지 않는다)
-    onSuccess: ({ userChanged }) => navigate(userChanged ? '/' : from, { replace: true }),
+    // 비밀번호를 바꿔야 하는 계정이면 셸 대신 변경 화면으로(원래 경로는 그대로 넘긴다)
+    onSuccess: ({ userChanged, session }) =>
+      navigate(session.mustChangePassword ? PASSWORD_CHANGE_PATH : userChanged ? '/' : from, { replace: true, state: session.mustChangePassword ? { from: userChanged ? '/' : from } : undefined }),
   });
 
   // 이미 로그인한 채 /login을 열었다(만료 상태가 아님) → 원래 경로나 홈으로. 방금 이 화면에서 로그인하는 중(form.busy)에는 onSuccess가 이동한다.

@@ -21,7 +21,7 @@ import {
   nonProblem,
   type RequestInfo,
 } from './problem';
-import { notifySessionExpired } from './session';
+import { notifyPasswordChangeRequired, notifySessionExpired } from './session';
 
 export const API_BASE = '/api/v1';
 export const IF_MATCH = 'If-Match';
@@ -63,6 +63,8 @@ export interface ApiClientOptions {
   newIdempotencyKey?: () => string;
   /** 401을 받았을 때(기본: session.ts 신호) */
   onUnauthenticated?: (error: ApiError) => void;
+  /** 403 PASSWORD_CHANGE_REQUIRED를 받았을 때(기본: session.ts 신호) */
+  onPasswordChangeRequired?: (error: ApiError) => void;
 }
 
 const ETAG_RE = /^(?:W\/)?"([0-9]{1,10})"$/;
@@ -185,6 +187,7 @@ export class ApiClient {
   private readonly getCsrfToken: () => string | null | undefined;
   private readonly newKey: () => string;
   private readonly onUnauthenticated: (e: ApiError) => void;
+  private readonly onPasswordChangeRequired: (e: ApiError) => void;
 
   constructor(options: ApiClientOptions = {}) {
     this.baseUrl = (options.baseUrl ?? API_BASE).replace(/\/+$/, '');
@@ -193,6 +196,7 @@ export class ApiClient {
     this.getCsrfToken = options.getCsrfToken ?? (() => null);
     this.newKey = options.newIdempotencyKey ?? defaultKey;
     this.onUnauthenticated = options.onUnauthenticated ?? notifySessionExpired;
+    this.onPasswordChangeRequired = options.onPasswordChangeRequired ?? notifyPasswordChangeRequired;
   }
 
   /** 조회. 자동 재시도 없음(TanStack Query가 GET에만 재시도) */
@@ -277,6 +281,7 @@ export class ApiClient {
     if (!res.ok) {
       const err = await errorFromResponse(res, info);
       if (err.problem.kind === 'unauthenticated') this.onUnauthenticated(err);
+      else if (err.problem.kind === 'forbidden' && err.problem.code === 'PASSWORD_CHANGE_REQUIRED') this.onPasswordChangeRequired(err);
       throw err;
     }
 

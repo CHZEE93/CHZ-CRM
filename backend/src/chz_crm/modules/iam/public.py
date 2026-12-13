@@ -75,6 +75,8 @@ class Principal:
     company_id: UUID
     session_id: UUID
     csrf_token_hash: str
+    #: 비밀번호 변경 강제(`app_user.must_change_password`). 켜져 있으면 요청 가드가 허용 경로 밖을 403으로 막는다
+    must_change_password: bool = False
 
     @property
     def tenant(self) -> TenantContext:
@@ -89,6 +91,8 @@ class RevokeReason(enum.StrEnum):
     ROLES_CHANGED = "ROLES_CHANGED"
     #: 관리자 비밀번호 재설정 명령(P3-0b) — 그 사용자의 모든 세션
     PASSWORD_RESET = "PASSWORD_RESET"  # noqa: S105 - 사유 코드(비밀값 아님)
+    #: 본인 비밀번호 변경 - 그 사용자의 다른 세션(현재 세션은 유지)
+    PASSWORD_CHANGED = "PASSWORD_CHANGED"  # noqa: S105 - 사유 코드(비밀값 아님)
 
 
 # ---------------------------------------------------------------- 보안 이벤트 (F-06이 기록기를 단다)
@@ -104,6 +108,10 @@ class SecurityEventType(enum.StrEnum):
     PASSWORD_RESET = "PASSWORD_RESET"  # noqa: S105 - 이벤트 유형(비밀값 아님)
     #: 대상 없음·시스템 사용자 등으로 거부된 재설정 시도
     PASSWORD_RESET_FAILED = "PASSWORD_RESET_FAILED"  # noqa: S105 - 이벤트 유형(비밀값 아님)
+    #: 본인 비밀번호 변경 성공(비밀번호는 기록하지 않는다)
+    PASSWORD_CHANGED = "PASSWORD_CHANGED"  # noqa: S105 - 이벤트 유형(비밀값 아님)
+    #: 현재 비밀번호가 틀려 거부된 변경 시도
+    PASSWORD_CHANGE_FAILED = "PASSWORD_CHANGE_FAILED"  # noqa: S105 - 이벤트 유형(비밀값 아님)
 
 
 class SecurityEventReason(enum.StrEnum):

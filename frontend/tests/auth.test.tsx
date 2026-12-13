@@ -40,6 +40,7 @@ function meFor(role: RoleKey, csrf = 'csrf-1', userId = `user-${role}`): MeOut {
       { stageKey: 'PROSPECT', label: '발굴', category: 'OPEN', allowsQuoteSend: false, sortOrder: 10 },
     ],
     csrfToken: csrf,
+    mustChangePassword: false,
   };
 }
 

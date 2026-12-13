@@ -64,6 +64,7 @@ def public_routes(docs_enabled: bool) -> dict[tuple[str, str], str]:
 AUTHENTICATED_ROUTES: dict[tuple[str, str], str] = {
     ("GET", f"{API_PREFIX}/auth/me"): "현재 사용자·권한 조회(모든 역할, api §9)",
     ("POST", f"{API_PREFIX}/auth/logout"): "로그아웃(모든 역할)",
+    ("POST", f"{API_PREFIX}/auth/password"): "본인 비밀번호 변경(모든 역할)",
     ("GET", f"{API_PREFIX}/pipeline-stages"): "파이프라인 단계 조회(모든 역할, V3 stageId)",
     # V1-BE-b 입력 폼 참조 값 조회: 모든 역할이 읽는 기업 공용 값(구성원은 id·표시 이름·역할만)
     ("GET", f"{API_PREFIX}/lookups/assignable-members"): "소유자 지정·이관 후보(모든 역할)",

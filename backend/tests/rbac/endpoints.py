@@ -127,6 +127,16 @@ CORE: list[Endpoint] = [
     Endpoint("GET", "/redoc", PUBLIC, Kind.OTHER),
     Endpoint("GET", "/api/v1/auth/me", AUTHENTICATED, Kind.OTHER),
     Endpoint("POST", "/api/v1/auth/logout", AUTHENTICATED, Kind.OTHER, ok=204, ends_session=True),
+    Endpoint(
+        "POST",
+        "/api/v1/auth/password",
+        AUTHENTICATED,
+        Kind.OTHER,
+        build=lambda w, m, r: Call(
+            json={"currentPassword": "not-the-password", "newPassword": "another-12-chars-pw"}
+        ),
+        ok=422,  # 인증만 필요 — 틀린 현재 비밀번호는 422(필드 오류), 아무것도 바뀌지 않는다
+    ),
 ]
 
 # ---------------------------------------------------------------- F-05 샘플 리소스 (테스트 전용)
