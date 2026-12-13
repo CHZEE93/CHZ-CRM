@@ -7112,7 +7112,7 @@ export type LoginApiV1AuthLoginPostErrors = {
      */
     422: Problem;
     /**
-     * 시도 제한 (RATE_LIMITED: IP 과다 시도, ACCOUNT_LOCKED: 로그인 계정 잠금·비밀번호 변경 현재 비밀번호 오입력 한도, Retry-After 헤더)
+     * 시도 제한 (RATE_LIMITED: IP 과다, ACCOUNT_LOCKED: 로그인 잠금·비밀번호 변경 오입력 한도, Retry-After)
      */
     429: Problem;
 };
@@ -7203,7 +7203,7 @@ export type ChangePasswordApiV1AuthPasswordPostErrors = {
      */
     422: Problem;
     /**
-     * 시도 제한 (RATE_LIMITED: IP 과다 시도, ACCOUNT_LOCKED: 로그인 계정 잠금·비밀번호 변경 현재 비밀번호 오입력 한도, Retry-After 헤더)
+     * 시도 제한 (RATE_LIMITED: IP 과다, ACCOUNT_LOCKED: 로그인 잠금·비밀번호 변경 오입력 한도, Retry-After)
      */
     429: Problem;
 };

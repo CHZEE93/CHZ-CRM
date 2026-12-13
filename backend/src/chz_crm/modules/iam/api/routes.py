@@ -273,8 +273,8 @@ def me(_: AuthenticatedTenant, request: Request) -> MeOut:
     return MeOut.of(view, tokens.csrf_token_for(token))
 
 
-PASSWORD_CHANGE_LOCKED_DETAIL = (
-    "현재 비밀번호를 여러 번 잘못 입력해 잠시 비밀번호를 변경할 수 없습니다. 잠시 후 다시 시도해 주세요."
+CHANGE_BLOCKED_DETAIL = (
+    "현재 비밀번호를 여러 번 잘못 입력해 잠시 변경할 수 없습니다. 잠시 후 다시 시도해 주세요."
 )
 
 
@@ -284,14 +284,14 @@ def _password_change_not_locked(_: AuthenticatedMutation, request: Request) -> N
     try:
         auth_service.check_password_change_allowed(
             request.app.state.database,
+            request.app.state.hooks,
             auth_service.policy_from_settings(settings),
             request.state.principal,
+            client_ip=client_ip(request),
             now=request.state.business_now,
         )
     except auth_service.AccountLocked as exc:
-        raise _too_many(
-            "ACCOUNT_LOCKED", exc.retry_after_seconds, PASSWORD_CHANGE_LOCKED_DETAIL
-        ) from None
+        raise _too_many("ACCOUNT_LOCKED", exc.retry_after_seconds, CHANGE_BLOCKED_DETAIL) from None
 
 
 @router.post("/password", status_code=204, responses=problem_responses(401, 403, 422, 429))
@@ -312,9 +312,7 @@ def change_password(
     try:
         problems = _change_password(body, request, settings)
     except auth_service.AccountLocked as exc:
-        raise _too_many(
-            "ACCOUNT_LOCKED", exc.retry_after_seconds, PASSWORD_CHANGE_LOCKED_DETAIL
-        ) from None
+        raise _too_many("ACCOUNT_LOCKED", exc.retry_after_seconds, CHANGE_BLOCKED_DETAIL) from None
     if problems:
         raise ApiError(
             422,

@@ -656,13 +656,16 @@ def _locked_wait(state: LockoutState, now: datetime) -> int:
 
 def check_password_change_allowed(
     database: Database,
+    hooks: HookRegistry,
     policy: AuthPolicy,
     principal: Principal,
     *,
+    client_ip: str | None,
     now: datetime,
 ) -> None:
-    """요청 앞단(스키마 검증 전)의 잠금 확인. 잠겨 있으면 `AccountLocked`(429). 잠그지 않고 읽는다 -
-    한도를 넘겨 허용되지 않게 하는 판정은 `change_password`의 행 잠금 안에서 다시 한다."""
+    """요청 앞단(스키마 검증 전)의 잠금 확인. 잠겨 있으면 `AccountLocked`(429)와 거부 보안 이벤트
+    (`PASSWORD_CHANGE_FAILED`/`ACCOUNT_LOCKED`, 독립 커밋). 잠그지 않고 읽는다 - 한도를 넘겨 허용되지 않게 하는
+    판정은 `change_password`의 행 잠금 안에서 다시 한다."""
     key = tokens.password_change_key(policy.throttle_secret, principal.user_id)
 
     def read(session: Session) -> int | None:
@@ -670,7 +673,20 @@ def check_password_change_allowed(
         if row is None:
             return None
         state = LockoutState(failed_count=row.failed_count, locked_until=row.locked_until)
-        return _locked_wait(state, now) if state.is_locked(now) else None
+        if not state.is_locked(now):
+            return None
+        _record(
+            hooks,
+            session,
+            _password_change_event(
+                principal,
+                EventType.PASSWORD_CHANGE_FAILED,
+                Reason.ACCOUNT_LOCKED,
+                now=now,
+                client_ip=client_ip,
+            ),
+        )
+        return _locked_wait(state, now)
 
     wait: int | None = database.unit_of_work(now=now, tenant=None, aux=True).run(read)
     if wait is not None:
