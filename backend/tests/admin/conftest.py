@@ -102,9 +102,9 @@ def login_unsettled(env: Env, created: dict[str, Any]) -> tuple[Any, str]:
 def login_as(env: Env, admin: User, created: dict[str, Any]) -> User:
     """`create_user`로 만든 사용자로 로그인한 클라이언트.
 
-    관리자가 만든 사용자는 첫 로그인에서 비밀번호를 바꿔야 한다(`mustChangePassword`) - 다른 시험이 업무 API를 부를 수 있게
-    첫 호출에서 `SETTLED_PASSWORD`로 바꿔 둔다(이후 호출은 바뀐 비밀번호로 로그인). 변경 강제 자체는
-    `test_must_change_password.py`가 `login_unsettled`로 따로 다룬다.
+    관리자가 만든 사용자는 첫 로그인에서 비밀번호를 바꿔야 한다(`mustChangePassword`). 다른 시험이 업무 API를
+    부를 수 있게 첫 호출에서 `SETTLED_PASSWORD`로 바꿔 둔다(이후 호출은 바뀐 비밀번호로 로그인).
+    변경 강제 자체는 `test_must_change_password.py`가 `login_unsettled`로 따로 다룬다.
     """
     client, csrf = login_unsettled(env, created)
     if client is None:

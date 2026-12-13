@@ -1,4 +1,4 @@
-"""첫 로그인 비밀번호 변경 강제 (오너 결정 ②): 관리자 생성 → `mustChangePassword` → 허용 경로 밖 403 → 본인 변경으로 해제.
+"""첫 로그인 비밀번호 변경 강제(오너 결정 ②): 관리자 생성 → 허용 경로 밖 403 → 본인 변경으로 해제.
 
 CLI 재설정(`reset_password`)·시드 계정(false)·기존 사용자(false)는 `tests/f04/test_must_change_password.py`.
 """
@@ -17,7 +17,6 @@ from tests.admin.conftest import (
     INITIAL_PASSWORD,
     PASSWORD_URL,
     USERS,
-    call,
     create_user,
     get_user,
     login_unsettled,
@@ -142,7 +141,7 @@ def test_successful_change_clears_flag_revokes_other_sessions_and_audits(env: En
     admin = env.user("A", "admin")
     created, client, csrf = _fresh(env, admin)
     user_id = UUID(created["id"])
-    other, other_csrf = login_unsettled(env, created)  # 같은 사용자의 다른 세션
+    other, _ = login_unsettled(env, created)  # 같은 사용자의 다른 세션
     assert other is not None and other.get(ME).status_code == 200
 
     res = _change(client, csrf, INITIAL_PASSWORD, NEW_PASSWORD)
