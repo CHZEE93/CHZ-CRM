@@ -1,0 +1,11 @@
+PASS  L-setup  잠금 시험 전용 사용자 생성
+PASS  L-19  연속 19회 실패(모두 401) 뒤 올바른 비밀번호 200
+PASS  L-20  20번째 연속 실패로 잠금 → 직후 올바른 비밀번호 429 ACCOUNT_LOCKED
+PASS  L-50s  잠금 후 약 50초: 올바른 비밀번호 여전히 429
+PASS  L-62s  잠금 후 약 62초: 올바른 비밀번호 200(잠금 해제)
+PASS  L-ip  같은 IP 20회까지 401, 21번째 429 RATE_LIMITED
+PASS  L-ip-valid  IP 제한 중에는 올바른 계정도 429
+PASS  L-ip-reset  창 경과 후 로그인 200
+
+[probe] 확인 8 · 실패 0
+rc=0

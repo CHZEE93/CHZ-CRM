@@ -1,0 +1,14 @@
+﻿ × tests/live-customer-rep.test.ts > 실제 백엔드 — 고객사·담당자 (V1-FE, 영업 담당자 두 명: 요약 보기·접근 제한) > 내 고객은 FULL, 다른 영업 담당자에게는 SUMMARY(코드·표시명·활성만, ETag 없음) — 목록·단건·담당자 348ms
+ ✓ tests/live-customer-rep.test.ts > 실제 백엔드 — 고객사·담당자 (V1-FE, 영업 담당자 두 명: 요약 보기·접근 제한) > 남의 고객 수정은 404(존재 노출 없음), 재활성화는 403(권한 없음) 368ms
+ ✓ tests/live-customer-rep.test.ts > 실제 백엔드 — 고객사·담당자 (V1-FE, 영업 담당자 두 명: 요약 보기·접근 제한) > 남의 보관 고객과 확정 키 충돌: 확인 응답은 restrictedMatch(행·건수 없음), 저장은 409 DUPLICATE_REQUIRES_ADMIN — 내 보관 고객과는 DUPLICATE_ACCOUNT(active=false) 427ms
+AssertionError: expected [ 'update', 'archive', …(3) ] to deeply equal [ 'update', 'archive', 'add-contact' ]
+- Expected
++ Received
+    "update",
+    "archive",
+    "add-contact",
++   "log-activity",
++   "add-task",
+ ❯ tests/live-customer-rep.test.ts:87:56
+      Tests  1 failed | 2 passed (3)
+   Start at  11:45:29

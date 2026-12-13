@@ -22,6 +22,7 @@ from __future__ import annotations
 
 from chz_crm.modules.customer import public as customer
 from chz_crm.modules.customer.public import AccountRelatedCounter, ContactRelatedCounter
+from chz_crm.modules.iam import public as iam
 from chz_crm.modules.sales import public as sales
 from chz_crm.modules.sales.public import LeadRelatedCounter, OpportunityRelatedCounter
 
@@ -68,11 +69,19 @@ def sales_related_actions() -> sales.RelatedActionProvider:
     return RelatedActions()
 
 
+def owned_records() -> iam.OwnedRecordHandler:
+    """`iam.OWNED_RECORD_COUNTER`·`iam.OWNED_RECORD_TRANSFER` 구현(열린 Task, P4 구성원 비활성화 가드)."""
+    from chz_crm.modules.activity.application.owned_records import ActivityOwnedRecords
+
+    return ActivityOwnedRecords()
+
+
 __all__ = [
     "account_related_counter",
     "contact_related_counter",
     "customer_related_actions",
     "lead_related_counter",
     "opportunity_related_counter",
+    "owned_records",
     "sales_related_actions",
 ]

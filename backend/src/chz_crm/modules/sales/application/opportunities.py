@@ -654,6 +654,11 @@ def transfer(
     session.flush()
     for hook in hooks.implementations(OPPORTUNITY_OWNER_CHANGED_HOOK):
         hook.owner_changed(session, opportunity_id=opportunity.id, owner_user_id=new_owner)
+    _record_transfer(session, opportunity)
+    return opportunity
+
+
+def _record_transfer(session: Session, opportunity: Opportunity) -> None:
     _history(
         session,
         opportunity,
@@ -662,7 +667,28 @@ def transfer(
         from_status=opportunity.status,
     )
     record_audit(session, "opportunity.transfer", opportunity)
-    return opportunity
+
+
+def transfer_many(
+    session: Session, opportunities: Sequence[Opportunity], new_owner: UUID, *, hooks: HookRegistry
+) -> int:
+    """일괄 이관(P4 구성원 비활성화). 호출 전 기회 **전체**를 id 오름차순 `FOR UPDATE`로 잠갔다. 기회마다 단건과
+    같은 소유자 변경·이력 TRANSFER·감사를 남기고, 견적 동기화는 `owners_changed`로 **한 번에**(견적 id 오름차순)
+    한다 — 단건 `transfer`를 반복하면 opportunity → quotation → opportunity로 잠금 순서 위반(rules §3.1)."""
+    from chz_crm.modules.sales.public import OPPORTUNITY_OWNER_CHANGED_HOOK
+
+    changed: list[UUID] = []
+    for opportunity in opportunities:
+        if opportunity.owner_user_id == new_owner:
+            continue
+        opportunity.owner_user_id = new_owner
+        session.flush()
+        _record_transfer(session, opportunity)
+        changed.append(opportunity.id)
+    if changed:
+        for hook in hooks.implementations(OPPORTUNITY_OWNER_CHANGED_HOOK):
+            hook.owners_changed(session, opportunity_ids=changed, owner_user_id=new_owner)
+    return len(changed)
 
 
 def mark_won(

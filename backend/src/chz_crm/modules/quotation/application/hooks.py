@@ -23,7 +23,7 @@ from collections.abc import Mapping, Sequence
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from chz_crm.modules.customer import public as customer
@@ -48,7 +48,7 @@ from chz_crm.modules.sales import public as sales
 from chz_crm.shared.api_model import AvailableAction
 from chz_crm.shared.audit import AuditContext, record_audit
 from chz_crm.shared.hooks import HookRejection
-from chz_crm.shared.locking import LockMode, lock_row
+from chz_crm.shared.locking import LockMode, lock_row, lock_rows
 from chz_crm.shared.tenancy import scope_of
 
 CREATE_QUOTATION = "create-quotation"
@@ -275,6 +275,49 @@ class QuotationOwnerSync:
             context=AuditContext(extra={"opportunityId": str(opportunity_id)}),
         )
         session.flush()
+
+    def owners_changed(
+        self, session: Session, *, opportunity_ids: Sequence[UUID], owner_user_id: UUID
+    ) -> None:
+        """묶음 동기화(P4 일괄 이관): 기회들의 견적 계보를 id 오름차순으로 한 번에 `FOR UPDATE`(rules §3.1).
+        키를 먼저 고른 뒤 그 키로 잠근다(한 문장 `… IN (SELECT … FOR UPDATE)` 금지)."""
+        if not opportunity_ids:
+            return
+        ids = list(
+            session.scalars(
+                select(Quotation.id).where(Quotation.opportunity_id.in_(list(opportunity_ids)))
+            )
+        )
+        for quotation in lock_rows(session, Quotation, ids, LockMode.UPDATE):
+            if quotation.owner_user_id == owner_user_id:
+                continue
+            quotation.owner_user_id = owner_user_id
+            record_audit(
+                session,
+                "quotation.owner_sync",
+                quotation,
+                context=AuditContext(extra={"opportunityId": str(quotation.opportunity_id)}),
+            )
+        session.flush()
+
+
+class QuotationOwnedRecordCounter:
+    """`iam.OwnedRecordCounter`(P4): 비활성화 대상이 소유한 미결 견적 계보 수(`latest_status` ∈ DRAFT~SENT,
+    유효일 무관). **표시만** — 견적 소유자는 기회 소유자를 따르므로 기회 이관이 함께 옮긴다. 읽기만 한다."""
+
+    def count_open(
+        self, session: Session, *, company_id: UUID, user_id: UUID
+    ) -> Mapping[iam.OwnedRecordKind, int]:
+        total = session.scalar(
+            select(func.count())
+            .select_from(Quotation)
+            .where(
+                Quotation.company_id == company_id,
+                Quotation.owner_user_id == user_id,
+                Quotation.latest_status.in_(OPEN_WORK_STATUSES),
+            )
+        )
+        return {iam.OwnedRecordKind.QUOTATIONS: int(total or 0)}
 
 
 class QuotationBaseCurrencyGuard:

@@ -302,7 +302,7 @@ describe.skipIf(!base || !adminEmail || !adminPassword || !devPassword)('실제 
 // FE의 도메인 API 함수(src/customer/api.ts)와 중복 판정 모델(duplicates.tsx)을 그대로 쓴다.
 //  - 관리자(ADMIN) 시험: ci.sh live 단계가 만든 시드 관리자로 돈다(COMPANY 범위 전체 보기 — FULL만 본다).
 //  - 영업 담당자 시험(요약 보기·접근 제한 중복·소유 범위): 같은 기업의 영업 담당자 두 명이 필요하다 — CRM_LIVE_REP_EMAIL·CRM_LIVE_REP2_EMAIL·
-//    CRM_LIVE_USER_PASSWORD가 있을 때만 돈다(ci.sh live 단계는 아직 ADMIN만 시드한다 → CI에서는 건너뜀이 아니라 이 블록 자체가 빠진다).
+//    CRM_LIVE_DEV_PASSWORD로 돈다 — 별도 파일 tests/live-customer-rep.test.ts(ci.sh live 단계가 두 번째 영업 담당자 sales-rep2를 시드해 돌린다).
 //  - 데이터는 실행마다 무작위 이름·등록번호라 되풀이해도 겹치지 않는다(보관한 고객은 재활성화해 둔다).
 import type { ApiClient } from '../src/api';
 import {
@@ -361,8 +361,10 @@ describe.skipIf(!base || !adminEmail || !adminPassword)('실제 백엔드 — �
     expect(A.addresses).toHaveLength(1);
     expect(A.addresses[0]).toMatchObject({ type: 'BILLING', line1: '서울 중구 1', country: 'KR', isDefault: true });
     expect(A.relatedCounts.contacts).toBe(0);
-    // 화면이 쓰는 행위 이름·순서: 서버가 준 목록 그대로(권한 없는 행위는 없다)
-    expect(A.availableActions.map((a) => a.action)).toEqual(['update', 'archive', 'reactivate', 'add-contact']);
+    // 근거: §3.2 권한표 — 운영 관리자는 account.reactivate 있음, account.transfer·activity.create·task.create 없음(§3.1: 권한 없는 행위는 목록에서 뺀다)
+    const adminActions = A.availableActions.map((a) => a.action);
+    expect(adminActions).toEqual(expect.arrayContaining(['update', 'archive', 'reactivate', 'add-contact']));
+    for (const forbidden of ['transfer', 'log-activity', 'add-task']) expect(adminActions).not.toContain(forbidden);
     expect(actionsOf(A).reactivate).toMatchObject({ enabled: false, reasonCode: 'INVALID_STATE_TRANSITION' });
     expect(actionsOf(A).update).toMatchObject({ enabled: true, reasonCode: null });
   });

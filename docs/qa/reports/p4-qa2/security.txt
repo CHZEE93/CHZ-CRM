@@ -1,0 +1,55 @@
+PASS  A-/accounts  GET /accounts 허용=rep1·mgr·op·adminA 200, 나머지 403
+PASS  A-/contacts  GET /contacts 허용=rep1·mgr·op·adminA 200, 나머지 403
+PASS  A-/leads  GET /leads 허용=rep1·mgr 200, 나머지 403
+PASS  A-/opportunities  GET /opportunities 허용=rep1·mgr 200, 나머지 403
+PASS  A-/opportunities/stage-summary  GET /opportunities/stage-summary 허용=rep1·mgr 200, 나머지 403
+PASS  A-/activities  GET /activities 허용=rep1·mgr 200, 나머지 403
+PASS  A-/tasks  GET /tasks 허용=rep1·mgr 200, 나머지 403
+PASS  A-/quotations  GET /quotations 허용=rep1·mgr 200, 나머지 403
+PASS  A-/products  GET /products 허용=rep1·mgr·op·adminA 200, 나머지 403
+PASS  A-/reports/pipeline-summary  GET /reports/pipeline-summary 허용=rep1·mgr 200, 나머지 403
+PASS  A-/reports/owner-performance  GET /reports/owner-performance 허용=rep1·mgr 200, 나머지 403
+PASS  A-/integration/requests  GET /integration/requests 허용=op 200, 나머지 403
+PASS  A-/integration/requests/summary  GET /integration/requests/summary 허용=op 200, 나머지 403
+PASS  A-/audit-logs  GET /audit-logs 허용=adminA 200, 나머지 403
+PASS  A-/admin/users  GET /admin/users 허용=adminA 200, 나머지 403
+PASS  A-/admin/company  GET /admin/company 허용=adminA 200, 나머지 403
+PASS  A-/admin/roles  GET /admin/roles 허용=adminA 200, 나머지 403
+PASS  A-/admin/code-sets  GET /admin/code-sets 허용=adminA 200, 나머지 403
+PASS  A-POST /products  POST /products 허용=adminA 201, 나머지 403
+PASS  A-POST /accounts  POST /accounts 허용=rep1·mgr·adminA 201, 나머지 403
+PASS  A-POST /leads  POST /leads 허용=rep1·mgr 201, 나머지 403
+PASS  A-POST /admin/users  POST /admin/users 허용=adminA 201, 나머지 403
+FAIL  A-retry  연동 재시도: 연동 운영자만 권한 통과(없는 요청 404), 나머지 403  → {"rep1":400,"mgr":400,"op":400,"adminA":400}
+PASS  A-approve  견적 승인: 영업 관리자만 권한 통과(없는 견적 404), 나머지 403
+PASS  A-nochange  거부된 쓰기로 생긴 사용자·품목 0건
+PASS  B-read-repB  repB: A 기업 레코드 단건 모두 404(권한 없는 리소스는 403)
+PASS  B-read-mgrB  mgrB: A 기업 레코드 단건 모두 404(권한 없는 리소스는 403)
+PASS  B-read-adminB  adminB: A 기업 레코드 단건 모두 404(권한 없는 리소스는 403)
+PASS  B-404-same  없는 ID와 다른 기업 ID의 404 본문 형태 동일(code·title·detail)
+PASS  B-list  B 목록·검색·고객 필터·중복 후보에 A 고객·담당자·기회·활동 0건
+PASS  B-write  B 사용자의 A 레코드 수정·보관·이관·하위 생성·연결·사용자 관리 모두 2xx 아님
+PASS  B-nochange  A 고객·기회 version, A 사용자 표시명·역할·상태 그대로
+PASS  B-dup-independent  B에서 A 고객과 같은 등록번호 등록 201(기업 간 중복 판정·노출 없음)
+PASS  B-reverse  A의 4역할 모두 B 고객 단건 404
+PASS  B-audit  B 관리자 감사 조회에 A 엔터티 0건
+PASS  B-report  B 집계에 A 기회 금액(5,000,000) 없음
+PASS  B-int  B 관리자(연동 권한 없음) 연동 목록 403
+PASS  C-csrf  상태 변경 요청에 X-CSRF-Token 없으면 403 CSRF_FAILED
+PASS  C-csrf2  쿠키만 있고 CSRF 토큰 없는 다른 클라이언트도 403
+PASS  C-origin  다른 출처(Origin) 로그인 → 거부
+PASS  C-anon  세션 없이 /auth/me·/accounts → 401
+PASS  C-logout  로그아웃 후 같은 세션 쿠키 재사용 → 401
+PASS  C-role-change  역할 변경 후 기존 세션 401(재로그인 필요)
+PASS  C-deactivate  비활성화 후 기존 세션 401·재로그인 401
+FAIL  D-setup  연락처 수정·주소 교체·Lead·견적 제출→승인→발송→수락 성공  → ["200","200","201","409 SECOND_QUOTATION_LINEAGE","200","200","409 STAGE_NOT_ALLOWED","409 INVALID_STATE_TRANSITION"]
+FAIL  D-evidence-owner  증빙 참조: 소유자·영업 관리자(quotation.evidence.read) 조회에는 보임  → [false,false]
+PASS  D-evidence-rep2  다른 영업 담당자 증빙 포함 개정 404
+PASS  D-audit-mask  감사 조회 응답에 증빙 참조·업무 이메일·전화(중첩 주소 포함 확인)·비밀번호 원문 없음
+PASS  D-audit-masked-present  감사 응답에 *** 가림 표식 존재(값이 빠진 것이 아니라 가려짐)
+PASS  D-address-observe  감사 응답의 주소 line1 원문 노출 여부 관측(가림 목록: email·phone·mobile·evidence·hash)
+PASS  D-int-evidence  연동 운영자 연동 요청 목록·상세에 증빙 참조·연락처 원문 없음
+PASS  D-summary-contact  SUMMARY 담당자에는 업무 이메일·전화만(D-11 허용), 직함·소유자 없음
+
+[probe] 확인 52 · 실패 3
+{"EVID_TAG":"QA2-EVID-SECRET-681131213","MAIL2":"secret681131213@example.invalid","PHONE2":"010-9681-1312"}

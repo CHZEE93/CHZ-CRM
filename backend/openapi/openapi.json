@@ -5182,6 +5182,61 @@
         "title": "Money",
         "type": "object"
       },
+      "OpenRecordsOwnedProblem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Problem"
+          },
+          {
+            "properties": {
+              "openRecords": {
+                "additionalProperties": false,
+                "description": "OPEN_RECORDS_OWNED일 때만 있다. 대상 사용자의 열린 소유 레코드 종류별 건수(6개 키 항상, 0 포함). quotations는 표시만 — 영업기회 이관이 함께 옮긴다",
+                "properties": {
+                  "accounts": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "contacts": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "leads": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "opportunities": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "quotations": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "tasks": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "leads",
+                  "accounts",
+                  "contacts",
+                  "opportunities",
+                  "quotations",
+                  "tasks"
+                ],
+                "type": "object"
+              },
+              "transferLimit": {
+                "description": "OPEN_RECORDS_OWNED이고 한 번에 이관할 수 있는 건수(견적 제외 합계)를 넘을 때만 있다. 단건 이관으로 먼저 줄인다",
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          }
+        ]
+      },
       "OpportunityCreateIn": {
         "additionalProperties": false,
         "properties": {
@@ -6291,6 +6346,7 @@
               "NOT_FOUND",
               "NOT_LATEST_REVISION",
               "OPEN_QUOTATION_EXISTS",
+              "OPEN_RECORDS_OWNED",
               "PAGE_SIZE_EXCEEDED",
               "PASSWORD_CHANGE_REQUIRED",
               "PAYLOAD_TOO_LARGE",
@@ -9867,6 +9923,26 @@
           "roles"
         ],
         "title": "UserCreateIn",
+        "type": "object"
+      },
+      "UserDeactivateIn": {
+        "additionalProperties": false,
+        "description": "비활성화 요청 본문(선택). 본문이 없거나 `{}`이면 이관 없이 비활성화한다.\n\n대상 사용자에게 열린 소유 레코드(Lead·고객·담당자·영업기회·Task, 견적은 영업기회를 따름)가 있으면\n`transferToUserId`(같은 기업의 활성 구성원, 영업 역할 보유 — `GET /lookups/assignable-members`)에게 같은\n트랜잭션에서 모두 이관한 뒤 비활성화한다. 열린 레코드가 없으면 이 값은 무시한다.",
+        "properties": {
+          "transferToUserId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transfertouserid"
+          }
+        },
+        "title": "UserDeactivateIn",
         "type": "object"
       },
       "UserPatchIn": {
@@ -13615,7 +13691,7 @@
     },
     "/api/v1/admin/users/{user_id}/actions/deactivate": {
       "post": {
-        "description": "비활성화(세션 즉시 폐기). 자기 자신은 409 `SELF_CHANGE_FORBIDDEN`, 마지막 활성 관리자는 409\n`LAST_ADMIN_REQUIRED`, 이미 비활성이면 409 `INVALID_STATE_TRANSITION`.",
+        "description": "비활성화(세션 즉시 폐기). 검사 순서: 이미 비활성 409 `INVALID_STATE_TRANSITION` → 자기 자신 409\n`SELF_CHANGE_FORBIDDEN` → 마지막 활성 관리자 409 `LAST_ADMIN_REQUIRED` → 열린 소유 레코드가 있는데\n`transferToUserId`가 없으면 409 `OPEN_RECORDS_OWNED`(`openRecords` 종류별 건수, 상한 초과면 `transferLimit`)\n→ 이관 대상이 없음·다른 기업·비활성이면 409 `INACTIVE_ASSIGNEE`, 자기 자신·영업 역할 없음이면 422\n(`transferToUserId`·`INVALID_VALUE`) → 같은 트랜잭션에서 이관 + 비활성화. 운영 관리자가 영업 레코드 소유자를\n바꿀 수 있는 유일한 경로다(`*.transfer` 권한·행 범위 검사 없음, 레코드마다 기존 이관 감사).",
         "operationId": "deactivate_user_api_v1_admin_users__user_id__actions_deactivate_post",
         "parameters": [
           {
@@ -13665,6 +13741,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/UserDeactivateIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {
@@ -13710,11 +13803,11 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Problem"
+                  "$ref": "#/components/schemas/OpenRecordsOwnedProblem"
                 }
               }
             },
-            "description": "업무 규칙 거부·멱등 처리 중 (IDEMPOTENCY_IN_PROGRESS, …)"
+            "description": "업무 규칙 거부: OPEN_RECORDS_OWNED(openRecords 포함, 상한 초과면 transferLimit), INACTIVE_ASSIGNEE, LAST_ADMIN_REQUIRED, SELF_CHANGE_FORBIDDEN, INVALID_STATE_TRANSITION, IDEMPOTENCY_IN_PROGRESS, …"
           },
           "412": {
             "content": {

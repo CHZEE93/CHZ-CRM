@@ -1,0 +1,37 @@
+PASS  SETUP-1  rep1 고객 생성 201
+PASS  SETUP-2  rep1 담당자·기회·Lead·활동·Task·견적 생성 201
+PASS  S1-1  rep2 고객 단건 = SUMMARY 5필드만, ETag 없음
+PASS  S1-2  rep2 고객 단건에 등록번호·전화·도메인·주소·소유자 값 없음
+PASS  S1-3  rep2 고객 목록·검색 항목도 SUMMARY 5필드
+PASS  S1-4  rep2 담당자 단건 = SUMMARY 5필드(직함·소유자 없음), ETag 없음
+PASS  S1-5  rep2 담당자 목록 항목 SUMMARY
+PASS  S1-6  rep2 중복 확인에서 활성 타 소유 고객은 SUMMARY 형태로만
+PASS  S2-1  rep2 고객 수정 → 404(존재 비노출)
+PASS  S2-2  rep2 고객 보관 → 404
+PASS  S2-3  rep2 고객 이관 → 403(권한 없음)
+PASS  S2-4  rep2 고객 재활성화 → 403
+PASS  S2-5  rep2 담당자 수정 → 404
+PASS  S2-6  rep2 담당자 비활성화 → 404
+PASS  S2-7  rep2 담당자 이관 → 403
+PASS  S2-8  거부 후 rep1 고객·담당자 version·값 그대로
+PASS  S3-1  rep2 타 소유 기회 단건 → 404
+PASS  S3-2  rep2 기회 목록(고객 필터)에 rep1 기회 없음
+PASS  S3-3  rep2 기회 수정·단계 이동·Lost·단계 이력 → 모두 404
+PASS  S3-4  rep2 견적 단건·개정·제출 404, 목록 0건
+PASS  S3-5  rep2 Task 단건·완료 404, 목록 0건
+PASS  S3-6  rep2 활동 단건 404, 공유 고객 경유 목록에 rep1 활동 없음(V-06)
+PASS  S3-7  rep2 타 소유 Lead 404
+PASS  S4-1  rep2 공유 고객에 자기 기회 연결 생성 201·소유자 rep2
+PASS  S4-2  rep2 공유 고객에 자기 활동 연결 201
+PASS  S4-3  rep2가 타 소유 고객 아래 담당자 생성 — 관측값 기록(문서에 명시 기대 없음)
+PASS  S4-4  rep2 기회에 공유 담당자(SUMMARY) 연결 — 관측값 기록
+PASS  S4-5  rep1은 rep2가 연결한 기회를 볼 수 없음 404
+PASS  S4-6  rep1 고객 relatedCounts는 rep1 범위만(openOpportunities=1)
+PASS  S5-1  보관 고객은 rep2에게 404·목록 미노출
+PASS  S6-1  rep2 파이프라인 집계에 rep1 기회(5,000,000) 미포함
+PASS  S7-1  연동 운영자 고객·담당자 단건 SUMMARY
+PASS  S7-2  연동 운영자 고객 수정·생성 403, 기회·견적 조회 403
+PASS  S8-1  영업 관리자 고객·담당자·기회 FULL(전화·직함 포함, ETag 있음)
+PASS  S8-2  운영 관리자 고객 FULL·relatedCounts 영업 키 null, 기회 403
+
+[probe] 확인 35 · 실패 0

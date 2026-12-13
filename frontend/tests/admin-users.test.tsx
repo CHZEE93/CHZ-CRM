@@ -65,7 +65,14 @@ function fakeServer() {
   // 1번 = 로그인한 관리자 본인, 2번 = 다른 관리자, 3번 = 영업 담당, 4번 = 비활성
   const rows: U[] = [mk(1, { displayName: '본인 관리자', roles: ['ADMIN'] }), mk(2, { displayName: '다른 관리자', roles: ['ADMIN'] }), mk(3), mk(4, { status: 'INACTIVE', deactivatedAt: '2026-12-02T00:00:00Z' })];
   const calls: Call[] = [];
-  const mode = { onlyAdmin: false, createConflict: false, listFail: false };
+  const mode: {
+    onlyAdmin: boolean;
+    createConflict: boolean;
+    listFail: boolean;
+    /** 대상이 열린 소유 레코드를 가진 것으로 답한다(이관 대상 없이 비활성화하면 409 OPEN_RECORDS_OWNED) */
+    open: { counts: Record<string, number>; transferLimit?: number } | null;
+    transferError: null | 'inactive' | 'invalid';
+  } = { onlyAdmin: false, createConflict: false, listFail: false, open: null, transferError: null };
   const actions = (u: U) => {
     const self = u.id === ID(1);
     const last = mode.onlyAdmin && u.roles.includes('ADMIN');
@@ -88,6 +95,19 @@ function fakeServer() {
     const path = url.pathname.replace('/api/v1', '');
     calls.push({ method, path, query: url.searchParams, headers, body, raw });
     if (path === '/admin/roles') return json({ items: ROLES });
+    if (path === '/lookups/assignable-members') {
+      const role = (code: string) => ({ code, name: ROLES.find((r) => r.code === code)!.name });
+      return json({
+        items: [
+          { userId: ID(1), displayName: '본인 관리자', roles: [role('ADMIN')] },
+          { userId: ID(2), displayName: '다른 관리자', roles: [role('ADMIN')] },
+          { userId: ID(3), displayName: '사용자 3', roles: [role('SALES_REP')] },
+          { userId: ID(5), displayName: '영업 사원 5', roles: [role('SALES_REP')] },
+          { userId: ID(6), displayName: '영업 관리자 6', roles: [role('SALES_MANAGER')] },
+          { userId: ID(7), displayName: '연동 담당 7', roles: [role('INTEGRATION_OPERATOR')] },
+        ],
+      });
+    }
     if (path === '/admin/users' && method === 'GET') {
       if (mode.listFail) return problem(500, 'INTERNAL_ERROR');
       const st = url.searchParams.get('status');
@@ -115,6 +135,15 @@ function fakeServer() {
       if (one[3]) {
         if (u.id === ID(1)) return problem(409, 'SELF_CHANGE_FORBIDDEN');
         if (mode.onlyAdmin && u.roles.includes('ADMIN') && one[3] === 'deactivate') return problem(409, 'LAST_ADMIN_REQUIRED');
+        if (one[3] === 'deactivate') {
+          const to = (body as { transferToUserId?: string } | undefined)?.transferToUserId;
+          if (mode.open && !to) {
+            const { counts, transferLimit } = mode.open;
+            return problem(409, 'OPEN_RECORDS_OWNED', { nextAction: 'CHOOSE_ASSIGNEE', detail: '서버 문구: 열린 소유 레코드가 있습니다.', openRecords: counts, ...(transferLimit ? { transferLimit } : {}) });
+          }
+          if (to && mode.transferError === 'inactive') return problem(409, 'INACTIVE_ASSIGNEE');
+          if (to && mode.transferError === 'invalid') return problem(422, 'VALIDATION_ERROR', { errors: [{ field: 'transferToUserId', code: 'INVALID_VALUE', message: '서버 문구: 이관받을 수 없는 사용자입니다.' }] });
+        }
         u.status = one[3] === 'deactivate' ? 'INACTIVE' : 'ACTIVE';
       } else if (one[2] === '/roles') {
         u.roles = (body as { roles: string[] }).roles;
@@ -160,6 +189,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
+
+async function openDrawer(id: number, over?: () => void) {
+  over?.();
+  const user = userEvent.setup();
+  const utils = renderAt(`/admin/users?user=${ID(id)}`);
+  await waitFor(() => expect(drawer()).toBeTruthy());
+  await waitFor(() => expect(within(drawer()).getByText(/@example\.test/)).toBeTruthy());
+  return { user, ...utils };
+}
 
 describe('사용자 목록', () => {
   it('기본: 표시명순, 열·건수, 등록 버튼', async () => {
@@ -285,15 +323,6 @@ describe('사용자 등록', () => {
 });
 
 describe('사용자 서랍 · 수정 · 역할 · 상태', () => {
-  async function openDrawer(id: number, over?: () => void) {
-    over?.();
-    const user = userEvent.setup();
-    const utils = renderAt(`/admin/users?user=${ID(id)}`);
-    await waitFor(() => expect(drawer()).toBeTruthy());
-    await waitFor(() => expect(within(drawer()).getByText(/@example\.test/)).toBeTruthy());
-    return { user, ...utils };
-  }
-
   it('다른 사용자: 이름 수정·역할 변경·비활성 버튼이 켜져 있고 재활성은 없다', async () => {
     await openDrawer(3);
     const d = within(drawer());
@@ -392,5 +421,131 @@ describe('사용자 서랍 · 수정 · 역할 · 상태', () => {
     renderAt('/admin/users', { ...ADMIN, permissions: ADMIN.permissions.filter((p) => p !== PERM.adminUserManage) });
     expect(await screen.findByText(/권한이 없습니다/)).toBeTruthy();
     expect(document.querySelector('tr[data-row-id]')).toBeNull();
+  });
+});
+
+describe('비활성화 때 담당 레코드 이관', () => {
+  const COUNTS = { leads: 3, accounts: 2, contacts: 0, opportunities: 4, quotations: 5, tasks: 7 };
+  const post = () => calls('POST', /deactivate$/);
+  const transferDialog = () => screen.findByRole('dialog', { name: /담당 레코드(를 이관하고 비활성화|가 너무 많아)/ });
+  const select = (dlg: HTMLElement) => within(dlg).getByRole('combobox', { name: /이관받을 사용자/ }) as HTMLSelectElement;
+  /** 서랍 열기 → 비활성 → 확인 → (열린 레코드 409) 이관 단계 */
+  async function toTransferStep() {
+    const { user } = await openDrawer(3);
+    await user.click(within(drawer()).getByRole('button', { name: '비활성' }));
+    await user.click(await screen.findByRole('button', { name: '비활성으로 바꾸기' }));
+    const dlg = await transferDialog();
+    return { user, dlg };
+  }
+  beforeEach(() => {
+    server.mode.open = { counts: { ...COUNTS } };
+  });
+
+  it('409: 건수(0인 종류는 숨김, 견적은 영업기회와 함께), 영업 역할만·자기 제외 선택지, 안내 문구, 본문 없는 첫 요청', async () => {
+    const { dlg } = await toTransferStep();
+    expect(post()).toHaveLength(1);
+    expect(post()[0]!.raw).toBeUndefined();
+    expect(within(dlg).getByText('열린 소유 레코드가 있습니다. 이관받을 사용자를 선택해 주세요.')).toBeTruthy();
+    const counts = Object.fromEntries([...dlg.querySelectorAll('[data-slot="open-records"] dt')].map((dt) => [dt.textContent, dt.nextElementSibling!.textContent]));
+    expect(counts).toEqual({ Lead: '3건', 고객사: '2건', 영업기회: '4건', 견적: '5건 영업기회와 함께 이관됩니다.', Task: '7건' });
+    expect(dlg.textContent).not.toMatch(/담당자\s*0건/);
+    await waitFor(() => expect(select(dlg).disabled).toBe(false));
+    const opts = [...select(dlg).options].filter((o) => o.value).map((o) => o.textContent);
+    expect(opts).toEqual(['영업 사원 5 · 영업 담당자', '영업 관리자 6 · 영업 관리자']);
+    expect(within(dlg).getByText('비활성화 뒤에 재개된 레코드는 관리자가 단건 이관해야 합니다.')).toBeTruthy();
+    expect((within(dlg).getByRole('button', { name: '이관하고 비활성화' }) as HTMLButtonElement).disabled).toBe(true); // 선택 전
+  });
+
+  it('이관하고 비활성화: 같은 If-Match · 새 멱등 키 · { transferToUserId } → 비활성 갱신 + 이관 토스트(건수 없음)', async () => {
+    const { user, dlg } = await toTransferStep();
+    await waitFor(() => expect(select(dlg).disabled).toBe(false));
+    await user.selectOptions(select(dlg), ID(5));
+    await user.click(within(dlg).getByRole('button', { name: '이관하고 비활성화' }));
+    await waitFor(() => expect(post()).toHaveLength(2));
+    const [first, second] = post() as [Call, Call];
+    expect(second.body).toEqual({ transferToUserId: ID(5) });
+    expect(second.headers.get('If-Match')).toBe(first.headers.get('If-Match'));
+    expect(second.headers.get('Idempotency-Key')).toBeTruthy();
+    expect(second.headers.get('Idempotency-Key')).not.toBe(first.headers.get('Idempotency-Key'));
+    await waitFor(() => expect(within(drawer()).getByRole('button', { name: '재활성' })).toBeTruthy());
+    expect(screen.queryByRole('dialog', { name: /이관|바꿉니다/ })).toBeNull();
+    const toast = (await screen.findAllByText(/담당 레코드를 영업 사원 5에게 넘겼습니다/))[0]!;
+    expect(toast.textContent).toBe('사용자 3을(를) 비활성화하고 담당 레코드를 영업 사원 5에게 넘겼습니다.');
+    expect(toast.textContent).not.toMatch(/\d+건/);
+  });
+
+  it('transferLimit가 있으면: 건수·상한·단건 이관 안내만, 선택 칸·진행 버튼 없음, 닫기만', async () => {
+    server.mode.open = { counts: { ...COUNTS }, transferLimit: 500 };
+    const { user, dlg } = await toTransferStep();
+    expect(dlg.getAttribute('aria-labelledby')).toBeTruthy();
+    expect(within(dlg).getByText(/이 화면에서는 이관할 수 없습니다/)).toBeTruthy();
+    expect(within(dlg).getByText(/상한은 500건입니다\. 단건 이관으로 먼저 줄여 주세요\./)).toBeTruthy();
+    expect(within(dlg).queryByRole('combobox')).toBeNull();
+    expect(within(dlg).queryByRole('button', { name: '이관하고 비활성화' })).toBeNull();
+    await user.click(dlg.querySelector<HTMLElement>('[data-action="close"]')!);
+    expect(screen.queryByRole('dialog', { name: /이관|바꿉니다/ })).toBeNull();
+    expect(post()).toHaveLength(1);
+  });
+
+  it('409 INACTIVE_ASSIGNEE: 선택 칸 아래에 문구, 창·건수·선택 유지. 선택을 바꾸면 새 요청', async () => {
+    const { user, dlg } = await toTransferStep();
+    await waitFor(() => expect(select(dlg).disabled).toBe(false));
+    await user.selectOptions(select(dlg), ID(5));
+    server.mode.transferError = 'inactive';
+    await user.click(within(dlg).getByRole('button', { name: '이관하고 비활성화' }));
+    expect(await within(dlg).findByText('비활성 사용자에게 배정할 수 없습니다.')).toBeTruthy();
+    expect(dlg.querySelector('[data-field-error], .p-hint.err')).toBeTruthy();
+    expect(select(dlg).value).toBe(ID(5));
+    expect(dlg.querySelector('[data-slot="open-records"]')).toBeTruthy();
+    server.mode.transferError = null;
+    await user.selectOptions(select(dlg), ID(6));
+    await user.click(within(dlg).getByRole('button', { name: '이관하고 비활성화' }));
+    await waitFor(() => expect(post()).toHaveLength(3));
+    expect(post()[2]!.body).toEqual({ transferToUserId: ID(6) });
+    await waitFor(() => expect(within(drawer()).getByRole('button', { name: '재활성' })).toBeTruthy());
+  });
+
+  it('422(transferToUserId): 서버 문구가 선택 칸 아래, 입력·건수 유지', async () => {
+    const { user, dlg } = await toTransferStep();
+    await waitFor(() => expect(select(dlg).disabled).toBe(false));
+    await user.selectOptions(select(dlg), ID(6));
+    server.mode.transferError = 'invalid';
+    await user.click(within(dlg).getByRole('button', { name: '이관하고 비활성화' }));
+    expect(await within(dlg).findByText('서버 문구: 이관받을 수 없는 사용자입니다.')).toBeTruthy();
+    expect(select(dlg).value).toBe(ID(6));
+    expect(dlg.querySelector('[data-slot="open-records"]')).toBeTruthy();
+  });
+
+  it('412: 최신 내용 불러오기 → 사용자 정보를 다시 읽고 처음 확인 창부터, 다음 요청은 새 If-Match', async () => {
+    const { user, dlg } = await toTransferStep();
+    await waitFor(() => expect(select(dlg).disabled).toBe(false));
+    await user.selectOptions(select(dlg), ID(5));
+    server.rows.find((r) => r.id === ID(3))!.version += 1; // 다른 사용자가 먼저 수정
+    await user.click(within(dlg).getByRole('button', { name: '이관하고 비활성화' }));
+    await user.click(await within(dlg).findByRole('button', { name: '최신 내용 불러오기' }));
+    const confirm = await screen.findByRole('dialog', { name: /비활성으로 바꿉니다/ });
+    server.mode.open = null; // 그사이 열린 레코드가 0이 됐다
+    await user.click(within(confirm).getByRole('button', { name: '비활성으로 바꾸기' }));
+    await waitFor(() => expect(within(drawer()).getByRole('button', { name: '재활성' })).toBeTruthy());
+    expect(post().at(-1)!.headers.get('If-Match')).toBe('"2"');
+  });
+
+  it('이중 제출 방지: 두 번 눌러도 이관 요청은 한 번', async () => {
+    const { user, dlg } = await toTransferStep();
+    await waitFor(() => expect(select(dlg).disabled).toBe(false));
+    await user.selectOptions(select(dlg), ID(5));
+    await user.dblClick(within(dlg).getByRole('button', { name: '이관하고 비활성화' }));
+    await waitFor(() => expect(within(drawer()).getByRole('button', { name: '재활성' })).toBeTruthy());
+    expect(post().filter((c) => (c.body as { transferToUserId?: string } | undefined)?.transferToUserId)).toHaveLength(1);
+  });
+
+  it('재요청 사이 열린 레코드가 0이 돼도 정상: 이관 대상을 줘도 성공 처리', async () => {
+    const { user, dlg } = await toTransferStep();
+    await waitFor(() => expect(select(dlg).disabled).toBe(false));
+    server.mode.open = null;
+    await user.selectOptions(select(dlg), ID(5));
+    await user.click(within(dlg).getByRole('button', { name: '이관하고 비활성화' }));
+    await waitFor(() => expect(within(drawer()).getByRole('button', { name: '재활성' })).toBeTruthy());
+    expect(screen.queryByRole('dialog', { name: /이관|바꿉니다/ })).toBeNull();
   });
 });
