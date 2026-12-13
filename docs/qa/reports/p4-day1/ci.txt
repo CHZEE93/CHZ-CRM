@@ -1,0 +1,49 @@
+﻿CRM_CI_PROJECT=qa772ci bash scripts/ci.sh  exit=0
+SKIPPED [1] tests/activity/test_available_actions.py:187: 열린 기회가 있으면 고객을 보관할 수 없다(ACCOUNT_HAS_OPEN_WORK)
+SKIPPED [368] tests/rbac/test_cross_suite.py:168: 권한 없는 역할은 403 (위 테스트)
+SKIPPED [346] tests/rbac/test_cross_suite.py:199: 권한 없음
+SKIPPED [104] tests/rbac/test_cross_suite.py:249: 권한 없음
+========== 3607 passed, 819 skipped, 1 warning in 1862.85s (0:31:02) ===========
+PASS  ruff (0s)
+PASS  ruff-format (0s)
+PASS  mypy (17s)
+PASS  import-linter (1s)
+PASS  business-time (1s)
+PASS  raw-sql (2s)
+PASS  float (1s)
+PASS  openapi (5s)
+PASS  migrations (8s)
+PASS  pytest (1877s)
+ Test Files  63 passed | 13 skipped (76)
+      Tests  1264 passed | 233 skipped (1497)
+ Test Files  11 passed (11)
+ Test Files  1 passed (1)
+[live] 통과 229 · 실패 0 · 건너뜀 0 (최소 통과 229)
+PASS  backend
+PASS  frontend:lint
+PASS  frontend:typecheck
+PASS  frontend:test
+PASS  frontend:check:api
+PASS  frontend:check:contrast
+PASS  frontend:build
+PASS  frontend:shell-check (77s)
+PASS  frontend:list-check (83s)
+PASS  frontend:detail-check (97s)
+PASS  frontend:form-check (78s)
+PASS  frontend:login-check (15s)
+PASS  frontend:theme-check (30s)
+PASS  frontend:customer-check (145s)
+PASS  frontend:catalog-check (50s)
+PASS  frontend:lead-check (130s)
+PASS  frontend:opportunity-check (149s)
+PASS  frontend:activity-check (62s)
+PASS  frontend:task-check (36s)
+PASS  frontend:approval-check (41s)
+PASS  frontend:accept-check (22s)
+PASS  frontend:quotation-check (56s)
+PASS  frontend:dashboard-check (20s)
+PASS  frontend:integration-check (19s)
+PASS  frontend:admin-check (67s)
+INFO  frontend:screen-checks 소요 1328s (이미지 빌드 포함)
+PASS  live-contract (105s)
+[ci] 결과: 통과

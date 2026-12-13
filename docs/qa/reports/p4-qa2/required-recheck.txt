@@ -1,0 +1,8 @@
+PASS  R5  계산: 공급가 1126 · 세액 113 · 합계 1239 (KRW, 행별 HALF_UP)
+PASS  R10-same  같은 수락 입력 재전송 → 200(첫 결과 재사용)
+PASS  R10-diff  다른 증빙으로 재전송 → 409 ALREADY_ACCEPTED
+PASS  R10-count  이 견적의 ERP 연동 요청 수 재전송 전후 동일(1건)
+PASS  R11  같은 v1에서 rep1 저장 200, 영업 관리자 저장 412 VERSION_CONFLICT, 재조회 = rep1 값
+PASS  R11-428  If-Match 없는 수정 → 428
+
+[probe] 확인 6 · 실패 0
