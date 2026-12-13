@@ -1,0 +1,8 @@
+PASS  TL-setup  사용자 l2 생성 201
+PASS  TL-login  l2 로그인 200(세션 확보)
+PASS  TL-login-lock  l2: 로그인 20회 실패(401) 뒤 올바른 로그인 429 ACCOUNT_LOCKED(IP 창 안 11회)
+PASS  TL-change  l2: 로그인 잠금 중 기존 세션의 비밀번호 변경 204(별개 카운터)
+PASS  TL-change-wrong  l2: 로그인 잠금 중 비밀번호 변경 틀림은 422(로그인 잠금이 변경 카운터로 번지지 않음)
+
+[probe] 확인 5 · 실패 0
+rc=0

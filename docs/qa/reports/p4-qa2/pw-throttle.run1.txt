@@ -1,0 +1,35 @@
+PASS  T0-setup  사용자 4명 생성(A: p·q·l, B: r) 201
+PASS  T1-1..19  현재 비밀번호 1~19회 틀림: 모두 422 currentPassword INVALID_VALUE(N-1까지)
+PASS  T1-schema  스키마 오류(새 5자, 현재도 틀림) 422 newPassword — 오입력으로 세지 않아야 함(아래 T1-20이 422면 확인)
+PASS  T1-same  올바른 현재 + 새=현재 → 422 newPassword INVALID_VALUE만(세지 않음·초기화도 안 함)
+PASS  T1-20  20번째 틀림(N) → 여전히 422(스키마 오류·새=현재는 세지 않았다)
+PASS  T1-21  21번째(N+1) → 429 ACCOUNT_LOCKED + Retry-After(1~60) + nextAction RETRY_LATER
+PASS  T1-22  22번째(N+2) → 429
+PASS  T2-correct  잠금 중 올바른 현재 비밀번호도 429
+PASS  T2-order  잠금 중 스키마 오류 본문도 429(제한 확인이 스키마 검증보다 앞)
+PASS  T8-other-session  같은 사용자의 다른 기존 세션에서도 429
+PASS  T8-xff  X-Forwarded-For·X-Real-IP·Forwarded 조작 → 429
+PASS  T5-login-during  비밀번호 변경 잠금 중에도 로그인은 200(로그인 카운터와 별개)
+PASS  T8-new-session  잠금 중 새로 발급한 세션에서도 429
+PASS  T2-csrf-first  잠금 중 CSRF 없는 요청은 403 CSRF_FAILED(CSRF가 제한 확인보다 앞)
+PASS  T2-no-revoke  한도 도달 뒤에도 기존 세션 유지(/auth/me 200 ×2, mustChangePassword=true)
+PASS  T2-guard  변경 강제 가드는 그대로: 업무 API 403 PASSWORD_CHANGE_REQUIRED
+PASS  T4-same-company  같은 기업·같은 IP 사용자 q: 틀림 422(429 아님)
+PASS  T4-same-company-ok  q 올바른 변경 204
+PASS  T4-other-company  다른 기업 사용자 r: 올바른 변경 204
+PASS  T3-19  q: 1~19회 틀림 모두 422
+PASS  T3-success  q: 19회 뒤 올바른 변경 204
+PASS  T3-reset  q: 성공 뒤 다시 1~20회 틀림 모두 422(성공이 카운터를 0으로 — 초기화 안 됐으면 2번째에 429)
+PASS  T3-relock  q: 성공 뒤 21번째 → 429
+PASS  T4-no-ip-limit  같은 IP에서 비밀번호 변경 요청 60여 회 — RATE_LIMITED 0건(문서상 IP 기준 없음, 사용자 기준만)
+PASS  T4-p-still  q의 시도와 무관하게 p는 여전히 잠금 429
+PASS  T2-50s  잠금 후 약 50초: 올바른 비밀번호 여전히 429, Retry-After 감소(10)
+PASS  T2-62s  잠금 후 약 62초: 올바른 비밀번호 204(해제)
+PASS  T2-after  해제 후 변경 성공: mustChangePassword=false, 다른 세션(p-s2) 401
+PASS  T2-post  해제·성공 뒤 첫 틀림은 422(429 아님)
+FAIL  T5-login-lock  l: 로그인 20회 실패(401) 뒤 올바른 로그인 429 ACCOUNT_LOCKED  → {"fails":["401 UNAUTHENTICATED","401 UNAUTHENTICATED","401 UNAUTHENTICATED","401 UNAUTHENTICATED","401 UNAUTHENTICATED","401 UNAUTHENTICATED","401 UNAUTHENTICATED","401 UNAUTHENTICATED","401 UNAUTHENTICATED","401 UNAUTHENTICATED","401 UNAUTHENTICATED","401 UNAUTHENTICATED","401 UNAUTHENTICATED","401 UNAUTHENTICATED","401 UNAUTHENTICATED","401 UNAUTHENTICATED","401 UNAUTHENTICATED","401 UNAUTHENTIC
+PASS  T5-change-during-login-lock  l: 로그인 잠금 중 기존 세션의 비밀번호 변경 204(별개 카운터)
+{"ids":{"p":"01a26e4f-71e5-7143-bd48-6f873426879a","q":"01a26e4f-726a-715a-9d0c-7e9e5c100e0d","l":"01a26e4f-7303-7156-bdd9-98c5788b1f60","r":"01a26e4f-7378-7448-beab-8201dce208d0"}}
+
+[probe] 확인 31 · 실패 1
+rc=0

@@ -60,3 +60,7 @@ ALL DONE fix1
 ALL DONE fix2
 === note: dashboard fix1 = 빈 DB·REP2 미지정(스크립트가 담당자2 생성) → 시드 rep2 고객 403. 원인: 관리자 생성 사용자 mustChangePassword=true(P4-C) → QA2-04. fix2-rep2 = 빈 DB에 비밀번호 변경까지 마친 rep2 준비(probes/prep-rep2.mjs) 후 REP2 지정
 === note: admin fix1 = 이관 대상 이름에 ' · ' 없음(라벨 수정 미행사). fix2 = 새 시드(대상 '영업 관리자(개발용 · sales-manager)')로 재실행
+=== dashboard start 2026-12-13T07:44:56Z tag=qa204
+=== dashboard end rc=0 dur=36s tag=qa204
+ALL DONE qa204
+=== note: dashboard qa204 = 8a88585, 빈 DB(업무 0건)·REP2 미지정 → 스크립트가 dashboard-rep2-mxljggfq 생성·비밀번호 변경(DB must_change_password=f) 후 53/53
