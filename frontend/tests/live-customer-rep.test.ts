@@ -1,13 +1,13 @@
 /**
- * 실제 백엔드 — 고객사·담당자, **영업 담당자 두 명**(요약 보기·접근 제한·소유 범위) (V1-FE, 수동 실행).
- * ci.sh live 단계는 ADMIN만 시드하므로 CI에서는 돌지 않는다(환경 변수가 없으면 건너뛴다). 관리자 시험은 tests/live-backend.test.ts.
+ * 실제 백엔드 — 고객사·담당자, **영업 담당자 두 명**(요약 보기·접근 제한·소유 범위) (V1-FE). ci.sh live 단계에서 돈다.
+ * 두 영업 담당자 = 기본 시드 `sales-rep@example.invalid` + ci.sh가 `provisioning dev-users`를 이메일만 바꿔 한 번 더 돌려 만든
+ * `sales-rep2@example.invalid`(같은 기업·SALES_REP, 비밀번호 = `CRM_LIVE_DEV_PASSWORD`). 관리자 시험은 tests/live-backend.test.ts.
  *
- *   CRM_LIVE_API=… CRM_LIVE_REP_EMAIL=… CRM_LIVE_REP2_EMAIL=… CRM_LIVE_USER_PASSWORD=… npx vitest run tests/live-customer-rep.test.ts
- * 두 사용자는 같은 기업의 SALES_REP 역할이어야 한다. CRM_AUTH_ALLOWED_ORIGINS를 쓰면 CRM_LIVE_API의 출처가 목록에 있어야 한다.
+ *   CRM_LIVE_API=… CRM_LIVE_DEV_PASSWORD=… [CRM_LIVE_REP_EMAIL=… CRM_LIVE_REP2_EMAIL=…] npx vitest run tests/live-customer-rep.test.ts
  */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ApiError, createApiClient, type ApiClient } from '../src/api';
-import type { MeOut } from '../src/api/generated';
+import { ApiError, type ApiClient } from '../src/api';
+import { liveSignIn } from './helpers/liveClient';
 import {
   fetchAccountDuplicates,
   prepareAccountAction,
@@ -19,9 +19,9 @@ import {
 import { assessDuplicates, dupFromError } from '../src/customer/duplicates';
 
 const base = process.env.CRM_LIVE_API;
-const userPassword = process.env.CRM_LIVE_USER_PASSWORD;
-const repEmail = process.env.CRM_LIVE_REP_EMAIL;
-const rep2Email = process.env.CRM_LIVE_REP2_EMAIL;
+const devPassword = process.env.CRM_LIVE_DEV_PASSWORD;
+const repEmail = process.env.CRM_LIVE_REP_EMAIL ?? 'sales-rep@example.invalid';
+const rep2Email = process.env.CRM_LIVE_REP2_EMAIL ?? 'sales-rep2@example.invalid';
 
 async function failure(p: Promise<unknown>): Promise<ApiError> {
   try {
@@ -33,39 +33,13 @@ async function failure(p: Promise<unknown>): Promise<ApiError> {
   throw new Error('실패해야 하는데 성공했습니다');
 }
 
-function sessionClient() {
-  let cookie = '';
-  let csrf: string | null = null;
-  const origin = new URL(base!).origin;
-  const f: typeof fetch = async (input, init) => {
-    const headers = new Headers(init?.headers);
-    if (cookie) headers.set('Cookie', cookie);
-    headers.set('Origin', origin);
-    const res = await fetch(input, { ...init, headers });
-    for (const c of res.headers.getSetCookie?.() ?? []) {
-      const [pair] = c.split(';');
-      const [name, value] = pair!.split('=');
-      cookie = /max-age=0|expires=thu, 01 jan 1970/i.test(c) || !value ? '' : `${name}=${value}`;
-    }
-    return res;
-  };
-  const api = createApiClient({ baseUrl: `${base}/api/v1`, fetch: f, getCsrfToken: () => csrf, onUnauthenticated: () => {} });
-  return {
-    api,
-    async login(email: string, password: string) {
-      const res = await api.post<MeOut>('/auth/login', { email, password });
-      csrf = res.data.csrfToken;
-    },
-  };
-}
-
 function randomRegistration() {
   const n = String(Math.floor(Math.random() * 9e8) + 1e8);
   const formatted = `${n.slice(0, 3)}-${n.slice(3, 5)}-${n.slice(5, 9)}0`;
   return { formatted, digits: formatted.replaceAll('-', ''), tag: n.slice(0, 6) };
 }
 
-describe.skipIf(!base || !repEmail || !rep2Email || !userPassword)('실제 백엔드 — 고객사·담당자 (V1-FE, 영업 담당자 두 명: 요약 보기·접근 제한)', () => {
+describe.skipIf(!base || !devPassword)('실제 백엔드 — 고객사·담당자 (V1-FE, 영업 담당자 두 명: 요약 보기·접근 제한)', () => {
   let rep: ApiClient;
   let rep2: ApiClient;
   const run = randomRegistration();
@@ -73,18 +47,18 @@ describe.skipIf(!base || !repEmail || !rep2Email || !userPassword)('실제 백�
   let mine: AccountDetail;
 
   beforeAll(async () => {
-    const a = sessionClient();
-    await a.login(repEmail!, userPassword!);
-    rep = a.api;
-    const b = sessionClient();
-    await b.login(rep2Email!, userPassword!);
-    rep2 = b.api;
+    // liveSignIn: 같은 실행의 다른 파일과 세션을 나눠 쓴다(영업 담당자 1은 이미 로그인돼 있고 2만 새 로그인 1회)
+    rep = (await liveSignIn(base!, repEmail, devPassword!)).api;
+    rep2 = (await liveSignIn(base!, rep2Email, devPassword!)).api;
   });
 
   it('내 고객은 FULL, 다른 영업 담당자에게는 SUMMARY(코드·표시명·활성만, ETag 없음) — 목록·단건·담당자', async () => {
     mine = (await prepareCreateAccount(rep, { name: NAME, registrationNo: run.formatted, registrationType: 'BRN', jurisdiction: 'KR', phone: '02-0' }).send()).data;
     expect(mine.accessLevel).toBe('FULL');
-    expect(mine.availableActions.map((a) => a.action)).toEqual(['update', 'archive', 'add-contact']); // 권한 없는 reactivate·transfer는 목록에 없다
+    // 근거: api-conventions §3.1(log-activity·add-task는 activity.create·task.create가 있을 때, V4-BE-b) · §3.2 권한표(영업 담당자: account.update·archive 소유, reactivate·transfer 없음)
+    const ownerActions = mine.availableActions.map((a) => a.action);
+    expect(ownerActions).toEqual(expect.arrayContaining(['update', 'archive', 'add-contact', 'log-activity', 'add-task']));
+    for (const forbidden of ['reactivate', 'transfer']) expect(ownerActions).not.toContain(forbidden);
     const c = (await prepareCreateContact(rep, { accountId: mine.id, name: '소유담당', businessEmail: 'o@example.com', businessPhone: '010-1' }).send()).data;
     const view = await rep2.get<Record<string, unknown>>(`/accounts/${mine.id}`);
     expect(view.etag).toBeNull();
