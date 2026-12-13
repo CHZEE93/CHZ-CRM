@@ -1,10 +1,11 @@
 /* global document, window, location -- page.evaluate 안의 브라우저 코드가 쓴다 */
 // V8-FE-b 대시보드 실서버 브라우저 대조 — 개발 서버(vite, `/api` 프록시)로 **실제 백엔드**에 붙어 역할별 화면을 확인한다(수동 실행, CI 아님).
 //
-//   (백엔드를 띄우고 시드 + 영업 담당자 2명 + 가상 영업기회·견적을 만들어 둔다. CRM_AUTH_ALLOWED_ORIGINS='["http://localhost:5199"]')
-//   CRM_DEV_API=http://127.0.0.1:18171 CRM_LIVE_REP_EMAIL=… CRM_LIVE_REP2_EMAIL=… CRM_LIVE_MANAGER_EMAIL=… CRM_LIVE_OPERATOR_EMAIL=… CRM_LIVE_USER_PASSWORD=… CRM_LIVE_ADMIN_EMAIL=… CRM_LIVE_ADMIN_PASSWORD=… npm run live-dashboard-flow
+//   (백엔드를 띄우고 시드 + 영업 담당자 2명을 둔다. 영업기회·견적은 스크립트가 직접 만든다. CRM_AUTH_ALLOWED_ORIGINS='["http://localhost:5199"]')
+//   (CRM_LIVE_REP2_EMAIL은 선택 — 없으면 운영 관리자 API로 두 번째 영업 담당자를 만든다)
+//   CRM_DEV_API=http://127.0.0.1:18171 CRM_LIVE_REP_EMAIL=… CRM_LIVE_MANAGER_EMAIL=… CRM_LIVE_OPERATOR_EMAIL=… CRM_LIVE_USER_PASSWORD=… CRM_LIVE_ADMIN_EMAIL=… CRM_LIVE_ADMIN_PASSWORD=… npm run live-dashboard-flow
 //
-// 로그인(UI): 영업 담당자 2 · 영업 관리자 · 운영 관리자 · 연동 운영자 = 5회. 읽기 전용(데이터를 만들지 않는다).
+// 로그인(UI): 영업 담당자 2 · 영업 관리자 · 운영 관리자 · 연동 운영자 = 5회(+ 시작할 때 두 영업 담당자가 자기 고객·영업기회·견적을 API로 만든다 — 빈 DB에서도 통과해야 하므로 기존 데이터를 전제하지 않는다).
 // 결과: docs/dashboard-check/live-flow.md, 스크린샷 docs/screenshots/dashboard-live-*.png. 실패가 하나라도 있으면 종료 코드 1.
 import { chromium } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -30,7 +31,7 @@ const ACCOUNTS = {
   operator: [process.env.CRM_LIVE_OPERATOR_EMAIL, PASS],
 };
 const PORT = Number(process.env.CRM_FLOW_PORT ?? 5199);
-for (const [k, [e, p]] of Object.entries(ACCOUNTS)) if (!e || !p) throw new Error(`${k} 계정 환경 변수가 필요하다`);
+for (const [k, [e, p]] of Object.entries(ACCOUNTS)) if ((!e && k !== 'rep2') || !p) throw new Error(`${k} 계정 환경 변수가 필요하다`);
 
 const steps = [];
 const facts = [];
@@ -108,6 +109,36 @@ const api = (page, p) =>
 
 const moneyDigits = (s) => s.replace(/[^0-9.]/g, '');
 
+const tag = Date.now().toString(36);
+// 아래 "직접 입력" 단계가 쓰는 기간 — 시드 영업기회의 예상 수주일은 이 안에 둔다(기간 안의 파이프라인이 비지 않게)
+const CUSTOM_FROM = '2026-12-01';
+const CUSTOM_TO = '2026-12-31';
+const SEED_CLOSE = '2026-12-20';
+
+/** 같은 출처 fetch(세션 쿠키·CSRF) — 시드용 */
+const call = (page, method, p, body) =>
+  page.evaluate(
+    async ([method, p, body]) => {
+      const me = await (await fetch('/api/v1/auth/me')).json();
+      const headers = { 'Content-Type': 'application/json', 'X-CSRF-Token': me.csrfToken };
+      if (method === 'POST') headers['Idempotency-Key'] = crypto.randomUUID();
+      const res = await fetch(`/api/v1${p}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
+      return { status: res.status, body: await res.json().catch(() => null) };
+    },
+    [method, p, body],
+  );
+
+/** 영업 담당자가 자기 고객·영업기회(기간 안 예상 수주일)·견적 하나를 만든다 — 빈 DB에서도 네 영역이 값을 갖게 한다 */
+async function seedOwn(page, label, amount) {
+  const must = (r, what) => {
+    if (r.status !== 201) throw new Error(`시드 ${label} ${what} 실패 ${r.status} ${JSON.stringify(r.body?.errors ?? r.body?.code ?? '')}`);
+    return r.body;
+  };
+  const acc = must(await call(page, 'POST', '/accounts', { name: `대시보드흐름 고객 ${label} ${tag}` }), '고객');
+  const opp = must(await call(page, 'POST', '/opportunities', { name: `대시보드흐름 기회 ${label} ${tag}`, accountId: acc.id, expectedAmount: { currency: 'KRW', amount }, expectedCloseDate: SEED_CLOSE }), '영업기회');
+  must(await call(page, 'POST', '/quotations', { opportunityId: opp.id, validUntil: '2099-12-31' }), '견적');
+}
+
 async function main() {
   const server = await createServer({ root: FRONTEND_DIR, logLevel: 'error', server: { port: PORT, strictPort: true, host: 'localhost' } });
   await server.listen();
@@ -119,6 +150,23 @@ async function main() {
     return page.evaluate(() => [...document.querySelectorAll('.c-kcol')].map((c) => [c.querySelector('.c-kl1')?.childNodes[0]?.textContent?.trim(), c.querySelector('.c-kn')?.textContent?.trim(), c.querySelector('.c-ksum')?.textContent?.trim()]));
   };
   try {
+    // ================================================================ 시드 — 각 영업 담당자가 자기 데이터를 만든다(기존 데이터를 전제하지 않는다)
+    if (!ACCOUNTS.rep2[0]) {
+      // 두 번째 영업 담당자가 환경 변수로 주어지지 않으면 운영 관리자 API로 만든다(README 시드에는 영업 담당자가 한 명뿐이다)
+      const email = `dashboard-rep2-${tag}@example.invalid`;
+      const { ctx, page } = await newPage(browser, base, 'admin');
+      const r = await call(page, 'POST', '/admin/users', { email, displayName: `대시보드흐름 담당자2 ${tag}`, password: PASS, roles: ['SALES_REP'] });
+      if (r.status !== 201) throw new Error(`시드 두 번째 영업 담당자 만들기 실패 ${r.status} ${JSON.stringify(r.body?.errors ?? r.body?.code ?? '')}`);
+      ACCOUNTS.rep2[0] = email;
+      await ctx.close();
+    }
+    for (const [key, amount] of [['rep1', '2000000'], ['rep2', '3000000']]) {
+      const { ctx, page } = await newPage(browser, base, key);
+      await seedOwn(page, key, amount);
+      await ctx.close();
+    }
+    ok('시드: 영업 담당자 2명이 각자 고객·영업기회(예상 수주일 기간 안)·견적을 API로 만들었다');
+
     // ================================================================ 영업 담당자 둘 / 영업 관리자 — 전체 기간
     const data = {};
     for (const key of ['rep1', 'rep2', 'mgr']) {
@@ -222,9 +270,9 @@ async function main() {
       await shot(page, 'mgr-server-422-1440');
       await page.unroute('**/api/v1/reports/*');
       // 올바른 직접 입력(12월)
-      await open(page, base, '?period=custom&from=2026-12-01&to=2026-12-31');
-      await inputs.nth(0).fill('2026-12-01');
-      await inputs.nth(1).fill('2026-12-31');
+      await open(page, base, `?period=custom&from=${CUSTOM_FROM}&to=${CUSTOM_TO}`);
+      await inputs.nth(0).fill(CUSTOM_FROM);
+      await inputs.nth(1).fill(CUSTOM_TO);
       await settle(page);
       g = await grab(page);
       check(JSON.stringify(g.quotes) === quoteMonth, '직접 입력 12월: 견적 현황 그대로');
