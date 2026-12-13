@@ -43,7 +43,7 @@ const mkVal = (n, over = {}) => ({ id: ID(30 + n), codeSetId: ID(20), code: `C${
 
 const OWNED = {
   [ID(4)]: { counts: { leads: 3, accounts: 2, contacts: 0, opportunities: 4, quotations: 5, tasks: 7 } },
-  [ID(3)]: { counts: { leads: 900, accounts: 400, contacts: 300, opportunities: 250, quotations: 80, tasks: 300 }, limit: 2000 },
+  [ID(3)]: { counts: { leads: 900, accounts: 400, contacts: 300, opportunities: 250, quotations: 80, tasks: 300 }, limit: 500 },
 };
 
 function fakeApi() {
@@ -174,7 +174,8 @@ async function newPage(browser, theme, width, msgs, label) {
   const page = await ctx.newPage();
   page.on('console', (m) => {
     // 이관 단계를 열려고 일부러 받는 409 OPEN_RECORDS_OWNED는 브라우저가 자원 오류로 콘솔에 남긴다 — 기대한 응답이다
-    if (/status of 409 \(Conflict\)/.test(m.text())) return;
+    // 다른 곳의 409 콘솔 오류는 계속 실패다 — 요청 주소가 사용자 비활성화 행위일 때만 무시한다
+    if (/status of 409 \(Conflict\)/.test(m.text()) && /\/admin\/users\/[^/]+\/actions\/deactivate$/.test(m.location().url)) return;
     if (m.type() === 'error' || m.type() === 'warning') msgs.push(`${label} [${m.type()}] ${m.text()}`);
   });
   page.on('pageerror', (e) => msgs.push(`${label} [pageerror] ${e.message}`));

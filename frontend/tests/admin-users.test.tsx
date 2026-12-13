@@ -475,11 +475,11 @@ describe('비활성화 때 담당 레코드 이관', () => {
   });
 
   it('transferLimit가 있으면: 건수·상한·단건 이관 안내만, 선택 칸·진행 버튼 없음, 닫기만', async () => {
-    server.mode.open = { counts: { ...COUNTS }, transferLimit: 2000 };
+    server.mode.open = { counts: { ...COUNTS }, transferLimit: 500 };
     const { user, dlg } = await toTransferStep();
     expect(dlg.getAttribute('aria-labelledby')).toBeTruthy();
     expect(within(dlg).getByText(/이 화면에서는 이관할 수 없습니다/)).toBeTruthy();
-    expect(within(dlg).getByText(/상한은 2000건입니다\. 단건 이관으로 먼저 줄여 주세요\./)).toBeTruthy();
+    expect(within(dlg).getByText(/상한은 500건입니다\. 단건 이관으로 먼저 줄여 주세요\./)).toBeTruthy();
     expect(within(dlg).queryByRole('combobox')).toBeNull();
     expect(within(dlg).queryByRole('button', { name: '이관하고 비활성화' })).toBeNull();
     await user.click(dlg.querySelector<HTMLElement>('[data-action="close"]')!);
