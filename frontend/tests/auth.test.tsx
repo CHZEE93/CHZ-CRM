@@ -5,7 +5,7 @@
  * 네트워크는 fetch 대역(백엔드 없음). 실제 백엔드 대조는 tests/live-backend.test.ts(ci.sh live).
  */
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { createMemoryRouter, type RouteObject } from 'react-router';
@@ -40,6 +40,7 @@ function meFor(role: RoleKey, csrf = 'csrf-1', userId = `user-${role}`): MeOut {
       { stageKey: 'PROSPECT', label: '발굴', category: 'OPEN', allowsQuoteSend: false, sortOrder: 10 },
     ],
     csrfToken: csrf,
+    mustChangePassword: false,
   };
 }
 
@@ -50,7 +51,7 @@ const LABELS: Record<RoleKey, string[]> = {
   INTEGRATION_OPERATOR: ['상품', 'ERP 연동 요청', 'ERP 매핑 점검'],
 };
 
-const LOCK_DETAIL = '로그인 실패가 많아 잠시 로그인할 수 없습니다. 잠시 후 다시 시도해 주세요.';
+const LOCK_DETAIL = '로그인 시도가 많아 잠시 잠겼습니다.';
 const unauth = (code = 'UNAUTHENTICATED') => problem(401, code, { detail: code === 'SESSION_EXPIRED' ? '세션이 만료되었습니다.' : '인증이 필요합니다.' });
 
 // ---------------------------------------------------------------- 하네스
@@ -172,7 +173,7 @@ describe('로그인 안내 문구', () => {
     expect(loginNotice(await err(unauth())).message).toBe(LOGIN_TEXT.badCredentials);
   });
   it('429 잠금: 잠금 문구 + 서버가 준 남은 초(수치 20회·1분은 문구에 없다)', async () => {
-    const n = loginNotice(await err(problem(429, 'RATE_LIMITED', { detail: LOCK_DETAIL }, { 'Retry-After': '45' })));
+    const n = loginNotice(await err(problem(429, 'ACCOUNT_LOCKED', { detail: LOCK_DETAIL }, { 'Retry-After': '45' })));
     expect(n).toMatchObject({ kind: 'locked', retryAfterSeconds: 45 });
     expect(n.message).toBe(LOGIN_TEXT.locked);
     expect(LOGIN_TEXT.locked + LOGIN_TEXT.tooManyRequests).not.toMatch(/20회|1분/);
@@ -181,9 +182,12 @@ describe('로그인 안내 문구', () => {
     const n = loginNotice(await err(problem(429, 'RATE_LIMITED', { detail: '로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.' }, { 'Retry-After': '7' })));
     expect(n).toMatchObject({ kind: 'tooManyRequests', retryAfterSeconds: 7, message: '요청이 많습니다. 잠시 후 다시 시도하세요.' });
   });
+  it('알 수 없는 429 코드: 깨지지 않고 IP 제한 문구', async () => {
+    expect(loginNotice(await err(problem(429, 'SOMETHING_NEW', { detail: 'x' }, { 'Retry-After': '5' })))).toMatchObject({ kind: 'tooManyRequests', retryAfterSeconds: 5 });
+  });
   it('Retry-After가 없거나 숫자가 아니면 남은 시간 없음', async () => {
-    expect(loginNotice(await err(problem(429, 'RATE_LIMITED', { detail: LOCK_DETAIL }))).retryAfterSeconds).toBeNull();
-    expect(loginNotice(await err(problem(429, 'RATE_LIMITED', { detail: LOCK_DETAIL }, { 'Retry-After': 'Wed, 21 Oct 2026 07:28:00 GMT' }))).retryAfterSeconds).toBeNull();
+    expect(loginNotice(await err(problem(429, 'ACCOUNT_LOCKED', { detail: LOCK_DETAIL }))).retryAfterSeconds).toBeNull();
+    expect(loginNotice(await err(problem(429, 'ACCOUNT_LOCKED', { detail: LOCK_DETAIL }, { 'Retry-After': 'Wed, 21 Oct 2026 07:28:00 GMT' }))).retryAfterSeconds).toBeNull();
   });
   it('남은 시간 표기', () => {
     expect(formatRemaining(45)).toBe('45초');
@@ -239,7 +243,11 @@ describe('세션 부트스트랩', () => {
 
   it('실패(500): 오류와 다시 시도 — 누르면 다시 받는다', async () => {
     let n = 0;
-    setup('/accounts', () => (++n === 1 ? problem(500, 'INTERNAL_ERROR') : json(meFor('SALES_REP'))));
+    // /accounts는 실제 화면(V1-FE)이라 `/auth/me` 밖의 요청(목록 조회)도 온다 — 세션 확인 횟수만 센다
+    setup('/accounts', (req) => {
+      if (path(req) !== '/api/v1/auth/me') return json({ items: [], page: 1, pageSize: 50, total: 0 });
+      return ++n === 1 ? problem(500, 'INTERNAL_ERROR') : json(meFor('SALES_REP'));
+    });
     await screen.findByText('서버에 연결하지 못했습니다.');
     await userEvent.click(screen.getByRole('button', { name: '다시 시도' }));
     await screen.findByRole('navigation', { name: '주 메뉴' });
@@ -353,7 +361,7 @@ describe('로그인 화면', () => {
 
   it('계정 잠금(429): 잠금 문구 + 서버가 준 남은 시간(문구에 수치 고정 없음)', async () => {
     const user = userEvent.setup();
-    setup('/login', loginServer(() => problem(429, 'RATE_LIMITED', { detail: LOCK_DETAIL }, { 'Retry-After': '45' })));
+    setup('/login', loginServer(() => problem(429, 'ACCOUNT_LOCKED', { detail: LOCK_DETAIL }, { 'Retry-After': '45' })));
     await screen.findByRole('heading', { name: '로그인' });
     await typeLogin(user, 'rep@example.invalid', 'pw-for-test-1');
     await user.click(screen.getByRole('button', { name: '로그인' }));
@@ -378,7 +386,7 @@ describe('로그인 화면', () => {
   it('남은 시간이 1초마다 줄고 0이 되면 다시 시도할 수 있다는 문구', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    setup('/login', loginServer(() => problem(429, 'RATE_LIMITED', { detail: LOCK_DETAIL }, { 'Retry-After': '3' })));
+    setup('/login', loginServer(() => problem(429, 'ACCOUNT_LOCKED', { detail: LOCK_DETAIL }, { 'Retry-After': '3' })));
     await screen.findByRole('heading', { name: '로그인' });
     await typeLogin(user, 'rep@example.invalid', 'pw-for-test-1');
     await user.click(screen.getByRole('button', { name: '로그인' }));
@@ -626,15 +634,16 @@ describe('로그아웃', () => {
 
 // ---------------------------------------------------------------- 개발 전용 전환 장치
 
-describe('가짜 사용자 전환은 개발 모드 전용', () => {
-  it('개발 모드(vitest)에서는 아바타 메뉴에 전환 장치가 있고 운영 사용자 상태를 바꾸지 않는다(세션 값이 다시 오면 이긴다)', async () => {
+describe('가짜 사용자 전환은 실제 세션 아래에 없다', () => {
+  it('실제 세션(AuthProvider·/auth/me)에서는 전환 컨트롤이 없고 사용자·메뉴는 /auth/me 값 그대로다', async () => {
     const user = userEvent.setup();
     setup('/accounts', () => json(meFor('SALES_REP')));
     await screen.findByRole('navigation', { name: '주 메뉴' });
+    const before = navLabels();
     await user.click(screen.getByRole('button', { name: /사용자 메뉴/ }));
-    expect(screen.getByLabelText('개발용 · 가짜 사용자')).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('개발용 · 가짜 사용자'), { target: { value: 'ADMIN' } });
-    expect(within(nav()).getByRole('button', { name: '관리' })).toBeTruthy();
-    expect(navLabels()).toContain('사용자');
+    expect(screen.queryByLabelText('개발용 · 가짜 사용자')).toBeNull();
+    expect(screen.getByText('다른 역할로 보려면 로그아웃 후 해당 계정으로 로그인하세요.')).toBeTruthy();
+    expect(navLabels()).toEqual(before);
+    expect(within(nav()).queryByRole('button', { name: '관리' })).toBeNull();
   });
 });

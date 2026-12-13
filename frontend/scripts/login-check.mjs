@@ -10,6 +10,8 @@
 //  2. 키보드만으로 로그인(이메일 초점 → 입력 → Tab → 비밀번호 → Enter) → 원래 가려던 경로로 복귀
 //  3. 세션 만료: 입력 중이던 내용 유지, 초점이 비밀번호 칸, 키보드로 재로그인 → 모달 닫힘·입력 유지·초점 복귀, 원 요청 자동 재전송 없음
 //  4. 로그인 화면(.p-app 밖)에도 대비 보정 규칙이 적용되는지(오류 글자·링크색)
+//  5. 비밀번호 변경 화면(P4-C-FE): mustChangePassword 세션이 어느 주소로 들어와도 변경 화면으로, 업무 API 호출 0, 키보드 통과(현재→새→확인→변경),
+//     422 다중 필드 안내·초점, 확인 칸 불일치, 성공 뒤 원래 경로 복귀 + 알림, 로그아웃. 스크린샷은 빈 칸 또는 가려진 상태만(가상 값)
 // 실패(콘솔 오류·가로 스크롤·예외 아닌 대비 미달·초점·키보드 실패)가 하나라도 있으면 종료 코드 1.
 import { chromium } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -48,7 +50,9 @@ async function newPage(browser, theme, width, label, auth = {}) {
   const page = await ctx.newPage();
   page.on('console', (m) => {
     // 모의 응답의 4xx는 브라우저가 자원 오류로 콘솔에 남긴다(의도한 401·429) — 앱 오류가 아니다
-    if (/Failed to load resource: the server responded with a status of (401|429)/.test(m.text())) return;
+    if (/Failed to load resource: the server responded with a status of (401|422)/.test(m.text())) return;
+    // 429는 로그인·비밀번호 변경 요청 주소에서만 기대한다
+    if (/Failed to load resource: the server responded with a status of 429/.test(m.text()) && /\/api\/v1\/auth\/(login|password)$/.test(m.location().url)) return;
     if (m.type() === 'error' || m.type() === 'warning') consoleMsgs.push(`${label} [${m.type()}] ${m.text()}`);
   });
   page.on('pageerror', (e) => consoleMsgs.push(`${label} [pageerror] ${e.message}`));
@@ -192,6 +196,110 @@ async function main() {
           if (!(f2.tag === 'input' && f2.label.startsWith('제목'))) fail(`${label} 재로그인 뒤 초점이 열기 전 칸(제목)으로 돌아오지 않음: ${JSON.stringify(f2)}`);
           if (probe.calls !== 1) fail(`${label} 원 요청이 자동 재전송됨(호출 ${probe.calls}회)`);
           row('세션 만료 → 모달 → 키보드 재로그인 → 입력·초점 유지', theme, width, true, `probe ${probe.calls}회`);
+          await ctx.close();
+        }
+
+        // ---------------------------------------------- 5. 비밀번호 변경 강제 화면 (P4-C-FE)
+        {
+          const lbl = `${label}/pwchange`;
+          const { ctx, page, state } = await newPage(browser, theme, width, lbl, { role: 'SALES_REP' });
+          state.mustChange = true;
+          const businessCalls = [];
+          page.on('request', (r) => {
+            const p = new URL(r.url()).pathname;
+            if (p.startsWith('/api/v1/') && !p.startsWith('/api/v1/auth/')) businessCalls.push(`${r.method()} ${p}`);
+          });
+          await page.goto(`${base}/accounts?x=1`, { waitUntil: 'networkidle' });
+          await page.waitForSelector('[data-slot="password-change-form"]');
+          if (new URL(page.url()).pathname !== '/password-change') fail(`${lbl} mustChange 세션이 변경 화면으로 가지 않음: ${page.url()}`);
+          if ((await page.locator('nav[aria-label="주 메뉴"]').count()) !== 0) fail(`${lbl} 변경 화면에 셸 메뉴가 보임`);
+          // 직접 주소(새로 고침)도 같다
+          await page.reload({ waitUntil: 'networkidle' });
+          await page.waitForSelector('[data-slot="password-change-form"]');
+          if (businessCalls.length) fail(`${lbl} 변경 화면 진입 중 업무 API 호출: ${businessCalls.join(', ')}`);
+          const f0 = await active(page);
+          if (!(f0.tag === 'input' && f0.type === 'password' && f0.label.startsWith('현재 비밀번호'))) fail(`${lbl} 첫 초점이 현재 비밀번호 칸이 아님: ${JSON.stringify(f0)}`);
+          const types = await page.evaluate(() => [...document.querySelectorAll('[data-slot="password-change-form"] input')].map((i) => `${i.type}/${i.autocomplete}`));
+          if (JSON.stringify(types) !== JSON.stringify(['password/current-password', 'password/new-password', 'password/new-password'])) fail(`${lbl} 입력 종류·autocomplete: ${types}`);
+          await noHScroll(page, `${lbl} 변경 화면`);
+          await scan(page, theme, `비밀번호 변경 ${width}`);
+          await shot(page, 'pwchange-page', width, theme); // 빈 칸
+
+          // 422 다중 필드: 입력(가려진 값) 유지, 첫 오류 칸으로 초점
+          state.passwordMode = 'invalid';
+          await page.keyboard.type(PASSWORD);
+          await page.keyboard.press('Tab');
+          await page.keyboard.type(`${PASSWORD}-new`);
+          await page.keyboard.press('Tab');
+          await page.keyboard.type(`${PASSWORD}-new`);
+          await page.keyboard.press('Enter');
+          await page.waitForSelector('[data-field="currentPassword"] .p-hint.err');
+          if (!(await page.locator('[data-field="newPassword"] .p-hint.err').count())) fail(`${lbl} 422 새 비밀번호 필드 오류가 한 번에 안 보임`);
+          const f1 = await active(page);
+          if (!(f1.tag === 'input' && f1.label.startsWith('현재 비밀번호'))) fail(`${lbl} 422 뒤 초점이 첫 오류 칸이 아님: ${JSON.stringify(f1)}`);
+          if ((await page.getByLabel('현재 비밀번호').inputValue()) !== PASSWORD) fail(`${lbl} 422 뒤 입력이 유지되지 않음`);
+          await noHScroll(page, `${lbl} 422`);
+          await scan(page, theme, `비밀번호 변경 422 ${width}`);
+          await shot(page, 'pwchange-fail-422', width, theme); // 값은 가려진 점
+
+          // 429 ACCOUNT_LOCKED: 그 자리에서 변경 잠금 안내 하나(전역 문구·로그인 잠금 문구 없음) + 남은 시간, 입력 비움, 초점은 배너, 로그아웃 가능
+          state.passwordMode = 'lock';
+          await page.getByLabel('현재 비밀번호').fill(PASSWORD);
+          await page.getByLabel('새 비밀번호', { exact: true }).fill(`${PASSWORD}-new`);
+          await page.getByLabel('새 비밀번호 확인').fill(`${PASSWORD}-new`);
+          await page.keyboard.press('Enter');
+          await page.waitForSelector('[data-slot="form-banner"]');
+          const lockBanner = (await page.locator('[data-slot="form-banner"]').innerText()).replace(/\s+/g, ' ');
+          if (!lockBanner.includes('비밀번호를 변경할 수 없습니다')) fail(`${lbl} 429 안내 문구가 다름 — ${lockBanner}`);
+          if (/로그인|요청이 많습니다|20회|1분/.test(lockBanner)) fail(`${lbl} 429 안내에 로그인·전역 문구·수치가 섞임 — ${lockBanner}`);
+          if ((await page.locator('[data-slot="form-banner"]').count()) !== 1) fail(`${lbl} 429 안내가 둘 이상`);
+          if (!(await page.locator('[data-slot="login-retry"]').innerText()).includes('45초')) fail(`${lbl} 429 남은 시간 표시 없음`);
+          if (new URL(page.url()).pathname !== '/password-change') fail(`${lbl} 429 뒤 화면이 바뀜: ${page.url()}`);
+          if (!(await page.evaluate(() => document.activeElement?.getAttribute('data-slot') === 'form-banner'))) fail(`${lbl} 429 뒤 초점이 안내 배너가 아님`);
+          for (const n of ['현재 비밀번호', '새 비밀번호 확인']) if ((await page.getByLabel(n).inputValue()) !== '') fail(`${lbl} 429 뒤 ${n} 칸이 비워지지 않음`);
+          if (await page.getByRole('button', { name: '로그아웃', exact: true }).isDisabled()) fail(`${lbl} 429 뒤 로그아웃이 막힘`);
+          await noHScroll(page, `${lbl} 429`);
+          await scan(page, theme, `비밀번호 변경 429 ${width}`);
+          await shot(page, 'pwchange-fail-429', width, theme); // 빈 칸
+          // 잠금이 풀린 뒤(서버 응답 바뀜) 다시 제출하면 이전 시나리오로 이어진다: 422 상태를 복원
+          state.passwordMode = 'invalid';
+          await page.getByLabel('현재 비밀번호').fill(PASSWORD);
+          await page.getByLabel('새 비밀번호', { exact: true }).fill(`${PASSWORD}-new`);
+          await page.getByLabel('새 비밀번호 확인').fill(`${PASSWORD}-new`);
+          await page.keyboard.press('Enter');
+          await page.waitForSelector('[data-field="currentPassword"] .p-hint.err');
+
+          // 확인 칸 불일치는 화면 검증(요청 없음)
+          await page.getByLabel('새 비밀번호 확인').fill(`${PASSWORD}-x`);
+          const before = state.calls.filter((c) => c.endsWith('/auth/password')).length;
+          await page.keyboard.press('Enter');
+          await page.waitForSelector('[data-field="confirmPassword"] .p-hint.err');
+          if (state.calls.filter((c) => c.endsWith('/auth/password')).length !== before) fail(`${lbl} 확인 칸 불일치인데 요청이 나감`);
+
+          // 성공: 확인 칸을 맞추고 제출 → 원래 경로 + 알림
+          state.passwordMode = 'ok';
+          await page.getByLabel('새 비밀번호 확인').fill(`${PASSWORD}-new`);
+          await page.keyboard.press('Enter');
+          await page.waitForSelector('nav[aria-label="주 메뉴"]');
+          const back = new URL(page.url());
+          if (back.pathname + back.search !== '/accounts?x=1') fail(`${lbl} 변경 뒤 원래 경로로 돌아오지 않음: ${back.pathname}${back.search}`);
+          await page.getByText('비밀번호를 바꿨습니다.').waitFor();
+          row('비밀번호 변경 강제: 진입 차단·422·불일치·성공 복귀', theme, width, true, `${back.pathname}${back.search}`);
+          await ctx.close();
+        }
+
+        // 로그아웃 출구
+        {
+          const lbl = `${label}/pwchange-logout`;
+          const { ctx, page, state } = await newPage(browser, theme, width, lbl, { role: 'SALES_REP' });
+          state.mustChange = true;
+          await page.goto(`${base}/`, { waitUntil: 'networkidle' });
+          await page.waitForSelector('[data-slot="password-change-form"]');
+          await page.getByRole('button', { name: '로그아웃', exact: true }).click();
+          await page.waitForSelector('[data-slot="login-form"]');
+          if (new URL(page.url()).pathname !== '/login') fail(`${lbl} 로그아웃 뒤 로그인 화면이 아님`);
+          if (!state.calls.includes('POST /api/v1/auth/logout')) fail(`${lbl} 서버 세션 종료 요청 없음`);
+          row('변경 화면 로그아웃 → 로그인', theme, width, true);
           await ctx.close();
         }
       }

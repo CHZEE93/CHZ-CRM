@@ -1,0 +1,230 @@
+--- prep
+2026-12-13T07:32:06.937Z adminA POST /admin/users - 201 {"id": "01a26e50-ec4f-71ed-8375-0b0de7c1f56e", "status": "ACTIVE", "version": 1} b6cf6038135e208f39418ce293e61dcb
+2026-12-13T07:32:07.034Z rep2 GET /accounts - 403 {"status": 403, "code": "PASSWORD_CHANGE_REQUIRED"} 9826f93dd8c33f83dce112c0b1614367
+2026-12-13T07:32:07.171Z rep2 POST /auth/password - 204 {} e3c8b0b696b0ca4e28b80c426dc9de38
+2026-12-13T07:32:07.273Z adminB POST /admin/users - 201 {"id": "01a26e50-ed9b-7436-9d36-40852341d94c", "status": "ACTIVE", "version": 1} ee859c11c330f0a83bf47b7d6b5012e6
+2026-12-13T07:32:07.376Z repB GET /accounts - 403 {"status": 403, "code": "PASSWORD_CHANGE_REQUIRED"} f65f1b1d36e4430a034588f83dc763e4
+2026-12-13T07:32:07.539Z repB POST /auth/password - 204 {} 8e01f1b707137458ebedba52b58aaaf1
+2026-12-13T07:32:07.653Z adminB POST /admin/users - 201 {"id": "01a26e50-ef0b-7209-87ca-720ed1fc9bf0", "status": "ACTIVE", "version": 1} f628a9cc03fe4eb9df16b10994fdf8e3
+2026-12-13T07:32:07.767Z mgrB GET /accounts - 403 {"status": 403, "code": "PASSWORD_CHANGE_REQUIRED"} 8f170694017d578d90dfad38b0a14641
+2026-12-13T07:32:07.932Z mgrB POST /auth/password - 204 {} 75284ed25e7cfd56f2065d5631f66472
+2026-12-13T07:32:07.951Z adminA GET /lookups/units-of-measure - 200 {} 58a97eef3a7293519db23404ae3a93c6
+2026-12-13T07:32:07.970Z adminA GET /lookups/tax-rates - 200 {} 47ef3bf85aeb456a49e4a4b2e6bdc348
+2026-12-13T07:32:08.001Z adminA POST /products - 201 {"id": "01a26e50-f0b8-7680-a578-8f9d5e4c995d", "version": 1, "code": "QA2-81138"} b7868412c263ade0970b3f18a0549e25
+--- crud
+2026-12-13T07:35:38.600Z rep1 POST /accounts - 201 {"id": "01a26e54-2751-7060-b20f-8abc33e64953", "status": "ACTIVE", "version": 1, "accessLevel": "FULL"} 01e0017a122ec3b971286257aec14b6a
+2026-12-13T07:35:38.619Z rep1 POST /accounts - 409 {"status": 409, "code": "DUPLICATE_ACCOUNT"} f9def46762aedbe98abb0c75fff56eb8
+2026-12-13T07:35:38.649Z rep1 POST /contacts - 201 {"id": "01a26e54-278d-7637-9f99-0e43e79bc8a2", "status": "ACTIVE", "version": 1, "accessLevel": "FULL"} ecc3a48931d9fe1a44ac958f49b8fcc7
+2026-12-13T07:35:38.675Z rep1 GET /contacts/01a26e54-278d-7637-9f99-0e43e79bc8a2 - 200 {"id": "01a26e54-278d-7637-9f99-0e43e79bc8a2", "status": "ACTIVE", "version": 1, "accessLevel": "FULL"} 72b4468723fb39adf9978c977c13d9c6
+2026-12-13T07:35:38.709Z rep1 PATCH /contacts/01a26e54-278d-7637-9f99-0e43e79bc8a2 "1" 200 {"id": "01a26e54-278d-7637-9f99-0e43e79bc8a2", "status": "ACTIVE", "version": 2, "accessLevel": "FULL"} 612b2a9ee4f106b61fe26b4a9a0f059b
+2026-12-13T07:35:38.738Z rep1 GET /contacts/01a26e54-278d-7637-9f99-0e43e79bc8a2 - 200 {"id": "01a26e54-278d-7637-9f99-0e43e79bc8a2", "status": "ACTIVE", "version": 2, "accessLevel": "FULL"} 22837cc1600c28940fe24731928f5e9a
+2026-12-13T07:35:38.783Z rep1 POST /contacts/01a26e54-278d-7637-9f99-0e43e79bc8a2/actions/deactivate "2" 200 {"id": "01a26e54-278d-7637-9f99-0e43e79bc8a2", "status": "INACTIVE", "version": 3, "accessLevel": "FULL"} d08dee3df2bad00d02d63b707322f395
+2026-12-13T07:35:38.827Z rep1 GET /accounts/01a26e54-2751-7060-b20f-8abc33e64953 - 200 {"id": "01a26e54-2751-7060-b20f-8abc33e64953", "status": "ACTIVE", "version": 1, "accessLevel": "FULL"} 246a96cc7347b257b7394df9f9b531bf
+2026-12-13T07:35:38.875Z rep1 PATCH /accounts/01a26e54-2751-7060-b20f-8abc33e64953 "1" 200 {"id": "01a26e54-2751-7060-b20f-8abc33e64953", "status": "ACTIVE", "version": 2, "accessLevel": "FULL"} 2603b940fee4441b0c67539afb3bee0d
+2026-12-13T07:35:38.906Z rep1 GET /accounts/01a26e54-2751-7060-b20f-8abc33e64953 - 200 {"id": "01a26e54-2751-7060-b20f-8abc33e64953", "status": "ACTIVE", "version": 2, "accessLevel": "FULL"} 12870907aaeae05b3a94e4dd7bb74095
+2026-12-13T07:35:38.953Z rep1 POST /accounts/01a26e54-2751-7060-b20f-8abc33e64953/actions/archive "2" 200 {"id": "01a26e54-2751-7060-b20f-8abc33e64953", "status": "ARCHIVED", "version": 3, "accessLevel": "FULL"} b933c600829f31d8bfa9ebd5ff45489b
+--- summary-scope
+2026-12-13T07:32:08.758Z rep1 POST /accounts - 201 {"id": "01a26e50-f394-7748-8520-56671400b7b9", "status": "ACTIVE", "version": 1, "accessLevel": "FULL"} a97d87e5d8d805abbb9386db69281b96
+SETUP-1 True rep1 고객 생성 201
+2026-12-13T07:32:08.810Z rep1 POST /contacts - 201 {"id": "01a26e50-f3d4-7546-ae17-e0d3ace32853", "status": "ACTIVE", "version": 1, "accessLevel": "FULL"} 73f386d0554331d627b6c121fd9b73af
+2026-12-13T07:32:08.874Z rep1 POST /opportunities - 201 {"id": "01a26e50-f410-723c-b7ff-8c410b0dbf86", "status": "OPEN", "version": 1} ca12236dd7c303fe5f64fd794e5ba9c4
+2026-12-13T07:32:08.910Z rep1 POST /leads - 201 {"id": "01a26e50-f439-765b-af6d-c86317aa724f", "status": "NEW", "version": 1} ec217c9f5e8fa795ad6ee7c6f187c13e
+2026-12-13T07:32:08.953Z rep1 POST /activities - 201 {"id": "01a26e50-f46a-73df-acac-8a1c043a243a", "version": 1} 0caeb2a1f7d121569dfafdcbbd487116
+2026-12-13T07:32:08.998Z rep1 POST /tasks - 201 {"id": "01a26e50-f498-70df-813e-a7c44e54b4cd", "status": "OPEN", "version": 1} c0a1405c98d6e55c37f445684f60d138
+2026-12-13T07:32:09.071Z rep1 POST /quotations - 201 {"id": "01a26e50-f4d1-7738-bef5-f7b76dc3fb3a", "status": "DRAFT", "version": 1, "latestRevisionNo": 1} a390cbaea5644bec7ea4d64298f64392
+SETUP-2 True rep1 담당자·기회·Lead·활동·Task·견적 생성 201
+2026-12-13T07:32:09.105Z rep1 GET /accounts/01a26e50-f394-7748-8520-56671400b7b9 - 200 {"id": "01a26e50-f394-7748-8520-56671400b7b9", "status": "ACTIVE", "version": 1, "accessLevel": "FULL"} a1c3634bbb89f6a1f11cea729d02c0d9
+2026-12-13T07:32:09.129Z rep1 GET /contacts/01a26e50-f3d4-7546-ae17-e0d3ace32853 - 200 {"id": "01a26e50-f3d4-7546-ae17-e0d3ace32853", "status": "ACTIVE", "version": 1, "accessLevel": "FULL"} 2b1f68dda2eca516883cca1c29e6bce1
+2026-12-13T07:32:09.168Z rep1 GET /opportunities/01a26e50-f410-723c-b7ff-8c410b0dbf86 - 200 {"id": "01a26e50-f410-723c-b7ff-8c410b0dbf86", "status": "OPEN", "version": 1} 62f2c434c817770f4baa985969510394
+2026-12-13T07:32:09.185Z rep2 GET /accounts/01a26e50-f394-7748-8520-56671400b7b9 - 200 {"id": "01a26e50-f394-7748-8520-56671400b7b9", "status": "ACTIVE", "accessLevel": "SUMMARY", "keys": ["accessLevel", "accountNumber", "id", "name", "status"]} 8dce0428fe3165fcd5e01483d6e6123f
+S1-1 True rep2 고객 단건 = SUMMARY 5필드만, ETag 없음
+S1-2 True rep2 고객 단건에 등록번호·전화·도메인·주소·소유자 값 없음
+2026-12-13T07:32:09.208Z rep2 GET /accounts?q=QA2%EC%9A%94%EC%95%BD32058 - 200 {"total": 1} 8842c5fefc6959b0f5bc16c200596128
+S1-3 True rep2 고객 목록·검색 항목도 SUMMARY 5필드
+2026-12-13T07:32:09.231Z rep2 GET /contacts/01a26e50-f3d4-7546-ae17-e0d3ace32853 - 200 {"id": "01a26e50-f3d4-7546-ae17-e0d3ace32853", "accessLevel": "SUMMARY", "keys": ["accessLevel", "businessEmail", "businessPhone", "id", "name"]} 98a7808ef6939561d0c6e780faf4f61f
+S1-4 True rep2 담당자 단건 = SUMMARY 5필드(직함·소유자 없음), ETag 없음
+2026-12-13T07:32:09.254Z rep2 GET /contacts?accountId=01a26e50-f394-7748-8520-56671400b7b9 - 200 {"total": 1} c23b6a1bdf48bd0bb6d8f5b8363adae4
+S1-5 True rep2 담당자 목록 항목 SUMMARY
+2026-12-13T07:32:09.275Z rep2 GET /accounts/duplicate-candidates?registrationNo=320-58-31940&registrationType=BRN&jurisdiction=KR - 200 {} eeaba2c48018ba9f34856eecc4f062f3
+S1-6 True rep2 중복 확인에서 활성 타 소유 고객은 SUMMARY 형태로만
+2026-12-13T07:32:09.291Z rep2 PATCH /accounts/01a26e50-f394-7748-8520-56671400b7b9 "1" 404 {"status": 404, "code": "NOT_FOUND"} 6ff84891707ddb699484500e2f25b16e
+S2-1 True rep2 고객 수정 → 404(존재 비노출)
+2026-12-13T07:32:09.308Z rep2 POST /accounts/01a26e50-f394-7748-8520-56671400b7b9/actions/archive "1" 404 {"status": 404, "code": "NOT_FOUND"} a73d653f50018de4adb057409d069fdd
+S2-2 True rep2 고객 보관 → 404
+2026-12-13T07:32:09.323Z rep2 POST /accounts/01a26e50-f394-7748-8520-56671400b7b9/actions/transfer "1" 403 {"status": 403, "code": "FORBIDDEN"} cc4f4fd4666a6e91c75a24ebb31334a1
+S2-3 True rep2 고객 이관 → 403(권한 없음)
+2026-12-13T07:32:09.337Z rep2 POST /accounts/01a26e50-f394-7748-8520-56671400b7b9/actions/reactivate "1" 403 {"status": 403, "code": "FORBIDDEN"} 07a40d7108244d4c091760501afa92e9
+S2-4 True rep2 고객 재활성화 → 403
+2026-12-13T07:32:09.354Z rep2 PATCH /contacts/01a26e50-f3d4-7546-ae17-e0d3ace32853 "1" 404 {"status": 404, "code": "NOT_FOUND"} 881a6e0c3f9f760550d13d886239e536
+S2-5 True rep2 담당자 수정 → 404
+2026-12-13T07:32:09.369Z rep2 POST /contacts/01a26e50-f3d4-7546-ae17-e0d3ace32853/actions/deactivate "1" 404 {"status": 404, "code": "NOT_FOUND"} 974c439e7acc04ee37bed570ac528cca
+S2-6 True rep2 담당자 비활성화 → 404
+2026-12-13T07:32:09.383Z rep2 POST /contacts/01a26e50-f3d4-7546-ae17-e0d3ace32853/actions/transfer "1" 403 {"status": 403, "code": "FORBIDDEN"} 37d9e1cc00fbead121c020464b2aa77f
+S2-7 True rep2 담당자 이관 → 403
+2026-12-13T07:32:09.411Z rep1 GET /accounts/01a26e50-f394-7748-8520-56671400b7b9 - 200 {"id": "01a26e50-f394-7748-8520-56671400b7b9", "status": "ACTIVE", "version": 1, "accessLevel": "FULL"} e78c7445daeccb1c6f218f4345317145
+2026-12-13T07:32:09.433Z rep1 GET /contacts/01a26e50-f3d4-7546-ae17-e0d3ace32853 - 200 {"id": "01a26e50-f3d4-7546-ae17-e0d3ace32853", "status": "ACTIVE", "version": 1, "accessLevel": "FULL"} 1921c4bcae0609c9a194eade6b77e5c2
+S2-8 True 거부 후 rep1 고객·담당자 version·값 그대로
+2026-12-13T07:32:09.450Z rep2 GET /opportunities/01a26e50-f410-723c-b7ff-8c410b0dbf86 - 404 {"status": 404, "code": "NOT_FOUND"} b41d072224ae8b0d2ba8de9e387000db
+S3-1 True rep2 타 소유 기회 단건 → 404
+2026-12-13T07:32:09.473Z rep2 GET /opportunities?accountId=01a26e50-f394-7748-8520-56671400b7b9 - 200 {"total": 0} 9a4cb1a154d5a722e5d086dcf0c5e23e
+S3-2 True rep2 기회 목록(고객 필터)에 rep1 기회 없음
+2026-12-13T07:32:09.489Z rep2 PATCH /opportunities/01a26e50-f410-723c-b7ff-8c410b0dbf86 "1" 404 {"status": 404, "code": "NOT_FOUND"} d8dca2440584b32fdd2237c923f25236
+2026-12-13T07:32:09.506Z rep2 POST /opportunities/01a26e50-f410-723c-b7ff-8c410b0dbf86/actions/change-stage "1" 404 {"status": 404, "code": "NOT_FOUND"} 34a15c006f79918de8db92c065f087ce
+2026-12-13T07:32:09.522Z rep2 GET /lookups/code-sets/LOSS_REASON/values - 200 {} efaf9236ab8ae2c441229a6dc0c5cc77
+2026-12-13T07:32:09.537Z rep2 POST /opportunities/01a26e50-f410-723c-b7ff-8c410b0dbf86/actions/lose "1" 404 {"status": 404, "code": "NOT_FOUND"} 524b5ade106e7a342ded7bf3e72ebfdd
+2026-12-13T07:32:09.553Z rep2 GET /opportunities/01a26e50-f410-723c-b7ff-8c410b0dbf86/stage-history - 404 {"status": 404, "code": "NOT_FOUND"} a18534153eee3ffb75fc4f20d22b2c35
+S3-3 True rep2 기회 수정·단계 이동·Lost·단계 이력 → 모두 404
+2026-12-13T07:32:09.573Z rep2 GET /quotations/01a26e50-f4d1-7738-bef5-f7b76dc3fb3a - 404 {"status": 404, "code": "NOT_FOUND"} 9cc95f33fccad12292ea27353e6aff31
+2026-12-13T07:32:09.595Z rep2 GET /quotations?opportunityId=01a26e50-f410-723c-b7ff-8c410b0dbf86 - 200 {"total": 0} 19c070bf8bdf2355930cd86586bb9eb5
+2026-12-13T07:32:09.613Z rep2 GET /quotations/01a26e50-f4d1-7738-bef5-f7b76dc3fb3a/revisions/1 - 404 {"status": 404, "code": "NOT_FOUND"} eb3dc100040d033d9ed34c9f0d80860c
+2026-12-13T07:32:09.628Z rep2 POST /quotations/01a26e50-f4d1-7738-bef5-f7b76dc3fb3a/revisions/1/actions/submit "1" 404 {"status": 404, "code": "NOT_FOUND"} 984fcd2ff22604fda1f551690b59ce36
+S3-4 True rep2 견적 단건·개정·제출 404, 목록 0건
+2026-12-13T07:32:09.647Z rep2 GET /tasks/01a26e50-f498-70df-813e-a7c44e54b4cd - 404 {"status": 404, "code": "NOT_FOUND"} 61bac21b3af3dd8548bcdd0a7b79a3c2
+2026-12-13T07:32:09.670Z rep2 GET /tasks?opportunityId=01a26e50-f410-723c-b7ff-8c410b0dbf86 - 200 {"total": 0} 4c266d41aa4e8ce0c1333ea905cef72e
+2026-12-13T07:32:09.686Z rep2 POST /tasks/01a26e50-f498-70df-813e-a7c44e54b4cd/actions/complete "1" 404 {"status": 404, "code": "NOT_FOUND"} c7de6be7c293b12f386c77ff3c04895d
+S3-5 True rep2 Task 단건·완료 404, 목록 0건
+2026-12-13T07:32:09.707Z rep2 GET /activities/01a26e50-f46a-73df-acac-8a1c043a243a - 404 {"status": 404, "code": "NOT_FOUND"} 8817a416bf1f14fbf7bfe9823864408f
+2026-12-13T07:32:09.729Z rep2 GET /activities?accountId=01a26e50-f394-7748-8520-56671400b7b9 - 200 {} 4324c8fb0bf14f39a539682aee128ad1
+S3-6 True rep2 활동 단건 404, 공유 고객 경유 목록에 rep1 활동 없음(V-06)
+2026-12-13T07:32:09.748Z rep2 GET /leads/01a26e50-f439-765b-af6d-c86317aa724f - 404 {"status": 404, "code": "NOT_FOUND"} 501564ff3ce5a9d85af451565d9711f0
+S3-7 True rep2 타 소유 Lead 404
+2026-12-13T07:32:09.795Z rep2 POST /opportunities - 201 {"id": "01a26e50-f7ad-76c1-95d6-db59f8bb273f", "status": "OPEN", "version": 1} aca63876fd5ae9be1e98df81c0bbef05
+S4-1 True rep2 공유 고객에 자기 기회 연결 생성 201·소유자 rep2
+2026-12-13T07:32:09.819Z rep2 POST /activities - 201 {"id": "01a26e50-f7d4-70ca-a13f-b1b16e68aec6", "version": 1} 35faa43008dcd73410c682b3fd6d997e
+S4-2 True rep2 공유 고객에 자기 활동 연결 201
+2026-12-13T07:32:09.846Z rep2 POST /contacts - 201 {"id": "01a26e50-f7ec-7102-bb2c-7af363fa58c7", "status": "ACTIVE", "version": 1, "accessLevel": "FULL"} b82a2bc73185e0791728239e7c7a23ca
+S4-3 True rep2가 타 소유 고객 아래 담당자 생성 — 관측값 기록(문서에 명시 기대 없음)
+2026-12-13T07:32:09.896Z rep2 POST /opportunities - 201 {"id": "01a26e50-f810-7060-9c21-f132e0741885", "status": "OPEN", "version": 1} 4ee39e01cf410e0cbd99777d331e7276
+S4-4 True rep2 기회에 공유 담당자(SUMMARY) 연결 — 관측값 기록
+2026-12-13T07:32:09.914Z rep1 GET /opportunities/01a26e50-f7ad-76c1-95d6-db59f8bb273f - 404 {"status": 404, "code": "NOT_FOUND"} 1a9faf33feeee1dcec5a328c1600cf45
+S4-5 True rep1은 rep2가 연결한 기회를 볼 수 없음 404
+2026-12-13T07:32:09.939Z rep1 GET /accounts/01a26e50-f394-7748-8520-56671400b7b9 - 200 {"id": "01a26e50-f394-7748-8520-56671400b7b9", "status": "ACTIVE", "version": 1, "accessLevel": "FULL"} 1b45d224d276713d54c8bac2455c8237
+S4-6 True rep1 고객 relatedCounts는 rep1 범위만(openOpportunities=1)
+2026-12-13T07:32:09.989Z rep1 POST /accounts - 201 {"id": "01a26e50-f86d-73fd-9541-0ddd43c9023d", "status": "ACTIVE", "version": 1, "accessLevel": "FULL"} 6438f488c0532bdd363be8345efa7e4f
+2026-12-13T07:32:10.039Z rep1 POST /accounts/01a26e50-f86d-73fd-9541-0ddd43c9023d/actions/archive "1" 200 {"id": "01a26e50-f86d-73fd-9541-0ddd43c9023d", "status": "ARCHIVED", "version": 2, "accessLevel": "FULL"} 48f340ba1d57d19ba7f6fb1bc6e91159
+2026-12-13T07:32:10.056Z rep2 GET /accounts/01a26e50-f86d-73fd-9541-0ddd43c9023d - 404 {"status": 404, "code": "NOT_FOUND"} 02ee90877ddac1ead895ce0407573f06
+2026-12-13T07:32:10.081Z rep2 GET /accounts?q=QA2%EC%9A%94%EC%95%BD32058%EB%B3%B4%EA%B4%80&status=ARCHIVED - 200 {"total": 0} 9f61c77e7b16a6fa33a7d78a82c7149d
+S5-1 True 보관 고객은 rep2에게 404·목록 미노출
+2026-12-13T07:32:10.102Z rep2 GET /reports/pipeline-summary - 200 {"totalCount": 2, "stages": [["QUALIFICATION", 2, "0"], ["PROPOSAL", 0, "0"], ["NEGOTIATION", 0, "0"]]} ca4e5b8ab74375a5f56279e959465273
+S6-1 True rep2 파이프라인 집계에 rep1 기회(5,000,000) 미포함
+2026-12-13T07:32:10.121Z op GET /accounts/01a26e50-f394-7748-8520-56671400b7b9 - 200 {"id": "01a26e50-f394-7748-8520-56671400b7b9", "status": "ACTIVE", "accessLevel": "SUMMARY", "keys": ["accessLevel", "accountNumber", "id", "name", "status"]} 029e083e53f27631e42cf1a81fa0489c
+2026-12-13T07:32:10.146Z op GET /contacts/01a26e50-f3d4-7546-ae17-e0d3ace32853 - 200 {"id": "01a26e50-f3d4-7546-ae17-e0d3ace32853", "accessLevel": "SUMMARY", "keys": ["accessLevel", "businessEmail", "businessPhone", "id", "name"]} c2b3aaae52353a969d80877aee2bf95b
+S7-1 True 연동 운영자 고객·담당자 단건 SUMMARY
+2026-12-13T07:32:10.168Z op PATCH /accounts/01a26e50-f394-7748-8520-56671400b7b9 "1" 403 {"status": 403, "code": "FORBIDDEN"} 7cddbb96e056ae7e5780fd71a4cf884e
+2026-12-13T07:32:10.184Z op GET /opportunities/01a26e50-f410-723c-b7ff-8c410b0dbf86 - 403 {"status": 403, "code": "FORBIDDEN"} c07b6f397389b260ce7c1f801213f0da
+2026-12-13T07:32:10.199Z op GET /quotations/01a26e50-f4d1-7738-bef5-f7b76dc3fb3a - 403 {"status": 403, "code": "FORBIDDEN"} 2117aea38f07cfa9ab29dda094e43773
+2026-12-13T07:32:10.214Z op POST /accounts - 403 {"status": 403, "code": "FORBIDDEN"} e4cb5a0bc744cdebd7461a41f776662a
+S7-2 True 연동 운영자 고객 수정·생성 403, 기회·견적 조회 403
+2026-12-13T07:32:10.248Z mgr GET /accounts/01a26e50-f394-7748-8520-56671400b7b9 - 200 {"id": "01a26e50-f394-7748-8520-56671400b7b9", "status": "ACTIVE", "version": 1, "accessLevel": "FULL"} c68ee24e6a9bdac9babb4f5400ada9b8
+2026-12-13T07:32:10.277Z mgr GET /contacts/01a26e50-f3d4-7546-ae17-e0d3ace32853 - 200 {"id": "01a26e50-f3d4-7546-ae17-e0d3ace32853", "status": "ACTIVE", "version": 1, "accessLevel": "FULL"} 65ba8e8a5acd63d5c2eb3d123ad3288c
+2026-12-13T07:32:10.324Z mgr GET /opportunities/01a26e50-f410-723c-b7ff-8c410b0dbf86 - 200 {"id": "01a26e50-f410-723c-b7ff-8c410b0dbf86", "status": "OPEN", "version": 1} d503b29945d326640ccf075756c2bd6a
+S8-1 True 영업 관리자 고객·담당자·기회 FULL(전화·직함 포함, ETag 있음)
+2026-12-13T07:32:10.347Z adminA GET /accounts/01a26e50-f394-7748-8520-56671400b7b9 - 200 {"id": "01a26e50-f394-7748-8520-56671400b7b9", "status": "ACTIVE", "version": 1, "accessLevel": "FULL"} fbce41ec89609d53de1c0d2341621afc
+2026-12-13T07:32:10.360Z adminA GET /opportunities/01a26e50-f410-723c-b7ff-8c410b0dbf86 - 403 {"status": 403, "code": "FORBIDDEN"} 86da32f776638550f96af9bd3677ab2a
+S8-2 True 운영 관리자 고객 FULL·relatedCounts 영업 키 null, 기회 403
+--- iso-r2
+2026-12-13T07:33:20.682Z A GET /accounts/01a26e50-f394-7748-8520-56671400b7b9 - 200 {"id": "01a26e50-f394-7748-8520-56671400b7b9", "status": "ACTIVE", "version": 1, "accessLevel": "FULL"} 3e44443f298fda92ebc31b55ab68ac59
+2026-12-13T07:33:20.703Z B GET /accounts/01a26e50-f394-7748-8520-56671400b7b9 - 404 {"status": 404, "code": "NOT_FOUND"} cb1b12ef06659764026323d15ed93acd
+2026-12-13T07:33:20.722Z B GET /contacts/01a26e50-f3d4-7546-ae17-e0d3ace32853 - 404 {"status": 404, "code": "NOT_FOUND"} 33d3f1f2bb9da9f309c5d19a1ca1d244
+2026-12-13T07:33:20.738Z B GET /admin/users/01a26e50-ec4f-71ed-8375-0b0de7c1f56e - 404 {"status": 404, "code": "NOT_FOUND"} 27f6f975c6cd4e47f9c1bcf039b667e7
+2026-12-13T07:33:20.756Z B GET /accounts/ca17f8c4-f246-4d91-bc0e-4ffaa3c3e290 - 404 {"status": 404, "code": "NOT_FOUND"} f67328aa2bfd54cf2aad883ac7f288f7
+2026-12-13T07:33:20.773Z B PATCH /accounts/01a26e50-f394-7748-8520-56671400b7b9 "1" 404 {"status": 404, "code": "NOT_FOUND"} 8572eb0fc88492ea612b21584f017bab
+2026-12-13T07:33:20.794Z A GET /accounts/01a26e50-f394-7748-8520-56671400b7b9 - 200 {"id": "01a26e50-f394-7748-8520-56671400b7b9", "status": "ACTIVE", "version": 1, "accessLevel": "FULL"} d13beae7a887a3c99b5fb3985f1b2af4
+2026-12-13T07:33:20.813Z B GET /accounts - 200 {"total": 0} 1dd7381e76f3334462703cdd6c2dcaa5
+2026-12-13T07:33:20.940Z rep GET /quotations/01a26e50-f4d1-7738-bef5-f7b76dc3fb3a/revisions/1 - 200 {"id": "01a26e50-f4d4-7207-8cc3-bb54daa51936", "status": "DRAFT", "version": 1, "subtotal": "2000", "taxTotal": "200", "grandTotal": "2200", "history": ["DRAFT"]} da8ffb44525598569edf55bd15f2a9ca
+2026-12-13T07:33:20.977Z rep POST /quotations/01a26e50-f4d1-7738-bef5-f7b76dc3fb3a/revisions/1/actions/send "1" 409 {"status": 409, "code": "INVALID_STATE_TRANSITION"} 4db495546970bf979e0e91dccf7e34d9
+--- more
+2026-12-13T07:35:15.649Z rep1 POST /accounts - 201 {"id": "01a26e53-cdac-72fc-8563-3533227a2d3c", "status": "ACTIVE", "version": 1, "accessLevel": "FULL"} 76652503e10559a3fdd7fbaa414fc21b
+2026-12-13T07:35:15.670Z rep1 POST /accounts - 409 {"status": 409, "code": "DUPLICATE_ACCOUNT"} 417f00d95a3a0f9b1ff778216d1bb0aa
+2026-12-13T07:35:15.700Z rep1 POST /contacts - 201 {"id": "01a26e53-cde8-7265-906a-9d894e1b1dcc", "status": "ACTIVE", "version": 1, "accessLevel": "FULL"} ad9000c490297874fc156e8f5e5e418d
+2026-12-13T07:35:15.723Z rep1 GET /contacts/01a26e53-cde8-7265-906a-9d894e1b1dcc - 200 {"id": "01a26e53-cde8-7265-906a-9d894e1b1dcc", "status": "ACTIVE", "version": 1, "accessLevel": "FULL"} 8582d09a783ebcb59a42ccbad3e66023
+2026-12-13T07:35:15.754Z rep1 PATCH /contacts/01a26e53-cde8-7265-906a-9d894e1b1dcc "1" 200 {"id": "01a26e53-cde8-7265-906a-9d894e1b1dcc", "status": "ACTIVE", "version": 2, "accessLevel": "FULL"} 8f841e95465d91a68005606046ca0757
+2026-12-13T07:35:15.778Z rep1 GET /contacts/01a26e53-cde8-7265-906a-9d894e1b1dcc - 200 {"id": "01a26e53-cde8-7265-906a-9d894e1b1dcc", "status": "ACTIVE", "version": 2, "accessLevel": "FULL"} 1ff8673ae555ab78f362174a02d2ca61
+2026-12-13T07:35:15.783Z rep1 POST /contacts/01a26e53-cde8-7265-906a-9d894e1b1dcc/actions/deactivate "2" 422 {"status": 422, "code": "VALIDATION_ERROR"} 34dce656d1dc35f8bfed9dbd24403d58
+2026-12-13T07:35:15.809Z rep1 GET /accounts/01a26e53-cdac-72fc-8563-3533227a2d3c - 200 {"id": "01a26e53-cdac-72fc-8563-3533227a2d3c", "status": "ACTIVE", "version": 1, "accessLevel": "FULL"} 4e9e2737a23b32e98d7104a51c0814c4
+2026-12-13T07:35:15.845Z rep1 PATCH /accounts/01a26e53-cdac-72fc-8563-3533227a2d3c "1" 200 {"id": "01a26e53-cdac-72fc-8563-3533227a2d3c", "status": "ACTIVE", "version": 2, "accessLevel": "FULL"} 1d69e50f8791e9a4ca2054737289f25a
+2026-12-13T07:35:15.870Z rep1 GET /accounts/01a26e53-cdac-72fc-8563-3533227a2d3c - 200 {"id": "01a26e53-cdac-72fc-8563-3533227a2d3c", "status": "ACTIVE", "version": 2, "accessLevel": "FULL"} 6a011bc11f6ff6903bfe16441ff4f1ff
+2026-12-13T07:35:15.918Z rep1 POST /accounts/01a26e53-cdac-72fc-8563-3533227a2d3c/actions/archive "2" 200 {"id": "01a26e53-cdac-72fc-8563-3533227a2d3c", "status": "ARCHIVED", "version": 3, "accessLevel": "FULL"} 5993aba65120e7920e230c61fac83abc
+2026-12-13T07:35:15.984Z rep1 POST /opportunities - 201 {"id": "01a26e53-ceeb-73c3-b7c7-68f4043ad414", "status": "OPEN", "version": 1} 1bb101ad4c0b22c36dbc4e62520e5f02
+2026-12-13T07:35:16.057Z rep1 POST /quotations - 201 {"id": "01a26e53-cf36-7657-bfca-10dd1b866871", "status": "DRAFT", "version": 1, "latestRevisionNo": 1} e1a6534ecc89d2cd97bb7477fcbab40a
+2026-12-13T07:35:16.085Z rep1 GET /quotations/01a26e53-cf36-7657-bfca-10dd1b866871/revisions/1 - 200 {"id": "01a26e53-cf39-762d-8dd6-16ea86f9fd2b", "status": "DRAFT", "version": 1, "subtotal": "2000", "taxTotal": "200", "grandTotal": "2200", "history": ["DRAFT"]} 72285e9bde2d3ea149a10db006d8dfb8
+2026-12-13T07:35:16.127Z rep1 POST /quotations/01a26e53-cf36-7657-bfca-10dd1b866871/revisions/1/actions/submit "1" 200 {"id": "01a26e53-cf39-762d-8dd6-16ea86f9fd2b", "status": "PENDING_APPROVAL", "version": 2, "subtotal": "2000", "taxTotal": "200", "grandTotal": "2200", "history": ["DRAFT", "PENDING_APPROVAL"]} 8d70036194794aa20c7c5683589364d4
+2026-12-13T07:35:16.156Z mgr GET /quotations/01a26e53-cf36-7657-bfca-10dd1b866871/revisions/1 - 200 {"id": "01a26e53-cf39-762d-8dd6-16ea86f9fd2b", "status": "PENDING_APPROVAL", "version": 2, "subtotal": "2000", "taxTotal": "200", "grandTotal": "2200", "history": ["DRAFT", "PENDING_APPROVAL"]} e526f39de23fbec9b1300e8291c892b8
+2026-12-13T07:35:16.201Z mgr POST /quotations/01a26e53-cf36-7657-bfca-10dd1b866871/revisions/1/actions/reject "2" 200 {"id": "01a26e53-cf39-762d-8dd6-16ea86f9fd2b", "status": "REJECTED", "version": 3, "subtotal": "2000", "taxTotal": "200", "grandTotal": "2200", "history": ["DRAFT", "PENDING_APPROVAL", "REJECTED"]} 9611712b389e917dc485ba558958004e
+2026-12-13T07:35:16.246Z rep1 GET /quotations/01a26e53-cf36-7657-bfca-10dd1b866871 - 200 {"id": "01a26e53-cf36-7657-bfca-10dd1b866871", "status": "REJECTED", "version": 3, "latestRevisionNo": 1} 0ea23f50a868c3323afa524d8fe92d3b
+2026-12-13T07:35:16.321Z rep1 POST /quotations/01a26e53-cf36-7657-bfca-10dd1b866871/actions/revise "3" 200 {"id": "01a26e53-cf36-7657-bfca-10dd1b866871", "status": "DRAFT", "version": 4, "latestRevisionNo": 2} 1ab44227746ac61f1db7ca3c7e9244ab
+2026-12-13T07:35:16.355Z rep1 GET /quotations/01a26e53-cf36-7657-bfca-10dd1b866871/revisions/1 - 200 {"id": "01a26e53-cf39-762d-8dd6-16ea86f9fd2b", "status": "REJECTED", "version": 3, "subtotal": "2000", "taxTotal": "200", "grandTotal": "2200", "history": ["DRAFT", "PENDING_APPROVAL", "REJECTED"]} 6ac986ec05d021900bf7c71cf5604ef2
+2026-12-13T07:35:16.399Z rep1 GET /quotations/01a26e53-cf36-7657-bfca-10dd1b866871/revisions/2 - 200 {"id": "01a26e53-d039-755c-8cd0-e7cd6c47db3f", "status": "DRAFT", "version": 1, "subtotal": "2000", "taxTotal": "200", "grandTotal": "2200", "history": ["DRAFT"]} db7585de10a6d29987644b2f5bc32027
+--- move
+2026-12-13T07:34:15.447Z rep1 POST /opportunities - 201 {"id": "01a26e52-e282-700a-a1a0-d0251066e40c", "status": "OPEN", "version": 1} 0caafca908c23c436481e64d6b1610ec
+2026-12-13T07:34:15.467Z rep1 GET /reports/pipeline-summary - 200 {"totalCount": 7, "stages": [["QUALIFICATION", 3, "3623456"], ["PROPOSAL", 3, "45000000"], ["NEGOTIATION", 1, "20000000"]]} 3d23e5f570f6904160824dfa1e361e14
+2026-12-13T07:34:15.492Z rep1 GET /opportunities?status=OPEN&stageId=01a26e4f-8fbb-749f-a090-1b5bcdf4cd80&pageSize=1 - 200 {"total": 3} 3d53ec2d71534ed411136f865a954cf5
+2026-12-13T07:34:15.514Z rep1 GET /opportunities?status=OPEN&stageId=01a26e4f-8fbb-749f-a090-1b5c03d4cc73&pageSize=1 - 200 {"total": 3} dc1431f20af0e44f15feb0fa4d0f6cb4
+2026-12-13T07:34:15.536Z rep1 GET /opportunities?status=OPEN&stageId=01a26e4f-8fbb-749f-a090-1b5d9b84955a&pageSize=1 - 200 {"total": 1} 68b8e4e97dd72ddb1786836cac91cb28
+2026-12-13T07:34:15.582Z rep1 POST /opportunities/01a26e52-e282-700a-a1a0-d0251066e40c/actions/change-stage "1" 200 {"id": "01a26e52-e282-700a-a1a0-d0251066e40c", "status": "OPEN", "version": 2} e9df53af79abacde18a502e8dc1387ed
+2026-12-13T07:34:15.601Z rep1 GET /reports/pipeline-summary - 200 {"totalCount": 7, "stages": [["QUALIFICATION", 2, "3500000"], ["PROPOSAL", 4, "45123456"], ["NEGOTIATION", 1, "20000000"]]} 729564553a267ec3427a6f15bca12c85
+2026-12-13T07:34:15.623Z rep1 GET /opportunities?status=OPEN&stageId=01a26e4f-8fbb-749f-a090-1b5bcdf4cd80&pageSize=1 - 200 {"total": 2} 2c81001239f7f2d331754fd473542c46
+2026-12-13T07:34:15.646Z rep1 GET /opportunities?status=OPEN&stageId=01a26e4f-8fbb-749f-a090-1b5c03d4cc73&pageSize=1 - 200 {"total": 4} 29f6f7dada9d00a7c0dd64a1b0a0ca1c
+2026-12-13T07:34:15.668Z rep1 GET /opportunities?status=OPEN&stageId=01a26e4f-8fbb-749f-a090-1b5d9b84955a&pageSize=1 - 200 {"total": 1} e89f5ae1ad0b6d824c3a0ed1ec834318
+--- approved
+2026-12-13T07:34:28.169Z rep1 POST /integration/requests/122d55f8-c079-436e-8bfd-9926fac747ff/actions/retry "1" 403 {"status": 403, "code": "FORBIDDEN"} ba755b9a8b1769b2bfed8dcda910013a
+2026-12-13T07:34:28.189Z mgr POST /integration/requests/122d55f8-c079-436e-8bfd-9926fac747ff/actions/retry "1" 403 {"status": 403, "code": "FORBIDDEN"} f5609b3cf816358eb18d087b890f73d6
+2026-12-13T07:34:28.209Z op POST /integration/requests/122d55f8-c079-436e-8bfd-9926fac747ff/actions/retry "1" 404 {"status": 404, "code": "NOT_FOUND"} c59c4ff0943f4d9326e10118faf03e8f
+2026-12-13T07:34:28.230Z adminA POST /integration/requests/122d55f8-c079-436e-8bfd-9926fac747ff/actions/retry "1" 403 {"status": 403, "code": "FORBIDDEN"} b66623cd0183d1cd94751deb6708aa72
+A-retry True 연동 재시도(Idempotency-Key 포함): 연동 운영자만 권한 통과(없는 요청 404), 나머지 403
+2026-12-13T07:34:28.249Z rep1 PUT /integration/requests/122d55f8-c079-436e-8bfd-9926fac747ff/mappings "1" 403 {"status": 403, "code": "FORBIDDEN"} 231c408623bbce07cbd993bddb245576
+2026-12-13T07:34:28.269Z mgr PUT /integration/requests/122d55f8-c079-436e-8bfd-9926fac747ff/mappings "1" 403 {"status": 403, "code": "FORBIDDEN"} 170a1718c8c4b90301c7a936bd794b85
+2026-12-13T07:34:28.289Z op PUT /integration/requests/122d55f8-c079-436e-8bfd-9926fac747ff/mappings "1" 404 {"status": 404, "code": "NOT_FOUND"} 3b7c68b82cb3dee30b9a0585299b92db
+2026-12-13T07:34:28.308Z adminA PUT /integration/requests/122d55f8-c079-436e-8bfd-9926fac747ff/mappings "1" 403 {"status": 403, "code": "FORBIDDEN"} 518512953311cb192067d95db99d8607
+A-mapping True 연동 매핑 정정: 연동 운영자만 권한 통과(404), 나머지 403
+2026-12-13T07:34:28.346Z rep1 GET /pipeline-stages - 200 {} 08b2d76def8659a20a4561b69a2e730e
+2026-12-13T07:34:28.381Z rep1 GET /opportunities/01a26e50-f410-723c-b7ff-8c410b0dbf86 - 200 {"id": "01a26e50-f410-723c-b7ff-8c410b0dbf86", "status": "OPEN", "version": 2} 574cfe44b3a738ae4c13359eb30ba39c
+2026-12-13T07:34:28.410Z rep1 GET /quotations/01a26e50-f4d1-7738-bef5-f7b76dc3fb3a/revisions/1 - 200 {"id": "01a26e50-f4d4-7207-8cc3-bb54daa51936", "status": "DRAFT", "version": 1, "subtotal": "2000", "taxTotal": "200", "grandTotal": "2200", "history": ["DRAFT"]} f244e1c2f561e044185602a9f394641c
+2026-12-13T07:34:28.452Z rep1 POST /quotations/01a26e50-f4d1-7738-bef5-f7b76dc3fb3a/revisions/1/actions/submit "1" 200 {"id": "01a26e50-f4d4-7207-8cc3-bb54daa51936", "status": "PENDING_APPROVAL", "version": 2, "subtotal": "2000", "taxTotal": "200", "grandTotal": "2200", "history": ["DRAFT", "PENDING_APPROVAL"]} 6f07d6bd093dfc9e80b7607fd3a1f4f3
+2026-12-13T07:34:28.481Z mgr GET /quotations/01a26e50-f4d1-7738-bef5-f7b76dc3fb3a/revisions/1 - 200 {"id": "01a26e50-f4d4-7207-8cc3-bb54daa51936", "status": "PENDING_APPROVAL", "version": 2, "subtotal": "2000", "taxTotal": "200", "grandTotal": "2200", "history": ["DRAFT", "PENDING_APPROVAL"]} f18da782df8f88db1e5fd8c5758517e5
+2026-12-13T07:34:28.520Z mgr POST /quotations/01a26e50-f4d1-7738-bef5-f7b76dc3fb3a/revisions/1/actions/approve "2" 200 {"id": "01a26e50-f4d4-7207-8cc3-bb54daa51936", "status": "APPROVED", "version": 3, "subtotal": "2000", "taxTotal": "200", "grandTotal": "2200", "history": ["DRAFT", "PENDING_APPROVAL", "APPROVED"]} e938bba261b3d511fb1222d743d86365
+2026-12-13T07:34:28.547Z rep1 GET /quotations/01a26e50-f4d1-7738-bef5-f7b76dc3fb3a/revisions/1 - 200 {"id": "01a26e50-f4d4-7207-8cc3-bb54daa51936", "status": "APPROVED", "version": 3, "subtotal": "2000", "taxTotal": "200", "grandTotal": "2200", "history": ["DRAFT", "PENDING_APPROVAL", "APPROVED"]} 4b1fd41d886bca7d3a0bfb908d0b9929
+2026-12-13T07:34:28.593Z rep1 POST /quotations/01a26e50-f4d1-7738-bef5-f7b76dc3fb3a/revisions/1/actions/send "3" 200 {"id": "01a26e50-f4d4-7207-8cc3-bb54daa51936", "status": "SENT", "version": 4, "subtotal": "2000", "taxTotal": "200", "grandTotal": "2200", "history": ["DRAFT", "PENDING_APPROVAL", "APPROVED", "SENT"]} 8ea50d1a4ea5b7e1d3db42d292d30edf
+2026-12-13T07:34:28.621Z rep1 GET /quotations/01a26e50-f4d1-7738-bef5-f7b76dc3fb3a/revisions/1 - 200 {"id": "01a26e50-f4d4-7207-8cc3-bb54daa51936", "status": "SENT", "version": 4, "subtotal": "2000", "taxTotal": "200", "grandTotal": "2200", "history": ["DRAFT", "PENDING_APPROVAL", "APPROVED", "SENT"]} e3ddc7087aae1fb5eae0fa13180c351a
+2026-12-13T07:34:30.287Z rep1 POST /quotations/01a26e50-f4d1-7738-bef5-f7b76dc3fb3a/revisions/1/actions/accept "4" 200 {"id": "01a26e50-f4d4-7207-8cc3-bb54daa51936", "status": "ACCEPTED", "version": 5, "subtotal": "2000", "taxTotal": "200", "grandTotal": "2200", "history": ["DRAFT", "PENDING_APPROVAL", "APPROVED", "SENT", "ACCEPTED"]} 4e6a4059280b226dd216f66f92010a46
+D-setup True 기회 제안 단계 이동 → 발송(개정 상태 APPROVED) → 수락(증빙 참조) 성공
+2026-12-13T07:34:30.312Z rep1 GET /quotations/01a26e50-f4d1-7738-bef5-f7b76dc3fb3a/revisions/1 - 200 {"id": "01a26e50-f4d4-7207-8cc3-bb54daa51936", "status": "ACCEPTED", "version": 5, "subtotal": "2000", "taxTotal": "200", "grandTotal": "2200", "history": ["DRAFT", "PENDING_APPROVAL", "APPROVED", "SENT", "ACCEPTED"]} e3e8323e60f13b5131364e0a44148631
+2026-12-13T07:34:30.339Z mgr GET /quotations/01a26e50-f4d1-7738-bef5-f7b76dc3fb3a/revisions/1 - 200 {"id": "01a26e50-f4d4-7207-8cc3-bb54daa51936", "status": "ACCEPTED", "version": 5, "subtotal": "2000", "taxTotal": "200", "grandTotal": "2200", "history": ["DRAFT", "PENDING_APPROVAL", "APPROVED", "SENT", "ACCEPTED"]} 3b8556811e7be8721ab46d04a3b1aaa3
+D-evidence-owner True 증빙 참조: 소유자·영업 관리자(quotation.evidence.read) 조회에는 보임
+2026-12-13T07:34:30.356Z rep2 GET /quotations/01a26e50-f4d1-7738-bef5-f7b76dc3fb3a/revisions/1 - 404 {"status": 404, "code": "NOT_FOUND"} 1eceb79c21c19a1b386d204c0b98e525
+D-evidence-rep2 True 다른 영업 담당자: 증빙 포함 개정 404
+2026-12-13T07:34:30.373Z adminA GET /audit-logs?entityId=01a26e50-f4d1-7738-bef5-f7b76dc3fb3a&limit=200 - 200 {} 96bd94f8cf6f4168131cd2adfc038813
+2026-12-13T07:34:30.390Z adminA GET /audit-logs?entityId=01a26e50-f4d4-7207-8cc3-bb54daa51936&limit=200 - 200 {} 4d9176b3792d17b65af623bb852f8f01
+2026-12-13T07:34:30.408Z adminA GET /audit-logs?entityId=01a26e50-f410-723c-b7ff-8c410b0dbf86&limit=200 - 200 {} c9f8645f3fa0570dd843c98b08a41ede
+2026-12-13T07:34:30.426Z adminA GET /audit-logs?entityId=01a26e50-f3d4-7546-ae17-e0d3ace32853&limit=200 - 200 {} 386f1e28b6fc79da754cbcddcee85981
+2026-12-13T07:34:30.442Z adminA GET /audit-logs?entityId=01a26e50-f394-7748-8520-56671400b7b9&limit=200 - 200 {} 5138e2587bd8338886671ca95158a793
+2026-12-13T07:34:30.463Z adminA GET /audit-logs?limit=200 - 200 {} 1e7afa919d40540fceb9b979d2590cf0
+D-audit-accept-present True 감사에 quotation.accept 기록이 있다(가림 확인 대상 존재)
+D-audit-evidence True 감사 조회 응답 전체에 증빙 참조 원문 없음(중첩 포함)
+D-audit-evidence-masked True 수락 감사 항목의 증빙 필드는 *** 로 표시
+2026-12-13T07:34:30.482Z op GET /integration/requests?limit=100 - 200 {"ids": ["01a26e53-1c7a-74fb-bdd7-4b532c1b395d"]} bd82705b98a0c6cc14cd684098392974
+2026-12-13T07:34:30.505Z op GET /integration/requests/01a26e53-1c7a-74fb-bdd7-4b532c1b395d - 200 {"id": "01a26e53-1c7a-74fb-bdd7-4b532c1b395d", "status": "PENDING", "version": 1, "grandTotal": "2200"} 45495b3d88391cc284846497336791ef
+D-int-evidence True 연동 운영자: 이 수락의 연동 요청 목록·상세에 증빙 참조 원문 없음
+2026-12-13T07:34:30.518Z adminA GET /quotations/01a26e50-f4d1-7738-bef5-f7b76dc3fb3a/revisions/1 - 403 {"status": 403, "code": "FORBIDDEN"} 2d36589861defd2d985c2ee99da2a5d5
+2026-12-13T07:34:30.529Z op GET /quotations/01a26e50-f4d1-7738-bef5-f7b76dc3fb3a/revisions/1 - 403 {"status": 403, "code": "FORBIDDEN"} 661dc436d714e7ffdef6513183330bea
+D-evidence-others True 운영 관리자·연동 운영자 견적 개정(증빙) 조회 403
+--- required-recheck
+2026-12-13T07:34:30.943Z rep1 POST /quotations/calculate - 200 {"subtotal": "1126", "taxTotal": "113", "grandTotal": "1239"} dbed6647991e6ec34082c05fd2cec377
+R5 True 계산: 공급가 1126 · 세액 113 · 합계 1239 (KRW, 행별 HALF_UP)
+2026-12-13T07:34:30.960Z op GET /integration/requests?limit=200 - 200 {"ids": ["01a26e53-1c7a-74fb-bdd7-4b532c1b395d"]} 0dd95da42aafb74b2fb0b5f93dc7f543
+2026-12-13T07:34:30.986Z rep1 GET /quotations/01a26e50-f4d1-7738-bef5-f7b76dc3fb3a/revisions/1 - 200 {"id": "01a26e50-f4d4-7207-8cc3-bb54daa51936", "status": "ACCEPTED", "version": 5, "subtotal": "2000", "taxTotal": "200", "grandTotal": "2200", "history": ["DRAFT", "PENDING_APPROVAL", "APPROVED", "SENT", "ACCEPTED"]} 63697cb7c5dabeb5500e2513018fd08c
+2026-12-13T07:34:31.021Z rep1 POST /quotations/01a26e50-f4d1-7738-bef5-f7b76dc3fb3a/revisions/1/actions/accept "5" 200 {"id": "01a26e50-f4d4-7207-8cc3-bb54daa51936", "status": "ACCEPTED", "version": 5, "subtotal": "2000", "taxTotal": "200", "grandTotal": "2200", "history": ["DRAFT", "PENDING_APPROVAL", "APPROVED", "SENT", "ACCEPTED"]} 4d815bf90b686827517699c775a2d336
+2026-12-13T07:34:31.046Z rep1 POST /quotations/01a26e50-f4d1-7738-bef5-f7b76dc3fb3a/revisions/1/actions/accept "5" 409 {"status": 409, "code": "ALREADY_ACCEPTED"} 83f95415a73aa000dce04e3ffec5e5f9
+2026-12-13T07:34:31.063Z op GET /integration/requests?limit=200 - 200 {"ids": ["01a26e53-1c7a-74fb-bdd7-4b532c1b395d"]} f52eca3227b6a31abee479d41ab82e3d
+R10-same True 같은 수락 입력 재전송 → 200(첫 결과 재사용)
+R10-diff True 다른 증빙으로 재전송 → 409 ALREADY_ACCEPTED
+R10-count True 이 견적의 ERP 연동 요청 수 재전송 전후 동일(1건)
+2026-12-13T07:34:31.114Z rep1 POST /accounts - 201 {"id": "01a26e53-1fb7-7791-a3a0-3d11af962615", "status": "ACTIVE", "version": 1, "accessLevel": "FULL"} 852d6ed66a2d74ebb37a22f0657996cc
+2026-12-13T07:34:31.141Z rep1 GET /accounts/01a26e53-1fb7-7791-a3a0-3d11af962615 - 200 {"id": "01a26e53-1fb7-7791-a3a0-3d11af962615", "status": "ACTIVE", "version": 1, "accessLevel": "FULL"} 0be0cc98dc459ab8630efcda7b2f90e5
+2026-12-13T07:34:31.167Z mgr GET /accounts/01a26e53-1fb7-7791-a3a0-3d11af962615 - 200 {"id": "01a26e53-1fb7-7791-a3a0-3d11af962615", "status": "ACTIVE", "version": 1, "accessLevel": "FULL"} 32a99b314953f42c593dc89c0e7ff143
+2026-12-13T07:34:31.199Z rep1 PATCH /accounts/01a26e53-1fb7-7791-a3a0-3d11af962615 "1" 200 {"id": "01a26e53-1fb7-7791-a3a0-3d11af962615", "status": "ACTIVE", "version": 2, "accessLevel": "FULL"} 095deb4f4a57da748d9dfef7def859a3
+2026-12-13T07:34:31.217Z mgr PATCH /accounts/01a26e53-1fb7-7791-a3a0-3d11af962615 "1" 412 {"status": 412, "code": "VERSION_CONFLICT"} 4755656cdde2228653726a9a94a5b454
+2026-12-13T07:34:31.242Z mgr GET /accounts/01a26e53-1fb7-7791-a3a0-3d11af962615 - 200 {"id": "01a26e53-1fb7-7791-a3a0-3d11af962615", "status": "ACTIVE", "version": 2, "accessLevel": "FULL"} 64c3d19f1f4be988dab736465d9b90be
+2026-12-13T07:34:31.258Z mgr PATCH /accounts/01a26e53-1fb7-7791-a3a0-3d11af962615 - 428 {"status": 428, "code": "PRECONDITION_REQUIRED"} bd8e270a6cd7687ed11743c0713f0d24
+R11 True 같은 v1에서 rep1 저장 200, 영업 관리자 저장 412 VERSION_CONFLICT, 재조회 = rep1 값
+R11-428 True If-Match 없는 수정 → 428

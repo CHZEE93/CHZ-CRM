@@ -1,6 +1,7 @@
 /**
  * 인증 게이트 (FE-04): 셸 경로 전체를 감싼다.
  *  - 세션 확인 중 → 로딩, 확인 실패(서버·네트워크) → 오류 + 다시 시도, 미인증 → `/login`(원래 경로를 state.from으로 넘김)
+ *  - 인증됨 + 비밀번호 변경 필요(mustChangePassword) → 셸·업무 조회 없이 `/password-change`(원래 경로를 state.from으로). 어떤 주소로 들어와도 같다
  *  - 인증됨 → `/auth/me` 값을 UserProvider로 공급하고 셸(Outlet)과 세션 만료 모달을 그린다
  * 이 게이트는 화면 편의다. 최종 판단은 서버(401/403/404)이며 그 처리는 ScreenErrorBoundary가 한다.
  */
@@ -8,6 +9,7 @@ import { Navigate, Outlet, useLocation } from 'react-router';
 import { describeError } from '../api';
 import { LoadingBox } from '../ui/states';
 import { useAuth } from './AuthProvider';
+import { PASSWORD_CHANGE_PATH } from './paths';
 import { SessionExpiredModal } from './SessionExpiredModal';
 import { UserProvider } from './UserContext';
 
@@ -41,9 +43,12 @@ export function RequireAuth() {
   if (auth.status === 'unauthenticated' || !auth.session) {
     return <Navigate to="/login" replace state={auth.loggedOut ? undefined : { from: `${location.pathname}${location.search}${location.hash}` }} />;
   }
-  const { user, settings, stages } = auth.session;
+  if (auth.session.mustChangePassword) {
+    return <Navigate to={PASSWORD_CHANGE_PATH} replace state={{ from: `${location.pathname}${location.search}${location.hash}` }} />;
+  }
+  const { user, settings, stages, offline } = auth.session;
   return (
-    <UserProvider initialUser={user} settings={settings} stages={stages}>
+    <UserProvider initialUser={user} settings={settings} stages={stages} allowSwitch={offline === true}>
       <Outlet />
       <SessionExpiredModal />
     </UserProvider>

@@ -11,6 +11,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MENU, activeMenuKey, flattenMenu, visibleMenu } from '../src/app/menu';
 import { DEV_ROUTES, ScreenErrorBoundary, buildRoutes } from '../src/app/routes';
 import { SCREENS } from '../src/app/screens';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { createApiClient } from '../src/api/client';
+import { createQueryClient } from '../src/api/query';
+import { ApiProvider } from '../src/customer/api';
 import { UserProvider } from '../src/auth/UserContext';
 import { FAKE_USERS } from '../src/auth/fakeUsers';
 import { PERM, type CurrentUser } from '../src/auth/user';
@@ -20,12 +24,18 @@ import { RecordNav } from '../src/shell/Crumbs';
 
 const ALL: CurrentUser = { ...FAKE_USERS.SALES_MANAGER, id: 'all', permissions: Object.values(PERM) };
 
+const PENDING_API = createApiClient({ fetch: () => new Promise<Response>(() => {}) });
+
 function renderAt(path: string, user: CurrentUser = ALL, routes: RouteObject[] = buildRoutes([], undefined, { auth: false })) {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   const utils = render(
-    <UserProvider initialUser={user}>
-      <RouterProvider router={router} />
-    </UserProvider>,
+    <QueryClientProvider client={createQueryClient()}>
+      <ApiProvider value={PENDING_API}>
+        <UserProvider initialUser={user}>
+          <RouterProvider router={router} />
+        </UserProvider>
+      </ApiProvider>
+    </QueryClientProvider>,
   );
   return { router, ...utils };
 }
@@ -60,6 +70,7 @@ const SITEMAP: [string, string][] = [
   ['/quotes/Q-1?rev=2', '견적'],
   ['/quotes/approvals', '견적 승인함'],
   ['/products', '상품'],
+  ['/products/00000000-0000-4000-8000-000000000001', '상품'],
   ['/admin/users', '사용자'],
   ['/admin/roles', '역할·권한'],
   ['/admin/company', '기업 설정'],
@@ -78,7 +89,12 @@ describe('라우트 등록 (ui-sitemap §4)', () => {
     expect(SCREENS.length).toBe(SITEMAP.length);
   });
 
-  it.each(SITEMAP.filter(([p]) => p !== '/settings'))('%s → 셸 안에 제목 "%s" + 준비 중 자리 표시', (path, title) => {
+  // 고객사·담당자(V1-FE)·상품(V5-FE)은 실제 화면이다 — 자리 표시가 아니라 tests/customer-*.test.tsx·catalog.test.tsx가 다룬다
+  // 영업기회(V3-FE)·Lead(V2-FE)도 실제 화면 — tests/opportunity-*.test.tsx·lead-*.test.tsx가 다룬다
+  // Task(V4-FE-b)도 실제 화면 — tests/task-*.test.tsx가 다룬다
+  // 견적(V6-FE-a)의 목록·문서 화면과 승인함(V6-FE-b)도 실제 화면 — tests/quotation-*.test.tsx · approval-inbox.test.tsx
+  const REAL = new Set(['/quotes', '/quotes/Q-1?rev=2', '/quotes/approvals', '/tasks', '/accounts', '/accounts/A-1', '/contacts', '/contacts/C-1', '/opportunities?view=kanban', '/opportunities/O-1', '/leads', '/leads/L-1', '/activities', '/dashboard', '/admin/integrations', '/admin/users', '/admin/company', '/admin/codes', '/admin/audit-log']);
+  it.each(SITEMAP.filter(([p]) => p !== '/settings' && !REAL.has(p) && !p.startsWith('/products')))('%s → 셸 안에 제목 "%s" + 준비 중 자리 표시', (path, title) => {
     renderAt(path);
     expect(h1().textContent).toBe(title);
     // 셸에는 토스트 라이브 영역(role=status, data-state-region="toast")도 늘 있다(FE-03c) — 화면 영역으로 찾는다
@@ -90,8 +106,9 @@ describe('라우트 등록 (ui-sitemap §4)', () => {
   });
 
   it('상세 경로는 경로 값을 받는다(/quotes/:lineageId?rev=n — 검색 파라미터는 유지)', () => {
+    // 견적 문서 화면(V6-FE-a)은 실제 화면 — 경로 값은 브레드크럼 현재 항목으로 보이고, 검색 파라미터(개정 선택)는 유지된다
     const { router } = renderAt('/quotes/Q-7?rev=3');
-    expect(pageRegion().textContent).toContain('Q-7');
+    expect(screen.getByRole('navigation', { name: '위치' }).textContent).toContain('Q-7');
     expect(router.state.location.search).toBe('?rev=3');
   });
 
@@ -101,13 +118,25 @@ describe('라우트 등록 (ui-sitemap §4)', () => {
     expect(screen.getByRole('alert').textContent).toContain(MSG.notFound);
   });
 
+  it('메뉴의 고객(고객사·담당자)과 상품은 자리 표시가 아니라 실제 화면에 연결된다(V1-FE·V5-FE 병합)', () => {
+    const links = flattenMenu(visibleMenu(ALL)).filter((l) => ['/accounts', '/contacts', '/products'].includes(l.to));
+    expect(links.map((l) => l.to)).toEqual(['/accounts', '/contacts', '/products']);
+    for (const l of links) {
+      renderAt(l.to);
+      expect(document.querySelector('[data-state-region="page"]')?.textContent ?? '').not.toContain(MSG.preparing);
+      expect(document.querySelector('.c-gridcard')).toBeTruthy(); // 목록 화면(FE-03c 목록 뷰)
+      cleanup();
+    }
+  });
+
   it('상단바: 화면별 아웃라인 버튼 자리가 없다(FE-03d — 목록 머리 주 버튼과 겹쳤다), 통합 검색·알림은 그대로', () => {
     renderAt('/accounts');
-    expect(screen.queryByRole('button', { name: /신규 고객사/ })).toBeNull();
+    // 고객사 목록(V1-FE)은 실제 화면이라 목록 머리 주 버튼 `＋ 신규 고객사`가 있다 — 상단바에는 없어야 한다
+    expect(screen.getByRole('button', { name: /신규 고객사/ }).closest('.p-top')).toBeNull();
     expect(document.querySelector('.p-top .p-btn')).toBeNull();
     expect(document.querySelector('[data-slot="page-action"]')).toBeNull();
     cleanup();
-    renderAt('/products');
+    renderAt('/settings');
     expect(document.querySelector('[data-slot="page-action"]')).toBeNull();
     expect(screen.getByRole('textbox', { name: '통합 검색' })).toBeTruthy();
     expect(screen.getByRole('button', { name: '알림' })).toBeTruthy();
@@ -169,7 +198,7 @@ describe('역할별 메뉴 (ui-sitemap §2.3, 가짜 사용자)', () => {
   });
 
   it('개발용 가짜 사용자 전환(아바타 메뉴)으로 메뉴가 바뀐다', () => {
-    renderAt('/products', FAKE_USERS.SALES_REP);
+    renderAt('/settings', FAKE_USERS.SALES_REP);
     fireEvent.click(screen.getByRole('button', { name: /사용자 메뉴/ }));
     fireEvent.change(screen.getByLabelText('개발용 · 가짜 사용자'), { target: { value: 'INTEGRATION_OPERATOR' } });
     expect(within(nav()).queryByRole('link', { name: '홈' })).toBeNull();
@@ -312,14 +341,14 @@ describe('브레드크럼 + 이전·다음 자리 (FE-03a2, 2차 목업 c-crumb/
   const crumbNav = () => screen.queryByRole('navigation', { name: '위치' });
 
   it('상세 경로: 본문 맨 위에 목록 링크 › 현재 항목(aria-current=page)', () => {
-    renderAt('/opportunities/OP-0412');
+    renderAt('/quotes/Q-0412'); // 견적 문서 화면의 불러오는 중 틀(DetailLoadFrame) — 레코드 헤더 첫 줄이 같은 구조다
     const n = crumbNav()!;
     expect(n.className).toBe('c-crumb');
-    const link = within(n).getByRole('link', { name: '영업기회' });
-    expect(link.getAttribute('href')).toBe('/opportunities');
+    const link = within(n).getByRole('link', { name: '견적' });
+    expect(link.getAttribute('href')).toBe('/quotes');
     const current = n.querySelector('[aria-current="page"]')!;
-    expect(current.textContent).toBe('OP-0412');
-    expect(n.textContent).toBe('영업기회›OP-0412');
+    expect(current.textContent).toBe('Q-0412');
+    expect(n.textContent).toBe('견적›Q-0412');
     // FE-03c: 줄은 레코드 헤더 첫 줄(.c-rec > .c-rh.c-first)이다 — 본문의 첫 내용이고, 그 아래 화면 자리 표시가 온다.
     // 헤더가 첫 줄뿐이라 c-last도 붙는다. FE-03a2의 임시 흰 바탕(.p-body > .c-crumbrow)은 더 이상 맞지 않는다.
     const body = document.querySelector('main.p-body')!;
@@ -330,15 +359,15 @@ describe('브레드크럼 + 이전·다음 자리 (FE-03a2, 2차 목업 c-crumb/
     expect(row.className).toBe('c-rh c-first c-last c-crumbrow');
     expect(row.parentElement?.parentElement?.parentElement).toBe(body);
     expect(body.querySelector(':scope > .c-crumbrow')).toBeNull();
-    expect(body.querySelector('[data-state-region="page"][role="status"]')).toBeTruthy();
+    expect(body.querySelector('[data-state-region="quotation-detail"][role="status"]')).toBeTruthy();
   });
 
   it('이전·다음은 목록 맥락 연결 전(FE-03c)이라 비활성 버튼 두 개, 위치 숫자 없음', () => {
-    renderAt('/opportunities/OP-0412');
+    renderAt('/leads/L-0412');
     const rn = document.querySelector('[data-slot="record-nav"]')!;
     expect(rn.className).toBe('c-recnav');
-    const prev = within(rn as HTMLElement).getByRole('button', { name: '이전 영업기회 없음' });
-    const next = within(rn as HTMLElement).getByRole('button', { name: '다음 영업기회 없음' });
+    const prev = within(rn as HTMLElement).getByRole('button', { name: '이전 Lead 없음' });
+    const next = within(rn as HTMLElement).getByRole('button', { name: '다음 Lead 없음' });
     expect((prev as HTMLButtonElement).disabled).toBe(true);
     expect((next as HTMLButtonElement).disabled).toBe(true);
     expect(prev.className).toBe('p-btn icon');
@@ -358,10 +387,11 @@ describe('브레드크럼 + 이전·다음 자리 (FE-03a2, 2차 목업 c-crumb/
     expect(document.querySelector('[data-slot="record-nav"]')).toBeNull();
   });
 
-  it('견적 상세는 브레드크럼만(이전·다음 자리 없음), 검색 파라미터 유지', () => {
+  it('견적 문서 화면도 레코드 상세 틀: 브레드크럼 + 이전·다음 자리(목록 맥락 전에는 비활성), 검색 파라미터 유지', () => {
     const { router } = renderAt('/quotes/Q-7?rev=3');
     expect(crumbNav()!.textContent).toBe('견적›Q-7');
-    expect(document.querySelector('[data-slot="record-nav"]')).toBeNull();
+    const rn = document.querySelector('[data-slot="record-nav"]')!;
+    expect((within(rn as HTMLElement).getByRole('button', { name: '이전 견적 없음' }) as HTMLButtonElement).disabled).toBe(true);
     expect(router.state.location.search).toBe('?rev=3');
   });
 

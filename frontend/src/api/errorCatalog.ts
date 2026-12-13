@@ -17,6 +17,7 @@ export type Display = 'field' | 'banner' | 'dialog' | 'toast' | 'page';
 export const MESSAGES_KO = {
   'error.notFound': '찾을 수 없습니다. 삭제되었거나 접근할 수 없습니다.', // screen-spec §10
   'error.forbiddenAction': '권한이 없습니다.', // screen-spec §10 권한 없는 행위
+  'error.passwordChangeRequired': '비밀번호를 먼저 바꿔야 합니다.', // api-conventions §6.1 PASSWORD_CHANGE_REQUIRED(v1.0.22) — 화면은 변경 화면으로 보낸다
   'error.forbiddenPage': '이 화면을 볼 권한이 없습니다.', // FE-03a states.tsx (screen-spec §10)
   'error.versionConflict': '다른 사용자가 먼저 수정했습니다.', // screen-spec §10 동시 수정
   'error.validationSummary': '{n}개 항목을 확인해주세요.', // screen-spec §10 입력 오류
@@ -35,6 +36,7 @@ export const MESSAGES_KO = {
   'error.inactiveAssignee': '비활성 사용자에게 배정할 수 없습니다.', // user-flows 흐름 4
   'error.lineCountExceeded': '한 견적에 품목은 200개까지 넣을 수 있습니다.', // screen-spec §7.1
   'error.inactiveProduct': '대체하거나 제거해주세요.', // screen-spec §7.1, user-flows 흐름 3
+  'error.quotationIncomplete': '품목을 1개 이상 추가해주세요.', // screen-spec §7.1 검증 — availableActions 사유 전용 QUOTATION_INCOMPLETE(api-conventions v1.0.13)
   'error.validUntilPassed': '유효기한을 오늘 이후로 고쳐주세요.', // screen-spec §7.2
   // 409 업무 규칙 9개 — screen-spec §10 "409 업무 규칙 문구" 표(PM 결정 2026-12-01, FE-03c에서 문서에 추가). 뒤에 요청 참조를 붙인다
   'error.invalidStateTransition': '다른 변경으로 상태가 바뀌어 이 작업을 할 수 없습니다. 최신 내용을 불러와 확인해주세요.',
@@ -45,7 +47,17 @@ export const MESSAGES_KO = {
   'error.notLatestRevision': '최신 개정이 아닙니다. 최신 개정에서 진행해주세요.',
   'error.leadStepSkipped': '접촉을 시작한 뒤에 적격 처리할 수 있습니다.',
   'error.taskClosed': '이미 완료되었거나 취소된 Task입니다. 다시 해야 하면 후속 Task를 만들어주세요.',
+  // V4-FE-b: 종결 대상(전환 완료·부적격 Lead, 성공·실패 영업기회)에 새 Task를 붙이려 함 — 원인 + 다음 조치. screen-spec §10 표에는 아직 없다(문서 반영은 Architect 묶음)
+  'error.taskTargetClosed': '종결된 대상에는 새 Task를 만들 수 없습니다. 진행 중인 대상을 선택해주세요.',
   'error.integrationNotRetryable': '지금은 재시도할 수 없는 요청입니다. 최신 상태를 확인해주세요.',
+  // V9-FE 시스템 관리 409 6개(PM 승인 2026-12-12) — screen-spec §10 표에는 아직 없다(문서 반영은 Architect 묶음). 원인 + 다음 조치. 이름이 바뀌면 이 블록과 아래 RESPONSE_CODES 한 곳만 고친다
+  'error.lastAdminRequired': '마지막 운영 관리자라 비활성화하거나 관리자 역할을 뺄 수 없습니다. 다른 사용자에게 관리자 역할을 먼저 부여해주세요.',
+  'error.selfChangeForbidden': '자기 자신의 역할과 상태는 바꿀 수 없습니다. 다른 운영 관리자에게 요청해주세요.',
+  'error.systemCodeProtected': '시스템 코드는 삭제하거나 코드·메모 필수 설정을 바꿀 수 없습니다. 표시명과 순서는 바꿀 수 있습니다.',
+  'error.codeInUse': '사용 중인 코드는 삭제할 수 없습니다. 대신 사용 안 함으로 바꿔주세요.',
+  'error.baseCurrencyLocked': '영업기회나 견적이 있어 기준 통화를 바꿀 수 없습니다.',
+  'error.emailAlreadyRegistered': '이미 등록된 이메일입니다. 다른 이메일을 입력해주세요.',
+  'error.openRecordsOwned': '열린 소유 레코드가 있습니다. 이관받을 사용자를 선택해 주세요.',
   // 버튼
   'action.reload': '최신 내용 불러오기', // screen-spec §10 동시 수정
   'action.refresh': '새로고침', // screen-spec §10 중복 요청
@@ -112,6 +124,7 @@ export const NEXT_ACTIONS: Readonly<Record<string, NextActionDef>> = {
   START_CONTACT: { effect: 'none', labelKey: null }, // 문서에 버튼 이름 없음
   CREATE_FOLLOW_UP: { effect: 'createFollowUp', labelKey: 'action.createFollowUp' },
   CHOOSE_ASSIGNEE: { effect: 'fixFields', labelKey: null },
+  CHOOSE_OPEN_TARGET: { effect: 'fixFields', labelKey: null }, // 연결 칸 안내 + related[]의 진행 중 영업기회로 바꾸기(Task 폼)
   FIX_FIELDS: { effect: 'fixFields', labelKey: null }, // 422 (백엔드 errors.py)
   LOGIN: { effect: 'login', labelKey: null }, // 401 (백엔드 command.py, 문서 §6에는 없음)
 };
@@ -142,6 +155,7 @@ export const RESPONSE_CODES: Readonly<Record<string, CodeDef>> = {
   // 403
   FORBIDDEN: { status: 403, display: 'banner', messageKey: 'error.forbiddenAction' },
   CSRF_FAILED: { status: 403, display: 'banner', messageKey: null },
+  PASSWORD_CHANGE_REQUIRED: { status: 403, display: 'banner', messageKey: 'error.passwordChangeRequired' },
   // 404
   NOT_FOUND: { status: 404, display: 'page', messageKey: 'error.notFound' },
   // 405·406·413·415 (프레임워크 수준)
@@ -165,11 +179,22 @@ export const RESPONSE_CODES: Readonly<Record<string, CodeDef>> = {
   IDEMPOTENCY_IN_PROGRESS: { status: 409, display: 'banner', messageKey: 'error.idempotencyInProgress' },
   NOT_LATEST_REVISION: { status: 409, display: 'banner', messageKey: 'error.notLatestRevision' }, // 버튼: OPEN_LATEST → 최신 개정 열기
   SELF_DECISION_FORBIDDEN: { status: 409, display: 'banner', messageKey: 'error.selfDecision' },
+  QUOTATION_INCOMPLETE: { status: 409, display: 'banner', messageKey: 'error.quotationIncomplete' }, // 승인 요청 비활성 사유 전용(실제 제출은 422 errors[])
   STAGE_NOT_ALLOWED: { status: 409, display: 'banner', messageKey: 'error.stageNotAllowed' },
   LEAD_STEP_SKIPPED: { status: 409, display: 'banner', messageKey: 'error.leadStepSkipped' },
   TASK_CLOSED: { status: 409, display: 'banner', messageKey: 'error.taskClosed' }, // 버튼: CREATE_FOLLOW_UP → 후속 Task 만들기
+  TASK_TARGET_CLOSED: { status: 409, display: 'field', messageKey: 'error.taskTargetClosed' }, // 연결 칸. 버튼: CHOOSE_OPEN_TARGET → related[]의 진행 중 영업기회로 연결 바꾸기(Task 폼)
   INACTIVE_ASSIGNEE: { status: 409, display: 'field', messageKey: 'error.inactiveAssignee' },
   INTEGRATION_NOT_RETRYABLE: { status: 409, display: 'banner', messageKey: 'error.integrationNotRetryable', actionLabelKey: 'action.refresh' },
+  // V9-FE 시스템 관리(전부 409). 이메일 중복은 등록 모달에서 이메일 칸 아래(forms `fieldForCode`), 나머지는 배너·확인창
+  LAST_ADMIN_REQUIRED: { status: 409, display: 'banner', messageKey: 'error.lastAdminRequired' },
+  SELF_CHANGE_FORBIDDEN: { status: 409, display: 'banner', messageKey: 'error.selfChangeForbidden' },
+  SYSTEM_CODE_PROTECTED: { status: 409, display: 'banner', messageKey: 'error.systemCodeProtected' },
+  CODE_IN_USE: { status: 409, display: 'banner', messageKey: 'error.codeInUse' },
+  BASE_CURRENCY_LOCKED: { status: 409, display: 'banner', messageKey: 'error.baseCurrencyLocked' },
+  EMAIL_ALREADY_REGISTERED: { status: 409, display: 'field', messageKey: 'error.emailAlreadyRegistered' },
+  // 비활성화 때 열린 소유 레코드가 있음 — 다음 조치 CHOOSE_ASSIGNEE: 비활성화 확인 창이 이관 단계(건수 + 이관받을 사용자 선택)로 넘어간다
+  OPEN_RECORDS_OWNED: { status: 409, display: 'banner', messageKey: 'error.openRecordsOwned' },
   // 412·428
   VERSION_CONFLICT: { status: 412, display: 'banner', messageKey: 'error.versionConflict' },
   PRECONDITION_REQUIRED: { status: 428, display: 'banner', messageKey: null, clientBug: true },
@@ -177,6 +202,7 @@ export const RESPONSE_CODES: Readonly<Record<string, CodeDef>> = {
   VALIDATION_ERROR: { status: 422, display: 'field', messageKey: 'error.validationSummary' },
   IDEMPOTENCY_KEY_REUSED: { status: 422, display: 'banner', messageKey: null, clientBug: true },
   // 429·5xx
+  ACCOUNT_LOCKED: { status: 429, display: 'banner', messageKey: 'error.rateLimited' }, // 로그인 화면은 별도 문구(auth/loginForm)
   RATE_LIMITED: { status: 429, display: 'banner', messageKey: 'error.rateLimited' },
   INTERNAL_ERROR: { status: 500, display: 'banner', messageKey: 'error.internal' },
   SERVICE_UNAVAILABLE: { status: 503, display: 'banner', messageKey: null },
@@ -229,6 +255,7 @@ export const FIELD_CODES: Readonly<Record<string, FieldCodeDef>> = {
   REGISTRATION_NO_INVALID_CHAR: { display: 'field', messageKey: null },
   ACCEPTED_AT_OUT_OF_RANGE: { display: 'field', messageKey: null },
   EVIDENCE_REF_REQUIRED: { display: 'field', messageKey: null },
+  EXTERNAL_ID_ALREADY_LINKED: { display: 'field', messageKey: null }, // V7: 매핑 정정 — 이미 다른 고객·품목에 연결된 ERP ID(서버 문구)
 };
 
 /** 상태 코드별 기본 표시(알 수 없는 코드) */

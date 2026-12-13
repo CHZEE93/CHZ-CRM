@@ -1,0 +1,2 @@
+비밀번호 재설정: sa***@example.invalid (user_id=01a26dfc-ee67-7079-aee2-3519adb5f3e1) — 세션 2개 무효화, 로그인 잠금 없었음 (traceId=4375e847b556c445506b2cb5a68b6d9a)
+exit=0

@@ -34,6 +34,7 @@ DOCUMENTED_FIELD_CODES: frozenset[str] = frozenset(
         "REGISTRATION_NO_INVALID_CHAR",
         "ACCEPTED_AT_OUT_OF_RANGE",
         "EVIDENCE_REF_REQUIRED",
+        "EXTERNAL_ID_ALREADY_LINKED",  # V7 매핑 정정: ERP ID가 다른 고객·품목에 이미 연결됨
     }
 )
 
@@ -83,6 +84,7 @@ USED_PROBLEM_CODES: set[str] = {
     "PAYLOAD_TOO_LARGE",
     "UNSUPPORTED_MEDIA_TYPE",
     "RATE_LIMITED",
+    "ACCOUNT_LOCKED",  # 로그인 계정 잠금(429) — IP 과다 시도(RATE_LIMITED)와 구분(P3-0b)
     "SERVICE_UNAVAILABLE",
     "HTTP_ERROR",
     "INTERNAL_ERROR",
@@ -100,59 +102,85 @@ USED_PROBLEM_CODES: set[str] = {
     # 인증·세션
     "SESSION_EXPIRED",
     "CSRF_FAILED",
+    # 첫 로그인 비밀번호 변경 강제 (403, 허용 경로 밖 요청)
+    "PASSWORD_CHANGE_REQUIRED",
     # 소유자·담당자 지정 (F-05 `iam.lock_assignable_member`)
     "INACTIVE_ASSIGNEE",
+    # V9 시스템 관리 (사용자·역할·공통 코드·기업 설정)
+    "LAST_ADMIN_REQUIRED",
+    "SELF_CHANGE_FORBIDDEN",
+    "SYSTEM_CODE_PROTECTED",
+    "CODE_IN_USE",
+    "BASE_CURRENCY_LOCKED",
+    "EMAIL_ALREADY_REGISTERED",
+    # P4 구성원 비활성화 가드: 열린 소유 레코드가 있는데 이관 대상 없이 비활성화(또는 이관 상한 초과)
+    "OPEN_RECORDS_OWNED",
+    # V1 고객·담당자 (C-01·C-02)
+    "INVALID_STATE_TRANSITION",
+    "DUPLICATE_ACCOUNT",
+    "DUPLICATE_REQUIRES_ADMIN",
+    "ACCOUNT_HAS_OPEN_WORK",
+    "ACCOUNT_ARCHIVED",
+    "CONTACT_NOT_IN_ACCOUNT",
+    # V2 Lead (C-03)
+    "ALREADY_CONVERTED",
+    "LEAD_STEP_SKIPPED",
+    # V4 활동·Task (C-05)
+    "TASK_CLOSED",
+    "TASK_TARGET_CLOSED",
+    # V6 견적 (C-08)
+    "SECOND_QUOTATION_LINEAGE",
+    "QUOTATION_NOT_EDITABLE",
+    "NOT_LATEST_REVISION",
+    # V6 견적 상태 전이 (C-09)
+    "OPEN_QUOTATION_EXISTS",
+    "QUOTATION_EXPIRED",
+    "SELF_DECISION_FORBIDDEN",
+    "STAGE_NOT_ALLOWED",
+    # V6 견적 수락 (C-10)
+    "ALREADY_ACCEPTED",
+    # V6 견적 availableActions 사유 (submit 불가: 라인 0건·필수 누락)
+    "QUOTATION_INCOMPLETE",
+    # V7 ERP 연동 (C-11): 재개·매핑 정정 불가 상태(SUCCEEDED·PROCESSING 등)
+    "INTEGRATION_NOT_RETRYABLE",
 }
 
 #: api-conventions §6.2에 문서화됐지만 **아직 구현되지 않아 쓰는 곳이 없는** 409 업무 코드(PHASE 3 등).
 #: 해당 업무 Task가 구현하면 이 목록에서 `USED_PROBLEM_CODES`로 옮긴다. OpenAPI enum에는 둘 다 들어간다.
-UNUSED_DOCUMENTED_PROBLEM_CODES: frozenset[str] = frozenset(
-    {
-        "INVALID_STATE_TRANSITION",
-        "DUPLICATE_ACCOUNT",
-        "DUPLICATE_REQUIRES_ADMIN",
-        "ALREADY_CONVERTED",
-        "ALREADY_ACCEPTED",
-        "ACCOUNT_HAS_OPEN_WORK",
-        "ACCOUNT_ARCHIVED",
-        "CONTACT_NOT_IN_ACCOUNT",
-        "OPEN_QUOTATION_EXISTS",
-        "SECOND_QUOTATION_LINEAGE",
-        "QUOTATION_NOT_EDITABLE",
-        "QUOTATION_EXPIRED",
-        "NOT_LATEST_REVISION",
-        "SELF_DECISION_FORBIDDEN",
-        "STAGE_NOT_ALLOWED",
-        "LEAD_STEP_SKIPPED",
-        "TASK_CLOSED",
-        "INTEGRATION_NOT_RETRYABLE",
-    }
-)
+UNUSED_DOCUMENTED_PROBLEM_CODES: frozenset[str] = frozenset()
 
 #: 등록 목록 전체 = OpenAPI `Problem.code` enum의 단일 원천(api §6). 목록 밖 코드는 `ApiError` 생성 시 거부된다.
 PROBLEM_CODES: set[str] = set(USED_PROBLEM_CODES) | set(UNUSED_DOCUMENTED_PROBLEM_CODES)
 
 #: 지금 쓰는 `nextAction`. (`LOGIN`은 구현에 있으나 api-conventions §6에는 아직 없다.)
-USED_NEXT_ACTIONS: set[str] = {"FIX_FIELDS", "RELOAD", "RETRY_LATER", "LOGIN", "CHOOSE_ASSIGNEE"}
+USED_NEXT_ACTIONS: set[str] = {
+    "FIX_FIELDS",
+    "RELOAD",
+    "RETRY_LATER",
+    "LOGIN",
+    "CHOOSE_ASSIGNEE",
+    # V1 고객·담당자
+    "SELECT_EXISTING",
+    "CONTACT_ADMIN",
+    "RESOLVE_OPEN_WORK",
+    "CHOOSE_ACTIVE_ACCOUNT",
+    "CHOOSE_CONTACT",
+    # V2 Lead
+    "OPEN_RESULT",
+    "START_CONTACT",
+    # V4 Task
+    "CREATE_FOLLOW_UP",
+    "CHOOSE_OPEN_TARGET",
+    # V6 견적
+    "OPEN_EXISTING",
+    "REVISE",
+    "OPEN_LATEST",
+    "WITHDRAW_QUOTATION",
+    "CHANGE_STAGE",
+}
 
 #: §6.2에 문서화됐지만 아직 쓰는 곳이 없는 `nextAction`.
-UNUSED_DOCUMENTED_NEXT_ACTIONS: frozenset[str] = frozenset(
-    {
-        "SELECT_EXISTING",
-        "CONTACT_ADMIN",
-        "OPEN_RESULT",
-        "RESOLVE_OPEN_WORK",
-        "CHOOSE_ACTIVE_ACCOUNT",
-        "CHOOSE_CONTACT",
-        "WITHDRAW_QUOTATION",
-        "OPEN_EXISTING",
-        "REVISE",
-        "OPEN_LATEST",
-        "CHANGE_STAGE",
-        "START_CONTACT",
-        "CREATE_FOLLOW_UP",
-    }
-)
+UNUSED_DOCUMENTED_NEXT_ACTIONS: frozenset[str] = frozenset()
 
 NEXT_ACTIONS: set[str] = set(USED_NEXT_ACTIONS) | set(UNUSED_DOCUMENTED_NEXT_ACTIONS)
 

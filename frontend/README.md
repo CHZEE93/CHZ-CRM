@@ -17,8 +17,9 @@ docker compose up -d --build db migrate api
 
 # 2. 시드 사용자 만들기 — **고정 계정은 없다**(저장소에 계정·비밀번호를 두지 않는다). 이메일·비밀번호(12자 이상)는 직접 정한다
 read -rs CRM_SEED_ADMIN_PASSWORD && export CRM_SEED_ADMIN_PASSWORD
-docker compose run --rm -e CRM_SEED_ADMIN_EMAIL=admin@example.invalid -e CRM_SEED_ADMIN_PASSWORD   migrate python -m chz_crm.modules.iam.application.seed_admin      # 최초 관리자(ADMIN 역할)
-docker compose run --rm migrate python -m chz_crm.provisioning      # 기준 정보·역할 4종·권한표(멱등)
+docker compose run --rm -e CRM_SEED_ADMIN_EMAIL=admin@example.invalid -e CRM_SEED_ADMIN_PASSWORD   migrate python -m chz_crm.provisioning admin      # 기업 + 기준 정보 + 역할 4종 + 최초 관리자(ADMIN)
+read -rs CRM_SEED_DEV_PASSWORD && export CRM_SEED_DEV_PASSWORD     # 개발용 사용자 3명 공통(12자 이상)
+docker compose run --rm -e CRM_SEED_ADMIN_EMAIL=admin@example.invalid -e CRM_SEED_DEV_PASSWORD   migrate python -m chz_crm.provisioning dev-users  # 영업 담당자·영업 관리자·연동 운영자
 
 # 3. 프론트
 cd frontend && npm ci && npm run dev        # http://localhost:5173 → 위 이메일·비밀번호로 로그인
@@ -26,7 +27,7 @@ cd frontend && npm ci && npm run dev        # http://localhost:5173 → 위 이�
 
 - **`localhost`로 열어야 한다**: 세션 쿠키가 `Secure`라 `http://localhost`에서만 저장된다(`127.0.0.1`·PC 이름으로 열면 로그인은 되어도 쿠키가 안 남아 곧바로 다시 로그인 화면). Chrome·Firefox·Edge는 localhost를 보안 맥락으로 본다.
 - 프록시에 `changeOrigin`을 켜지 않는다: 서버가 로그인 요청의 `Origin`이 요청 `Host`(또는 `CRM_AUTH_ALLOWED_ORIGINS`)와 같은지 확인한다 — Host를 바꾸면 403 `CSRF_FAILED`. 다른 포트·주소로 열려면 api 컨테이너 환경 변수 `CRM_AUTH_ALLOWED_ORIGINS='["http://localhost:5173"]'`.
-- 다른 역할(영업 담당자 등)로 보려면 운영 관리자 화면(사용자·역할 배정, PHASE 3) 전에는 `iam.assign_roles`를 직접 불러야 한다 — 지금은 시드가 만드는 ADMIN 하나뿐이다. 역할별 메뉴는 Vitest(`tests/auth.test.tsx`)가 문서 권한표로 만든 `/auth/me` 응답으로 확인하고, 개발 모드에서는 아바타 메뉴의 `개발용 · 가짜 사용자`로 메뉴만 바꿔 볼 수 있다(서버 호출은 그대로 시드 사용자).
+- 다른 역할(영업 담당자 등)로 보려면 그 역할 계정으로 **다시 로그인**한다(`dev-users`가 만드는 `sales-rep@`·`sales-manager@`·`integration-operator@example.invalid`). 실제 세션(로그인한 상태)에서는 화면 사용자를 바꾸는 수단이 없다 — 아바타 메뉴에는 `다른 역할로 보려면 로그아웃 후 해당 계정으로 로그인하세요.` 안내만 보인다(개발 빌드). `개발용 · 가짜 사용자` 전환은 서버 세션이 없는 개발 맥락(`VITE_CRM_FAKE_AUTH=1` 오프라인 세션·화면 테스트)에서만 있다.
 - 로그아웃은 내비 맨 아래·아바타 메뉴 두 곳. 세션 만료는 유휴 30분·절대 12시간(서버 설정) — 개발 중에 보려면 `backend`의 세션 설정을 줄이거나 `docker compose exec db`로 `user_session`을 지운 뒤 아무 요청이나 보낸다.
 - 비밀번호는 입력 칸·요청 본문에만 있다. 화면 상태·로그·오류 보고·테스트 출력에 남기지 않는다.
 
@@ -59,7 +60,7 @@ Node 24 이상(이 골격은 Node 24.12.0, npm 11.6.2에서 확인).
 npm ci
 npm run dev          # 개발 서버
 npm run build        # tsc -b → vite build → 빌드 CSS 검사(check-built-css)
-npm run lint         # ESLint (chz/no-theme-escape 포함)
+npm run lint         # ESLint (chz/no-theme-escape, chz/no-color-literal 포함)
 npm run typecheck    # tsc -b
 npm test             # Vitest
 npm run gen:api      # ../backend/openapi/openapi.json → src/api/generated/ (생성물은 커밋)
@@ -74,7 +75,15 @@ npm run form-check               # devtools 모드로 따로 빌드해 /dev/form
 npm run check:contrast           # FE-05: 토큰 조합 × 두 테마 대비 계산(브라우저 불필요, CI 프론트 단계) — scripts/contrast-pairs.json·contrast-exceptions.json (docs/contrast-exceptions.md)
 npm run theme-check              # FE-05: 다크 보충·3선택지·720 이하 진입점·인쇄 라이트·입력 유지 확인 (docs/theme-check, docs/fe-05-theme.md)
 npm run contrast-all             # FE-05: 그려진 값 기준 대비 전수 검사 — 빌드 후 shell/list/detail/form/theme-check를 두 테마로 차례로(로컬 전용: Chromium 필요)
+npm run checks                   # 화면 점검 10종(shell·list·detail·form·login·theme·customer·catalog·lead·opportunity-check)을 순서대로 — 하나가 실패해도 끝까지 돌고 실패 목록과 함께 종료 코드 1 (`npm run checks -- lead-check` 처럼 일부만도 가능)
 ```
+
+### 화면 점검(*-check)과 CI
+
+- **브라우저 준비**: `cd frontend && npx playwright install chromium` (Linux는 `--with-deps` 추가). 없으면 `npm run checks`가 무엇이 없는지 한 줄로 알리고 실패한다. 개별 `npm run <이름>-check`는 직접 돌려도 되지만 `shell-check`는 먼저 `npm run build`가 필요하다(`npm run checks`는 `dist`가 없으면 알아서 빌드).
+- **로컬 실행은 문서를 갱신한다**: 점검은 `docs/<이름>-check/*.md`와 `docs/screenshots/*.png`를 덮어쓴다(결과 기록 용도). 관련 없는 파일은 `git checkout`으로 되돌린다.
+- **`scripts/ci.sh`에서**: 프론트 단계 뒤에 Playwright 공식 이미지(`CRM_CI_PLAYWRIGHT_IMAGE`, 기본 `mcr.microsoft.com/playwright:v1.65.1-noble` — **태그는 `@playwright/test` 버전과 같게** 올린다)로 `<접두사>-frontend:screen` 이미지를 만들어 `npm run checks`를 돈다(`bash scripts/ci.sh screen`으로 이 단계만). 일회용 컨테이너라 작업 트리의 docs·스크린샷은 바뀌지 않는다. 급할 때는 `CRM_CI_SKIP_SCREEN_CHECKS=1`(SUMMARY에 SKIP으로 남는다).
+- **새 `*-check`를 만들면** `scripts/run-checks.mjs`의 `CHECKS` 배열에 이름을 더한다(빠뜨리면 `npm run checks`가 처음에 실패한다). 외부 자원이 필요한 `compare`와 실서버가 필요한 `live-*-flow`는 대상이 아니다.
 
 ## 구조
 
@@ -88,7 +97,7 @@ npm run contrast-all             # FE-05: 그려진 값 기준 대비 전수 검
 | `src/styles/crm-ext.css` | CRM 확장: `c-` 클래스, `--c-*` 변수(라이트·다크 두 벌). `--p-*` 재정의 금지 |
 | `src/main.tsx` | 라우터(React Router data mode) + 현재 사용자 주입 |
 | `src/app/` | `screens.ts`(ui-sitemap §4 경로·제목·권한 — 단일 원천), `routes.tsx`(라우트 등록·오류 경계·개발 전용 경로), `menu.ts`(주 메뉴·권한 거르기·활성 판정), `handle.ts` |
-| `src/shell/` | 앱 셸: `AppShell`(.p-app, 토스트 라이브 영역), `Nav`(.p-nav), `TopBar`(.p-top), `AvatarMenu`(화면 테마·개발용 가짜 사용자), `Crumbs`(브레드크럼·이전·다음, FE-03a2 → FE-03c 목록 맥락 연결), `RecordHeader`(레코드 헤더 첫 줄 최소 틀, FE-03c) |
+| `src/shell/` | 앱 셸: `AppShell`(.p-app, 토스트 라이브 영역), `Nav`(.p-nav), `TopBar`(.p-top), `AvatarMenu`(화면 테마·개발용 가짜 사용자 — 서버 세션이 없을 때만), `Crumbs`(브레드크럼·이전·다음, FE-03a2 → FE-03c 목록 맥락 연결), `RecordHeader`(레코드 헤더 첫 줄 최소 틀, FE-03c) |
 | `src/api/` | API 공통(FE-03b): `client.ts`(If-Match·멱등 키 `Submission`·CSRF), `problem.ts`(오류 → `ApiError`), `errorCatalog.ts`(오류 코드 → 표시 매핑), `list.ts`·`decimal.ts`·`calculate.ts`·`query.ts`(TanStack Query)·`session.ts`, `generated/`(OpenAPI 생성 타입 — 손으로 고치지 않음) |
 | `src/list/` | 목록 뷰 공통(FE-03c): `listState.ts`(URL ↔ 조건, 단일 원천), `listDef.ts`(목록 정의), `useListQuery.ts`·`useListView.ts`(조회·그리드 상태·복귀 복원), `ListParts.tsx`(목록 머리·필터 줄·페이지네이션), `DataGrid.tsx`(TanStack Table), `listContext.ts`·`useRecordNav.ts`(목록 ↔ 상세 맥락, 이전·다음) |
 | `src/ui/` | 화면 상태 5종(`states.tsx` — `StateRegion` 등), 성공 토스트(`toast.tsx` — `useToast`), 메뉴 버튼(`Menu.tsx`) |
@@ -97,8 +106,8 @@ npm run contrast-all             # FE-05: 그려진 값 기준 대비 전수 검
 | `src/pages/states.tsx` | 자리 표시·없는 경로·권한 없음·렌더링 오류 화면(문구 screen-spec §10, 틀은 FE-03c `StateRegion`) |
 | `src/check/CheckPage.tsx` | FE-02 확인 페이지 — **개발 전용 경로 `/dev/check`** (개발 서버·devtools 모드 빌드에만, 운영 빌드에는 없음) |
 | `src/styles/crm-base.css` | base 레이어: 브라우저 기본 바깥 여백(margin)만 0 (`docs/fe-03a-shell.md` §3) |
-| `eslint-rules/tailwind-guard.js` | `dark:` 변형·임의 색 값·style 색 값 금지 규칙 |
-| `scripts/` | 해시 검증, 빌드 CSS 검사, 개발 전용 코드 검사, 고정 색 목록, 비교 하네스, 셸·목록 뷰·레코드 상세·폼·로그인 브라우저 확인(`shell-check`·`list-check`·`detail-check`·`form-check`·`login-check`, 대비 검사 함수 `contrast-in-page.mjs`, 백엔드 없는 확인용 `/auth/me` 대역 `mock-auth.mjs`) |
+| `eslint-rules/tailwind-guard.js` | `dark:` 변형·임의 색 값·style 색 값 금지(`no-theme-escape`), TS/TSX 문자열의 색 리터럴 금지(`no-color-literal`, FE-FU) 규칙 |
+| `scripts/` | 해시 검증, 빌드 CSS 검사(색 값은 pallet 안, `--c-*` 색 정의는 crm-ext.css 출처만), 개발 전용 코드 검사, 고정 색 목록, 비교 하네스, 셸·목록 뷰·레코드 상세·폼·로그인 브라우저 확인(`shell-check`·`list-check`·`detail-check`·`form-check`·`login-check`, 대비 검사 함수 `contrast-in-page.mjs`, 백엔드 없는 확인용 `/auth/me` 대역 `mock-auth.mjs`) |
 | `tests/` | Vitest |
 
 ## 스타일 규칙 (ADR-004 v0.3·v1.0)
@@ -128,7 +137,7 @@ npm run contrast-all             # FE-05: 그려진 값 기준 대비 전수 검
 | globals | 17.14.0 | 린트 전역 |
 | vitest | 5.1.2 | 테스트 |
 | jsdom | 29.1.1 | 테스트 DOM — 31.x는 Node `^24.15`를 요구해(이 환경 24.12) engines 경고가 나서 29 최신으로 고정 |
-| @playwright/test | 1.65.1 | 비교 하네스(`npm run compare`, `npm run shell-check`) — 브라우저는 `npx playwright install chromium` |
+| @playwright/test | 1.65.1 | 비교 하네스(`npm run compare`)·화면 점검(`npm run checks`) — 브라우저는 `npx playwright install chromium`. 올리면 `scripts/ci.sh`의 `CRM_CI_PLAYWRIGHT_IMAGE` 기본 태그도 같게 |
 | react-router | 8.5.3 | 라우팅 (FE-03a, data mode. `react-router-dom`은 v8에서 없어짐 — `react-router`·`react-router/dom`) |
 | @testing-library/react / dom / user-event | 16.3.3 / 10.4.2 / 14.6.13 | 셸 컴포넌트 테스트(jsdom) (FE-03a) |
 | @tanstack/react-query | 5.108.4 | 조회 캐시·재시도(GET만)·412 재조회 (FE-03b, 2026-12-01 설치) |

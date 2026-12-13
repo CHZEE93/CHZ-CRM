@@ -15,9 +15,16 @@
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { FormProvider, get, useForm, useWatch, type FieldValues, type Path, type UseFormReturn } from 'react-hook-form';
 import { parseFieldPath } from '../api/calculate';
-import type { ApiResponse, Submission } from '../api/client';
+import type { ApiResponse } from '../api/client';
 import { describeError, message, type ErrorAction, type ErrorDisplay, type FieldMessage } from '../api/errorCatalog';
 import { isApiError } from '../api/problem';
+
+/** 보내기 한 번 — FE-03b `Submission`(POST)과 PATCH용 대역(`catalog/products.ts`)이 같은 모양으로 맞는다 */
+export interface Submission<T> {
+  send(): Promise<ApiResponse<T>>;
+  resend(): Promise<ApiResponse<T>>;
+  readonly canResend: boolean;
+}
 
 // ---------------------------------------------------------------- 경로
 
@@ -92,6 +99,10 @@ export interface AppFormOptions<V extends FieldValues, T> {
   onNextAction?: (action: ErrorAction, error: unknown) => void;
   /** 서버 필드 경로 → 폼 필드 이름. null이면 필드 없음(배너). 기본: `toFormPath` */
   mapField?: (serverPath: string) => string | null;
+  /** 이 화면에서만 쓸 다음 조치 버튼 이름(서버 `nextAction` → 문구). 공용 매핑표의 기본 문구는 그대로 둔다 */
+  nextActionLabels?: Record<string, string>;
+  /** 필드 칸 아래에 보일 409 응답 코드 → 폼 필드 이름(예: `EMAIL_ALREADY_REGISTERED` → `email`). 입력은 그대로 두고 배너는 없다 */
+  fieldForCode?: Record<string, string>;
 }
 
 export interface AppForm<V extends FieldValues> {
@@ -115,6 +126,8 @@ export interface AppForm<V extends FieldValues> {
   reload: () => Promise<void>;
   /** 409 다음 조치 */
   nextAction: (a: ErrorAction) => void;
+  /** 화면이 지정한 다음 조치 버튼 이름(없으면 공용 기본 문구) */
+  nextActionLabels?: Record<string, string>;
   dismissProblem: () => void;
   registry: FieldRegistry;
 }
@@ -179,6 +192,13 @@ export function useAppForm<V extends FieldValues, T = unknown>(options: AppFormO
   const fail = useCallback(
     (e: unknown, sub: Submission<T> | null) => {
       const d = describeError(e);
+      const codeField = d.code ? optsRef.current.fieldForCode?.[d.code] : undefined;
+      if (codeField && infoRef.current.has(codeField)) {
+        methods.setError(codeField as Path<V>, { type: 'server', message: d.message });
+        setProblem(null);
+        setFocusTarget((t) => ({ n: (t?.n ?? 0) + 1, to: 'field' }));
+        return;
+      }
       const mapField = optsRef.current.mapField ?? toFormPath;
       const extra: FieldMessage[] = [];
       let fieldCount = 0;
@@ -316,6 +336,7 @@ export function useAppForm<V extends FieldValues, T = unknown>(options: AppFormO
     retry,
     reload,
     nextAction,
+    nextActionLabels: options.nextActionLabels,
     dismissProblem,
     registry,
   };

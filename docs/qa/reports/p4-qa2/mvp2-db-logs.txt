@@ -1,0 +1,31 @@
+[security_event 종류별]
+PASSWORD_CHANGED||3
+PASSWORD_CHANGE_FAILED|WRONG_PASSWORD|2
+PASSWORD_RESET|MANUAL|1
+[PASSWORD_CHANGED 행 컬럼 키 예시]
+{"ip": "192.168.240.1", "detail": {}, "reason": null, "outcome": "SUCCEEDED", "user_id": "01a26dfe-6126-76d6-bd64-e3de3cdf1eb6", "trace_id": "519348dbdd8b996dbb8c533edb12ac88", "email_hmac": null, "event_type": "PASSWORD_CHANGED", "session_id": "01a26dfe-6871-717b-8260-c7ecf7038be7", "occurred_at": "2026-12-13T06:01:59.252706+00:00", "email_masked": null, "actor_user_id": "01a26dfe-6126-76d6-bd64-e3de3cdf1eb6"}
+[must_change_password 분포]
+f|7
+t|6
+[비밀번호 원문 검색 건수: security_event·audit_log 텍스트]
+  DEV_PW security_event=0 audit_log=0
+  RESET_PW security_event=0 audit_log=0
+  ADMIN_PW security_event=0 audit_log=0
+  CHG security_event=0 audit_log=0
+  CHG12 security_event=0 audit_log=0
+[컨테이너 로그 검색 건수]
+  qa2-api-1 DEV_PW=0
+  qa2-api-1 RESET_PW=0
+  qa2-api-1 ADMIN_PW=0
+  qa2-api-1 CHG=0
+  qa2-api-1 CHG12=0
+  qa2-worker-1 DEV_PW=0
+  qa2-worker-1 RESET_PW=0
+  qa2-worker-1 ADMIN_PW=0
+  qa2-worker-1 CHG=0
+  qa2-worker-1 CHG12=0
+  qa2-db-1 DEV_PW=0
+  qa2-db-1 RESET_PW=0
+  qa2-db-1 ADMIN_PW=0
+  qa2-db-1 CHG=0
+  qa2-db-1 CHG12=0

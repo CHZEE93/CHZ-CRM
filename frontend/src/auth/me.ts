@@ -2,7 +2,7 @@
  * `/auth/me`·로그인 응답 → 화면용 세션 (FE-04, api-conventions §9). 생성 타입은 api/generated(MeOut).
  * 비밀번호는 로그인 요청 본문에만 있고 이 모듈 밖에 남기지 않는다(상태·로그·오류 보고에 넣지 않음).
  */
-import { api, setCsrfToken } from '../api';
+import { api, setCsrfToken, type ApiResponse } from '../api';
 import type { MeOut } from '../api/generated';
 import type { CompanySettings, CurrentUser, PermissionGrant, Stage } from './user';
 
@@ -11,6 +11,10 @@ export interface AuthSession {
   settings: CompanySettings;
   stages: readonly Stage[];
   csrfToken: string;
+  /** 첫 로그인·운영 재설정 뒤 비밀번호를 아직 바꾸지 않았다(서버가 강제 — api §9). true면 셸 대신 비밀번호 변경 화면 */
+  mustChangePassword: boolean;
+  /** 오프라인 개발 세션(서버 없음, 가짜 사용자)만 true — 이때만 화면 사용자 전환이 허용된다 */
+  offline?: true;
 }
 
 /** 아바타 글자: 한글 이름은 성을 뺀 뒤 두 글자, 그 밖은 앞 두 글자 */
@@ -45,6 +49,7 @@ export function sessionFromMe(me: MeOut): AuthSession {
     },
     stages: [...me.stages].sort((a, b) => a.sortOrder - b.sortOrder).map((s) => ({ ...s })),
     csrfToken: me.csrfToken,
+    mustChangePassword: me.mustChangePassword === true,
   };
 }
 
@@ -63,6 +68,14 @@ export async function fetchMe(signal?: AbortSignal): Promise<AuthSession> {
 export async function postLogin(email: string, password: string): Promise<AuthSession> {
   const res = await api.post<MeOut>('/auth/login', { email, password });
   return adopt(res.data);
+}
+
+/**
+ * 본인 비밀번호 변경(`POST /auth/password` → 204). If-Match·멱등 키 없음, CSRF 토큰만(api 클라이언트가 건다).
+ * 비밀번호는 요청 본문에만 있고 이 모듈 밖에 남기지 않는다.
+ */
+export async function postChangePassword(currentPassword: string, newPassword: string): Promise<ApiResponse<null>> {
+  return api.post<null>('/auth/password', { currentPassword, newPassword });
 }
 
 /** 서버 세션 종료. 실패해도(만료·네트워크) 호출부가 화면 상태는 정리한다 */

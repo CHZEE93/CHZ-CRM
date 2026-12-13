@@ -29,3 +29,29 @@ export function notifySessionExpired(error: ApiError): void {
     }
   }
 }
+
+/**
+ * 비밀번호 변경 필요 신호 (api-conventions §6.1·§9): 403 `PASSWORD_CHANGE_REQUIRED`를 받을 때마다 낸다.
+ * 다른 탭·운영 명령(CLI)으로 플래그가 켜졌을 때 인증 상태를 다시 읽어 변경 화면으로 보내는 안전망(AuthProvider가 구독).
+ * 원 요청은 그대로 실패한다(자동 재전송 없음).
+ */
+export type PasswordChangeRequiredListener = (error: ApiError) => void;
+
+const passwordListeners = new Set<PasswordChangeRequiredListener>();
+
+export function onPasswordChangeRequired(listener: PasswordChangeRequiredListener): () => void {
+  passwordListeners.add(listener);
+  return () => {
+    passwordListeners.delete(listener);
+  };
+}
+
+export function notifyPasswordChangeRequired(error: ApiError): void {
+  for (const l of [...passwordListeners]) {
+    try {
+      l(error);
+    } catch (e) {
+      console.error('[session] 비밀번호 변경 필요 구독자 오류', e);
+    }
+  }
+}

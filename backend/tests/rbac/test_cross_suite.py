@@ -48,9 +48,15 @@ def call(
         else endpoint.build(world, world.members[0], record)
     )
     path = endpoint.path
-    if endpoint.targets_record:
+    if endpoint.path_fill is not None:
+        path = path.replace(path[path.index("{") : path.index("}") + 1], endpoint.path_fill)
+    elif endpoint.path_for is not None:
+        path = endpoint.path_for(target_id or (record.id if record is not None else new_id()))
+    elif endpoint.targets_record:
         rid = target_id or (record.id if record is not None else new_id())
-        path = path.replace(path[path.index("{") : path.index("}") + 1], str(rid))
+        path = path.replace(path[path.index("{") : path.index("}") + 1], str(rid), 1)
+    for name, value in endpoint.fills.items():
+        path = path.replace(f"{{{name}}}", value)
     headers = dict(spec.headers)
     if member is not None:
         headers["X-CSRF-Token"] = csrf or member.csrf
@@ -195,7 +201,9 @@ def test_in_scope_commands_succeed(world: World, endpoint: Endpoint, label: str)
     assert resource is not None
     record = None
     if endpoint.targets_record:
-        record = world.make(resource.name, member.company_id, member.user_id, "ACTIVE")
+        record = world.make(
+            resource.name, member.company_id, member.user_id, endpoint.record_status
+        )
         assert (
             expected_level(
                 member, endpoint.access, record, summary_eligible=resource.summary_eligible
@@ -271,7 +279,8 @@ def test_visible_rows_and_levels_match_role_table(
         return
 
     items = resource.items(body)
-    assert body["total"] == len(items), "공용 세계는 한 페이지에 들어간다"
+    # cursor 목록(활동 타임라인)에는 total이 없다 — 있으면 한 페이지에 들어가야 한다
+    assert body.get("total", len(items)) == len(items), "공용 세계는 한 페이지에 들어간다"
     got = {UUID(i["id"]): resource.level_of(i) for i in items if UUID(i["id"]) in known}
     assert got == {k: v.value for k, v in expected.items()}
     other = {UUID(i["id"]) for i in items} - known

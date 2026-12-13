@@ -19,6 +19,7 @@ from pydantic.json_schema import models_json_schema
 from chz_crm.shared.concurrency import version_conflict_schema
 from chz_crm.shared.error_codes import FIELD_CODES, NEXT_ACTIONS, PROBLEM_CODES
 from chz_crm.shared.errors import PROBLEM_JSON, Problem
+from chz_crm.shared.idempotency import IDEMPOTENCY_KEY_HEADER, KEY_MAX_LENGTH
 
 _DESCRIPTIONS: dict[int, str] = {
     400: "형식 오류·허용되지 않은 필터/정렬·페이지 크기 초과 (INVALID_FILTER, INVALID_SORT, PAGE_SIZE_EXCEEDED, …)",
@@ -29,7 +30,7 @@ _DESCRIPTIONS: dict[int, str] = {
     412: "If-Match 버전 불일치 (VERSION_CONFLICT, currentVersion 포함)",
     422: "입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)",
     428: "If-Match 없음 (PRECONDITION_REQUIRED)",
-    429: "로그인 시도 제한 (RATE_LIMITED, Retry-After 헤더)",
+    429: "시도 제한 (RATE_LIMITED: IP 과다, ACCOUNT_LOCKED: 로그인 잠금·비밀번호 변경 오입력 한도, Retry-After)",
 }
 
 _PROBLEM_REF = "#/components/schemas/Problem"
@@ -39,6 +40,71 @@ _VERSION_CONFLICT_REF = "#/components/schemas/VersionConflictProblem"
 def problem_responses(*statuses: int) -> dict[int | str, dict[str, Any]]:
     """라우트 `responses=`용. 본문 스키마는 `install_openapi`가 problem+json으로 맞춘다."""
     return {s: {"description": _DESCRIPTIONS.get(s, "오류"), "model": Problem} for s in statuses}
+
+
+#: 라우트 `responses`에 붙이는 표시: 이 응답 본문은 Problem + 확장 멤버(예: 409 `candidates`)
+PROBLEM_EXTENSION_KEY = "x-crm-problem-extension"
+
+
+def problem_extension(
+    status: int,
+    name: str,
+    *,
+    description: str,
+    properties: dict[str, Any],
+    required: list[str] | None = None,
+) -> dict[int | str, dict[str, Any]]:
+    """`responses=`용: Problem에 확장 멤버를 더한 본문 스키마(`allOf`)를 컴포넌트 `name`으로 선언한다.
+
+    예: 409 `DUPLICATE_ACCOUNT`의 `candidates`. 같은 상태의 다른 코드(확장 없음)도 같은 스키마로 받으므로
+    확장 멤버는 보통 선택(`required` 없음)이다.
+    """
+    return {
+        status: {
+            "description": description,
+            PROBLEM_EXTENSION_KEY: {
+                "name": name,
+                "properties": properties,
+                "required": list(required or []),
+            },
+        }
+    }
+
+
+#: 라우트 `openapi_extra`에 붙이는 표시: 이 명령은 `Idempotency-Key`가 **필수**다
+#: (api §8: Lead 전환·견적 수락·연동 재시도).
+#: 헤더 파라미터를 `required: true`로 바꾼다. 실제 검사(없으면 400 `IDEMPOTENCY_KEY_REQUIRED`)는 명령 실행기
+#: (`IdempotencyMode.REQUIRED`)가 한다 — FastAPI의 필수 헤더(없으면 422)를 쓰지 않는 이유.
+IDEMPOTENCY_KEY_REQUIRED_MARK = "x-crm-idempotency-key-required"
+
+
+def idempotency_key_required() -> dict[str, Any]:
+    """라우트 `openapi_extra=`용: `Idempotency-Key` 헤더를 필수로 선언한다."""
+    return {IDEMPOTENCY_KEY_REQUIRED_MARK: True}
+
+
+def _require_idempotency_key(operation: dict[str, Any]) -> None:
+    if not operation.pop(IDEMPOTENCY_KEY_REQUIRED_MARK, False):
+        return
+    params = [
+        p
+        for p in operation.get("parameters", [])
+        if p.get("in") == "header" and p.get("name") == IDEMPOTENCY_KEY_HEADER
+    ]
+    if not params:
+        raise ValueError(
+            "Idempotency-Key 필수 표시가 있는데 헤더 파라미터가 없다(명령 실행기 의존성)"
+        )
+    for param in params:
+        param["required"] = True
+        param["schema"] = {"type": "string", "minLength": 1, "maxLength": KEY_MAX_LENGTH}
+
+
+def _extension_schema(ext: dict[str, Any]) -> dict[str, Any]:
+    extra: dict[str, Any] = {"type": "object", "properties": ext["properties"]}
+    if ext["required"]:
+        extra["required"] = ext["required"]
+    return {"allOf": [{"$ref": _PROBLEM_REF}, extra]}
 
 
 def _problem_content(status: int) -> dict[str, Any]:
@@ -70,10 +136,17 @@ def customize_openapi(schema: dict[str, Any]) -> dict[str, Any]:
         for operation in path_item.values():
             if not isinstance(operation, dict) or "responses" not in operation:
                 continue
+            _require_idempotency_key(operation)
             for status_text, response in operation["responses"].items():
                 if not status_text.isdigit() or int(status_text) < 400:
                     continue
                 status = int(status_text)
+                ext = response.pop(PROBLEM_EXTENSION_KEY, None)
+                if ext is not None:
+                    components[ext["name"]] = _extension_schema(ext)
+                    ref = f"#/components/schemas/{ext['name']}"
+                    response["content"] = {PROBLEM_JSON: {"schema": {"$ref": ref}}}
+                    continue
                 response["content"] = _problem_content(status)
                 if response.get("description") in (None, "Validation Error"):
                     response["description"] = _DESCRIPTIONS.get(status, "오류")

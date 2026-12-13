@@ -1,6 +1,10 @@
 # CHZ CRM — 트랜잭션·정합성·격리 공통 규칙
 
 - **버전 1.0 · 2026-11-30 · 오너 결정 반영** (작성: Architect, v0.3 2026-11-29 신규)
+- v1.0.23 · 2026-12-13 · §7(검사 순서의 인증 단계에 비밀번호 변경 강제 확인 포함 — 첫 로그인 비밀번호 변경 강제, 오너 결정 ②). 근거: P4 오너 결정 ②.
+- v1.0.22 · 2026-12-13 · P4 구성원 비활성화 가드 — §3.2(비활성 membership 배정 금지 행: 비활성화 쪽 잠금 단계), §4(`MembershipDeactivationGuard` → 읽기 `OwnedRecordCounter`·쓰기 `OwnedRecordTransfer` 두 자리(필수 + 필수 구현 모듈 목록), `OpportunityOwnerChangedHook.owners_changed` 묶음 메서드). 근거: task/P4-deactivation-guard, Architect 승인(2026-12-13, 말단 contact를 기회·견적 뒤 LEAF 단계로 수정).
+- v1.0.21 · 2026-12-13 · 문서 묶음 p4-batch-3 — §4(`MembershipDeactivationGuard` 미구현·후속 백로그 표기), §9(수주 요청 점유 토큰 = 요청 `version`, Worker 결과 조건부 기록). 근거: V7-BE·V9-BE 구현 — 구현된 내용 기재.
+- v1.0.9 · 2026-12-05 · P3-0a 상세 패널 API·대비 예외 — §3.2(견적 계보 파생 값을 바꾸는 명령은 `quotation FOR UPDATE`, dm §3.3). 근거: P3-0a.
 - v1.0.8 · 2026-12-02 · PHASE 2 검수 판단 일괄 반영(DOC-P2) — §1(RLS 제외·기업 컬럼 예외에 `login_throttle`, `enable_worker_claim()`은 마이그레이션 트랜잭션 안에서만), §4(F-06·F-08 훅 기록), §5(방식 A 행 단위 좁힘 훅, `security_event` 추가 전용·기록 위치·기록 실패 처리, 감사 행위 등록 목록). 근거: F-02c, F-04, F-04b, F-06, F-06b, F-08.
 - v1.0.2 · 2026-11-30 · F-01 기술 사실 확인 반영 — §2(D-1 RLS 정책 식 형태·미설정 오류 코드, D-2 쓰기 격리 판정, `SET LOCAL` 위치, 슈퍼유저 우회), §3.2 잠금 모드, §7 T-3(`lock_timeout` 뒤 트랜잭션 중단), §9(Outbox 처리 순서, T-4 리더 잠금 상실 쿨다운), §11 flush 순서. 근거: tech-facts-verification.md (8362723), F-01 구현 be72aac.
 - v1.0.3 · 2026-11-30 · F-02 검수 판단 반영 — §1(`company` 테이블: 기업 컬럼 예외·RLS 적용·권한·로그인 순서, 인덱스 선두 규칙의 큐 점유 예외), §2(역할 표 `crm_owner` RLS 적용·부트스트랩 관리자, `set_config(…, true)`), §3.3(잠금 규칙 위반 검출), §9(큐 점유 조건·인덱스), §11(ORM 자동 필터 한계와 정적 검사 조건). 근거: F-02 (a23e9e6).
@@ -117,8 +121,9 @@ company_membership → lead → account → opportunity → quotation → quotat
 | 발송은 `allows_quote_send` 단계에서만 `[DE B3]` | 발송: `opportunity FOR SHARE` → `quotation_revision FOR UPDATE` | 단계 변경: `opportunity FOR UPDATE` |
 | 열린 기회·미결 견적이 있으면 보관 거부 `[DE A1]` | 보관: `account FOR UPDATE` | 기회 생성·Lead 전환·견적 생성: `account FOR SHARE` |
 | 보관 고객에는 새 연결 금지 | (위와 같음) | 활동·담당자 연결: `account FOR SHARE` |
-| 비활성 membership에 배정 금지 `[DE C2]` | 비활성화: `company_membership FOR UPDATE` | 소유자 지정·이관·Task 배정: `company_membership FOR SHARE` |
+| 비활성 membership에 배정 금지 `[DE C2]` | 비활성화: `company_membership FOR UPDATE`(대상·기업 활성 ADMIN·이관 대상을 한 번에 id 오름차순, v1.0.22) → 열린 소유 레코드 건수(잠근 뒤 새 문장) → (이관) `lead FOR UPDATE` → 소유 `account FOR UPDATE`·소유 담당자의 소속 `account FOR SHARE`(합쳐 id 오름차순) → `opportunity FOR UPDATE` 전체 → `quotation FOR UPDATE`(묶음 동기화) → 말단 `contact`·`task FOR UPDATE` | 소유자 지정·이관·Task 배정: `company_membership FOR SHARE` |
 | Lead 전환은 한 번 `[DE B2]` | 전환: `lead FOR UPDATE` → (기존 고객이면) `account FOR SHARE` | — |
+| 견적 계보 파생 값(`latest_status`·`latest_revision_no`·`latest_expires_at`·`latest_subtotal`·`latest_grand_total`)은 최신 개정과 같다 (v1.0.9, P3-0a, dm §3.3) | 파생 값을 바꾸는 명령(제출·승인·반려·발송·수락·거절·철회·개정·라인 저장): `quotation FOR UPDATE` → `quotation_revision FOR UPDATE`(잠금 순서 §3.1) | 같은 계보의 다른 변경 명령: `quotation FOR UPDATE` |
 
 - `FOR SHARE` 끼리는 서로 막지 않으므로 같은 고객 아래 기회를 동시에 여러 개 만드는 일반 작업은 경합하지 않는다. F-01에서 확인됨 [사실]: `FOR SHARE` 보유 중 다른 트랜잭션의 `FOR SHARE`·`FOR KEY SHARE`는 즉시 성공하고 `FOR UPDATE`·`FOR NO KEY UPDATE`·UPDATE는 막힌다(근거: tech-facts-verification.md §3.5 (8362723), PG-5, PostgreSQL 18 Table 13.3).
 - **T-1: 한 트랜잭션에서 `FOR SHARE`로 잠근 행은 그 트랜잭션에서 갱신하지 않는다.** 두 트랜잭션이 같은 행을 공유 잠금한 뒤 둘 다 갱신하려 하면 교착이 난다. 갱신이 필요한 행은 처음부터 `FOR UPDATE`로 잠근다. 예: 기회 생성 시 `account`는 공유 잠금만 하고, `account`의 파생 값(예: 열린 기회 수)을 갱신하는 설계는 하지 않는다. 리뷰 체크리스트 항목으로 둔다. [사실] 같은 행을 `FOR SHARE`로 잡은 두 트랜잭션이 둘 다 UPDATE하면 하나가 `40P01 deadlock detected`로 실패함을 재현했다(근거: tech-facts-verification.md §3.5 (8362723), PG-5b).
@@ -140,8 +145,9 @@ architecture §4.3의 "하류 → 상류만 의존" 규칙은 유지한다. 그�
 | `customer.public.AccountArchiveGuard` | Sales, Quotation | 열린 기회·미결 견적이 있으면 차단 사유 반환 |
 | `sales.public.OpportunityLoseHook` | Quotation | 유효 PENDING_APPROVAL/APPROVED/SENT가 있으면 차단, 유효 DRAFT는 같은 트랜잭션에서 WITHDRAWN 처리 `[DE A-4]` |
 | `sales.public.OpportunityStageChangeGuard` | Quotation | (현재는 경합 잠금으로 충분, 확장용 예약) |
-| `sales.public.OpportunityOwnerChangedHook` | Quotation | 견적 소유자 동기화 |
-| `iam.public.MembershipDeactivationGuard` | Customer, Sales, Activity | 열린 소유 레코드 수 반환 → 관리자 이관 안내 `[DE C2]` |
+| `sales.public.OpportunityOwnerChangedHook` | Quotation | 견적 소유자 동기화. (v1.0.22) 묶음 메서드 `owners_changed(opportunity_ids, owner)` — 여러 기회를 한 트랜잭션에서 이관할 때 기회 전체를 잠근 뒤 견적을 id 오름차순으로 한 번에(단건 반복은 opportunity → quotation → opportunity로 순서 위반) |
+| `iam.public.OwnedRecordCounter` (v1.0.22, 옛 이름 `MembershipDeactivationGuard`의 읽기 쪽) | Customer, Sales, Activity, Quotation | **필수**(필수 구현 모듈 4개). 비활성화 대상의 열린 소유 레코드 종류별 건수(잠그지 않는다) → 0이 아니고 이관 대상이 없으면 409 `OPEN_RECORDS_OWNED` `[DE C2]`. 견적 건수는 표시만 |
+| `iam.public.OwnedRecordTransfer` (v1.0.22, 쓰기 쪽) | Customer(ACCOUNT·LEAF), Sales(LEAD·OPPORTUNITY), Activity(LEAF) | **필수**(필수 구현 모듈 3개). 비활성화 트랜잭션 안에서 열린 소유 레코드를 이관 대상에게 일괄 이관. iam이 단계 `TransferPhase` = LEAD → ACCOUNT → OPPORTUNITY → LEAF 순으로 부르고(§3.1·§3.2 잠금표 행), 구현은 대상 키를 먼저 고른 뒤 id 오름차순으로 잠그고 기존 단건 이관 함수·감사를 쓴다. 영업기회 단계는 기회 전체를 잠근 뒤 `OpportunityOwnerChangedHook.owners_changed`로 견적을 한 번에 동기화한다 |
 | `quotation.public.QuotationAcceptedHandler` (v1.0.5) | Integration | **필수.** 도메인 이벤트 `QuotationAccepted`(수락 버전 ID, 상업 스냅샷 생성에 필요한 값)를 받아 **같은 트랜잭션에서** `integration_request`(상업 스냅샷·`event_id` 고정)와 Outbox `crm.quotation.accepted`를 삽입 (dm §3.3 수락 트랜잭션, ic §2) |
 | `customer.public.CustomerChangedHandler` (v1.0.5) | Integration | **필수.** Customer 생성·연동 대상 변경·비활성화 사실을 받아 **같은 트랜잭션에서** Outbox `crm.customer.*` 기록 (ic §3) |
 | `iam.public.SECURITY_EVENT_RECORDER` (v1.0.8, F-06) | Audit | 보안 이벤트를 `security_event`에 기록(iam → audit import 금지라 iam이 선언하고 audit가 구현, §5) |
@@ -255,7 +261,7 @@ idempotency_record(
 ### 검사 순서
 
 ```
-인증 → CSRF → 전송 멱등 재생(재생 시 권한 재검사) → 권한(행위) → 데이터 범위 → 업무 멱등 → If-Match 버전 → 상태·업무 규칙
+인증(+ 비밀번호 변경 강제 확인 — 허용 경로 밖이면 403 `PASSWORD_CHANGE_REQUIRED`, api-conventions §9) → CSRF → 전송 멱등 재생(재생 시 권한 재검사) → 권한(행위) → 데이터 범위 → 업무 멱등 → If-Match 버전 → 상태·업무 규칙
 ```
 응답이 유실된 뒤의 재시도는 옛 버전의 `If-Match`를 들고 온다. 그래서 버전 검사보다 멱등 판정을 먼저 한다.
 
@@ -274,6 +280,7 @@ idempotency_record(
   - **리더 잠금을 잃으면 쿨다운(기본 10초) 뒤 재시도**한다. 대기 중이던 인스턴스가 먼저 이어받게 하기 위해서다(F-01 구현 be72aac와 일치).
 - 점유는 그래도 `FOR UPDATE SKIP LOCKED` + `claimed_at`/`claim_expires_at`으로 한다. Worker가 재시작해도 안전하고, 나중에 다중화할 때 코드가 바뀌지 않는다.
 - 점유 조건은 `status IN (처리 대상 상태) AND next_attempt_at <= :now`(`:now`는 Clock 바인드, §6) 하나로 끝낸다. 이를 위해 `next_attempt_at`은 **NOT NULL**이고 생성 시 생성 시각(Clock)으로 채운다(dm §3.4). 인덱스는 `(status, next_attempt_at)` 부분 인덱스 `WHERE status IN (처리 대상 상태)` — §1 인덱스 선두 규칙의 유일한 예외다. 종결 상태(SUCCEEDED·SENT 등)는 부분 인덱스에서 빠지므로 `next_attempt_at` 값이 남아 있어도 된다 (v1.0.3, F-02 (a23e9e6)).
+- **점유 토큰** (v1.0.21, V7-BE 구현 기준 — 새 컬럼 없음): `integration_request`의 점유 토큰은 요청 행 `version`이다. 점유 트랜잭션이 PROCESSING으로 바꾸며 `version`을 올리고, 외부 호출 뒤 결과 기록은 `id`·`status = PROCESSING`·`version = 점유한 값`인 행만 `FOR UPDATE`로 다시 잡아 쓴다. 회수·재개·매핑 정정이 먼저 행을 바꾸면 `version`이 달라지므로 **회수된 점유의 늦은 결과는 기록되지 않는다**. 처리 중(PROCESSING) 요청의 매핑 정정은 409 `INTEGRATION_NOT_RETRYABLE`(ic §5.0).
 - 점유가 만료된 PROCESSING(Worker 중단)은 회수한다. `integration_request`는 RETRYABLE_FAILURE로 바꾸고 시도 결과는 `CLAIM_EXPIRED`로 남긴다. 다음 시도는 `lookup`부터 한다.
   - (v1.0.7, F-02b (100d208)) 회수 쿼리(`status = 'PROCESSING' AND claim_expires_at < :now`)용 교차 기업 인덱스는 **지금 두지 않는다.** PROCESSING 행은 단일 Worker 기준 극소라 점유 부분 인덱스 밖에서 찾아도 비용이 작다. 성능 문제가 관측되면 `WHERE status = 'PROCESSING'` 부분 인덱스를 큐 점유 예외 목록(§1)에 추가한다.
 - 정리 작업도 같은 Worker가 맡는다: 멱등 기록 정리, (선택) 만료 정리. 멱등 기록 정리는 `crm_worker` 전용 만료 행 정책과 **nil UUID 정리 컨텍스트**로 일 1회 작은 묶음 삭제한다(§7 "만료 멱등 기록 정리", v1.0.6·v1.0.7). 다른 보존 정리를 추가할 때도 같은 방식을 쓴다.

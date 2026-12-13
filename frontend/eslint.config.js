@@ -19,6 +19,13 @@ export default defineConfig([
     rules: { 'chz/no-theme-escape': 'error' },
   },
   {
+    // 색 리터럴 금지(FE-FU): 모든 TS/TSX. 테스트·검사 스크립트·규칙 자신은 색 문자열을 다뤄야 하므로 제외
+    files: ['**/*.{ts,tsx}'],
+    ignores: ['tests/**', 'scripts/**', 'eslint-rules/**'],
+    plugins: { chz },
+    rules: { 'chz/no-color-literal': 'error' },
+  },
+  {
     files: ['**/*.{js,mjs}'],
     extends: [js.configs.recommended],
   },
@@ -28,7 +35,7 @@ export default defineConfig([
   },
   {
     // page.evaluate()로 브라우저에서 실행되는 함수가 들어 있다
-    files: ['scripts/compare.mjs', 'scripts/shell-check.mjs', 'scripts/contrast-in-page.mjs', 'scripts/list-check.mjs', 'scripts/detail-check.mjs', 'scripts/form-check.mjs', 'scripts/login-check.mjs', 'scripts/theme-check.mjs'],
+    files: ['scripts/compare.mjs', 'scripts/shell-check.mjs', 'scripts/contrast-in-page.mjs', 'scripts/list-check.mjs', 'scripts/detail-check.mjs', 'scripts/form-check.mjs', 'scripts/login-check.mjs', 'scripts/theme-check.mjs', 'scripts/customer-check.mjs', 'scripts/opportunity-check.mjs', 'scripts/lead-check.mjs', 'scripts/live-lead-flow.mjs', 'scripts/live-opportunity-flow.mjs', 'scripts/live-kanban-move-flow.mjs', 'scripts/live-customer-flow.mjs', 'scripts/catalog-check.mjs', 'scripts/live-catalog-flow.mjs', 'scripts/task-check.mjs'],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
   {

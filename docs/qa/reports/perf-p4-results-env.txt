@@ -1,0 +1,18 @@
+== 측정시작 2026-12-13T02:32:41Z
+nproc=12
+               total        used        free      shared  buff/cache   available
+Mem:            7834        2267        1111         203        4939        5567
+loadavg=2.88 3.80 4.04 3/1060 8978
+perfp4a1-api-1 cpu=0.25% mem=116.7MiB / 7.651GiB
+perfp4a1-db-1 cpu=18.96% mem=173.9MiB / 7.651GiB
+qa772ci-test-run-ee94ab3c8dfc cpu=101.09% mem=357.5MiB / 7.651GiB
+qa772ci-db-1 cpu=0.00% mem=94.25MiB / 7.651GiB
+== 측정종료 2026-12-13T03:46:55Z
+nproc=12
+               total        used        free      shared  buff/cache   available
+Mem:            7834        2176        1751         205        4304        5658
+loadavg=5.42 7.23 7.52 2/1103 22783
+qap4c-test-run-c19df218bff5 cpu=84.66% mem=284.4MiB / 7.651GiB
+qap4c-db-1 cpu=29.68% mem=87.82MiB / 7.651GiB
+perfp4a1-api-1 cpu=0.18% mem=161.7MiB / 7.651GiB
+perfp4a1-db-1 cpu=0.01% mem=233MiB / 7.651GiB

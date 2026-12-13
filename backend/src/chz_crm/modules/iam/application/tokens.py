@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import secrets
+from uuid import UUID
 
 _CSRF_DOMAIN = b"chz-crm/csrf/v1\x00"
 
@@ -32,6 +33,20 @@ def matches(candidate: str | None, expected_hash: str) -> bool:
     if not candidate:
         return False
     return hmac.compare_digest(token_hash(candidate), expected_hash)
+
+
+#: 비밀번호 변경 실패 제한 키의 HMAC 비밀에 붙이는 이름공간 - 로그인 키(이메일 HMAC)와 같은 값이 나올 수 없다
+_CHANGE_NAMESPACE_SUFFIX = "|password-change"
+
+
+def password_change_key(secret: str, user_id: UUID) -> str:
+    """본인 비밀번호 변경의 현재 비밀번호 오입력 제한 키: 사용자 id의 HMAC-SHA256 16진.
+
+    `login_throttle`을 로그인과 같이 쓰되 **다른 HMAC 키**(이름공간)로 계산해 로그인 잠금과 서로 영향이 없다.
+    """
+    return hmac.new(
+        (secret + _CHANGE_NAMESPACE_SUFFIX).encode(), str(user_id).encode(), hashlib.sha256
+    ).hexdigest()
 
 
 def login_key(secret: str, normalized_email: str) -> str:

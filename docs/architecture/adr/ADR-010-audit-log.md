@@ -1,6 +1,7 @@
 # ADR-010: 앱 계층 Audit Log (append-only, 같은 트랜잭션)
 
 - 상태: **Accepted · 2026-11-30 (오너 결정 반영)** · 제안 2026-11-29
+- v1.0.21 · 2026-12-13 · 문서 묶음 p4-batch-3 — 감사 조회 응답 가림 목록 한 곳·재귀 판정, `account.registration_no` 비가림, 사용자 감사 `entityId` = membership id, `changes` 키 표기 결정 대기. 근거: V9-BE 구현(감사 조회) — 구현된 내용 기재.
 - v1.0.8 · 2026-12-02 · PHASE 2 검수 판단 일괄 반영(DOC-P2) — `security_event` 추가 전용·컬럼·이메일 원문 미저장, 기록 위치(iam 선언·audit 구현 훅), 기록 실패 처리, 감사 행위 등록 목록, 거부+커밋 행 단위 좁힘. 근거: F-06, F-06b.
 
 ## 맥락
@@ -37,3 +38,9 @@
 - **기록 실패 처리**(rules §5): 로그인 실패 횟수 기록 실패 = 요청 실패(보안 통제는 닫힌 쪽). 그 밖의 보안 이벤트 기록 실패 = 오류 로그(`traceId`·이벤트 유형)를 남기고 진행, 연속 실패는 운영 경보 대상.
 - **감사 행위 목록은 shared 한 곳의 등록 목록**(항목마다 소유 모듈 표기)이고 PHASE 3 모듈이 자기 행위를 추가한다. 위 "결과"의 기록 누락 위험은 **상태 전이 명령의 감사 누락을 잡는 공통 테스트**로 막는다(권고).
 - 거부+커밋(rules §5 방식 A)에서 커밋되는 감사는 만료 이력의 감사뿐이며, Unit of Work 검사는 행 단위로 좁히는 훅으로 이를 확인한다.
+
+## v1.0.21 변경 (V9-BE 감사 조회 구현 기재, 문서 묶음 p4-batch-3)
+- **조회 응답 가림 목록은 한 곳**이다(`modules/audit/application/audit_logs.py`): 정확한 키 `MASKED_FIELDS`(수락 증빙 참조·수락 입력 해시·연동 멱등 키·상업 스냅샷) + 이름 조각 `MASKED_NAME_PARTS`(email·phone·mobile·evidence·hash) + 기록 시점 제외 조각(`shared/audit.py` `SENSITIVE_FIELD_PARTS`: password·token·secret·api_key·credential — 조회에서도 한 번 더 가림). 값 안의 **중첩 객체(배열 안 객체 포함)도 재귀로** 같은 규칙을 적용한다. 값만 `***`로 바꾸고 키와 DB 원문은 그대로다. `quotation.evidence.read` 보유와 무관하게 누구에게나 가린다. 상세 api §3.3 "감사 조회 보충".
+- **`account.registration_no`는 가리지 않는다** — 고객 화면에서도 원래 표시하는 값이다. 가림 목록 고정 테스트(`backend/tests/admin/test_audit_mask_registry.py`)가 민감 후보 이름의 컬럼이 목록에서 빠지면 실패시키고, 비가림 항목은 그 테스트의 비가림 목록에 사유와 함께 둔다.
+- **사용자 관련 감사(`membership.*`)의 `entity_id`는 `company_membership.id`**다 — `audit_log`는 기업 범위(`company_id NOT NULL`)이고 `app_user`는 전역 신원이기 때문이다. 사용자 id는 `context.extra.userId`에만 남는다.
+- **결정 대기 — `changes` 키 표기**: 엔터티 변경 추적은 DB 필드명(snake_case), 서비스가 직접 넘기는 변경은 그 서비스의 이름(예 `displayName`)이라 표기가 섞여 있고, 조회는 저장된 키를 그대로 내보낸다. Architect 안(저장은 DB 필드명, API 응답에서 camelCase 변환)은 API 계약 변경이라 PM이 오너 확인 중이다. 결정 전까지 현재 동작을 유지한다.

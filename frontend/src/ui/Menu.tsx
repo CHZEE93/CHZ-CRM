@@ -33,14 +33,22 @@ export interface MenuButtonProps {
   /** 선택형(menuitemradio) */
   selectable?: boolean;
   'data-focus-key'?: string;
+  /** 열림·닫힘 알림 — 항목이 열릴 때 늦게 정해지는 메뉴(카드 `⋯`의 단건 조회)가 시작 신호로 쓴다 */
+  onOpenChange?: (open: boolean) => void;
 }
 
-export function MenuButton({ items, menuLabel, buttonLabel, className, children, alignEnd, selectable, ...rest }: MenuButtonProps) {
-  const [open, setOpen] = useState(false);
+export function MenuButton({ items, menuLabel, buttonLabel, className, children, alignEnd, selectable, onOpenChange, ...rest }: MenuButtonProps) {
+  const [open, setOpenState] = useState(false);
+  const setOpen = (v: boolean) => {
+    setOpenState(v);
+    onOpenChange?.(v);
+  };
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
+  // 메뉴 위치를 잡은 때의 버튼 좌표 — 스크롤로 버튼이 실제로 움직였을 때만 닫는다(아래 onScroll)
+  const anchorRef = useRef<{ top: number; left: number } | null>(null);
 
   const close = (focusButton: boolean) => {
     setOpen(false);
@@ -52,6 +60,7 @@ export function MenuButton({ items, menuLabel, buttonLabel, className, children,
   useLayoutEffect(() => {
     if (!open || !btnRef.current || !menuRef.current) return;
     const r = btnRef.current.getBoundingClientRect();
+    anchorRef.current = { top: r.top, left: r.left };
     const w = menuRef.current.offsetWidth;
     const h = menuRef.current.offsetHeight;
     let left = alignEnd ? r.right - w : r.left;
@@ -66,8 +75,16 @@ export function MenuButton({ items, menuLabel, buttonLabel, className, children,
     if (!open || !pos) return;
     const els = menuItems(menuRef.current);
     const checked = els.find((el) => el.getAttribute('aria-checked') === 'true');
-    (checked ?? els[0])?.focus();
+    // 쓸 수 있는 항목이 아직 없으면(불러오는 중) 메뉴 자체가 초점을 받아 Esc가 동작한다
+    (checked ?? els[0] ?? menuRef.current)?.focus();
   }, [open, pos]);
+
+  // 불러오는 동안 메뉴 자체에 있던 초점은 항목이 생기면 첫 항목으로
+  const enabledCount = items.filter((it) => !it.disabled).length;
+  useEffect(() => {
+    if (!open || !menuRef.current || document.activeElement !== menuRef.current) return;
+    menuItems(menuRef.current)[0]?.focus();
+  }, [open, enabledCount]);
 
   // 바깥 클릭·스크롤·창 크기 변경으로 닫기
   useEffect(() => {
@@ -82,6 +99,11 @@ export function MenuButton({ items, menuLabel, buttonLabel, className, children,
     };
     const onScroll = (e: Event) => {
       if (menuRef.current?.contains(e.target as Node)) return;
+      // 스크롤 이벤트는 다음 프레임에 전달된다 — 메뉴를 열기 전에 끝난 스크롤(방금 버튼에 초점이 가며 행이 보이게 밀린 것)의
+      // 이벤트가 메뉴가 열린 뒤 도착해도 버튼이 제자리면 닫지 않는다. 메뉴는 fixed라 버튼이 움직였을 때만 떨어진다
+      const a = anchorRef.current;
+      const r = btnRef.current?.getBoundingClientRect();
+      if (a && r && Math.abs(r.top - a.top) < 0.5 && Math.abs(r.left - a.left) < 0.5) return;
       close(false);
     };
     const onResize = () => close(false);
@@ -146,6 +168,7 @@ export function MenuButton({ items, menuLabel, buttonLabel, className, children,
           id={menuId}
           className="p-pop"
           role="menu"
+          tabIndex={-1}
           aria-label={menuLabel}
           onKeyDown={onMenuKeyDown}
           onClick={(e) => e.stopPropagation()}

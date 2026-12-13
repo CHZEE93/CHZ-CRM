@@ -4,18 +4,20 @@
 // 권한 묶음은 api-conventions §3.2·ui-sitemap §2.3의 메뉴 노출에 필요한 것만(역할 4종).
 
 const COMPANY = { id: '0192a8f0-0000-7000-8000-000000000001', name: '데모 기업(가상)' };
-const SALES_COMMON = ['task.read', 'report.read', 'lead.read', 'lead.create', 'opportunity.read', 'account.read', 'account.create', 'contact.read', 'activity.read', 'quotation.read', 'quotation.create', 'catalog.read'];
+const SALES_COMMON = ['task.read', 'report.read', 'lead.read', 'lead.create', 'opportunity.read', 'opportunity.create', 'opportunity.update', 'opportunity.change_stage', 'opportunity.lose', 'account.read', 'account.create', 'contact.read', 'contact.create', 'activity.read', 'activity.create', 'task.create', 'task.complete', 'quotation.read', 'quotation.create', 'catalog.read'];
 const FULL = {
   SALES_REP: SALES_COMMON,
-  SALES_MANAGER: [...SALES_COMMON, 'quotation.approve'],
-  ADMIN: ['account.read', 'account.create', 'contact.read', 'catalog.read', 'admin.user.manage', 'admin.role.manage', 'admin.company.manage', 'admin.code.manage', 'admin.pipeline.manage', 'audit.read'],
-  INTEGRATION_OPERATOR: ['integration.read', 'integration.mapping.manage', 'catalog.read'],
+  SALES_MANAGER: [...SALES_COMMON, 'quotation.approve', 'task.reassign'],
+  ADMIN: ['account.read', 'account.create', 'contact.read', 'contact.create', 'catalog.read', 'catalog.manage', 'admin.user.manage', 'admin.role.manage', 'admin.company.manage', 'admin.code.manage', 'admin.pipeline.manage', 'audit.read'],
+  INTEGRATION_OPERATOR: ['integration.read', 'integration.retry', 'integration.mapping.manage', 'catalog.read'],
 };
+// 고객사·담당자 확인(customer-check)의 가짜 구성원 목록과 같은 id — 소유자 기본값이 선택지와 겹치게
+const ID = { SALES_REP: 'u-eunsol', SALES_MANAGER: 'u-manager', ADMIN: 'u-admin' };
 const NAME = { SALES_REP: '지은솔', SALES_MANAGER: '한도윤', ADMIN: '서하린', INTEGRATION_OPERATOR: '문재희' };
 
-export function meFor(role = 'SALES_REP', csrfToken = 'check-csrf-1') {
+export function meFor(role = 'SALES_REP', csrfToken = 'check-csrf-1', mustChangePassword = false) {
   return {
-    user: { id: `check-${role}`, email: `${role.toLowerCase()}@example.invalid`, displayName: NAME[role] },
+    user: { id: ID[role] ?? `check-${role}`, email: `${role.toLowerCase()}@example.invalid`, displayName: NAME[role] },
     company: COMPANY,
     roles: [role],
     permissions: FULL[role].map((permission) => ({ permission, scope: 'COMPANY', accessLevel: 'FULL' })),
@@ -25,6 +27,7 @@ export function meFor(role = 'SALES_REP', csrfToken = 'check-csrf-1') {
       { stageKey: 'PROPOSAL', label: '제안', category: 'OPEN', allowsQuoteSend: true, sortOrder: 20 },
     ],
     csrfToken,
+    mustChangePassword,
   };
 }
 
@@ -34,20 +37,82 @@ const json = (status, body, headers = {}) => ({ status, contentType: status >= 4
 /** 컨텍스트의 `/api/v1/auth/*`를 대신 답한다. 기본: 로그인된 상태(GET me → 200). 반환 객체로 상태를 바꾼다. */
 export async function mockAuth(ctx, { role = 'SALES_REP' } = {}) {
   /** loginMode: ok | bad(401) | lock(429, 잠금) | ip(429, IP 제한) */
-  const state = { role, authenticated: true, loginMode: 'ok', retryAfter: 45, calls: [] };
+  /** mustChange: 비밀번호 변경 필요 세션(P4-C-FE) — /auth/me·로그인 응답의 mustChangePassword. passwordMode: ok(204) | invalid(422 현재 비밀번호·새 비밀번호 둘 다) | lock(429 ACCOUNT_LOCKED, Retry-After = retryAfter) */
+  const state = { role, authenticated: true, loginMode: 'ok', retryAfter: 45, mustChange: false, passwordMode: 'ok', calls: [] };
+  // 고객사·담당자 목록(V1-FE)은 실제 화면이라 `/accounts`·`/contacts`를 열면 목록을 조회한다. 정적 서버(vite preview)에는 백엔드가 없어
+  // 셸·로그인·테마 확인에는 빈 목록 응답을 준다(목록 화면 자체의 확인은 scripts/customer-check.mjs — 거기서 이 응답을 덮어쓴다).
+  await ctx.route(/\/api\/v1\/(accounts|contacts|leads)(\?|$)/, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], page: 1, pageSize: 50, total: 0 }) }),
+  );
+  // 영업기회(V3-FE)도 같은 이유로 빈 응답을 준다(화면 확인은 scripts/opportunity-check.mjs가 이 응답을 덮어쓴다).
+  await ctx.route(/\/api\/v1\/opportunities(\?|$)/, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], page: 1, pageSize: 50, total: 0 }) }),
+  );
+  // Task(V4)도 — 고객사·Lead·영업기회 상세의 `열린 Task` 패널이 목록을 조회한다. 빈 목록으로 답한다(Task 화면 확인은 task-check, 패널은 activity-check가 이 응답을 덮어쓴다).
+  await ctx.route(/\/api\/v1\/tasks(\?|$)/, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], page: 1, pageSize: 5, total: 0 }) }),
+  );
+  // 조회(lookups: 구성원·코드값)도 — 목록 필터(`담당자 ⌄`·`분류 ⌄`)가 화면을 열 때 부른다. 빈 선택지로 답한다.
+  await ctx.route(/\/api\/v1\/lookups\//, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [] }) }));
+  // 대시보드(V8-FE)도 — 셸 확인이 메뉴 경로를 모두 열 때 집계 4종을 조회한다. 빈 집계로 답한다(화면 확인은 scripts/dashboard-check.mjs가 이 응답을 덮어쓴다).
+  await ctx.route(/\/api\/v1\/reports\/(pipeline-summary|close-performance|owner-performance|quotation-summary)(\?|$)/, (route) => {
+    const key = new URL(route.request().url()).pathname.split('/').pop();
+    const head = { asOf: '2026-12-09T05:05:00.000Z', definition: '빈 집계(점검용 대역)', periodFrom: null, periodTo: null };
+    const bodies = {
+      'pipeline-summary': { ...head, stages: [], totalCount: 0, totalAmounts: [] },
+      'close-performance': { ...head, won: { count: 0, amounts: [] }, lost: { count: 0, amounts: [] }, successRate: null, lostReasons: [] },
+      'owner-performance': { ...head, owners: [] },
+      'quotation-summary': { ...head, statuses: [], totalCount: 0 },
+    };
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(bodies[key]) });
+  });
+  // ERP 연동 요청(V7-FE)도 — 셸 확인이 메뉴 경로를 모두 열 때 `/admin/integrations`가 목록(cursor)을 조회한다. 빈 목록으로 답한다(화면 확인은 scripts/integration-check.mjs가 이 응답을 덮어쓴다).
+  await ctx.route(/\/api\/v1\/integration\/requests\/summary(\?|$)/, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ total: 0, byStatus: ['PENDING', 'PROCESSING', 'SUCCEEDED', 'RETRYABLE_FAILURE', 'ACTION_REQUIRED'].map((status) => ({ status, count: 0 })) }) }),
+  );
+  await ctx.route(/\/api\/v1\/integration\/requests(\?|$)/, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], nextCursor: null }) }));
+
+  // 시스템 관리(V9-FE)도 — 셸 확인이 메뉴 경로를 모두 열 때 관리 조회를 부른다. 빈 응답(기업 설정만 가상 한 건)으로 답한다(화면 확인은 scripts/admin-check.mjs가 이 응답을 덮어쓴다).
+  await ctx.route(/\/api\/v1\/(admin\/(users|roles|company|code-sets)|audit-logs)(\?|$)/, (route) => {
+    const p = new URL(route.request().url()).pathname;
+    const body = p.endsWith('/admin/users')
+      ? { items: [], page: 1, pageSize: 50, total: 0 }
+      : p.endsWith('/audit-logs')
+        ? { items: [], nextCursor: null }
+        : p.endsWith('/admin/company')
+          ? { id: COMPANY.id, name: COMPANY.name, baseCurrency: 'KRW', baseCurrencyMinorUnit: 0, timezone: 'Asia/Seoul', locale: 'ko-KR', settings: {}, version: 1, availableActions: [] }
+          : { items: [] };
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  });
+  await ctx.route(/\/api\/v1\/pipeline-stages(\?|$)/,(route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [] }) }));
+  await ctx.route(/\/api\/v1\/opportunities\/stage-summary(\?|$)/, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ currency: 'KRW', items: [], total: 0 }) }),
+  );
   await ctx.route('**/api/v1/auth/**', async (route) => {
     const req = route.request();
     const p = new URL(req.url()).pathname;
     state.calls.push(`${req.method()} ${p}`);
     if (p.endsWith('/auth/me')) {
-      return route.fulfill(state.authenticated ? json(200, meFor(state.role)) : json(401, problem(401, 'UNAUTHENTICATED')));
+      return route.fulfill(state.authenticated ? json(200, meFor(state.role, 'check-csrf-1', state.mustChange)) : json(401, problem(401, 'UNAUTHENTICATED')));
     }
     if (p.endsWith('/auth/login')) {
       if (state.loginMode === 'bad') return route.fulfill(json(401, problem(401, 'UNAUTHENTICATED', '이메일 또는 비밀번호가 올바르지 않습니다.')));
-      if (state.loginMode === 'lock') return route.fulfill(json(429, problem(429, 'RATE_LIMITED', '로그인 실패가 많아 잠시 로그인할 수 없습니다. 잠시 후 다시 시도해 주세요.'), { 'Retry-After': String(state.retryAfter) }));
+      if (state.loginMode === 'lock') return route.fulfill(json(429, problem(429, 'ACCOUNT_LOCKED', '로그인 시도가 많아 잠시 잠겼습니다.'), { 'Retry-After': String(state.retryAfter) }));
       if (state.loginMode === 'ip') return route.fulfill(json(429, problem(429, 'RATE_LIMITED', '로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.'), { 'Retry-After': String(state.retryAfter) }));
       state.authenticated = true;
-      return route.fulfill(json(200, meFor(state.role, 'check-csrf-2')));
+      return route.fulfill(json(200, meFor(state.role, 'check-csrf-2', state.mustChange)));
+    }
+    if (p.endsWith('/auth/password')) {
+      if (state.passwordMode === 'lock') return route.fulfill(json(429, problem(429, 'ACCOUNT_LOCKED', '현재 비밀번호를 여러 번 잘못 입력해 잠시 비밀번호를 변경할 수 없습니다. 잠시 후 다시 시도해 주세요.'), { 'Retry-After': String(state.retryAfter) }));
+      if (state.passwordMode === 'invalid') {
+        const errors = [
+          { field: 'currentPassword', code: 'INVALID_VALUE', message: '현재 비밀번호가 올바르지 않습니다.' },
+          { field: 'newPassword', code: 'INVALID_VALUE', message: '새 비밀번호는 현재 비밀번호와 달라야 합니다.' },
+        ];
+        return route.fulfill(json(422, problem(422, 'VALIDATION_ERROR', '입력을 확인해 주세요.', { errors })));
+      }
+      state.mustChange = false;
+      return route.fulfill({ status: 204 });
     }
     if (p.endsWith('/auth/logout')) {
       state.authenticated = false;

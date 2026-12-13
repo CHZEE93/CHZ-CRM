@@ -115,8 +115,8 @@ def list_x(query: Annotated[ListQuery, Depends(X_LIST.parse_request)], uow: Unit
 
 - `POST /api/v1/auth/login` `{email, password}` → 200 `/auth/me`와 같은 본문 + 세션 쿠키
   (`crm_session`, `HttpOnly; Secure; SameSite=Lax; Path=/`, 절대 12시간). 실패는 이유와 관계없이 같은 401
-  `UNAUTHENTICATED`. 같은 계정 연속 20회 실패 → 1분 잠금(맞는 비밀번호도 429 `RATE_LIMITED` + `Retry-After`),
-  같은 IP 분당 20회 초과 → 429. 수치는 모두 설정(`.env.example`).
+  `UNAUTHENTICATED`. 같은 계정 연속 20회 실패 → 1분 잠금(맞는 비밀번호도 429 `ACCOUNT_LOCKED` + `Retry-After`),
+  같은 IP 분당 20회 초과 → 429 `RATE_LIMITED`. 수치는 모두 설정(`.env.example`).
 - 문서 경로(`/docs`·`/redoc`·`/openapi.json`)는 `CRM_DOCS_ENABLED`(true/false)로 켜고 끈다. 비우면 `CRM_ENV=prod`에서만 꺼진다(404·공개 목록에서 제외). OpenAPI 스냅샷 검사(`openapi_check`)와 `ci.sh`는 이 값과 무관하다.
 - 실패 횟수·잠금은 **정규화 이메일의 HMAC 키**(`login_throttle`, 비밀 키 `CRM_LOGIN_THROTTLE_KEY` 필수 — 없으면 API가
   시작하지 않는다)로 센다. 없는 계정도 똑같이 잠기고 같은 응답을 받는다. 성공하면 그 행을 지우고, 끝난 잠금 행은
@@ -138,18 +138,38 @@ def list_x(query: Annotated[ListQuery, Depends(X_LIST.parse_request)], uow: Unit
 - `app_user`·`company_membership`·`user_session`은 RLS 제외 — `iam/infrastructure/identity_repository.py`만
   접근하고, 키 조건(`id`·`user_id`·`company_id`·`token_hash`·`email`)이 없는 ORM 문장은 오류(`identity_guard`).
 
-### 최초 관리자 (시드 명령)
+### 시드 절차 (최초 관리자·개발 사용자) — 명령은 `python -m chz_crm.provisioning` 하나
 
-비밀번호는 환경 변수로만 넘긴다(코드·저장소·`.env`에 두지 않는다). 부트스트랩 자격 증명이 있는 `migrate` 서비스로 실행:
+빈 DB에서 migrate 뒤 **이 순서 그대로**(ci.sh live 단계도 같은 명령을 같은 순서로 쓴다). 비밀번호는 환경 변수로만 넘긴다
+(코드·저장소·`.env`에 두지 않는다). 부트스트랩 자격 증명이 있는 `migrate` 서비스로 실행:
 
 ```sh
 read -rs CRM_SEED_ADMIN_PASSWORD && export CRM_SEED_ADMIN_PASSWORD   # 12자 이상
 docker compose run --rm -e CRM_SEED_ADMIN_EMAIL=admin@example.invalid -e CRM_SEED_ADMIN_PASSWORD \
-  migrate python -m chz_crm.modules.iam.application.seed_admin
+  migrate python -m chz_crm.provisioning admin        # 기업 + 기준 정보 + 역할 4종·권한표 + 최초 관리자(ADMIN)
+read -rs CRM_SEED_DEV_PASSWORD && export CRM_SEED_DEV_PASSWORD       # 개발·CI 전용(운영이면 거부)
+docker compose run --rm -e CRM_SEED_ADMIN_EMAIL=admin@example.invalid -e CRM_SEED_DEV_PASSWORD \
+  migrate python -m chz_crm.provisioning dev-users    # 영업 담당자·영업 관리자·연동 운영자
 ```
 
-기업이 없으면 `CRM_SEED_COMPANY_NAME`(기본 "기본 기업")으로 새로 만들고, `CRM_SEED_COMPANY_ID`를 주면 그 기업에 붙인다.
-같은 이메일이 있으면 아무것도 바꾸지 않는다. 역할(ADMIN) 부여는 F-05.
+- **기업이 생기거나 사용자가 붙는 모든 명령이 같은 기업 준비(`provisioning.prepare_company`)를 거친다**: 새 기업이면
+  `provision_company`(기업 + 기준 정보 + 역할), 이미 있는 기업이면 `seed_company`(빠진 것만, 멱등). 그래서 `admin`만 돌려도,
+  `dev-users`를 다시 돌려도, 순서를 바꿔도 "기업은 있는데 기준 정보·역할이 없는" 상태가 생기지 않는다.
+  iam의 `seed_admin`·`seed_dev_users`는 이 함수를 인자로 받는다(iam은 provisioning을 import하지 않는다 — architecture §4.3).
+- 명령마다 끝에 기업별 요약(`code_sets`·`code_values`·`tax_rates`·`units_of_measure`·`roles`·`role_permissions`·
+  `pipeline_stages`)을 출력하고, 0인 항목이 있으면 오류 문구와 종료 코드 1.
+- `admin`: 기업이 없으면 `CRM_SEED_COMPANY_NAME`(기본 "기본 기업")으로 새로 만들고, `CRM_SEED_COMPANY_ID`를 주면 그 기업에
+  붙인다. 같은 이메일이 있으면 사용자는 바꾸지 않고(비밀번호 덮어쓰기 없음) 그 기본 기업만 채운다.
+- `dev-users`(P3-0b, 가상 이메일 `*@example.invalid`, 3명 공통 `CRM_SEED_DEV_PASSWORD` 12자 이상): `CRM_SEED_ADMIN_EMAIL`
+  또는 `CRM_SEED_COMPANY_ID`로 기업 지정. `CRM_ENV=prod`면 거부(종료 코드 2)하고 아무것도 만들지 않으며, 재실행해도 중복되지 않는다.
+- 옛 명령 `python -m chz_crm.modules.iam.application.seed_admin`·`…seed_dev_users`는 아무것도 바꾸지 않고 새 명령을 알린 뒤
+  종료 코드 2.
+- **수정 전 명령으로 만든 DB**(기업·사용자는 있는데 코드셋·파이프라인이 없음): `docker compose run --rm migrate python -m
+  chz_crm.provisioning` 한 번(멱등)으로 채워진다.
+
+### 관리자 비밀번호 재설정 (P3-0b)
+
+- **관리자 비밀번호 재설정**: `read -rs CRM_RESET_PASSWORD && export CRM_RESET_PASSWORD` 뒤 `docker compose run --rm -e CRM_RESET_PASSWORD migrate python -m chz_crm.reset_password --email user@example.invalid`. 새 비밀번호는 환경 변수로만 받는다(12자 이상, 인자·로그·출력에 없음). 그 사용자의 기존 세션을 모두 무효화하고 로그인 잠금을 풀며 보안 이벤트 `PASSWORD_RESET`을 남긴다. 대상이 없으면 변경 없이 종료 코드 1. `CRM_LOGIN_THROTTLE_KEY`(32자 이상)도 환경에 있어야 한다.
 
 ## 감사·보안 이벤트 (F-06)
 
@@ -187,8 +207,11 @@ record_security_event(
   기업 행, 시스템 사용자(`system@system.crm.invalid`, 로그인 불가), 코드셋(`requires_note`)·세율 10%·단위·채번 행·
   파이프라인 단계 5개를 넣는다. 멱등(`seed_company`는 기존 값을 덮어쓰지 않고 없는 행만 채운다). 테스트 fixture도 같은 함수
   (`tests/f08/conftest.py`). 역할 4종·권한표는 F-05가 `provisioning.ROLE_SEEDERS`에 등록했다(`iam.role_seeder`).
-- **이미 있는 기업에 시드**(`seed_admin`이 만든 기업 포함): `docker compose run --rm migrate python -m chz_crm.provisioning`
+- **이미 있는 기업에 시드**(수정 전 `seed_admin`이 만든 기업 포함): `docker compose run --rm migrate python -m chz_crm.provisioning`
   (부트스트랩 자격 증명은 `migrate` 서비스에만).
+  **기존 개발 DB는 `python -m chz_crm.provisioning`을 다시 실행**한다(V3: 손실 사유가 요구사항 B4의 6종으로 바뀌었다 —
+  새 값을 넣고, 옛 값 `NO_BUDGET`·`TIMING`은 지우지 않고 비활성화한다. 몇 번 돌려도 같다).
+  V3-BE-b: 파이프라인 단계 표시명도 문서 용어(자격 확인·성공·실패)로 바뀐다 — 첫 판 값(검증·수주·실주) 그대로인 단계만 바꾸고 관리자가 고친 표시명은 유지한다.
 - **채번** (`iam.public`): 견적 `allocate_gapless_number(session, DocType.QUOTATION)` — 업무 트랜잭션 안(`number_sequence FOR UPDATE`,
   잠금 순서 마지막). 고객·기회 `preallocate_number(database, tenant=…, doc_type=…, now=…)` — 보조 풀 독립 트랜잭션(결번 허용).
 - **규칙 계층** (관리 API는 범위 밖): `update_code_value`·`delete_code_value`(시스템 코드값은 삭제·코드 변경 거부, 사용 중인 코드는
@@ -203,7 +226,8 @@ record_security_event(
 `role_permission`·(배정은) `membership_role`로 복사한다(RLS, 런타임 역할은 `role`·`role_permission` 읽기만). 범위는 OWN·COMPANY,
 TEAM은 거부(P1, 코드와 DB CHECK). `role_permission.access_level`(FULL·SUMMARY)이 표의 `S`·`O + S` 칸이다. 권한은 **요청마다 DB에서**
 읽고 세션에 두지 않는다. 역할 변경(`iam.assign_roles`)은 그 membership 세션을 즉시 무효화한다(`ROLES_CHANGED`).
-최초 관리자 시드(`seed_admin`)는 ADMIN 역할을 붙인다. 이미 있는 기업은 `python -m chz_crm.provisioning`(멱등)으로 역할이 채워진다.
+최초 관리자 시드(`provisioning admin`)는 기업을 준비(역할 4종 포함)한 뒤 ADMIN 역할을 붙인다. 이미 있는 기업은
+`python -m chz_crm.provisioning`(멱등)으로 역할이 채워진다.
 
 PHASE 3 모듈이 쓰는 진입점(모두 `chz_crm.modules.iam.public`):
 
@@ -242,8 +266,91 @@ iam.lock_assignable_member(session, company_id=…, user_id=new_owner)   # 소�
   `World.makers`도). 2개 기업 × 역할별 사용자로 401·403·같은 404 본문·범위 안 성공·보이는 행과 접근 수준·SUMMARY 본문 필드를
   확인한다. 앱 라우트가 등록부에 없으면 `test_every_route_is_declared_and_registered_in_the_suite`가 실패한다. 테스트 전용
   샘플 리소스(`tests/rbac/sample.py`)가 틀의 사용 예다.
-- **실서버 대조**(ci.sh `live`, 필수 단계): 빈 볼륨 db + migrate + 시드(최초 관리자·provisioning) + api를 별도 Compose 프로젝트로
+- **시드 명령 경로**: 교차 스위트는 `provision_company` + `assign_roles`로 역할을 만든다. README 시드 절차
+  (`provisioning admin` → `provisioning dev-users`)는 `tests/rbac/test_seed_path_lists.py`가 명령 진입점 그대로 실행해 역할마다
+  `/auth/me` 권한 = 권한표, 메뉴 목록 200·그 밖 403, 조회(/lookups 4종·/pipeline-stages·코드셋 4종) 200·비어 있지 않음을
+  확인한다. 새 목록 화면·코드셋을 만들면 그 파일의 `LISTS`·`MENU_LISTS`·`CODE_SETS`에 더한다.
+- **실서버 대조**(ci.sh `live`, 필수 단계): 빈 볼륨 db + migrate + README 시드 절차(`provisioning admin` → `dev-users`) + api를 별도 Compose 프로젝트로
   띄우고 프론트 `tests/live-backend.test.ts`를 돌린다. PHASE 3 수직 단위는 이 단계 통과가 병합 조건이다.
+
+## 고객·담당자 (V1, C-01·C-02)
+
+- API: `/api/v1/accounts`(목록·`duplicate-candidates`·단건·생성·PATCH·`archive`·`reactivate`·`transfer`),
+  `/api/v1/contacts`(목록·`duplicate-candidates`·단건·생성·PATCH·`transfer`). 응답은 접근 수준별(FULL/SUMMARY).
+  주소는 `PATCH /accounts/{id}`의 `addresses`(목록 전체 교체, Account `version` 증가).
+- 중복: 확정 키 `uq_account_registration_key`(보관 포함), 유형별 정규화 레지스트리
+  `customer/domain/normalization.py`(`REGISTRATION_TYPES`, MVP KR/BRN). 접근 가능한 충돌 409 `DUPLICATE_ACCOUNT`
+  (+`candidates`), 접근 제한 409 `DUPLICATE_REQUIRES_ADMIN`(식별 정보 없음), 약한 후보는 `duplicateOverrideReason`.
+- 다른 모듈이 쓰는 진입점(`chz_crm.modules.customer.public`):
+
+```python
+# 새 연결(기회·활동·Lead 전환): account FOR SHARE, 보관 409 ACCOUNT_ARCHIVED, 없음 404
+customer.lock_linkable_account(session, account_id)
+# 보관 차단 훅(Sales·Quotation이 구현해 composition에 등록)
+customer.ACCOUNT_ARCHIVE_GUARD
+```
+
+- `ACCOUNT_ARCHIVE_GUARD`는 지금 **선택 훅**이다(구현 모듈이 아직 없음). 기회·견적 Task가 구현을 등록하면서
+  rules §4대로 필수(+ 필수 구현 모듈 목록)로 바꾼다. 고객 분류 코드 사용 여부는 iam `CODE_USAGE_GUARD`에 customer가 등록했다.
+
+## 활동·Task (V4, C-05)
+
+- API: `/api/v1/activities`(타임라인 cursor·단건·생성·PATCH), `/api/v1/tasks`(목록·단건·생성·PATCH·
+  `actions/complete|cancel|change-due|reassign`). 활동 유형은 고정 열거 `CALL|EMAIL|VISIT|MEETING|NOTE`(코드셋 아님).
+- 활동 연결은 고객·담당자·Lead·영업기회 중 하나 이상(DB CHECK `num_nonnulls >= 1`). 기회에 연결하면 고객이, 담당자만
+  보내면 담당자의 고객이 채워진다. 연결은 `plan_links`(입력 검증·404)로 확인한 뒤 `lock_links`가 `lead → account →
+  opportunity` 순서로 `FOR SHARE` 잠근다(보관 고객 409 `ACCOUNT_ARCHIVED`). 종결 대상 규칙은 `link_state_rejection` 한 곳:
+  **활동은 허용, 새 Task는 전환 완료·부적격 Lead와 성공·실패 기회에 409 `TASK_TARGET_CLOSED`**(연결 대상 중 하나라도 종결이면 거부).
+- 조회 범위(`activity/application/access.py`, 목록·단건·`relatedCounts`가 같은 스코프 함수): 영업 담당자는 자기 활동 +
+  자기 소유 기회·Lead(와 그 기회의 원본 Lead)에 연결된 활동. 공유 고객은 근거가 아니다. Task는 담당자 기준.
+- Task 기한은 `dueDate`(기업 시간대 다음 날 00:00 = 지연 시작) 또는 `dueAt`. 지연은 저장하지 않고 `now >= due_at`으로 계산한다
+  (`isOverdue`·`dueBucket`, `?dueBucket=` 필터가 같은 UTC 경계). 시계를 옮기는 테스트는 `tests/activity/conftest.py`의 `Rig`.
+- 상류 탭 건수는 선택 훅 `customer.ACCOUNT_RELATED_COUNTER`·`CONTACT_RELATED_COUNTER`, `sales.LEAD_RELATED_COUNTER`·
+  `OPPORTUNITY_RELATED_COUNTER`에 activity가 구현을 등록한다(`CommandContext.hooks`로 응답을 만들 때 합친다).
+
+## 견적 계보·개정·라인 (V6, C-07·C-08)
+
+- API: `/api/v1/quotations`(목록·단건·생성), `/quotations/calculate`(저장 없는 미리보기, 항상 200 + `errors[]`),
+  `/quotations/{id}/revisions`(목록)·`/{revNo}`(단건·PATCH 머리 정보)·`/{revNo}/lines`(PUT 일괄 교체),
+  `/quotations/{id}/actions/revise`. `If-Match`: 머리 정보·라인 = 개정 `version`, revise = 계보 `version`.
+- 금액은 `quotation.domain.pricing`(C-07)이 정본이다. 행 검증은 `application/lines.check_lines` 한 곳 — 저장(422)과
+  calculate(200)가 같은 `errors[]`를 낸다. 행 세율은 읽기 전용(품목 기본 세율 → 기업 기본 세율 → 10%), 요청에
+  `taxRate`가 있으면 `TAX_RATE_READ_ONLY`. 새 행은 활성·선택 가능 품목만(`INACTIVE_PRODUCT`), 기존 행(`id` + 같은
+  품목)은 스냅샷 유지.
+- 잠금: 생성 `account FOR SHARE → opportunity FOR SHARE → 채번(number_sequence, 마지막)`, 편집 `opportunity FOR SHARE →
+  quotation FOR UPDATE → quotation_revision FOR UPDATE`. 견적 번호는 결번 없음(롤백이면 번호도 돌아간다).
+- 상태는 이번 단위에서 DRAFT만 만든다(전이·수락·만료 기록은 C-09·C-10, 컬럼·상태 이력 테이블은 0017에 있다).
+  상류 훅: 고객·기회 `relatedCounts.quotations`, 기회 `create-quotation`, 기준 통화 가드(`provider="quotation"`).
+- 0017이 보류 FK `integration_request.source_revision_id → quotation_revision`을 걸었다 — 큐 행 테스트는
+  `tests/revision_rows.insert_revision`으로 실제 개정을 만든다.
+
+## ERP 연동 (V7, C-11·C-12)
+
+- API(연동 운영자만 — `integration.read`·`integration.retry`·`integration.mapping.manage`, COMPANY):
+  `GET /api/v1/integration/requests`(cursor)·`/{id}`(시도 이력·조치 사유 코드·문구·매핑·`availableActions`),
+  `PUT /{id}/mappings`(If-Match, ERP 고객·품목·단위 매핑 등록·정정 — 상업 스냅샷·해시 불변),
+  `POST /{id}/actions/retry`(If-Match + `Idempotency-Key` 필수, `{reason}`). 상태 불가는 409 `INTEGRATION_NOT_RETRYABLE`,
+  다른 고객·품목에 이미 연결된 ERP ID는 422 `EXTERNAL_ID_ALREADY_LINKED`.
+- **Worker 전달**(`integration.application.delivery`·`outbox`, 리더만): 후보 키를 교차 기업 SELECT로 고른 뒤 키마다
+  ① 점유(그 기업 컨텍스트, `FOR UPDATE SKIP LOCKED`, PROCESSING + 시도 행 + 이번 매핑) ② 트랜잭션 밖 전달(이전 시도가
+  있으면 `lookup` 먼저) ③ 조건부 결과 기록(`status = PROCESSING AND version = 점유 토큰`). 예상 못 한 예외는 결과 미상으로
+  기록하지 않고 점유 만료(기본 300초) 회수에 맡긴다. 자동 재시도는 최초 실패 후 3회(오너 결정, 설정 아님),
+  지연 `CRM_INTEGRATION_RETRY_BACKOFF_SECONDS`(기본 60·300·900) + 지터. 연동 실패가 견적 ACCEPTED·기회 WON을 되돌리는
+  경로는 없다.
+- **고객 이벤트**: customer의 필수 훅 `CUSTOMER_CHANGED_HANDLER`를 integration이 구현해 생성·연동 대상 필드 변경·보관·
+  재활성화마다 Outbox `crm.customer.created/updated/deactivated`(키 `account:{id}:v{version}`)를 같은 트랜잭션에 쓴다.
+  같은 aggregate는 `aggregate_version` 순으로만 나간다(앞 이벤트가 SENT가 아니면 보류).
+- **Mock ERP 재현 방법**(integration-contract §6 "설정으로 시나리오 전환, 테스트에서 주입"을 따른다): 어댑터는
+  `CRM_ERP_ADAPTER=mock|http`(http는 미구현 — Worker가 시작하지 않는다), 시나리오는 `CRM_ERP_MOCK_SCENARIO` 하나로 고른다 —
+  `ACCEPT`(기본)·`ACCEPT_THEN_LOSE_RESPONSE`·`FAIL_N_TIMES:<n>`·`UNMAPPED_ITEM`·`UOM_MISMATCH`·`AMOUNT_MISMATCH`·`REJECT`·
+  `CRASH_DURING_PROCESSING`(형식이 틀리면 Worker 시작 실패). **운영 가드**: `CRM_ENV=prod`에서 `CRM_ERP_ADAPTER=mock`(명시·미설정 기본값 모두)이면 api·Worker 모두 `composition.assemble`에서 시작 실패한다(`ErpAdapterNotAllowedError`). 실 ERP 어댑터(`http`)가 아직 없어 지금은 운영에서 시작 가능한 값이 없다 — ERP 연결 전에는 운영을 시작할 수 없다. 기본 `ACCEPT`에서도 매핑 값으로 사유가 재현된다: Mock의
+  **가상 ERP 마스터는 ID 형식 규칙**이다 — 고객 `ERP-C-<숫자 4~8자리>`, 품목 `ERP-I-<판매 단위>-<숫자 4~8자리>`(예:
+  `ERP-I-EA-0001`은 EA 품목). 매핑이 없거나 형식 밖이면 `UNMAPPED_CUSTOMER`/`UNMAPPED_ITEM`, 보낼 단위(`erpUom`, 없으면
+  계약 단위)가 품목 ID의 단위와 다르면 `UOM_MISMATCH`. `RETRY_EXHAUSTED` = `FAIL_N_TIMES:4`, `REJECTED` = `REJECT`.
+  **이 ID 형식 규칙은 Mock 전용이며 운영(실 ERP) 어댑터의 계약이 아니다** — 실 ERP의 고객·품목 ID 형식과 존재 판정은 ERP
+  설계 때 정한다(Architect 판정 2026-12-12). CRM은 ID 형식을 검사하지 않는다(매핑 API는 1~100자 문자열만 받는다).
+  테스트는 `MockErpAdapter(..., MockScenario.parse("…"))`를 직접 넣는다(운영 코드에 테스트 분기 없음).
+  Mock 주문은 `mock_erp_order`(키당 1건, `SO-MOCK-000001`…)에 저장된다.
 
 ## 실행 (저장소 루트에서)
 

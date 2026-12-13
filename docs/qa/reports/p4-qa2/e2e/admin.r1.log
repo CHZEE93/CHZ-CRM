@@ -1,0 +1,10 @@
+locator.click: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for locator('tr[data-row-id] [data-row-link]').first()[22m
+
+    at main (C:\Users\user\AppData\Local\Temp\claude\e214696d90a8ff6f\6c05910e-05c3-4d71-8977-c823515b4880\scratchpad\fe\frontend\scripts\live-admin-flow.mjs:140:67) {
+  log: [
+    "  - waiting for locator('tr[data-row-id] [data-row-link]').first()"
+  ],
+  name: 'TimeoutError'
+}

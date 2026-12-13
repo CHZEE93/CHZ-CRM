@@ -29,6 +29,13 @@ from sqlalchemy import select
 from chz_crm.shared.audit import AuditCatalog, AuditLog
 from chz_crm.shared.tenancy import TenantContext
 from chz_crm.shared.uow import UnitOfWork
+from tests.activity import audit_scenarios as activity_audit
+from tests.admin import audit_scenarios as admin_audit
+from tests.customer import audit_scenarios as customer_audit
+from tests.integration import audit_scenarios as integration_audit
+from tests.lead import audit_scenarios as lead_audit
+from tests.quotation import audit_scenarios as quotation_audit
+from tests.sales import audit_scenarios as sales_audit
 
 
 @dataclass(frozen=True)
@@ -37,6 +44,8 @@ class ScenarioContext:
 
     tenant: TenantContext
     make_uow: Callable[[TenantContext | None], UnitOfWork]
+    #: 같은 기업의 다른 활성 구성원(이관 시나리오의 새 소유자)
+    peer_user_id: UUID | None = None
 
     def uow(self) -> UnitOfWork:
         return self.make_uow(self.tenant)
@@ -59,8 +68,17 @@ def scenarios(*items: AuditScenario) -> dict[str, AuditScenario]:
     return out
 
 
-#: 업무 행위 시나리오 (PHASE 3가 행위를 목록에 추가할 때 함께 추가한다). PHASE 2: 목록이 비어 있어 없음.
-BUSINESS_SCENARIOS: dict[str, AuditScenario] = scenarios()
+#: 업무 행위 시나리오 (PHASE 3가 행위를 목록에 추가할 때 함께 추가한다).
+#: V1 고객·담당자: tests/customer/audit_scenarios.py
+BUSINESS_SCENARIOS: dict[str, AuditScenario] = scenarios(
+    *(AuditScenario(action, run) for action, run in customer_audit.SCENARIOS),
+    *(AuditScenario(action, run) for action, run in lead_audit.SCENARIOS),
+    *(AuditScenario(action, run) for action, run in sales_audit.SCENARIOS),
+    *(AuditScenario(action, run) for action, run in activity_audit.SCENARIOS),
+    *(AuditScenario(action, run) for action, run in quotation_audit.SCENARIOS),
+    *(AuditScenario(action, run) for action, run in integration_audit.SCENARIOS),
+    *(AuditScenario(action, run) for action, run in admin_audit.SCENARIOS),
+)
 
 
 def missing_scenarios(catalog: AuditCatalog, registered: Mapping[str, AuditScenario]) -> list[str]:
@@ -142,8 +160,19 @@ def transitions(*items: TransitionCase) -> dict[str, TransitionCase]:
     return out
 
 
-#: 업무 상태 전이 명령 (PHASE 3가 등록한다). PHASE 2: 없음.
-TRANSITION_CASES: dict[str, TransitionCase] = transitions()
+#: 업무 상태 전이 명령 (PHASE 3가 등록한다). V1: 고객 보관·재활성화.
+TRANSITION_CASES: dict[str, TransitionCase] = transitions(
+    *(
+        TransitionCase(action, prepare=prepare, command=command, expected=expected)
+        for action, prepare, command, expected in (
+            *customer_audit.TRANSITIONS,
+            *sales_audit.TRANSITIONS,
+            *lead_audit.TRANSITIONS,
+            *activity_audit.TRANSITIONS,
+            *integration_audit.TRANSITIONS,
+        )
+    ),
+)
 
 
 def recorded_changes(ctx: ScenarioContext, entity_id: UUID) -> list[tuple[str, dict[str, object]]]:
@@ -176,3 +205,112 @@ def verify_transition(case: TransitionCase, ctx: ScenarioContext, catalog: Audit
         raise AssertionError(
             f"전이 감사의 {case.state_field} 변경이 기대 {expected}와 다르다: {matching}"
         )
+
+
+# ------------------------------------------------------------------ V5 카탈로그 (실제 업무 경로 = application 서비스)
+
+
+def _catalog_product(ctx: ScenarioContext, *, code: str) -> UUID:
+    """판매 단위를 준비하고 `create_product`로 상품을 만든다(`product.create` 감사가 함께 남는다)."""
+    from decimal import Decimal
+
+    from chz_crm.modules.catalog.application import product_service
+    from chz_crm.modules.iam.infrastructure.reference_models import UnitOfMeasure
+
+    def fn(s):  # type: ignore[no-untyped-def]
+        uom = UnitOfMeasure(code=f"U-{code}", name="시나리오 단위", decimal_places=0)
+        s.add(uom)
+        s.flush()
+        return product_service.create_product(
+            s,
+            product_service.ProductInput(
+                code=code,
+                name="시나리오 상품",
+                type="GOODS",
+                uom_id=uom.id,
+                base_price=Decimal("1000"),
+            ),
+        ).id
+
+    result: UUID = ctx.uow().run(fn)
+    return result
+
+
+def _catalog_update(ctx: ScenarioContext) -> UUID:
+    from decimal import Decimal
+
+    from chz_crm.modules.catalog.application import product_service
+
+    product_id = _catalog_product(ctx, code=f"AU-{_next()}")
+
+    def fn(s):  # type: ignore[no-untyped-def]
+        product = product_service.get_product(s, product_id)
+        product_service.update_product(s, product, {"base_price": Decimal("2000")})
+
+    ctx.uow().run(fn)
+    return product_id
+
+
+def _catalog_set_active(ctx: ScenarioContext, product_id: UUID, *, active: bool) -> None:
+    from chz_crm.modules.catalog.application import product_service
+
+    def fn(s):  # type: ignore[no-untyped-def]
+        product = product_service.get_product(s, product_id)
+        product_service.set_active(s, product, active=active)
+
+    ctx.uow().run(fn)
+
+
+def _catalog_deactivate(ctx: ScenarioContext) -> UUID:
+    product_id = _catalog_product(ctx, code=f"AD-{_next()}")
+    _catalog_set_active(ctx, product_id, active=False)
+    return product_id
+
+
+def _catalog_activate(ctx: ScenarioContext) -> UUID:
+    product_id = _catalog_product(ctx, code=f"AA-{_next()}")
+    _catalog_set_active(ctx, product_id, active=False)
+    _catalog_set_active(ctx, product_id, active=True)
+    return product_id
+
+
+_counter = iter(range(1, 10**9))
+
+
+def _next() -> int:
+    return next(_counter)
+
+
+BUSINESS_SCENARIOS.update(
+    scenarios(
+        AuditScenario("product.create", lambda ctx: _catalog_product(ctx, code=f"AC-{_next()}")),
+        AuditScenario("product.update", _catalog_update),
+        AuditScenario("product.deactivate", _catalog_deactivate),
+        AuditScenario("product.activate", _catalog_activate),
+    )
+)
+
+TRANSITION_CASES.update(
+    transitions(
+        TransitionCase(
+            "product.deactivate",
+            prepare=lambda ctx: _catalog_product(ctx, code=f"TD-{_next()}"),
+            command=lambda ctx, pid: _catalog_set_active(ctx, pid, active=False),
+            expected=(True, False),  # type: ignore[arg-type]
+            state_field="is_active",
+        ),
+        TransitionCase(
+            "product.activate",
+            prepare=lambda ctx: _deactivated(ctx),
+            command=lambda ctx, pid: _catalog_set_active(ctx, pid, active=True),
+            expected=(False, True),  # type: ignore[arg-type]
+            state_field="is_active",
+        ),
+    )
+)
+
+
+def _deactivated(ctx: ScenarioContext) -> UUID:
+    product_id = _catalog_product(ctx, code=f"TA-{_next()}")
+    _catalog_set_active(ctx, product_id, active=False)
+    return product_id

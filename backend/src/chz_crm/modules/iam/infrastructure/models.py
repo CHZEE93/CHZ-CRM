@@ -43,7 +43,13 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from chz_crm.modules.iam.infrastructure import identity_guard as _identity_guard  # noqa: F401 - 키 조건 가드 등록
 from chz_crm.shared.db import Base
-from chz_crm.shared.model import APP_USER_TABLE, COMPANY_TABLE, LOGIN_THROTTLE_TABLE, new_id
+from chz_crm.shared.model import (
+    APP_USER_TABLE,
+    COMPANY_TABLE,
+    LOGIN_THROTTLE_TABLE,
+    Versioned,
+    new_id,
+)
 
 COMPANY_STATUSES = ("ACTIVE", "INACTIVE")
 USER_STATUSES = ("ACTIVE", "INACTIVE")
@@ -52,7 +58,7 @@ ACTIVE = "ACTIVE"
 INACTIVE = "INACTIVE"
 
 
-class Company(Base):
+class Company(Versioned, Base):
     __tablename__ = COMPANY_TABLE
     __table_args__ = (
         CheckConstraint("status IN ('ACTIVE', 'INACTIVE')", name="status"),
@@ -76,6 +82,11 @@ class Company(Base):
     status: Mapped[str] = mapped_column(
         String(16), nullable=False, default="ACTIVE", server_default="ACTIVE"
     )
+    #: 마지막 기업 설정 변경 시각·행위자(0021). NULL = 생성·시드 이후 바뀐 적 없음. `update_company_settings`가 채운다
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_by: Mapped[UUID | None] = mapped_column(
+        Uuid, ForeignKey(f"{APP_USER_TABLE}.id"), nullable=True
+    )
 
 
 class AppUser(Base):
@@ -98,11 +109,16 @@ class AppUser(Base):
     #: 시스템 사용자(Worker 행위자 등, F-08 시드). 로그인할 수 없다.
     is_system: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    #: 첫 로그인 비밀번호 변경 강제(오너 결정 ②). 관리자 생성·재설정 때 켜지고 본인 변경 성공 때 꺼진다.
+    #: 켜진 세션은 비밀번호 변경·로그아웃·`/auth/me` 외 요청이 403 `PASSWORD_CHANGE_REQUIRED`(`guards`)
+    must_change_password: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
-class CompanyMembership(Base):
+class CompanyMembership(Versioned, Base):
     """기업 소속. 로그인하면 `is_default` membership의 기업이 현재 기업이 된다(D-10, V-22)."""
 
     __tablename__ = "company_membership"

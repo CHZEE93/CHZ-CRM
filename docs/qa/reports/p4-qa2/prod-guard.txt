@@ -1,0 +1,69 @@
+﻿----- api · prod + 어댑터 미지정(기본 mock)
+exit=1 (124=45초 동안 계속 실행 = 시작됨)
+    check_erp_adapter_for_env(settings)
+  File "/app/src/chz_crm/composition.py", line 199, in check_erp_adapter_for_env
+    raise ErpAdapterNotAllowedError(
+chz_crm.composition.ErpAdapterNotAllowedError: 운영 환경(CRM_ENV=prod)에서는 Mock ERP 어댑터(CRM_ERP_ADAPTER=mock, 미설정 시 기본값)로 시작하지 않는다 — CRM_ERP_ADAPTER에 실제 ERP 어댑터를 명시하라. 실제 어댑터(http)는 아직 구현되지 않았으므로 ERP 연결 전에는 운영을 시작할 수 없다. 개발·테스트는 CRM_ENV=dev|test.
+----- api · prod + mock 명시
+exit=1 (124=45초 동안 계속 실행 = 시작됨)
+    check_erp_adapter_for_env(settings)
+  File "/app/src/chz_crm/composition.py", line 199, in check_erp_adapter_for_env
+    raise ErpAdapterNotAllowedError(
+chz_crm.composition.ErpAdapterNotAllowedError: 운영 환경(CRM_ENV=prod)에서는 Mock ERP 어댑터(CRM_ERP_ADAPTER=mock, 미설정 시 기본값)로 시작하지 않는다 — CRM_ERP_ADAPTER에 실제 ERP 어댑터를 명시하라. 실제 어댑터(http)는 아직 구현되지 않았으므로 ERP 연결 전에는 운영을 시작할 수 없다. 개발·테스트는 CRM_ENV=dev|test.
+----- api · prod + http
+exit=124 (124=45초 동안 계속 실행 = 시작됨)
+{"ts": "2026-12-13T04:01:05.280+00:00", "level": "INFO", "logger": "uvicorn.error", "message": "Application startup complete.", "traceId": null}
+{"ts": "2026-12-13T04:01:05.280+00:00", "level": "INFO", "logger": "uvicorn.error", "message": "Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)", "traceId": null}
+----- api · dev + mock (대조)
+exit=124 (124=45초 동안 계속 실행 = 시작됨)
+{"ts": "2026-12-13T04:01:50.506+00:00", "level": "INFO", "logger": "uvicorn.error", "message": "Application startup complete.", "traceId": null}
+{"ts": "2026-12-13T04:01:50.506+00:00", "level": "INFO", "logger": "uvicorn.error", "message": "Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)", "traceId": null}
+"ts": "2026-12-13T04:01:46.592+00:00", "level": "INFO", "logger": "uvicorn.error", "message": "Shutting down", "traceId": null}
+{"ts": "2026-12-13T04:01:46.694+00:00", "level": "INFO", "logger": "uvicorn.error", "message": "Application shutdown complete.", "traceId": null}
+{"ts": "2026-12-13T04:01:46.694+00:00", "level": "INFO", "logger": "uvicorn.error", "message": "Finished server process [1]", "traceId": null}
+----- worker · prod + 어댑터 미지정(기본 mock)
+exit=1 (124=45초 동안 계속 실행 = 시작됨)
+wsl : grep: /tmp/qa2-pg.out: binary file matches
+At line:1 char:302
++ ... tch {} } }; wsl -u root -- bash /mnt/c/Users/user/AppData/Local/Temp/ ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (grep: /tmp/qa2-...ry file matches:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+----- worker · prod + mock 명시
+exit=1 (124=45초 동안 계속 실행 = 시작됨)
+  File "/app/src/chz_crm/worker/__main__.py", line 47, in <module>
+  File "/app/src/chz_crm/worker/__main__.py", line 24, in main
+    check_erp_adapter_for_env(settings)
+  File "/app/src/chz_crm/composition.py", line 199, in check_erp_adapter_for_env
+    raise ErpAdapterNotAllowedError(
+chz_crm.composition.ErpAdapterNotAllowedError: 운영 환경(CRM_ENV=prod)에서는 Mock ERP 어댑터(CRM_ERP_ADAPTER=mock, 미설정 시 기본값)로 시작하지 않는다 — CRM_ERP_ADAPTER에 실제 ERP 어댑터를 명시하라. 실제 어댑터(http)는 아직 구현되지 않았으므로 ERP 연결 전에는 운영을 시작할 수 없다. 개발·테스트는 CRM_ENV=dev|test.
+----- worker · prod + http
+exit=1 (124=45초 동안 계속 실행 = 시작됨)
+  File "/app/src/chz_crm/worker/__main__.py", line 47, in <module>
+  File "/app/src/chz_crm/worker/__main__.py", line 29, in main
+    adapter = erp or erp_adapter(settings, database, clock)
+  File "/app/src/chz_crm/modules/integration/application/jobs.py", line 38, in erp_adapter
+    raise RuntimeError(f"ERP 어댑터 {settings.erp_adapter!r}는 아직 구현되지 않았다(MVP는 mock)")
+RuntimeError: ERP 어댑터 'http'는 아직 구현되지 않았다(MVP는 mock)
+----- worker · dev + mock (대조)
+exit=124 (124=45초 동안 계속 실행 = 시작됨)
+{"ts": "2026-12-13T04:02:43.665+00:00", "level": "INFO", "logger": "chz_crm.integration.jobs", "message": "erp adapter: mock", "traceId": null, "event": "integration.erp_adapter", "scenario": "ACCEPT"}
+{"ts": "2026-12-13T04:02:43.666+00:00", "level": "INFO", "logger": "chz_crm.worker", "message": "worker started", "traceId": null, "event": "worker.started", "lockKey": 482395798651993905}
+{"ts": "2026-12-13T04:02:43.691+00:00", "level": "INFO", "logger": "chz_crm.worker", "message": "standby: leader lock held elsewhere", "traceId": null, "event": "worker.leader.standby"}
+----- worker · PROD 대문자 + mock
+exit=1 (124=45초 동안 계속 실행 = 시작됨)
+  File "/app/src/chz_crm/worker/__main__.py", line 47, in <module>
+  File "/app/src/chz_crm/worker/__main__.py", line 21, in main
+pydantic_core._pydantic_core.ValidationError: 1 validation error for Settings
+  Input should be 'dev', 'test' or 'prod' [type=literal_error, input_value='PROD', input_type=str]
+    For further information visit https://errors.pydantic.dev/2.14/v/literal_error
+----- api · prod + MOCK 대문자
+exit=1 (124=45초 동안 계속 실행 = 시작됨)
+pydantic_core._pydantic_core.ValidationError: 1 validation error for Settings
+erp_adapter
+  Input should be 'mock' or 'http' [type=literal_error, input_value='MOCK', input_type=str]
+    For further information visit https://errors.pydantic.dev/2.14/v/literal_error
+    raise ErpAdapterNotAllowedError(
+chz_crm.composition.ErpAdapterNotAllowedError: 운영 환경(CRM_ENV=prod)에서는 Mock ERP 어댑터(CRM_ERP_ADAPTER=mock, 미설정 시 기본값)로 시작하지 않는다 — CRM_ERP_ADAPTER에 실제 ERP 어댑터를 명시하라. 실제 어댑터(http)는 아직 구현되지 않았으므로 ERP 연결 전에는 운영을 시작할 수 없다. 개발·테스트는 CRM_ENV=dev|test.
+exit=

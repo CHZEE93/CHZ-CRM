@@ -1,6 +1,11 @@
 # CHZ CRM — Data Model / ERD
 
 - **버전 1.0 · 2026-11-30 · 오너 결정 반영** (작성: Architect)
+- v1.0.23 · 2026-12-13 · §3.2(목록 정렬 인덱스 3개 추가 — `contact(company_id, name, id)`·`account(company_id, name, id)`·`opportunity(company_id, expected_close_date, id)`, 마이그레이션 0022; 컬럼 변경 없음). 근거: 성능 점검 P4(docs/qa/reports/perf-p4.md §4.2·§4.3).
+- v1.0.22 · 2026-12-13 · §3.1(`app_user.must_change_password` boolean NOT NULL DEFAULT false 추가 — 첫 로그인 비밀번호 변경 강제, 마이그레이션 0020; 기존 사용자 false). 근거: P4 오너 결정 ②. `company.updated_at`·`updated_by`(NULL 허용, 마이그레이션 0021 — 기업 설정 변경이 채움, API 응답에는 아직 없음; 기존 행은 NULL = 생성·시드 이후 변경 없음).
+- v1.0.21 · 2026-12-13 · 문서 묶음 p4-batch-3 — §3.1(`company`·`company_membership`·`code_value` `version`, `company.settings` 허용 키·관리 화면 수정 3항목), §3.4(`integration_attempt.action_code`), §5(기간 입력 양끝 포함과 `[시작, 종료)` 변환, Lost 금액 = `expected_amount`, 담당자 진행 건수 = 현재 스냅샷, 통화 묶음). 근거: V7-BE(마이그레이션 0019)·V8-BE·V9-BE(마이그레이션 0018) 구현 — 구현된 내용 기재.
+- v1.0.14 · 2026-12-09 · 문서 묶음 p3-batch-2 — §3.2(`opportunity_stage_history.loss_reason_code`, Lead 상태 이력 = `audit_log`, Lead 필수 항목 = 회사명), §3.3(견적 전이표 철회 주체 = 견적 소유자, `decline` 권한). 근거: V2-BE, V3-BE, V6-BE — 구현된 내용 기재.
+- v1.0.9 · 2026-12-05 · P3-0a 상세 패널 API·대비 예외 — §3.2(`account.primary_contact_id`, 같은 고객 소속 복합 FK), §3.3(`quotation.latest_subtotal`·`latest_grand_total` 목록용 파생 값, 파생 값 갱신 규칙). 근거: P3-0a.
 - v1.0.8 · 2026-12-02 · PHASE 2 검수 판단 일괄 반영(DOC-P2) — §1.1(기업 컬럼 예외에 `login_throttle`), §3.1(`login_throttle` 신규, IAM 세 테이블 `created_at`·`updated_at`, `user_session.revoked_reason`, 기본 membership 부분 유일 인덱스, `company_membership` `UNIQUE(company_id, id)`, `role_permission.access_level`·scope CHECK, 역할 테이블 런타임 쓰기 범위, 다른 기업·없는 사용자 소유자 지정), §3.4(`security_event` 컬럼: `email_attempted` → `email_hmac`·`email_masked`, `outcome`·`trace_id`, 추가 전용). 근거: F-04, F-04b, F-05, F-06, F-06b.
 - v1.0.2 · 2026-11-30 · F-01 기술 사실 확인 반영 — §1.2 ISO 4217 자릿수 확인, §1.3 Decimal 기본 컨텍스트와 C-07 전용 컨텍스트, §1.1 UUIDv7 생성 수단, §6 미확인 정리. 근거: tech-facts-verification.md (8362723).
 - v1.0.3 · 2026-11-30 · F-02 검수 판단 반영 — §1.1(`company` 기업 컬럼 예외·`company_id → company` 단순 FK·인덱스 선두 예외·보류 FK), §2(`set_config(…, true)`, 기업 생성 경로, 로그인 순서), §3.1(`company` RLS), §3.4(큐 테이블 NULL 규칙·`next_attempt_at` NOT NULL·점유 인덱스). 근거: F-02 (a23e9e6).
@@ -113,10 +118,10 @@ erDiagram
   company ||--o{ unit_of_measure : defines
   currency ||--o{ company : base_currency
 
-  company { uuid id PK; string name; string base_currency FK; string timezone; string locale; jsonb settings; string status "ACTIVE|INACTIVE" }
-  app_user { uuid id PK; string email UK; string password_hash; string display_name; string status; boolean is_system; timestamptz last_login_at; timestamptz created_at; timestamptz updated_at }
+  company { uuid id PK; string name; string base_currency FK; string timezone; string locale; jsonb settings; string status "ACTIVE|INACTIVE"; int version; timestamptz updated_at "NULL = 변경 이력 없음"; uuid updated_by FK "app_user, NULL 허용" }
+  app_user { uuid id PK; string email UK; string password_hash; string display_name; string status; boolean is_system; timestamptz last_login_at; boolean must_change_password; timestamptz created_at; timestamptz updated_at }
   user_session { uuid id PK; uuid user_id FK; uuid company_id; string token_hash UK; string csrf_token_hash; timestamptz created_at; timestamptz last_seen_at; timestamptz idle_expires_at; timestamptz absolute_expires_at; timestamptz revoked_at; string revoked_reason }
-  company_membership { uuid id PK; uuid company_id FK; uuid user_id FK; string status "ACTIVE|INACTIVE"; boolean is_default; timestamptz deactivated_at; timestamptz created_at; timestamptz updated_at }
+  company_membership { uuid id PK; uuid company_id FK; uuid user_id FK; string status "ACTIVE|INACTIVE"; boolean is_default; timestamptz deactivated_at; timestamptz created_at; timestamptz updated_at; int version }
   login_throttle { string key_hash PK "정규화 이메일 HMAC"; int failed_count; timestamptz locked_until; timestamptz updated_at }
   team { uuid id PK; string name; uuid parent_id; uuid manager_user_id }
   team_member { uuid team_id FK; uuid membership_id FK; boolean is_primary }
@@ -124,7 +129,7 @@ erDiagram
   role_permission { uuid role_id FK; string permission; string scope "OWN|COMPANY (TEAM은 P1)"; string access_level "FULL|SUMMARY" }
   membership_role { uuid membership_id FK; uuid role_id FK }
   code_set { uuid id PK; string code "LEAD_SOURCE, LOSS_REASON, DISQUALIFY_REASON, ACCOUNT_CLASS ..."; boolean is_system }
-  code_value { uuid id PK; uuid code_set_id FK; string code; string label; boolean requires_note; int sort_order; boolean is_active }
+  code_value { uuid id PK; uuid code_set_id FK; string code; string label; boolean requires_note; int sort_order; boolean is_active; int version }
   number_sequence { uuid id PK; string doc_type; string prefix; int year "연도 없는 유형은 0"; bigint next_value }
   currency { string code PK; int minor_unit; string name }
   tax_rate { uuid id PK; string code; numeric rate; boolean is_default; boolean is_active }
@@ -154,7 +159,8 @@ erDiagram
 - `company`: 테넌트 루트. 기업 컬럼 없음, RLS 적용(`id = current_setting('app.company_id')::uuid`), 런타임 역할은 UPDATE만(§2, v1.0.3).
   - (v1.0.6, F-03 (a9b5147) 수용) 지금은 위 ERD의 **최소 컬럼만** 둔다(`id, name, base_currency, timezone, locale, settings, status`). `status`는 `ACTIVE|INACTIVE`. 공통 감사 컬럼·`version`은 없다 — **기업 설정 변경(PATCH, `If-Match`)을 구현하는 Task에서 `version`과 `updated_at`/`updated_by`를 추가**한다(phase2-foundation-tasks §2 인수 조건). `base_currency → currency` FK는 보류(F-08).
   - (v1.0.7, F-07 (d65a74b)) `CHECK (id <> '00000000-0000-0000-0000-000000000000')` — nil UUID는 만료 멱등 기록 정리 전용 컨텍스트라 실제 기업 ID가 될 수 없다(규칙 문서 §2·§7).
-- `company.settings` jsonb: `quotation_validity_days`, 기본 세율 등. 키 목록은 코드에서 스키마로 검증. 시간대는 `company.timezone` 컬럼.
+  - (v1.0.21, V9-BE 마이그레이션 0018) **`version` 추가**: `company`·`company_membership`·`code_value`에 `version int NOT NULL DEFAULT 1`(기존 행 1). 관리 API(기업 설정·사용자·공통 코드)의 `If-Match`/`ETag`가 다른 리소스와 같은 방식으로 이 값을 쓴다(ADR-009, api §3.3). 사용자 응답의 `version`은 membership 버전이다 — 표시명 수정·역할 배정·비활성/재활성이 모두 membership 버전을 올린다. 0018은 `version`만 더했고 `company`의 `updated_at`/`updated_by`는 추가하지 않았다(변경 이력은 감사 `company.update`).
+- `company.settings` jsonb: 코드 스키마(`CompanySettingsSchema`, 선언 밖 키 거부)로 검증하며 **지금 허용 키는 `quotation_validity_days`(기본 30, 1~365) 하나**다(v1.0.21, 구현 기준). 기본 세율은 `tax_rate.is_default`, 시간대는 `company.timezone` 컬럼이다. 관리 화면(`PATCH /admin/company`)에서 **수정할 수 있는 기업 설정은 `name`·`base_currency`(API `baseCurrency`)·`timezone` 3항목뿐**이고 `locale`·`settings`는 읽기 전용이다(api §3.3).
 - `number_sequence`: 견적 계보 번호만 결번 없이, 고객·기회 번호는 결번 허용(오너 결정 B-5, 규칙 문서 §8).
 - `team`, `team_member`는 P1 기능용으로 테이블만 둔다(B-4).
 
@@ -180,14 +186,14 @@ erDiagram
   lead ||--o{ task : about
   account ||--o{ task : about
 
-  account { uuid id PK; string account_number; string name; string name_normalized; string jurisdiction; string registration_type; string registration_no; string registration_no_normalized; uuid classification_code; string phone; string phone_e164; string website_domain; string status "ACTIVE|ARCHIVED"; timestamptz archived_at; uuid owner_user_id; uuid owner_team_id; jsonb custom_fields; int version }
+  account { uuid id PK; string account_number; string name; string name_normalized; string jurisdiction; string registration_type; string registration_no; string registration_no_normalized; uuid classification_code; string phone; string phone_e164; string website_domain; uuid primary_contact_id "NULL 허용, 같은 고객 소속"; string status "ACTIVE|ARCHIVED"; timestamptz archived_at; uuid owner_user_id; uuid owner_team_id; jsonb custom_fields; int version }
   contact { uuid id PK; uuid account_id FK "생성 후 변경 불가"; string name; string business_email; string email_normalized; string business_phone; string phone_e164; string job_title; string status "ACTIVE|INACTIVE"; uuid owner_user_id; uuid owner_team_id; jsonb custom_fields; int version }
   account_address { uuid id PK; uuid account_id FK; string type "BILLING|SHIPPING|OTHER"; string line1; string city; string postal_code; string country; boolean is_default }
   lead { uuid id PK; string company_name; string contact_name; string email; string phone; uuid source_code; string status "NEW|CONTACTING|QUALIFIED|CONVERTED|DISQUALIFIED"; uuid disqualify_reason_code; string disqualify_note; string conversion_input_hash; jsonb conversion_result; uuid converted_account_id; uuid converted_contact_id; uuid converted_opportunity_id; timestamptz converted_at; uuid owner_user_id; uuid owner_team_id; jsonb custom_fields; int version }
   pipeline { uuid id PK; string name; boolean is_default; boolean is_active }
   pipeline_stage { uuid id PK; uuid pipeline_id FK; string stage_key "QUALIFICATION|PROPOSAL|NEGOTIATION|WON|LOST"; string label; int sort_order; string category "OPEN|WON|LOST"; boolean allows_quote_send; boolean is_active }
   opportunity { uuid id PK; string opportunity_number; string name; uuid account_id FK "생성 후 변경 불가"; uuid primary_contact_id; uuid pipeline_id FK; uuid stage_id FK; string status "OPEN|WON|LOST"; numeric expected_amount; date expected_close_date; uuid last_open_stage_id; timestamptz closed_at; uuid closed_owner_user_id; numeric won_amount; uuid won_quotation_revision_id "FK 없음"; uuid loss_reason_code; string close_note; uuid source_lead_id; uuid owner_user_id; uuid owner_team_id; jsonb custom_fields; int version }
-  opportunity_stage_history { uuid id PK; uuid opportunity_id FK; uuid from_stage_id; uuid to_stage_id; string from_status; string to_status; string transition "ADVANCE|REGRESS|WIN|LOSE|REOPEN|TRANSFER"; string reason; uuid owner_user_id_snapshot; numeric amount_snapshot; timestamptz changed_at; uuid changed_by }
+  opportunity_stage_history { uuid id PK; uuid opportunity_id FK; uuid from_stage_id; uuid to_stage_id; string from_status; string to_status; string transition "ADVANCE|REGRESS|WIN|LOSE|REOPEN|TRANSFER"; string reason; uuid loss_reason_code "LOSE 이력의 실패 사유(code_value 복합 FK)"; uuid owner_user_id_snapshot; numeric amount_snapshot; timestamptz changed_at; uuid changed_by }
   opportunity_contact { uuid opportunity_id FK; uuid contact_id FK; string role }
   activity { uuid id PK; string activity_type "CALL|EMAIL|VISIT|MEETING|NOTE"; string subject; text body; timestamptz occurred_at; int duration_min; uuid account_id; uuid contact_id; uuid lead_id; uuid opportunity_id; uuid owner_user_id; uuid owner_team_id; int version }
   task { uuid id PK; string title; text description; timestamptz due_at; boolean due_date_only; timestamptz completed_at; string status "OPEN|DONE|CANCELLED"; string cancel_reason; uuid reopened_from_task_id; uuid account_id; uuid lead_id; uuid opportunity_id; uuid owner_user_id "담당자"; uuid owner_team_id; int version }
@@ -198,6 +204,9 @@ erDiagram
 - **보관** `[DE A1, 인수 기준 A]`: 열린 기회 또는 유효한 최신 견적(DRAFT/PENDING_APPROVAL/APPROVED/SENT이면서 만료 전)이 있으면 409 `ACCOUNT_HAS_OPEN_WORK` + 정리할 거래 목록(권한 범위 안). 보관 후에는 조회·이력·검색(보관 필터)만 허용하고, 신규 담당자·기회·활동 연결, 고객·기존 연락처 편집, 물리 삭제는 차단. 처리 중인 ERP 요청은 기존 참조로 계속 처리. 재활성화는 운영 관리자.
 - 보관과 연결 작업의 경합은 `account` 행 잠금으로 막는다(규칙 문서 §3.2). 차단 조건 확인은 `AccountArchiveGuard` 동기 훅(Sales·Quotation 구현).
 - **Contact**: 하나의 Account에 속하고 생성 후 소속을 바꿀 수 없다(V-20). **Contact도 자체 소유권(`owner_user_id`)으로 편집 권한을 검사**한다 `[DE A-1]`. 활동·전환·수락 증빙에서 Contact는 같은 Account 소속만 허용 → 복합 FK `(company_id, account_id, contact_id)` 또는 서비스 검증.
+- **주요 담당자 `account.primary_contact_id`** (v1.0.9, P3-0a): `uuid NULL` 허용. **같은 고객 소속 Contact만** 지정한다 — 복합 FK `account (company_id, id, primary_contact_id) → contact (company_id, account_id, id)`를 권장한다(contact에 `UNIQUE(company_id, account_id, id)` 필요, 서비스 검증만으로 대신할 수 있으나 DB 제약 우선). `primary_contact_id`가 NULL이면 FK 검사 밖(MATCH SIMPLE). Contact는 Account가 있어야 생기므로 지정은 생성 뒤 `PATCH`(권한 `account.update`)로 하고 지연 제약은 필요 없다. 다른 고객의 담당자면 409 `CONTACT_NOT_IN_ACCOUNT`(api §6.2).
+  - 지정된 담당자가 비활성(`INACTIVE`)이 될 때 **NULL로 되돌릴지, 비활성 담당자 지정을 거부할지는 고객 수직 단위(V1, C-01)에서 결정**한다. 되돌리는 방식이면 Contact 상태 변경 트랜잭션이 `account` 행을 갱신하므로 `account`를 `FOR UPDATE`로 잠근다(규칙 문서 T-1).
+  - API 응답은 요약 `primaryContact: { id, name }`(api §5).
 - **중복 고객** `[DE A2·A3, 인수 기준 A]`
   - 확정 키: `(jurisdiction, registration_type, registration_no_normalized)`. 유형별로 허용된 구분자만 제거하고 선행 0은 유지한다. 허용되지 않은 문자(예: 점)는 422. 예: 하이픈·공백을 허용하는 유형이면 `001-234`와 `001 234`는 `001234`로 충돌하고 `1234`와는 다르다.
     `UNIQUE(company_id, jurisdiction, registration_type, registration_no_normalized) WHERE registration_no_normalized IS NOT NULL` — 보관 고객 포함. 확정 키 중복은 권한과 관계없이 생성을 막는다.
@@ -213,6 +222,7 @@ erDiagram
 #### Lead
 
 - 상태 `[DE B1, Frontend 규칙 3]`: `NEW → CONTACTING → QUALIFIED → CONVERTED`(종결). **NEW → QUALIFIED 직접 이동은 차단**(반드시 CONTACTING을 거친다). NEW/CONTACTING/QUALIFIED → `DISQUALIFIED`(사유 필수). DISQUALIFIED → CONTACTING은 영업 관리자 + 사유.
+- (v1.0.14, V2-BE 구현 기준) **상태 이력은 `audit_log`로 남긴다** — 전이마다 감사 기록(상태 [이전, 이후] + 사유), Lead 전용 상태 이력 테이블은 두지 않는다. 생성 시 필수 항목은 **회사명(`company_name`)뿐**이다.
 - **전환** `[DE B2, 인수 기준 B]`: QUALIFIED만. 한 트랜잭션에서 Account(재사용/신규) · Contact(재사용/신규) · Opportunity 생성 + Lead CONVERTED + 링크 + 이력. 재사용하는 고객·연락처의 기존 값은 갱신하지 않는다. 실패 시 전체 롤백.
   - 잠금: `lead FOR UPDATE` → 재사용 고객 `account FOR SHARE` (규칙 문서 §3.2).
   - **업무 멱등** (V-13, 규칙 문서 §7): 정규화된 전환 입력의 해시를 `conversion_input_hash`에, 결과 ID를 `conversion_result`에 저장. 이미 전환된 Lead에 같은 입력이 오면 첫 결과를 200으로 반환(권한 재검사), 다른 입력이면 409 `ALREADY_CONVERTED` + 권한 안의 결과 링크. 키가 달라도 입력이 같으면 200이다. 기본값은 첫 요청에서 확정해 저장한다.
@@ -266,7 +276,7 @@ erDiagram
   product ||--o{ quotation_line : referenced_by
 
   product { uuid id PK; string code; string name; string type "GOODS|SERVICE"; uuid uom_id FK; numeric base_price; uuid default_tax_rate_id FK; boolean is_active; boolean is_sellable; string master_source "CRM|ERP"; jsonb custom_fields; int version }
-  quotation { uuid id PK; string quote_number; uuid opportunity_id FK "UK, 변경 불가"; uuid account_id FK "변경 불가"; uuid contact_id; int latest_revision_no; uuid accepted_revision_id; string latest_status; timestamptz latest_expires_at; uuid owner_user_id; uuid owner_team_id; int version }
+  quotation { uuid id PK; string quote_number; uuid opportunity_id FK "UK, 변경 불가"; uuid account_id FK "변경 불가"; uuid contact_id; int latest_revision_no; uuid accepted_revision_id; string latest_status; timestamptz latest_expires_at; numeric latest_subtotal; numeric latest_grand_total; uuid owner_user_id; uuid owner_team_id; int version }
   quotation_revision { uuid id PK; uuid quotation_id FK; int revision_no; uuid copied_from_revision_id; string status; string currency; date valid_until; timestamptz expires_at; numeric subtotal; numeric tax_total; numeric grand_total; string rounding_mode; string tax_calc_mode; text terms; uuid created_by; uuid submitted_by; timestamptz submitted_at; uuid decided_by; timestamptz decided_at; string decision_reason; timestamptz sent_at; string sent_channel; uuid sent_recorded_by; uuid accepted_contact_id; string acceptance_channel; string acceptance_channel_note; string acceptance_evidence_ref; timestamptz customer_accepted_at; timestamptz accepted_recorded_at; uuid accepted_recorded_by; string acceptance_input_hash; timestamptz expired_effective_at; timestamptz expired_recorded_at; string close_reason; int version }
   quotation_line { uuid id PK; uuid revision_id FK; int line_no; uuid product_id FK; string product_code; string product_name; string description; string uom_code; numeric quantity; numeric unit_price; numeric discount_rate; numeric line_net; numeric tax_rate; numeric line_tax }
   quotation_status_history { uuid id PK; uuid revision_id FK; string from_status; string to_status; string reason; uuid actor_user_id; timestamptz effective_at; timestamptz recorded_at }
@@ -278,6 +288,7 @@ erDiagram
 - 저장 상태 기준 부분 유일 인덱스: `UNIQUE(company_id, quotation_id) WHERE status IN ('DRAFT','PENDING_APPROVAL','APPROVED','SENT','ACCEPTED')`. 새 개정을 만들 때는 같은 트랜잭션에서 기존 버전을 먼저 종결(WITHDRAWN/EXPIRED 기록)하고 flush한 뒤 삽입한다 (V-24).
 - `UNIQUE(company_id, quotation_id, revision_no)`.
 - DRAFT만 내용 수정. **라인 저장은 개정 단위 일괄 교체**(`PUT .../revisions/{n}/lines`, 개정 `version` 1 증가)다 (V-05, Frontend §4-3).
+- **목록용 파생 값** (v1.0.9, P3-0a): `quotation`의 `latest_revision_no`·`latest_status`·`latest_expires_at`·`latest_subtotal`·`latest_grand_total`은 최신 개정의 사본이다. `latest_subtotal`·`latest_grand_total`은 `numeric(19,4)`(§1.2 문서 금액, 통화 자릿수로 반올림된 값)이고, **`latest_status`와 같은 트랜잭션에서 함께 갱신**한다 — 새 개정 생성·라인 일괄 교체(합계가 바뀌는 저장)·상태 전이. 통화는 최신 개정의 `currency`(= 기업 기준 통화, §1.2)를 쓴다. 원본은 `quotation_revision`이고 파생 값은 목록·패널 표시용이다. 파생 값을 갱신하는 명령은 잠금 순서(규칙 문서 §3.1, `… → quotation → quotation_revision`)대로 `quotation`을 `FOR UPDATE`로 잡는다 — 발송처럼 규칙 문서 표에 `quotation_revision`만 적힌 명령도 `latest_status`를 바꾸므로 같다(`FOR SHARE`로 잡고 갱신 금지, T-1). API 필드는 `latestSubtotal`·`latestGrandTotal`(api §5).
 
 #### 상태 전이 — `[DE D2·D3, 인수 기준 D]` 기준 단일본 (V-09, PM 조정 6)
 
@@ -285,21 +296,22 @@ erDiagram
 stateDiagram-v2
   [*] --> DRAFT
   DRAFT --> PENDING_APPROVAL: submit (작성자, 유효일 이내 — 아니면 422, 비활성 품목 없음)
-  DRAFT --> WITHDRAWN: withdraw (작성자, 사유) / 기회 Lost 자동
+  DRAFT --> WITHDRAWN: withdraw (견적 소유자, 사유) / 기회 Lost 자동
   PENDING_APPROVAL --> APPROVED: approve (영업 관리자, 제출자 본인 불가)
   PENDING_APPROVAL --> REJECTED: reject (영업 관리자, 사유, 제출자 본인 불가)
-  PENDING_APPROVAL --> WITHDRAWN: withdraw (제출자 또는 영업 관리자, 사유)
+  PENDING_APPROVAL --> WITHDRAWN: withdraw (견적 소유자, 사유)
   APPROVED --> SENT: send (만료 전, 기회 단계 allows_quote_send)
-  APPROVED --> WITHDRAWN: withdraw (사유)
+  APPROVED --> WITHDRAWN: withdraw (견적 소유자, 사유)
   SENT --> ACCEPTED: accept (증빙, 만료 전)
-  SENT --> DECLINED: decline (사유)
-  SENT --> WITHDRAWN: withdraw (사유)
+  SENT --> DECLINED: decline (quotation.accept 권한, 사유)
+  SENT --> WITHDRAWN: withdraw (견적 소유자, 사유)
   PENDING_APPROVAL --> EXPIRED: 만료 후 첫 변경 명령에서 기록
   APPROVED --> EXPIRED: 〃
   SENT --> EXPIRED: 〃
   ACCEPTED --> [*]
 ```
 
+- **철회 주체** (v1.0.14, V6-BE 구현 기준): `withdraw`는 **견적 소유자** — 권한 `quotation.withdraw` + 행 범위(영업 담당자 OWN, 영업 관리자 COMPANY). 대상 DRAFT·PENDING_APPROVAL·APPROVED·SENT. 견적 소유자는 기회 소유자를 따르고 이관 시 새 소유자다(ADR-013). 작성자·제출자 여부로 판단하지 않는다. 고객 거절 `decline`은 권한 `quotation.accept`(같은 행 범위).
 - 새 개정: `REJECTED/WITHDRAWN/DECLINED/EXPIRED` 버전에서 복사해 새 DRAFT. `SENT`에서 즉시 개정 = WITHDRAWN + 새 DRAFT를 한 트랜잭션으로.
 - 자기 결정 금지: `CHECK (decided_by IS NULL OR decided_by <> submitted_by)` — **승인과 반려 모두** 적용 (V-09). 제출자는 반려 대신 철회를 쓴다.
 - **DRAFT와 만료 (확정, DE 동의 + Backend T-5)**: DRAFT → EXPIRED 전이는 없다. 유효일이 지난 DRAFT는 DRAFT 그대로 두고 `valid_until`을 고쳐 다시 쓴다(새 개정 불필요). 만료 검사는 **제출(submit) 시점**에 한다 — `now >= expires_at`이면 422 `VALID_UNTIL_PASSED`(입력을 고치면 해결되므로 422, 만료 이력은 남기지 않음). 목록·보관 차단 판정에서 유효일이 지난 DRAFT는 "유효한 미결 견적"이 아니다.
@@ -335,7 +347,7 @@ erDiagram
   integration_request ||--o{ integration_attempt : tries
   outbox_event { uuid id PK "event_id"; string event_type; int event_version; string aggregate_type; uuid aggregate_id; int aggregate_version; string idempotency_key; uuid correlation_id; uuid causation_id; jsonb payload; string status "PENDING|PROCESSING|SENT|FAILED|DEAD"; int attempts; timestamptz next_attempt_at; timestamptz claimed_at; timestamptz claim_expires_at; text last_error; timestamptz occurred_at; timestamptz sent_at }
   integration_request { uuid id PK; string request_type "SALES_ORDER"; string target_system "ERP"; string target_id; uuid source_revision_id; string idempotency_key; uuid event_id "고정"; jsonb commercial_snapshot "불변"; string commercial_snapshot_hash; string status "PENDING|PROCESSING|SUCCEEDED|RETRYABLE_FAILURE|ACTION_REQUIRED"; string action_code; jsonb action_detail; int auto_attempts; timestamptz next_attempt_at; timestamptz claimed_at; timestamptz claim_expires_at; string external_order_ref; boolean is_mock; int version }
-  integration_attempt { uuid id PK; uuid request_id FK; int attempt_no; string trigger "AUTO|MANUAL_RESUME"; jsonb resolved_mapping; timestamptz started_at; timestamptz finished_at; string result "ACCEPTED|DUPLICATE|RETRYABLE_ERROR|PERMANENT_ERROR|ACTION_REQUIRED|CLAIM_EXPIRED"; text error; uuid trace_id }
+  integration_attempt { uuid id PK; uuid request_id FK; int attempt_no; string trigger "AUTO|MANUAL_RESUME"; jsonb resolved_mapping; timestamptz started_at; timestamptz finished_at; string result "ACCEPTED|DUPLICATE|RETRYABLE_ERROR|PERMANENT_ERROR|ACTION_REQUIRED|CLAIM_EXPIRED"; string action_code "시도 이력 표시용"; text error; uuid trace_id }
   external_ref { uuid id PK; string system "ERP|MES|WMS"; string target_id; string entity_type "CUSTOMER|PRODUCT|SALES_ORDER"; uuid entity_id; string external_id; string external_code; string external_uom; timestamptz linked_at; uuid linked_by }
   inbox_message { uuid id PK; string source; string message_id; string message_type; jsonb payload; string status "RECEIVED|PROCESSED|FAILED|IGNORED"; text last_error; timestamptz received_at; timestamptz processed_at }
   idempotency_record { uuid id PK; uuid user_id; string idem_key; string request_hash; string status "IN_PROGRESS|COMPLETED"; int response_status; jsonb response_body; jsonb response_headers "ETag·Location만"; string resource_ref; timestamptz expires_at }
@@ -346,6 +358,7 @@ erDiagram
 
 - `outbox_event`: `UNIQUE(company_id, event_type, idempotency_key)` (V-01). 알림성 이벤트 전용(`crm.customer.*`, `crm.quotation.accepted`).
 - `integration_request`: 수주 요청의 **유일한 전달 큐이자 업무 상태** (V-16). `UNIQUE(company_id, request_type, idempotency_key)`, 키 = 수락 버전 ID. **상업 스냅샷**(고객·라인·금액·조건)은 불변이고 해시 대상이다. **매핑(ERP 고객·품목·단위 ID)은 스냅샷에 넣지 않고 전달 시점에 `external_ref`에서 조회**해 `integration_attempt.resolved_mapping`에 남긴다 (V-17, `[DE 인수 기준 D/E]`).
+- `integration_attempt.action_code` (v1.0.21, V7-BE 마이그레이션 0019): 그 시도가 남긴 조치 사유 코드(결과가 ACTION_REQUIRED·PERMANENT_ERROR이거나 재시도 소진일 때 요청 행 `action_code`에 쓴 값과 같음), 그 밖은 NULL. 요청 행의 `action_code`는 정정·재개 후 지워지므로 **시도 이력 표시용**으로 시도 행에 따로 남긴다(연동 요청 상세의 시도 목록 `actionCode`). `UNIQUE(company_id, request_id, attempt_no)`.
 - `external_ref`: `UNIQUE(company_id, system, target_id, entity_type, external_id)`, `UNIQUE(company_id, system, target_id, entity_type, entity_id)`. 품목은 Item + UOM 조합.
 - `idempotency_record`: `UNIQUE(company_id, user_id, idem_key)`, 24시간 보존 (규칙 문서 §7).
   - (v1.0.6, F-07 (733627d)) `response_headers jsonb`: 재생 때 복원할 헤더 — **`ETag`·`Location`만** 저장한다(`Set-Cookie` 등 저장 금지). 정리 인덱스 `(company_id, expires_at)`.
@@ -384,13 +397,15 @@ MVP는 `custom_fields jsonb` 컬럼만 예약한다. 정의 테이블(`custom_fi
 | 파이프라인 건수·금액 | 접근 가능한 OPEN 기회의 고유 개수, `expected_amount` 합 |
 | 단계별 건수·금액 | 현재 `stage_id`별 — **영업기회 목록과 같은 필터·같은 조회 함수**(Frontend §2.5) |
 | Won 건수·금액 | `status=WON`, `closed_at` ∈ [from, to), 금액 = `won_amount` |
-| Lost 건수 | `status=LOST`, `closed_at` ∈ [from, to). 재개된 건은 현재 OPEN이라 자동 제외 |
+| Lost 건수·금액 | `status=LOST`, `closed_at` ∈ [from, to). 재개된 건은 현재 OPEN이라 자동 제외. **금액 = 예상 금액 `expected_amount`**(v1.0.21, 구현 기준) |
 | 성공률 | Won / (Won + Lost), 분모 0 → `null` |
-| 담당자별 실적 | 종료 지표를 `closed_owner_user_id` 기준으로 |
+| 담당자별 실적 | 종료 지표를 `closed_owner_user_id` 기준으로. **진행 건수는 기간과 무관한 현재 스냅샷**(현재 소유자 기준 OPEN 기회 수, v1.0.21) |
 | 고객 현황 | 활성 고객 수(현재), 기간 내 신규 등록 수 |
 | 견적 현황 | 계보별 최신 버전의 **유효 상태**(`effective_status`) 건수(현재 스냅샷, 날짜 필터 미적용), 기간 내 수락 수(`accepted_recorded_at`) |
 
 - 기간: 기업 시간대 [시작, 종료). 경계는 앱이 계산해 UTC로 바인드.
+  - (v1.0.21, V8-BE 구현 기준) API 입력은 업무 날짜 `from`·`to`(**양끝 포함**)이고, 서버가 기업 시간대 `[from 00:00, to+1일 00:00)`으로 바꾼다 — 위 [시작, 종료) 규칙과 같은 결과다. 예상 수주일(날짜 컬럼)은 날짜 그대로 양끝 포함으로 비교한다(api §10).
+- 통화 (v1.0.21): 영업기회에 통화 컬럼이 없으므로 금액은 **기업 기준 통화 한 묶음**이다. 응답은 통화별 금액 목록 형태를 유지한다(지금은 항목 1개, 통화 간 합산 없음 — api §10).
 - 집계 API는 목록과 같은 필터 파라미터(범위, 담당자, 예상 수주일, 검색어)를 받는다. 데이터 범위도 동일 적용.
 - 응답에 `asOf`와 지표 정의 코드. 저장이 끝난 뒤 같은 필터로 처음 새로고침한 조회에 반영(실시간 OLTP 쿼리).
 - DE의 11월 예시(기회 X·Y·Z)를 집계 테스트 fixture로 그대로 쓴다.

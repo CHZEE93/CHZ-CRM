@@ -16,6 +16,7 @@ from sqlalchemy import Engine, create_engine, event, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.pool import NullPool
 
+from chz_crm import provisioning
 from chz_crm.devtools import migrations_check as mc
 from chz_crm.modules.iam.application import seed_admin as seed_module
 from chz_crm.modules.iam.infrastructure.identity_guard import UnscopedIdentityQuery
@@ -143,7 +144,9 @@ def test_identity_models_are_used_only_inside_iam() -> None:
         "modules/iam/infrastructure/identity_repository.py",
         "modules/iam/application/auth_service.py",  # 새 세션 행 생성·타입 표기
         "modules/iam/application/seed_admin.py",  # 시드 경로(crm_owner)
+        "modules/iam/application/seed_dev_users.py",  # 개발·CI 전용 시드 경로(crm_owner, P3-0b)
         "modules/iam/application/reference_seed.py",  # 시스템 사용자 시드(F-08, crm_owner)
+        "modules/iam/application/admin_users.py",  # 운영 관리자 사용자 관리(V9): 키 조건 쿼리·membership 잠금
     }
     users = {
         str(p.relative_to(SRC)).replace("\\", "/")
@@ -223,10 +226,13 @@ def test_c9_seed_admin_from_environment(
         CRM_SEED_ADMIN_PASSWORD=password,
         CRM_SEED_COMPANY_NAME="시드 가상기업",
     )
-    assert seed_module.main(auth.clock) == 0
+    assert provisioning.main(["admin"], auth.clock) == 0
     res = auth.client.post(LOGIN, json={"email": email, "password": password})
     assert res.status_code == 200, res.text
     assert res.json()["company"]["name"] == "시드 가상기업"
+    assert (
+        res.json()["mustChangePassword"] is False
+    )  # 시드 관리자는 비밀번호 변경 강제 없음(개발 편의·ci live 로그인)
     with admin_engine.connect() as conn:
         (hash_,) = conn.execute(
             text("SELECT password_hash FROM app_user WHERE email = :e"), {"e": email}
@@ -235,7 +241,7 @@ def test_c9_seed_admin_from_environment(
 
     # 다시 돌려도 바뀌지 않는다(비밀번호 덮어쓰기 없음)
     monkeypatch.setenv("CRM_SEED_ADMIN_PASSWORD", "another-password-123")
-    assert seed_module.main(auth.clock) == 0
+    assert provisioning.main(["admin"], auth.clock) == 0
     with admin_engine.connect() as conn:
         assert (
             conn.execute(
@@ -260,9 +266,28 @@ def test_c9_seed_admin_into_existing_company(
         CRM_SEED_ADMIN_PASSWORD="long-enough-password",
         CRM_SEED_COMPANY_ID=str(company),
     )
-    assert seed_module.main(auth.clock) == 0
+    assert provisioning.main(["admin"], auth.clock) == 0
     res = auth.client.post(LOGIN, json={"email": email, "password": "long-enough-password"})
     assert res.json()["company"]["id"] == str(company)
+
+
+def test_c9_old_seed_admin_command_points_to_provisioning(
+    test_db_url: Any, monkeypatch: pytest.MonkeyPatch, admin_engine: Engine
+) -> None:
+    """옛 명령(`python -m chz_crm.modules.iam.application.seed_admin`)은 기준 정보 없는 기업을 만들 수 있어 아무것도
+    하지 않고 종료 코드 2로 새 명령을 알린다."""
+    email = f"admin-{new_id()}@f04.test"
+    _seed_env(
+        monkeypatch, test_db_url, CRM_SEED_ADMIN_EMAIL=email, CRM_SEED_ADMIN_PASSWORD="x" * 16
+    )
+    assert seed_module.main() == 2
+    with admin_engine.connect() as conn:
+        assert (
+            conn.execute(
+                text("SELECT count(*) FROM app_user WHERE email = :e"), {"e": email}
+            ).scalar_one()
+            == 0
+        )
 
 
 def test_c9_seed_requires_password_from_environment(monkeypatch: pytest.MonkeyPatch) -> None:

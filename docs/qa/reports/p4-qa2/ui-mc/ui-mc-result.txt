@@ -1,0 +1,16 @@
+PASS  U0  플래그 켜진 사용자 2명 생성(영업 담당자·운영 관리자)
+PASS  U1-rep  rep: 로그인 직후 /password-change
+PASS  U2-rep  rep: 주소 8개 직접 입력 → 모두 /password-change
+PASS  U3-rep  rep: 뒤로가기·새로고침 → /password-change
+PASS  U4-rep  rep: 변경 전 업무 API 호출 0건(인증 API만)
+PASS  U5-rep  rep: 틀린 현재 비밀번호 → 화면에 오류, 변경 화면 유지
+PASS  U6-rep  rep: 올바른 변경 → 변경 화면을 벗어나 셸 진입, 새로고침 후에도 정상
+PASS  U7-rep  rep: 콘솔 오류·경고(로그인 전 401·의도한 422 제외) 0건
+PASS  U1-adm  adm: 로그인 직후 /password-change
+PASS  U2-adm  adm: 주소 8개 직접 입력 → 모두 /password-change
+PASS  U3-adm  adm: 뒤로가기·새로고침 → /password-change
+PASS  U4-adm  adm: 변경 전 업무 API 호출 0건(인증 API만)
+PASS  U5-adm  adm: 틀린 현재 비밀번호 → 화면에 오류, 변경 화면 유지
+PASS  U6-adm  adm: 올바른 변경 → 변경 화면을 벗어나 셸 진입, 새로고침 후에도 정상
+PASS  U7-adm  adm: 콘솔 오류·경고(로그인 전 401·의도한 422 제외) 0건
+[ui] 확인 15 · 실패 0

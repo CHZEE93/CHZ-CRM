@@ -17,11 +17,23 @@ from __future__ import annotations
 
 from typing import Any
 
+from sqlalchemy import MetaData
+
+from chz_crm import models as orm_models
+from chz_crm.modules.activity import public as activity
 from chz_crm.modules.audit.application.security_events import SecurityEventWriter
+from chz_crm.modules.customer import public as customer
 from chz_crm.modules.iam import public as iam
+from chz_crm.modules.integration import public as integration
+from chz_crm.modules.quotation import public as quotation
 from chz_crm.modules.sales import public as sales
 from chz_crm.shared.config import Settings
 from chz_crm.shared.hooks import HookPoint, HookRegistry
+
+
+class ErpAdapterNotAllowedError(RuntimeError):
+    """운영에서 허용되지 않는 ERP 어댑터 설정 — 시작하지 않는다."""
+
 
 #: 앱에 선언된 훅 자리. 각 항목은 상류 모듈 `public.py`의 `HookPoint`다.
 HOOK_POINTS: tuple[HookPoint[Any], ...] = (
@@ -30,6 +42,21 @@ HOOK_POINTS: tuple[HookPoint[Any], ...] = (
     iam.COMPANY_REFERENCE_PROVIDER,
     iam.CODE_USAGE_GUARD,
     iam.BASE_CURRENCY_CHANGE_GUARD,
+    iam.OWNED_RECORD_COUNTER,
+    iam.OWNED_RECORD_TRANSFER,
+    customer.ACCOUNT_ARCHIVE_GUARD,
+    customer.ACCOUNT_RELATED_COUNTER,
+    customer.CONTACT_RELATED_COUNTER,
+    customer.RELATED_ACTION_PROVIDER,
+    customer.CUSTOMER_CHANGED_HANDLER,
+    sales.LEAD_RELATED_COUNTER,
+    sales.OPPORTUNITY_RELATED_COUNTER,
+    sales.RELATED_ACTION_PROVIDER,
+    sales.OPPORTUNITY_LOSE_HOOK,
+    sales.OPPORTUNITY_OWNER_CHANGED_HOOK,
+    sales.OPPORTUNITY_INTEGRATION_SUMMARY,
+    quotation.QUOTATION_ACCEPTED_HANDLER,
+    quotation.INTEGRATION_SUMMARY_PROVIDER,
 )
 
 
@@ -54,6 +81,140 @@ def register_hook_implementations(registry: HookRegistry, settings: Settings | N
         else SecurityEventWriter()
     )
     registry.register(iam.SECURITY_EVENT_RECORDER, writer, provider="audit")
+    # V1: 고객 분류(ACCOUNT_CLASS)가 Account에 쓰이면 코드값 삭제 거부(F-08 선택 훅)
+    registry.register(iam.CODE_USAGE_GUARD, customer.code_usage_guard(), provider="customer")
+    # V3: 열린 기회가 있으면 고객 보관 거부(필수 훅 — 필수 구현 모듈 `sales`·`quotation`)
+    registry.register(
+        customer.ACCOUNT_ARCHIVE_GUARD, sales.opportunity_archive_guard(), provider="sales"
+    )
+    # V3: 고객 단건 탭 건수(열린 기회). V2·V3: 코드값 사용 여부 — Lead 유입 경로·부적격 사유 + 손실 사유
+    # (훅 자리 하나에 모듈당 구현 하나 → sales.code_usage_guard 묶음). 금액이 있는 기회가 있으면
+    # 기준 통화 변경 거부
+    registry.register(
+        customer.ACCOUNT_RELATED_COUNTER, sales.account_related_counter(), provider="sales"
+    )
+    registry.register(iam.CODE_USAGE_GUARD, sales.code_usage_guard(), provider="sales")
+    # V4: 고객·담당자·Lead·영업기회 단건 탭 건수(활동·열린 Task). 활동은 고객·영업에 의존한다(반대 방향 금지)
+    registry.register(
+        customer.ACCOUNT_RELATED_COUNTER, activity.account_related_counter(), provider="activity"
+    )
+    registry.register(
+        customer.CONTACT_RELATED_COUNTER, activity.contact_related_counter(), provider="activity"
+    )
+    registry.register(
+        sales.LEAD_RELATED_COUNTER, activity.lead_related_counter(), provider="activity"
+    )
+    registry.register(
+        sales.OPPORTUNITY_RELATED_COUNTER,
+        activity.opportunity_related_counter(),
+        provider="activity",
+    )
+    # V4-BE-b: 단건 availableActions의 `log-activity`·`add-task`(구현이 없으면 두 행위는 나타나지 않는다)
+    registry.register(
+        customer.RELATED_ACTION_PROVIDER, activity.customer_related_actions(), provider="activity"
+    )
+    registry.register(
+        sales.RELATED_ACTION_PROVIDER, activity.sales_related_actions(), provider="activity"
+    )
+    registry.register(
+        iam.BASE_CURRENCY_CHANGE_GUARD, sales.base_currency_change_guard(), provider="sales"
+    )
+    # V6 C-08: 고객·영업기회 단건 탭 건수(견적), 영업기회 `create-quotation`, 견적이 있으면 기준 통화 변경 거부.
+    # 견적은 고객·영업에 의존한다(반대 방향 금지).
+    registry.register(
+        customer.ACCOUNT_RELATED_COUNTER, quotation.account_related_counter(), provider="quotation"
+    )
+    registry.register(
+        sales.OPPORTUNITY_RELATED_COUNTER,
+        quotation.opportunity_related_counter(),
+        provider="quotation",
+    )
+    registry.register(
+        sales.RELATED_ACTION_PROVIDER, quotation.sales_related_actions(), provider="quotation"
+    )
+    registry.register(
+        iam.BASE_CURRENCY_CHANGE_GUARD, quotation.base_currency_change_guard(), provider="quotation"
+    )
+    # V6 C-09: 보관 가드(필수 구현 모듈 quotation)·Lost 훅·이관 훅(필수)
+    registry.register(
+        customer.ACCOUNT_ARCHIVE_GUARD, quotation.account_archive_guard(), provider="quotation"
+    )
+    registry.register(
+        sales.OPPORTUNITY_LOSE_HOOK, quotation.opportunity_lose_hook(), provider="quotation"
+    )
+    registry.register(
+        sales.OPPORTUNITY_OWNER_CHANGED_HOOK,
+        quotation.opportunity_owner_changed_hook(),
+        provider="quotation",
+    )
+    # V6 C-10: 수락 → 수주 요청·Outbox(필수, 연동이 구현), 견적·기회 단건 연동 요약
+    registry.register(
+        quotation.QUOTATION_ACCEPTED_HANDLER,
+        integration.quotation_accepted_handler(),
+        provider="integration",
+    )
+    registry.register(
+        quotation.INTEGRATION_SUMMARY_PROVIDER,
+        integration.sales_order_summary(),
+        provider="integration",
+    )
+    registry.register(
+        sales.OPPORTUNITY_INTEGRATION_SUMMARY,
+        integration.sales_order_summary(),
+        provider="integration",
+    )
+    # P4 구성원 비활성화 가드(필수): 열린 소유 레코드 건수(customer·sales·activity·quotation)와 일괄 이관
+    # (customer ACCOUNT·LEAF, sales LEAD·OPPORTUNITY, activity LEAF — 견적은 기회 이관의 owners_changed가 옮긴다)
+    for provider, handler in (
+        ("customer", customer.owned_records()),
+        ("sales", sales.owned_records()),
+        ("activity", activity.owned_records()),
+    ):
+        registry.register(iam.OWNED_RECORD_COUNTER, handler, provider=provider)
+        registry.register(iam.OWNED_RECORD_TRANSFER, handler, provider=provider)
+    registry.register(
+        iam.OWNED_RECORD_COUNTER, quotation.owned_record_counter(), provider="quotation"
+    )
+    # V7 C-12: 고객 생성·연동 대상 변경·보관·재활성화 → Outbox `crm.customer.*`(필수, 연동이 구현)
+    registry.register(
+        customer.CUSTOMER_CHANGED_HANDLER,
+        integration.customer_changed_handler(),
+        provider="integration",
+    )
+
+
+def registered_metadata() -> MetaData:
+    """모든 모듈의 ORM 모델이 올라간 metadata(`chz_crm.models`). 이 모듈을 import하면 등록된다.
+
+    모델 사이에는 테이블 이름으로만 가리키는 FK가 있다(예: `integration_request` → `quotation_revision`, 모듈 경계상
+    import 없음). 프로세스에 한쪽 모델만 올라가 있으면 flush 때 `NoReferencedTableError`가 나므로, 진입점(API·Worker)은
+    모두 이 조립 지점을 거친다."""
+    return orm_models.target_metadata
+
+
+def assemble(settings: Settings | None = None) -> HookRegistry:
+    """진입점 공통 조립: ORM 모델 전체 등록 + 훅 등록 + 필수 훅 검사(빠지면 `MissingHookError` — 시작하지 않는다).
+
+    API(`chz_crm.main.create_app`)와 Worker(`python -m chz_crm.worker`)가 같은 함수를 부른다."""
+    if settings is not None:
+        check_erp_adapter_for_env(settings)
+    registered_metadata()
+    registry = build_hook_registry(settings)
+    registry.validate()
+    return registry
+
+
+def check_erp_adapter_for_env(settings: Settings) -> None:
+    """운영(`CRM_ENV=prod`)에서는 Mock ERP 어댑터로 시작하지 않는다 (integration-contract §6).
+
+    기본값이 `mock`이므로 `CRM_ERP_ADAPTER`를 명시하지 않은 운영도 여기서 막힌다 — 운영자가 실제 어댑터를 골라야 한다.
+    API·Worker가 같은 `assemble`을 거치므로 한 곳에서 검사한다. 비밀값은 메시지에 넣지 않는다."""
+    if settings.env == "prod" and settings.erp_adapter == "mock":
+        raise ErpAdapterNotAllowedError(
+            "운영 환경(CRM_ENV=prod)에서는 Mock ERP 어댑터(CRM_ERP_ADAPTER=mock, 미설정 시 기본값)로 시작하지 않는다 — "
+            "CRM_ERP_ADAPTER에 실제 ERP 어댑터를 명시하라. 실제 어댑터(http)는 아직 구현되지 않았으므로 "
+            "ERP 연결 전에는 운영을 시작할 수 없다. 개발·테스트는 CRM_ENV=dev|test."
+        )
 
 
 def build_hook_registry(settings: Settings | None = None) -> HookRegistry:

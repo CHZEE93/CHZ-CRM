@@ -1,0 +1,33 @@
+PASS  F1-seed  시드 사용자(최초 관리자·개발 3명) 로그인 응답 mustChangePassword=false
+PASS  F1-create-rep  관리자 생성(SALES_REP) 201·응답 mustChangePassword=true
+PASS  F1-create-mgr  관리자 생성(SALES_MANAGER) 201·응답 mustChangePassword=true
+PASS  F1-create-op  관리자 생성(INTEGRATION_OPERATOR) 201·응답 mustChangePassword=true
+PASS  F1-create-adm  관리자 생성(ADMIN) 201·응답 mustChangePassword=true
+PASS  F1-create-chg  관리자 생성(SALES_REP) 201·응답 mustChangePassword=true
+PASS  F1-create-val  관리자 생성(SALES_REP) 201·응답 mustChangePassword=true
+PASS  F1-list  관리자 목록 항목 mustChangePassword=true(6명)
+PASS  F1-audit  사용자 생성 감사 changes에 mustChange [null,true], 비밀번호 값 없음
+PASS  F7-company  B 관리자 생성은 A 사용자 목록·플래그에 영향 없음, B에서 A 사용자 404
+PASS  F2-block-rep  rep: 대표 API 14종(조회·생성·수정·관리·연동·감사) 모두 403 PASSWORD_CHANGE_REQUIRED, /auth/me 200(true)
+PASS  F2-block-mgr  mgr: 대표 API 14종(조회·생성·수정·관리·연동·감사) 모두 403 PASSWORD_CHANGE_REQUIRED, /auth/me 200(true)
+PASS  F2-block-op  op: 대표 API 14종(조회·생성·수정·관리·연동·감사) 모두 403 PASSWORD_CHANGE_REQUIRED, /auth/me 200(true)
+PASS  F2-block-adm  adm: 대표 API 14종(조회·생성·수정·관리·연동·감사) 모두 403 PASSWORD_CHANGE_REQUIRED, /auth/me 200(true)
+PASS  F2-bypass  우회(끝 슬래시·대소문자·이중 슬래시·..·인코딩·쿼리·HEAD·OPTIONS·메서드 바꾸기·CSRF 없음·접두사 없음) 중 업무 데이터 2xx 0건
+PASS  F2-second-session  같은 사용자의 두 번째 세션도 403 PASSWORD_CHANGE_REQUIRED
+PASS  F4-wrong  현재 비밀번호 틀림 → 422 currentPassword INVALID_VALUE
+PASS  F4-short  새 비밀번호 11자 → 422 newPassword
+PASS  F4-same  새 = 현재 비밀번호 → 422 newPassword INVALID_VALUE
+FAIL  F4-both  현재 틀림 + 새 짧음 → 한 번에 두 필드 오류  → [{"field":"newPassword","code":"TOO_SHORT","message":"최소 12자(개) 이상 입력해야 합니다."}]
+PASS  F4-long  새 비밀번호 1025자 → 422(상한 1024, 화면 maxLength와 같음)
+PASS  F4-missing  필드 누락 → 422
+PASS  F4-csrf  CSRF 토큰 없이 변경 → 403 CSRF_FAILED
+PASS  F4-anon  세션 없이 변경 → 401
+PASS  F4-flag-kept  실패 후 플래그 유지·여전히 차단
+PASS  F3-204  새 비밀번호 12자(경계) → 204
+PASS  F3-current  현재 세션 유지: /auth/me mustChangePassword=false, 업무 API 200
+PASS  F3-other  같은 사용자의 다른 세션 폐기 → 401
+PASS  F3-login  새 비밀번호 로그인 200(false), 옛 비밀번호 401
+PASS  F3-admin-view  관리자 단건 mustChangePassword=false
+PASS  F3-voluntary  플래그 없는 사용자의 자발적 변경도 허용(204)
+
+[probe] 확인 31 · 실패 1

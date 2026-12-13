@@ -9,7 +9,7 @@
  */
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { isApiError, onSessionExpired, setCsrfToken } from '../api';
+import { isApiError, onPasswordChangeRequired, onSessionExpired, setCsrfToken } from '../api';
 import { fetchMe, postLogin, postLogout, type AuthSession } from './me';
 
 /**
@@ -34,6 +34,11 @@ export interface AuthContextValue {
   logout: () => Promise<void>;
   /** 부트스트랩 다시 시도 */
   retry: () => void;
+  /**
+   * `/auth/me`를 다시 읽어 세션을 갱신한다(비밀번호 변경 뒤·403 PASSWORD_CHANGE_REQUIRED 뒤). 화면 값이 아니라 서버 응답으로만 갱신한다.
+   * 401이면 미인증으로, 그 밖의 실패는 던진다(기존 세션은 그대로). 동시에 여러 번 불려도 요청은 하나.
+   */
+  refresh: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -84,6 +89,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const refreshing = useRef<Promise<void> | null>(null);
+  const refresh = useCallback(() => {
+    if (refreshing.current) return refreshing.current;
+    const p = (async () => {
+      try {
+        const s = OFFLINE_DEV ? (await import('./devOffline')).offlineSession() : await fetchMe();
+        setSession(s);
+        setStatus('authenticated');
+        setError(null);
+      } catch (e) {
+        if (isApiError(e) && e.kind === 'unauthenticated') {
+          setSession(null);
+          setStatus('unauthenticated');
+          return;
+        }
+        throw e;
+      } finally {
+        refreshing.current = null;
+      }
+    })();
+    refreshing.current = p;
+    return p;
+  }, []);
+
+  // 안전망: 일반 화면의 403 PASSWORD_CHANGE_REQUIRED(다른 탭·CLI 재설정) → 인증 상태를 다시 읽는다. 플래그가 켜져 있으면 RequireAuth가 변경 화면으로 보낸다
+  useEffect(
+    () =>
+      onPasswordChangeRequired(() => {
+        if (statusRef.current === 'authenticated') void refresh().catch(() => {});
+      }),
+    [refresh],
+  );
+
   const login = useCallback(
     async (email: string, password: string) => {
       const s = await postLogin(email, password);
@@ -123,8 +161,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ status, session, expired, error, loggedOut, login, logout, retry }),
-    [status, session, expired, error, loggedOut, login, logout, retry],
+    () => ({ status, session, expired, error, loggedOut, login, logout, retry, refresh }),
+    [status, session, expired, error, loggedOut, login, logout, retry, refresh],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -156,7 +156,200 @@ class AuditCatalog:
 #: ADR-010 범위: 주요 수정·전이·승인·수락·권한 변경·연동 재시도. 보안 이벤트는 `security_event`.
 #: 항목마다 소유 모듈을 적는다. 예:
 #:   AuditAction("quotation.submit", "quotation", "견적 제출", owner_module="quotation"),
-AUDIT_ACTIONS: tuple[AuditAction, ...] = ()
+AUDIT_ACTIONS: tuple[AuditAction, ...] = (
+    # V1 고객·담당자 (C-01·C-02)
+    AuditAction("account.create", "account", "고객 생성", owner_module="customer"),
+    AuditAction(
+        "account.update", "account", "고객 수정(주소·주요 담당자 포함)", owner_module="customer"
+    ),
+    AuditAction("account.archive", "account", "고객 보관", owner_module="customer"),
+    AuditAction("account.reactivate", "account", "보관 고객 재활성화", owner_module="customer"),
+    AuditAction("account.transfer", "account", "고객 소유자 이관", owner_module="customer"),
+    AuditAction(
+        "account.duplicate_override",
+        "account",
+        "중복 후보가 있는데 사유를 입력하고 신규 생성",
+        owner_module="customer",
+    ),
+    AuditAction("contact.create", "contact", "담당자 생성", owner_module="customer"),
+    AuditAction("contact.update", "contact", "담당자 수정", owner_module="customer"),
+    AuditAction("contact.transfer", "contact", "담당자 소유자 이관", owner_module="customer"),
+    # V2 Lead (C-03). 상태 전이는 changes의 status [이전, 이후] + 사유(context.reason)로 남는다
+    AuditAction("lead.create", "lead", "Lead 생성", owner_module="sales"),
+    AuditAction("lead.update", "lead", "Lead 수정", owner_module="sales"),
+    AuditAction(
+        "lead.start_contact", "lead", "Lead 접촉 시작(NEW → CONTACTING)", owner_module="sales"
+    ),
+    AuditAction("lead.qualify", "lead", "Lead 적격(CONTACTING → QUALIFIED)", owner_module="sales"),
+    AuditAction("lead.disqualify", "lead", "Lead 부적격 종료(사유·메모)", owner_module="sales"),
+    AuditAction(
+        "lead.reopen",
+        "lead",
+        "부적격 Lead 재개(DISQUALIFIED → CONTACTING, 사유)",
+        owner_module="sales",
+    ),
+    AuditAction(
+        "lead.convert",
+        "lead",
+        "Lead 전환(고객·담당자·영업기회 결과와 확정한 기본값)",
+        owner_module="sales",
+    ),
+    AuditAction("lead.transfer", "lead", "Lead 소유자 이관", owner_module="sales"),
+    AuditAction(
+        "contact.deactivate",
+        "contact",
+        "담당자 비활성화(사유, 대표 담당자 해제 포함)",
+        owner_module="customer",
+    ),
+    AuditAction("contact.reactivate", "contact", "담당자 재활성(사유)", owner_module="customer"),
+    # V3 영업기회 (C-04). Won은 견적 수락 트랜잭션이 `sales.public.mark_won`으로 남긴다
+    AuditAction("opportunity.create", "opportunity", "영업기회 생성", owner_module="sales"),
+    AuditAction("opportunity.update", "opportunity", "영업기회 수정", owner_module="sales"),
+    AuditAction(
+        "opportunity.change_stage",
+        "opportunity",
+        "영업기회 진행 단계 이동(역행 사유 포함)",
+        owner_module="sales",
+    ),
+    AuditAction(
+        "opportunity.lose", "opportunity", "영업기회 실패(Lost) 처리", owner_module="sales"
+    ),
+    AuditAction("opportunity.reopen", "opportunity", "실패 영업기회 재개", owner_module="sales"),
+    AuditAction(
+        "opportunity.transfer", "opportunity", "영업기회 소유자 이관", owner_module="sales"
+    ),
+    AuditAction(
+        "opportunity.win", "opportunity", "영업기회 성공(Won, 견적 수락)", owner_module="sales"
+    ),
+    # V5 카탈로그 (E1)
+    AuditAction("product.create", "product", "상품 생성", owner_module="catalog"),
+    AuditAction("product.update", "product", "상품 수정", owner_module="catalog"),
+    AuditAction("product.activate", "product", "상품 활성", owner_module="catalog"),
+    AuditAction("product.deactivate", "product", "상품 비활성", owner_module="catalog"),
+    # V4 활동·Task (C-05). Task 상태 전이는 changes의 status [이전, 이후]·기한 변경은 due_at [이전, 이후]로 남는다
+    AuditAction("activity.create", "activity", "활동 기록", owner_module="activity"),
+    AuditAction("activity.update", "activity", "활동 수정", owner_module="activity"),
+    AuditAction("task.create", "task", "Task 생성", owner_module="activity"),
+    AuditAction("task.update", "task", "Task 제목·설명 수정", owner_module="activity"),
+    AuditAction("task.complete", "task", "Task 완료(OPEN → DONE)", owner_module="activity"),
+    AuditAction(
+        "task.cancel", "task", "Task 취소(OPEN → CANCELLED, 사유)", owner_module="activity"
+    ),
+    AuditAction("task.change_due", "task", "Task 기한 변경(이전·새 기한)", owner_module="activity"),
+    AuditAction("task.reassign", "task", "Task 재배정(담당자 변경)", owner_module="activity"),
+    # V6 견적 (C-08)
+    AuditAction(
+        "quotation.create", "quotation", "견적 생성(계보 + 개정 1 DRAFT)", owner_module="quotation"
+    ),
+    AuditAction(
+        "quotation.revision_update",
+        "quotation_revision",
+        "DRAFT 개정 내용 수정(머리 정보·라인 일괄 저장)",
+        owner_module="quotation",
+    ),
+    AuditAction(
+        "quotation.revise", "quotation", "새 개정 생성(원본 복사, 사유)", owner_module="quotation"
+    ),
+    # V6 견적 상태 전이 (C-09) — 대상은 개정
+    AuditAction(
+        "quotation.submit",
+        "quotation_revision",
+        "승인 요청(DRAFT → PENDING_APPROVAL)",
+        owner_module="quotation",
+    ),
+    AuditAction(
+        "quotation.approve",
+        "quotation_revision",
+        "승인(PENDING_APPROVAL → APPROVED)",
+        owner_module="quotation",
+    ),
+    AuditAction(
+        "quotation.reject",
+        "quotation_revision",
+        "반려(PENDING_APPROVAL → REJECTED, 사유)",
+        owner_module="quotation",
+    ),
+    AuditAction(
+        "quotation.send",
+        "quotation_revision",
+        "발송 기록(APPROVED → SENT)",
+        owner_module="quotation",
+    ),
+    AuditAction(
+        "quotation.accept",
+        "quotation_revision",
+        "고객 수락 기록(SENT → ACCEPTED, 기회 Won·수주 요청과 한 트랜잭션)",
+        owner_module="quotation",
+    ),
+    AuditAction(
+        "quotation.decline",
+        "quotation_revision",
+        "고객 거절 기록(SENT → DECLINED, 사유)",
+        owner_module="quotation",
+    ),
+    AuditAction(
+        "quotation.withdraw",
+        "quotation_revision",
+        "철회(→ WITHDRAWN, 사유. 기회 Lost 자동 철회·즉시 개정 포함)",
+        owner_module="quotation",
+    ),
+    AuditAction(
+        "quotation.expire",
+        "quotation_revision",
+        "만료 기록(첫 변경 명령, 효력 = 유효일 다음 날 00:00)",
+        owner_module="quotation",
+        commit_on_rejection=True,
+    ),
+    AuditAction(
+        "quotation.owner_sync",
+        "quotation",
+        "견적 소유자 동기화(영업기회 이관)",
+        owner_module="quotation",
+    ),
+    # V7 ERP 연동 (C-11·C-12)
+    AuditAction(
+        "integration.retry",
+        "integration_request",
+        "수주 요청 수동 재개(ACTION_REQUIRED·RETRYABLE_FAILURE → PENDING, 사유, 자동 재시도 0)",
+        owner_module="integration",
+    ),
+    AuditAction(
+        "integration.mapping.update",
+        "external_ref",
+        "ERP 매핑 등록·정정(고객·품목·단위, 변경 전후, 요청 참조)",
+        owner_module="integration",
+    ),
+    # V9 시스템 관리 (사용자·역할·기업 설정·공통 코드). 비밀번호는 어떤 기록에도 없다.
+    AuditAction("membership.create", "company_membership", "사용자 생성", owner_module="iam"),
+    AuditAction(
+        "membership.update", "company_membership", "사용자 표시명 수정", owner_module="iam"
+    ),
+    AuditAction(
+        "membership.assign_roles",
+        "company_membership",
+        "역할 배정(전체 교체, changes.roles [이전, 이후])",
+        owner_module="iam",
+    ),
+    AuditAction(
+        "membership.deactivate",
+        "company_membership",
+        "사용자 비활성화(세션 폐기)",
+        owner_module="iam",
+    ),
+    AuditAction(
+        "membership.reactivate", "company_membership", "사용자 재활성화", owner_module="iam"
+    ),
+    AuditAction(
+        "company.update", "company", "기업 설정 수정(기업명·시간대·기준 통화)", owner_module="iam"
+    ),
+    AuditAction("code_value.create", "code_value", "공통 코드값 추가", owner_module="iam"),
+    AuditAction("code_value.update", "code_value", "공통 코드값 수정", owner_module="iam"),
+    AuditAction("code_value.activate", "code_value", "공통 코드값 사용 전환", owner_module="iam"),
+    AuditAction(
+        "code_value.deactivate", "code_value", "공통 코드값 비활성 전환", owner_module="iam"
+    ),
+    AuditAction("code_value.delete", "code_value", "공통 코드값 삭제", owner_module="iam"),
+)
 
 AUDIT_CATALOG = AuditCatalog(AUDIT_ACTIONS)
 

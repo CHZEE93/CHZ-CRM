@@ -31,15 +31,17 @@ F-04가 여는 자리 — 세 자리 모두 필수 `HookPoint`이고, 기본 구
 from __future__ import annotations
 
 import enum
-from collections.abc import Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Protocol, runtime_checkable
+from decimal import Decimal
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 from uuid import UUID
 
 from sqlalchemy import Connection, Engine
 from sqlalchemy.orm import Session
 
+from chz_crm.modules.iam.domain.auth import mask_email, normalize_email
 from chz_crm.modules.iam.domain.reference_data import (
     BASE_CURRENCY_LOCKED,
     CODE_IN_USE,
@@ -58,6 +60,10 @@ from chz_crm.shared.db import Database
 from chz_crm.shared.hooks import HookPoint, HookRegistry, HookRejection
 from chz_crm.shared.tenancy import TenantContext
 
+if TYPE_CHECKING:
+    from chz_crm.modules.iam.application.seed_admin import CompanyPreparer, SeedAdminSettings
+    from chz_crm.modules.iam.application.seed_dev_users import DevUserSettings
+
 # ---------------------------------------------------------------- 인증 주체·세션 무효화 사유
 
 
@@ -69,6 +75,8 @@ class Principal:
     company_id: UUID
     session_id: UUID
     csrf_token_hash: str
+    #: 비밀번호 변경 강제(`app_user.must_change_password`). 켜져 있으면 요청 가드가 허용 경로 밖을 403으로 막는다
+    must_change_password: bool = False
 
     @property
     def tenant(self) -> TenantContext:
@@ -81,6 +89,10 @@ class RevokeReason(enum.StrEnum):
     USER_DEACTIVATED = "USER_DEACTIVATED"
     #: F-05가 역할 변경 시 `revoke_membership_sessions(..., reason=ROLES_CHANGED)`로 부른다
     ROLES_CHANGED = "ROLES_CHANGED"
+    #: 관리자 비밀번호 재설정 명령(P3-0b) — 그 사용자의 모든 세션
+    PASSWORD_RESET = "PASSWORD_RESET"  # noqa: S105 - 사유 코드(비밀값 아님)
+    #: 본인 비밀번호 변경 - 그 사용자의 다른 세션(현재 세션은 유지)
+    PASSWORD_CHANGED = "PASSWORD_CHANGED"  # noqa: S105 - 사유 코드(비밀값 아님)
 
 
 # ---------------------------------------------------------------- 보안 이벤트 (F-06이 기록기를 단다)
@@ -92,6 +104,14 @@ class SecurityEventType(enum.StrEnum):
     ACCOUNT_LOCKED = "ACCOUNT_LOCKED"
     ACCOUNT_UNLOCKED = "ACCOUNT_UNLOCKED"
     LOGOUT = "LOGOUT"
+    #: 관리자 비밀번호 재설정(P3-0b). 비밀번호는 기록하지 않는다
+    PASSWORD_RESET = "PASSWORD_RESET"  # noqa: S105 - 이벤트 유형(비밀값 아님)
+    #: 대상 없음·시스템 사용자 등으로 거부된 재설정 시도
+    PASSWORD_RESET_FAILED = "PASSWORD_RESET_FAILED"  # noqa: S105 - 이벤트 유형(비밀값 아님)
+    #: 본인 비밀번호 변경 성공(비밀번호는 기록하지 않는다)
+    PASSWORD_CHANGED = "PASSWORD_CHANGED"  # noqa: S105 - 이벤트 유형(비밀값 아님)
+    #: 현재 비밀번호가 틀려 거부된 변경 시도
+    PASSWORD_CHANGE_FAILED = "PASSWORD_CHANGE_FAILED"  # noqa: S105 - 이벤트 유형(비밀값 아님)
 
 
 class SecurityEventReason(enum.StrEnum):
@@ -129,6 +149,10 @@ class SecurityEvent:
     reason: SecurityEventReason | None = None
     #: 수동 해제 등 행위자가 따로 있을 때
     actor_user_id: UUID | None = None
+    #: 요청 밖(CLI)에서 기록할 때 명령 실행 1회마다 새로 만든 추적 ID. 없으면 요청 컨텍스트의 값
+    trace_id: str | None = None
+    #: 행위자 맥락 등 부가 정보(비밀값 금지). 예: CLI 실행 주체 `{actorType, osUser, host}`
+    detail: Mapping[str, Any] | None = None
 
 
 @runtime_checkable
@@ -281,6 +305,16 @@ def lock_assignable_member(session: Session, *, company_id: UUID, user_id: UUID)
     rbac_admin.lock_assignable_member(session, company_id=company_id, user_id=user_id)
 
 
+def lock_assignable_members(
+    session: Session, *, company_id: UUID, user_ids: Collection[UUID]
+) -> None:
+    """여러 소유자를 한 트랜잭션에서 지정할 때(Lead 전환) membership 행을 `id` 오름차순으로 함께 `FOR SHARE`.
+    하나라도 활성이 아니면 409 `INACTIVE_ASSIGNEE`. 이미 잠근 행을 `lock_assignable_member`로 다시 잡아도 된다."""
+    from chz_crm.modules.iam.application import rbac_admin
+
+    rbac_admin.lock_assignable_members(session, company_id=company_id, user_ids=user_ids)
+
+
 # ---------------------------------------------------------------- 기준 정보 (F-08)
 
 
@@ -372,6 +406,45 @@ def unlock_account(
     )
 
 
+class PasswordResetRefused(Exception):
+    """시스템 사용자(로그인 불가 행위자)의 비밀번호는 재설정하지 않는다."""
+
+
+@dataclass(frozen=True)
+class PasswordResetResult:
+    user_id: UUID
+    revoked_sessions: int
+    lock_cleared: bool
+
+
+def reset_password_by_email(
+    session: Session,
+    hooks: HookRegistry,
+    *,
+    email: str,
+    new_password: str,
+    now: datetime,
+    actor_user_id: UUID,
+    settings: Settings,
+    trace_id: str | None = None,
+    actor_detail: Mapping[str, Any] | None = None,
+) -> PasswordResetResult | None:
+    """관리자 비밀번호 재설정(운영 명령). 사용자가 없으면 None. 모든 세션 무효화·잠금 해제·보안 이벤트 포함."""
+    from chz_crm.modules.iam.application import auth_service
+
+    return auth_service.reset_password_by_email(
+        session,
+        hooks,
+        email=email,
+        new_password=new_password,
+        now=now,
+        actor_user_id=actor_user_id,
+        settings=settings,
+        trace_id=trace_id,
+        actor_detail=actor_detail,
+    )
+
+
 # ---------------------------------------------------------------- 기준 정보·채번 (F-08)
 # 기준 정보 시드·채번·코드값 보호·기업 설정 검증. 구현은 application에 있다(호출 시점에 가져온다).
 
@@ -406,6 +479,69 @@ BASE_CURRENCY_CHANGE_GUARD: HookPoint[BaseCurrencyChangeGuard] = HookPoint(
 )
 
 
+# ---------------------------------------------------------------- 구성원 비활성화 가드 (P4, rules §4 v1.0.22)
+# 비활성화(`POST /admin/users/{id}/actions/deactivate`)가 대상 membership 등을 `FOR UPDATE`로 잡은 뒤 부른다.
+# 읽기(건수)와 쓰기(일괄 이관)를 두 자리로 나눈다 — 견적은 세기만 하고 기회 이관이 함께 옮긴다.
+
+from chz_crm.modules.iam.domain.owned_records import (  # noqa: E402
+    TRANSFER_LIMIT,
+    OwnedRecordKind,
+    TransferPhase,
+)
+
+
+@runtime_checkable
+class OwnedRecordCounter(Protocol):
+    """비활성화 대상이 소유한 **열린** 레코드의 종류별 건수. 잠그지 않는다(읽기만). 범위 검사 없음(관리자 행위)."""
+
+    def count_open(
+        self, session: Session, *, company_id: UUID, user_id: UUID
+    ) -> Mapping[OwnedRecordKind, int]: ...
+
+
+OWNED_RECORD_COUNTER: HookPoint[OwnedRecordCounter] = HookPoint(
+    "iam.OwnedRecordCounter",
+    OwnedRecordCounter,
+    required=True,
+    required_providers=("customer", "sales", "activity", "quotation"),
+)
+
+
+@runtime_checkable
+class OwnedRecordTransfer(Protocol):
+    """열린 소유 레코드 일괄 이관(같은 세션·트랜잭션, 커밋·롤백 금지). iam이 `TransferPhase` 순서대로 부른다.
+
+    구현은 대상 키를 먼저 고른 뒤 id 오름차순으로 잠그고(rules §3.1), 잠근 뒤 다시 읽은 값으로 열린 상태·소유자를
+    확인한 다음 기존 단건 이관 함수(감사 포함)를 쓴다. 권한·행 범위는 보지 않는다(`admin.user.manage` 행위의 일부).
+    돌려주는 값은 종류별 이관 건수."""
+
+    def transfer_phases(self) -> tuple[TransferPhase, ...]: ...
+
+    def transfer_open(
+        self,
+        session: Session,
+        *,
+        phase: TransferPhase,
+        hooks: HookRegistry,
+        company_id: UUID,
+        from_user_id: UUID,
+        to_user_id: UUID,
+    ) -> Mapping[OwnedRecordKind, int]: ...
+
+
+@runtime_checkable
+class OwnedRecordHandler(OwnedRecordCounter, OwnedRecordTransfer, Protocol):
+    """두 자리를 함께 구현하는 모듈(sales·customer·activity)의 반환 타입."""
+
+
+OWNED_RECORD_TRANSFER: HookPoint[OwnedRecordTransfer] = HookPoint(
+    "iam.OwnedRecordTransfer",
+    OwnedRecordTransfer,
+    required=True,
+    required_providers=("customer", "sales", "activity"),
+)
+
+
 def company_reference_provider() -> CompanyReferenceProvider:
     """`/auth/me` 제공자의 통화 자릿수 부분(`currency` 테이블). composition이 `iam`으로 등록한다."""
     from chz_crm.modules.iam.application.reference_provider import CurrencyReference
@@ -427,6 +563,19 @@ def ensure_system_user(conn: Connection, *, now: datetime) -> UUID:
     return reference_seed.ensure_system_user(conn, now=now)
 
 
+def system_user_id(session: Session) -> UUID:
+    """시드된 SYSTEM 행위자(`app_user.is_system`)의 id — Worker 작업의 `created_by`·`updated_by`(V7 C-11).
+
+    읽기만 한다(만들지 않는다). 없으면 시드 누락이므로 `LookupError`."""
+    from chz_crm.modules.iam.application.reference_seed import SYSTEM_USER_EMAIL
+    from chz_crm.modules.iam.infrastructure import identity_repository
+
+    user = identity_repository.find_user_by_email(session, SYSTEM_USER_EMAIL)
+    if user is None or not user.is_system:
+        raise LookupError("시스템 사용자가 시드되지 않았다 (python -m chz_crm.provisioning)")
+    return user.id
+
+
 def seed_company_reference(
     conn: Connection, *, company_id: UUID, actor_user_id: UUID, now: datetime
 ) -> None:
@@ -445,6 +594,60 @@ def list_company_ids(engine: Engine) -> list[UUID]:
     return reference_seed.list_company_ids(engine)
 
 
+def company_seed_summary(conn: Connection, *, company_id: UUID) -> dict[str, int]:
+    """시드 명령 요약용: 그 기업의 코드셋·코드값·세율·단위·역할·권한 행 수(시드 경로 전용)."""
+    from chz_crm.modules.iam.application import reference_seed
+
+    return reference_seed.company_seed_summary(conn, company_id=company_id)
+
+
+# ---------------------------------------------------------------- 시드 명령 (진입점은 chz_crm.provisioning)
+
+
+def load_seed_admin_settings() -> SeedAdminSettings:
+    """`CRM_SEED_ADMIN_*`·`CRM_SEED_COMPANY_*` 환경 변수 → 최초 관리자 시드 설정(비밀번호는 환경 변수로만)."""
+    from chz_crm.modules.iam.application.seed_admin import SeedAdminSettings
+
+    return SeedAdminSettings()
+
+
+def seed_admin(
+    conn: Connection, seed: SeedAdminSettings, *, now: datetime, prepare_company: CompanyPreparer
+) -> UUID | None:
+    """최초 관리자 시드(F-04·F-05). 기업은 `prepare_company`로 준비한다(기준 정보·역할 포함, 멱등)."""
+    from chz_crm.modules.iam.application import seed_admin as module
+
+    return module.seed_admin(conn, seed, now=now, prepare_company=prepare_company)
+
+
+def default_company_of(conn: Connection, email: str) -> UUID | None:
+    """이 이메일 사용자의 기본 기업 id(시드 경로 전용). 없으면 None."""
+    from chz_crm.modules.iam.application import seed_admin as module
+
+    return module.default_company_of(conn, email)
+
+
+def load_dev_user_settings() -> DevUserSettings:
+    """`CRM_SEED_DEV_PASSWORD`·`CRM_SEED_*_EMAIL` 환경 변수 → 역할별 개발 시드 사용자 설정(P3-0b)."""
+    from chz_crm.modules.iam.application.seed_dev_users import DevUserSettings
+
+    return DevUserSettings()
+
+
+def seed_dev_users(
+    conn: Connection,
+    seed: DevUserSettings,
+    *,
+    env: str,
+    now: datetime,
+    prepare_company: CompanyPreparer,
+) -> list[UUID]:
+    """역할별 개발·CI 시드 사용자 3종(운영이면 거부). 대상 기업은 먼저 `prepare_company`로 준비한다."""
+    from chz_crm.modules.iam.application import seed_dev_users as module
+
+    return module.seed_dev_users(conn, seed, env=env, now=now, prepare_company=prepare_company)
+
+
 def allocate_gapless_number(session: Session, doc_type: DocType) -> str:
     """결번 없는 번호(견적)를 **업무 트랜잭션 안에서** 발급한다(`number_sequence FOR UPDATE`, 잠금 순서 마지막)."""
     from chz_crm.modules.iam.application import numbering
@@ -459,6 +662,39 @@ def preallocate_number(
     from chz_crm.modules.iam.application import numbering
 
     return numbering.preallocate_number(database, tenant=tenant, doc_type=doc_type, now=now)
+
+
+from chz_crm.modules.iam.application.lookups import CodeValueRef  # noqa: E402
+
+
+def member_display_names(
+    session: Session, *, company_id: UUID, user_ids: Sequence[UUID]
+) -> dict[UUID, str]:
+    """그 기업 membership이 있는 사용자의 표시명(소유자 참조 요약, PHASE 3). 다른 기업 사용자는 빠진다."""
+    from chz_crm.modules.iam.application import lookups
+
+    return lookups.member_display_names(session, company_id=company_id, user_ids=user_ids)
+
+
+def code_values(session: Session, ids: Sequence[UUID]) -> dict[UUID, CodeValueRef]:
+    """공통 코드값 id → 참조 요약(코드셋 코드·코드·표시명·활성). 없는 id·다른 기업 id는 빠진다."""
+    from chz_crm.modules.iam.application import lookups
+
+    return lookups.code_values(session, ids)
+
+
+def company_base_currency(session: Session, *, company_id: UUID) -> str:
+    """기업 기준 통화(ISO 4217, 금액 자릿수의 기준). 요청 트랜잭션(같은 기업 컨텍스트)에서 읽는다(V3)."""
+    from chz_crm.modules.iam.application import company_info
+
+    return company_info.base_currency(session, company_id=company_id)
+
+
+def company_timezone(session: Session, *, company_id: UUID) -> str:
+    """기업 시간대(IANA 이름, Task 기한 경계의 기준). 요청 트랜잭션(같은 기업 컨텍스트)에서 읽는다(V4)."""
+    from chz_crm.modules.iam.application import company_info
+
+    return company_info.timezone(session, company_id=company_id)
 
 
 def update_code_value(session: Session, **kwargs: Any) -> Any:
@@ -482,6 +718,45 @@ def update_company_settings(session: Session, hooks: HookRegistry, **kwargs: Any
     return reference_admin.update_company_settings(session, hooks, **kwargs)
 
 
+# ---------------------------------------------------------------- 기준 정보 조회 (단위·세율) — catalog 등 다른 모듈용
+@dataclass(frozen=True)
+class UnitOfMeasureRef:
+    id: UUID
+    code: str
+    name: str
+    decimal_places: int
+
+
+@dataclass(frozen=True)
+class TaxRateRef:
+    id: UUID
+    code: str
+    #: 퍼센트, 소수 2자리
+    rate: Decimal
+    is_active: bool
+
+
+def unit_of_measure_refs(session: Session, ids: Collection[UUID]) -> dict[UUID, UnitOfMeasureRef]:
+    """현재 기업 컨텍스트의 판매 단위(자동 기업 필터). 없는 id는 결과에 없다."""
+    from chz_crm.modules.iam.application import reference_lookup
+
+    return reference_lookup.unit_of_measure_refs(session, ids)
+
+
+def tax_rate_refs(session: Session, ids: Collection[UUID]) -> dict[UUID, TaxRateRef]:
+    """현재 기업 컨텍스트의 세율. 없는 id는 결과에 없다."""
+    from chz_crm.modules.iam.application import reference_lookup
+
+    return reference_lookup.tax_rate_refs(session, ids)
+
+
+def default_tax_rate(session: Session) -> TaxRateRef | None:
+    """현재 기업의 기본 세율(시드 10%). 견적 행 세율의 기본값(품목 기본 세율이 없을 때, dm §1.3). 없으면 None."""
+    from chz_crm.modules.iam.application import reference_lookup
+
+    return reference_lookup.default_tax_rate(session)
+
+
 __all__ = [
     "AUTHORIZATION_CONTEXT_KEY",
     "AUTHORIZATION_PROVIDER",
@@ -492,6 +767,8 @@ __all__ = [
     "COMPANY_REFERENCE_PROVIDER",
     "DOC_TYPES",
     "INVALID_COMPANY_SETTINGS",
+    "OWNED_RECORD_COUNTER",
+    "OWNED_RECORD_TRANSFER",
     "PERMISSIONS",
     "RESOURCE_SCOPES",
     "ROLE_GRANTS",
@@ -499,18 +776,26 @@ __all__ = [
     "SECURITY_EVENT_RECORDER",
     "SUPPORTED_SCOPES",
     "SYSTEM_CODE_PROTECTED",
+    "TRANSFER_LIMIT",
     "AccessLevel",
     "Authorization",
     "AuthorizationProvider",
     "AuthorizationSummary",
     "BaseCurrencyChangeGuard",
     "CodeUsageGuard",
+    "CodeValueRef",
     "CompanyReferenceProvider",
     "DocType",
     "EmptyAuthorizationProvider",
     "EmptyCompanyReferenceProvider",
     "Grant",
     "NoopSecurityEventRecorder",
+    "OwnedRecordCounter",
+    "OwnedRecordHandler",
+    "OwnedRecordKind",
+    "OwnedRecordTransfer",
+    "PasswordResetRefused",
+    "PasswordResetResult",
     "Permission",
     "PermissionGrant",
     "Principal",
@@ -528,13 +813,22 @@ __all__ = [
     "SecurityEventRecorder",
     "SecurityEventType",
     "StageSummary",
+    "TaxRateRef",
+    "TransferPhase",
+    "UnitOfMeasureRef",
     "UnknownPermission",
     "allocate_gapless_number",
     "assign_roles",
     "business_year",
     "check_route_access",
+    "code_values",
+    "company_base_currency",
     "company_reference_provider",
+    "company_seed_summary",
+    "company_timezone",
     "deactivate_membership",
+    "default_company_of",
+    "default_tax_rate",
     "delete_code_value",
     "ensure_system_user",
     "forbidden",
@@ -543,19 +837,31 @@ __all__ = [
     "list_company_ids",
     "load_authorization",
     "load_currency_minor_units",
+    "load_dev_user_settings",
+    "load_seed_admin_settings",
     "lock_assignable_member",
+    "lock_assignable_members",
+    "mask_email",
+    "member_display_names",
+    "normalize_email",
     "not_found",
     "owner_scope",
     "parse_scope",
     "preallocate_number",
     "rbac_authorization_provider",
     "register_resource_scope",
+    "reset_password_by_email",
     "revoke_membership_sessions",
     "revoke_user_sessions",
     "role_seeder",
     "route_access",
+    "seed_admin",
     "seed_company_reference",
     "seed_company_roles",
+    "seed_dev_users",
+    "system_user_id",
+    "tax_rate_refs",
+    "unit_of_measure_refs",
     "unlock_account",
     "update_code_value",
     "update_company_settings",

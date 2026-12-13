@@ -7,6 +7,7 @@
  *      DEV      개발 전용 예시(/dev/list/…) — 셸 안. 운영 빌드에는 들어가지 않는다
  *      *        없는 경로 → '찾을 수 없습니다' (없는 대상·범위 밖과 같은 화면)
  *  /login       로그인 화면(FE-04, 셸 밖)
+ *  /password-change 첫 로그인 비밀번호 변경 화면(셸 밖, 로그인 화면과 같은 틀) — RequireAuth가 mustChangePassword 세션을 여기로 보낸다
  * 셸 경로 전체는 RequireAuth(FE-04)가 감싼다 — 세션 확인·미인증 시 /login·`/auth/me` 값 공급·세션 만료 모달
  *  /dev/check   FE-02 확인 페이지 — 개발 전용(개발 서버, devtools 모드 빌드). 운영 빌드에는 들어가지 않는다
  *  /dev/list/…  FE-03c 목록 뷰 예시(셸 안) — 개발 전용, 같은 조건
@@ -25,6 +26,8 @@ import {
 } from 'react-router';
 import { isApiError } from '../api/problem';
 import { LoginPage } from '../auth/LoginPage';
+import { PasswordChangePage } from '../auth/PasswordChangePage';
+import { PASSWORD_CHANGE_PATH } from '../auth/paths';
 import { RequireAuth } from '../auth/RequireAuth';
 import { useCurrentUser } from '../auth/UserContext';
 import { canAny } from '../auth/user';
@@ -37,6 +40,18 @@ import {
   SessionExpiredState,
 } from '../pages/states';
 import { SettingsScreen } from '../pages/SettingsScreen';
+import { ProductDetailPage } from '../catalog/ProductDetailPage';
+import { ProductListPage } from '../catalog/ProductListPage';
+import { ACTIVITY_SCREENS } from '../activity';
+import { ADMIN_SCREENS } from '../admin';
+import { CUSTOMER_SCREENS } from '../customer';
+import { LEAD_SCREENS } from '../lead';
+import { OPPORTUNITY_SCREENS } from '../opportunity';
+import { ApprovalInboxPage } from '../quotation-flow/ApprovalInboxPage';
+import { QUOTATION_SCREENS } from '../quotation';
+import { IntegrationListPage } from '../integration';
+import { DashboardPage } from '../dashboard/DashboardPage';
+import { TaskListPage } from '../task/TaskListPage';
 import { AppShell } from '../shell/AppShell';
 import { RecordHeader } from '../shell/RecordHeader';
 import { listReturnHref, readListContext } from '../list/listContext';
@@ -59,6 +74,21 @@ function ScreenPage() {
   const id = Object.entries(params).find(([k]) => k !== '*')?.[1];
   // 개인 환경설정은 FE-05에서 화면 테마만 둔 화면이다(다른 설정은 MVP 제외)
   if (screen.path === 'settings') return <SettingsScreen />;
+  // 고객사·담당자(V1-FE): 자리 표시 대신 실제 화면. 아직 없는 화면은 아래 자리 표시
+  // V5-FE 상품 카탈로그
+  if (screen.path === 'products') return <ProductListPage />;
+  if (screen.path === 'products/:id') return <ProductDetailPage />;
+  // V8-FE 대시보드(집계 4종 조회)
+  if (screen.path === 'dashboard') return <DashboardPage />;
+  // V7-FE ERP 연동 요청(목록 뷰 + 서랍)
+  if (screen.path === 'admin/integrations') return <IntegrationListPage />;
+  // V4-FE-b Task 목록(서랍 상세)
+  if (screen.path === 'tasks') return <TaskListPage />;
+  // V6-FE-b 견적 승인함(목록 뷰 — 행을 열면 견적 화면)
+  if (screen.path === 'quotes/approvals') return <ApprovalInboxPage />;
+  // V3-FE 영업기회 · V2-FE Lead
+  const Real = CUSTOMER_SCREENS[screen.path] ?? OPPORTUNITY_SCREENS[screen.path] ?? LEAD_SCREENS[screen.path] ?? ACTIVITY_SCREENS[screen.path] ?? QUOTATION_SCREENS[screen.path] ?? ADMIN_SCREENS[screen.path];
+  if (Real) return <Real />;
   const placeholder = <PlaceholderScreen title={screen.title} detail={id ? `${screen.title} ${id} 화면은 이후 작업에서 만듭니다.` : undefined} />;
   if (!screen.crumbs) return placeholder;
   return (
@@ -172,9 +202,21 @@ export const DEV_SHELL_ROUTES: RouteObject[] =
           HydrateFallback: () => null,
         },
         {
+          path: 'dev/quotation-flow',
+          handle: { title: '견적 전이 예시 (개발 전용)' } satisfies RouteHandle,
+          lazy: async () => ({ Component: (await import('../dev/quotation/DevQuotationFlowApp')).DevQuotationFlowApp }),
+          HydrateFallback: () => null,
+        },
+        {
           path: 'dev/forms',
           handle: { title: '폼·모달 예시 (개발 전용)' } satisfies RouteHandle,
           lazy: async () => ({ Component: (await import('../dev/forms/DevFormsApp')).DevFormsApp }),
+          HydrateFallback: () => null,
+        },
+        {
+          path: 'dev/accept',
+          handle: { title: '견적 수락 예시 (개발 전용)' } satisfies RouteHandle,
+          lazy: async () => ({ Component: (await import('../dev/quotation-accept/DevAcceptApp')).DevAcceptApp }),
           HydrateFallback: () => null,
         },
       ]
@@ -208,6 +250,7 @@ export function buildRoutes(
   return [
     auth ? { Component: RequireAuth, ErrorBoundary: RootErrorBoundary, children: [shell] } : shell,
     { path: '/login', Component: LoginPage, ErrorBoundary: RootErrorBoundary, handle: { title: '로그인' } satisfies RouteHandle },
+    { path: PASSWORD_CHANGE_PATH, Component: PasswordChangePage, ErrorBoundary: RootErrorBoundary, handle: { title: '비밀번호 변경' } satisfies RouteHandle },
     ...devRoutes,
   ];
 }

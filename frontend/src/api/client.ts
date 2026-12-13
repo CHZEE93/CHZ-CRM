@@ -21,7 +21,7 @@ import {
   nonProblem,
   type RequestInfo,
 } from './problem';
-import { notifySessionExpired } from './session';
+import { notifyPasswordChangeRequired, notifySessionExpired } from './session';
 
 export const API_BASE = '/api/v1';
 export const IF_MATCH = 'If-Match';
@@ -63,6 +63,8 @@ export interface ApiClientOptions {
   newIdempotencyKey?: () => string;
   /** 401을 받았을 때(기본: session.ts 신호) */
   onUnauthenticated?: (error: ApiError) => void;
+  /** 403 PASSWORD_CHANGE_REQUIRED를 받았을 때(기본: session.ts 신호) */
+  onPasswordChangeRequired?: (error: ApiError) => void;
 }
 
 const ETAG_RE = /^(?:W\/)?"([0-9]{1,10})"$/;
@@ -185,6 +187,7 @@ export class ApiClient {
   private readonly getCsrfToken: () => string | null | undefined;
   private readonly newKey: () => string;
   private readonly onUnauthenticated: (e: ApiError) => void;
+  private readonly onPasswordChangeRequired: (e: ApiError) => void;
 
   constructor(options: ApiClientOptions = {}) {
     this.baseUrl = (options.baseUrl ?? API_BASE).replace(/\/+$/, '');
@@ -193,6 +196,7 @@ export class ApiClient {
     this.getCsrfToken = options.getCsrfToken ?? (() => null);
     this.newKey = options.newIdempotencyKey ?? defaultKey;
     this.onUnauthenticated = options.onUnauthenticated ?? notifySessionExpired;
+    this.onPasswordChangeRequired = options.onPasswordChangeRequired ?? notifyPasswordChangeRequired;
   }
 
   /** 조회. 자동 재시도 없음(TanStack Query가 GET에만 재시도) */
@@ -208,6 +212,11 @@ export class ApiClient {
   /** 일괄 교체(견적 라인 `PUT …/lines`) — `If-Match` 필수 */
   put<T>(path: string, target: Versioned, body: unknown, options: RequestOptions = {}): Promise<ApiResponse<T>> {
     return this.request<T>('PUT', path, { ...options, body: JSON.stringify(body), ifMatch: ifMatchValue(target) });
+  }
+
+  /** 삭제(공통 코드 값) — `If-Match` 필수, 응답 204(본문 없음) */
+  delete(path: string, target: Versioned, options: RequestOptions = {}): Promise<ApiResponse<null>> {
+    return this.request<null>('DELETE', path, { ...options, ifMatch: ifMatchValue(target) });
   }
 
   /**
@@ -243,7 +252,7 @@ export class ApiClient {
   }
 
   private async request<T>(
-    method: 'GET' | 'POST' | 'PATCH' | 'PUT',
+    method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE',
     path: string,
     o: RequestOptions & { body?: string; ifMatch?: string | null; idempotencyKey?: string },
   ): Promise<ApiResponse<T>> {
@@ -272,6 +281,7 @@ export class ApiClient {
     if (!res.ok) {
       const err = await errorFromResponse(res, info);
       if (err.problem.kind === 'unauthenticated') this.onUnauthenticated(err);
+      else if (err.problem.kind === 'forbidden' && err.problem.code === 'PASSWORD_CHANGE_REQUIRED') this.onPasswordChangeRequired(err);
       throw err;
     }
 
