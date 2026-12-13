@@ -1,6 +1,7 @@
 # CHZ CRM — Data Model / ERD
 
 - **버전 1.0 · 2026-11-30 · 오너 결정 반영** (작성: Architect)
+- v1.0.21 · 2026-12-13 · 문서 묶음 p4-batch-3 — §3.1(`company`·`company_membership`·`code_value` `version`, `company.settings` 허용 키·관리 화면 수정 3항목), §3.4(`integration_attempt.action_code`), §5(기간 입력 양끝 포함과 `[시작, 종료)` 변환, Lost 금액 = `expected_amount`, 담당자 진행 건수 = 현재 스냅샷, 통화 묶음). 근거: V7-BE(마이그레이션 0019)·V8-BE·V9-BE(마이그레이션 0018) 구현 — 구현된 내용 기재.
 - v1.0.14 · 2026-12-09 · 문서 묶음 p3-batch-2 — §3.2(`opportunity_stage_history.loss_reason_code`, Lead 상태 이력 = `audit_log`, Lead 필수 항목 = 회사명), §3.3(견적 전이표 철회 주체 = 견적 소유자, `decline` 권한). 근거: V2-BE, V3-BE, V6-BE — 구현된 내용 기재.
 - v1.0.9 · 2026-12-05 · P3-0a 상세 패널 API·대비 예외 — §3.2(`account.primary_contact_id`, 같은 고객 소속 복합 FK), §3.3(`quotation.latest_subtotal`·`latest_grand_total` 목록용 파생 값, 파생 값 갱신 규칙). 근거: P3-0a.
 - v1.0.8 · 2026-12-02 · PHASE 2 검수 판단 일괄 반영(DOC-P2) — §1.1(기업 컬럼 예외에 `login_throttle`), §3.1(`login_throttle` 신규, IAM 세 테이블 `created_at`·`updated_at`, `user_session.revoked_reason`, 기본 membership 부분 유일 인덱스, `company_membership` `UNIQUE(company_id, id)`, `role_permission.access_level`·scope CHECK, 역할 테이블 런타임 쓰기 범위, 다른 기업·없는 사용자 소유자 지정), §3.4(`security_event` 컬럼: `email_attempted` → `email_hmac`·`email_masked`, `outcome`·`trace_id`, 추가 전용). 근거: F-04, F-04b, F-05, F-06, F-06b.
@@ -115,10 +116,10 @@ erDiagram
   company ||--o{ unit_of_measure : defines
   currency ||--o{ company : base_currency
 
-  company { uuid id PK; string name; string base_currency FK; string timezone; string locale; jsonb settings; string status "ACTIVE|INACTIVE" }
+  company { uuid id PK; string name; string base_currency FK; string timezone; string locale; jsonb settings; string status "ACTIVE|INACTIVE"; int version }
   app_user { uuid id PK; string email UK; string password_hash; string display_name; string status; boolean is_system; timestamptz last_login_at; timestamptz created_at; timestamptz updated_at }
   user_session { uuid id PK; uuid user_id FK; uuid company_id; string token_hash UK; string csrf_token_hash; timestamptz created_at; timestamptz last_seen_at; timestamptz idle_expires_at; timestamptz absolute_expires_at; timestamptz revoked_at; string revoked_reason }
-  company_membership { uuid id PK; uuid company_id FK; uuid user_id FK; string status "ACTIVE|INACTIVE"; boolean is_default; timestamptz deactivated_at; timestamptz created_at; timestamptz updated_at }
+  company_membership { uuid id PK; uuid company_id FK; uuid user_id FK; string status "ACTIVE|INACTIVE"; boolean is_default; timestamptz deactivated_at; timestamptz created_at; timestamptz updated_at; int version }
   login_throttle { string key_hash PK "정규화 이메일 HMAC"; int failed_count; timestamptz locked_until; timestamptz updated_at }
   team { uuid id PK; string name; uuid parent_id; uuid manager_user_id }
   team_member { uuid team_id FK; uuid membership_id FK; boolean is_primary }
@@ -126,7 +127,7 @@ erDiagram
   role_permission { uuid role_id FK; string permission; string scope "OWN|COMPANY (TEAM은 P1)"; string access_level "FULL|SUMMARY" }
   membership_role { uuid membership_id FK; uuid role_id FK }
   code_set { uuid id PK; string code "LEAD_SOURCE, LOSS_REASON, DISQUALIFY_REASON, ACCOUNT_CLASS ..."; boolean is_system }
-  code_value { uuid id PK; uuid code_set_id FK; string code; string label; boolean requires_note; int sort_order; boolean is_active }
+  code_value { uuid id PK; uuid code_set_id FK; string code; string label; boolean requires_note; int sort_order; boolean is_active; int version }
   number_sequence { uuid id PK; string doc_type; string prefix; int year "연도 없는 유형은 0"; bigint next_value }
   currency { string code PK; int minor_unit; string name }
   tax_rate { uuid id PK; string code; numeric rate; boolean is_default; boolean is_active }
@@ -156,7 +157,8 @@ erDiagram
 - `company`: 테넌트 루트. 기업 컬럼 없음, RLS 적용(`id = current_setting('app.company_id')::uuid`), 런타임 역할은 UPDATE만(§2, v1.0.3).
   - (v1.0.6, F-03 (a9b5147) 수용) 지금은 위 ERD의 **최소 컬럼만** 둔다(`id, name, base_currency, timezone, locale, settings, status`). `status`는 `ACTIVE|INACTIVE`. 공통 감사 컬럼·`version`은 없다 — **기업 설정 변경(PATCH, `If-Match`)을 구현하는 Task에서 `version`과 `updated_at`/`updated_by`를 추가**한다(phase2-foundation-tasks §2 인수 조건). `base_currency → currency` FK는 보류(F-08).
   - (v1.0.7, F-07 (d65a74b)) `CHECK (id <> '00000000-0000-0000-0000-000000000000')` — nil UUID는 만료 멱등 기록 정리 전용 컨텍스트라 실제 기업 ID가 될 수 없다(규칙 문서 §2·§7).
-- `company.settings` jsonb: `quotation_validity_days`, 기본 세율 등. 키 목록은 코드에서 스키마로 검증. 시간대는 `company.timezone` 컬럼.
+  - (v1.0.21, V9-BE 마이그레이션 0018) **`version` 추가**: `company`·`company_membership`·`code_value`에 `version int NOT NULL DEFAULT 1`(기존 행 1). 관리 API(기업 설정·사용자·공통 코드)의 `If-Match`/`ETag`가 다른 리소스와 같은 방식으로 이 값을 쓴다(ADR-009, api §3.3). 사용자 응답의 `version`은 membership 버전이다 — 표시명 수정·역할 배정·비활성/재활성이 모두 membership 버전을 올린다. 0018은 `version`만 더했고 `company`의 `updated_at`/`updated_by`는 추가하지 않았다(변경 이력은 감사 `company.update`).
+- `company.settings` jsonb: 코드 스키마(`CompanySettingsSchema`, 선언 밖 키 거부)로 검증하며 **지금 허용 키는 `quotation_validity_days`(기본 30, 1~365) 하나**다(v1.0.21, 구현 기준). 기본 세율은 `tax_rate.is_default`, 시간대는 `company.timezone` 컬럼이다. 관리 화면(`PATCH /admin/company`)에서 **수정할 수 있는 기업 설정은 `name`·`base_currency`(API `baseCurrency`)·`timezone` 3항목뿐**이고 `locale`·`settings`는 읽기 전용이다(api §3.3).
 - `number_sequence`: 견적 계보 번호만 결번 없이, 고객·기회 번호는 결번 허용(오너 결정 B-5, 규칙 문서 §8).
 - `team`, `team_member`는 P1 기능용으로 테이블만 둔다(B-4).
 
@@ -343,7 +345,7 @@ erDiagram
   integration_request ||--o{ integration_attempt : tries
   outbox_event { uuid id PK "event_id"; string event_type; int event_version; string aggregate_type; uuid aggregate_id; int aggregate_version; string idempotency_key; uuid correlation_id; uuid causation_id; jsonb payload; string status "PENDING|PROCESSING|SENT|FAILED|DEAD"; int attempts; timestamptz next_attempt_at; timestamptz claimed_at; timestamptz claim_expires_at; text last_error; timestamptz occurred_at; timestamptz sent_at }
   integration_request { uuid id PK; string request_type "SALES_ORDER"; string target_system "ERP"; string target_id; uuid source_revision_id; string idempotency_key; uuid event_id "고정"; jsonb commercial_snapshot "불변"; string commercial_snapshot_hash; string status "PENDING|PROCESSING|SUCCEEDED|RETRYABLE_FAILURE|ACTION_REQUIRED"; string action_code; jsonb action_detail; int auto_attempts; timestamptz next_attempt_at; timestamptz claimed_at; timestamptz claim_expires_at; string external_order_ref; boolean is_mock; int version }
-  integration_attempt { uuid id PK; uuid request_id FK; int attempt_no; string trigger "AUTO|MANUAL_RESUME"; jsonb resolved_mapping; timestamptz started_at; timestamptz finished_at; string result "ACCEPTED|DUPLICATE|RETRYABLE_ERROR|PERMANENT_ERROR|ACTION_REQUIRED|CLAIM_EXPIRED"; text error; uuid trace_id }
+  integration_attempt { uuid id PK; uuid request_id FK; int attempt_no; string trigger "AUTO|MANUAL_RESUME"; jsonb resolved_mapping; timestamptz started_at; timestamptz finished_at; string result "ACCEPTED|DUPLICATE|RETRYABLE_ERROR|PERMANENT_ERROR|ACTION_REQUIRED|CLAIM_EXPIRED"; string action_code "시도 이력 표시용"; text error; uuid trace_id }
   external_ref { uuid id PK; string system "ERP|MES|WMS"; string target_id; string entity_type "CUSTOMER|PRODUCT|SALES_ORDER"; uuid entity_id; string external_id; string external_code; string external_uom; timestamptz linked_at; uuid linked_by }
   inbox_message { uuid id PK; string source; string message_id; string message_type; jsonb payload; string status "RECEIVED|PROCESSED|FAILED|IGNORED"; text last_error; timestamptz received_at; timestamptz processed_at }
   idempotency_record { uuid id PK; uuid user_id; string idem_key; string request_hash; string status "IN_PROGRESS|COMPLETED"; int response_status; jsonb response_body; jsonb response_headers "ETag·Location만"; string resource_ref; timestamptz expires_at }
@@ -354,6 +356,7 @@ erDiagram
 
 - `outbox_event`: `UNIQUE(company_id, event_type, idempotency_key)` (V-01). 알림성 이벤트 전용(`crm.customer.*`, `crm.quotation.accepted`).
 - `integration_request`: 수주 요청의 **유일한 전달 큐이자 업무 상태** (V-16). `UNIQUE(company_id, request_type, idempotency_key)`, 키 = 수락 버전 ID. **상업 스냅샷**(고객·라인·금액·조건)은 불변이고 해시 대상이다. **매핑(ERP 고객·품목·단위 ID)은 스냅샷에 넣지 않고 전달 시점에 `external_ref`에서 조회**해 `integration_attempt.resolved_mapping`에 남긴다 (V-17, `[DE 인수 기준 D/E]`).
+- `integration_attempt.action_code` (v1.0.21, V7-BE 마이그레이션 0019): 그 시도가 남긴 조치 사유 코드(결과가 ACTION_REQUIRED·PERMANENT_ERROR이거나 재시도 소진일 때 요청 행 `action_code`에 쓴 값과 같음), 그 밖은 NULL. 요청 행의 `action_code`는 정정·재개 후 지워지므로 **시도 이력 표시용**으로 시도 행에 따로 남긴다(연동 요청 상세의 시도 목록 `actionCode`). `UNIQUE(company_id, request_id, attempt_no)`.
 - `external_ref`: `UNIQUE(company_id, system, target_id, entity_type, external_id)`, `UNIQUE(company_id, system, target_id, entity_type, entity_id)`. 품목은 Item + UOM 조합.
 - `idempotency_record`: `UNIQUE(company_id, user_id, idem_key)`, 24시간 보존 (규칙 문서 §7).
   - (v1.0.6, F-07 (733627d)) `response_headers jsonb`: 재생 때 복원할 헤더 — **`ETag`·`Location`만** 저장한다(`Set-Cookie` 등 저장 금지). 정리 인덱스 `(company_id, expires_at)`.
@@ -392,13 +395,15 @@ MVP는 `custom_fields jsonb` 컬럼만 예약한다. 정의 테이블(`custom_fi
 | 파이프라인 건수·금액 | 접근 가능한 OPEN 기회의 고유 개수, `expected_amount` 합 |
 | 단계별 건수·금액 | 현재 `stage_id`별 — **영업기회 목록과 같은 필터·같은 조회 함수**(Frontend §2.5) |
 | Won 건수·금액 | `status=WON`, `closed_at` ∈ [from, to), 금액 = `won_amount` |
-| Lost 건수 | `status=LOST`, `closed_at` ∈ [from, to). 재개된 건은 현재 OPEN이라 자동 제외 |
+| Lost 건수·금액 | `status=LOST`, `closed_at` ∈ [from, to). 재개된 건은 현재 OPEN이라 자동 제외. **금액 = 예상 금액 `expected_amount`**(v1.0.21, 구현 기준) |
 | 성공률 | Won / (Won + Lost), 분모 0 → `null` |
-| 담당자별 실적 | 종료 지표를 `closed_owner_user_id` 기준으로 |
+| 담당자별 실적 | 종료 지표를 `closed_owner_user_id` 기준으로. **진행 건수는 기간과 무관한 현재 스냅샷**(현재 소유자 기준 OPEN 기회 수, v1.0.21) |
 | 고객 현황 | 활성 고객 수(현재), 기간 내 신규 등록 수 |
 | 견적 현황 | 계보별 최신 버전의 **유효 상태**(`effective_status`) 건수(현재 스냅샷, 날짜 필터 미적용), 기간 내 수락 수(`accepted_recorded_at`) |
 
 - 기간: 기업 시간대 [시작, 종료). 경계는 앱이 계산해 UTC로 바인드.
+  - (v1.0.21, V8-BE 구현 기준) API 입력은 업무 날짜 `from`·`to`(**양끝 포함**)이고, 서버가 기업 시간대 `[from 00:00, to+1일 00:00)`으로 바꾼다 — 위 [시작, 종료) 규칙과 같은 결과다. 예상 수주일(날짜 컬럼)은 날짜 그대로 양끝 포함으로 비교한다(api §10).
+- 통화 (v1.0.21): 영업기회에 통화 컬럼이 없으므로 금액은 **기업 기준 통화 한 묶음**이다. 응답은 통화별 금액 목록 형태를 유지한다(지금은 항목 1개, 통화 간 합산 없음 — api §10).
 - 집계 API는 목록과 같은 필터 파라미터(범위, 담당자, 예상 수주일, 검색어)를 받는다. 데이터 범위도 동일 적용.
 - 응답에 `asOf`와 지표 정의 코드. 저장이 끝난 뒤 같은 필터로 처음 새로고침한 조회에 반영(실시간 OLTP 쿼리).
 - DE의 11월 예시(기회 X·Y·Z)를 집계 테스트 fixture로 그대로 쓴다.

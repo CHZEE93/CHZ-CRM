@@ -1,6 +1,7 @@
 # CHZ CRM — 트랜잭션·정합성·격리 공통 규칙
 
 - **버전 1.0 · 2026-11-30 · 오너 결정 반영** (작성: Architect, v0.3 2026-11-29 신규)
+- v1.0.21 · 2026-12-13 · 문서 묶음 p4-batch-3 — §4(`MembershipDeactivationGuard` 미구현·후속 백로그 표기), §9(수주 요청 점유 토큰 = 요청 `version`, Worker 결과 조건부 기록). 근거: V7-BE·V9-BE 구현 — 구현된 내용 기재.
 - v1.0.9 · 2026-12-05 · P3-0a 상세 패널 API·대비 예외 — §3.2(견적 계보 파생 값을 바꾸는 명령은 `quotation FOR UPDATE`, dm §3.3). 근거: P3-0a.
 - v1.0.8 · 2026-12-02 · PHASE 2 검수 판단 일괄 반영(DOC-P2) — §1(RLS 제외·기업 컬럼 예외에 `login_throttle`, `enable_worker_claim()`은 마이그레이션 트랜잭션 안에서만), §4(F-06·F-08 훅 기록), §5(방식 A 행 단위 좁힘 훅, `security_event` 추가 전용·기록 위치·기록 실패 처리, 감사 행위 등록 목록). 근거: F-02c, F-04, F-04b, F-06, F-06b, F-08.
 - v1.0.2 · 2026-11-30 · F-01 기술 사실 확인 반영 — §2(D-1 RLS 정책 식 형태·미설정 오류 코드, D-2 쓰기 격리 판정, `SET LOCAL` 위치, 슈퍼유저 우회), §3.2 잠금 모드, §7 T-3(`lock_timeout` 뒤 트랜잭션 중단), §9(Outbox 처리 순서, T-4 리더 잠금 상실 쿨다운), §11 flush 순서. 근거: tech-facts-verification.md (8362723), F-01 구현 be72aac.
@@ -143,7 +144,7 @@ architecture §4.3의 "하류 → 상류만 의존" 규칙은 유지한다. 그�
 | `sales.public.OpportunityLoseHook` | Quotation | 유효 PENDING_APPROVAL/APPROVED/SENT가 있으면 차단, 유효 DRAFT는 같은 트랜잭션에서 WITHDRAWN 처리 `[DE A-4]` |
 | `sales.public.OpportunityStageChangeGuard` | Quotation | (현재는 경합 잠금으로 충분, 확장용 예약) |
 | `sales.public.OpportunityOwnerChangedHook` | Quotation | 견적 소유자 동기화 |
-| `iam.public.MembershipDeactivationGuard` | Customer, Sales, Activity | 열린 소유 레코드 수 반환 → 관리자 이관 안내 `[DE C2]` |
+| `iam.public.MembershipDeactivationGuard` | Customer, Sales, Activity | 열린 소유 레코드 수 반환 → 관리자 이관 안내 `[DE C2]`. **(v1.0.21) 미구현 — 후속 백로그.** V9-BE 구성원 비활성화는 이 훅 없이 소유 레코드를 그대로 두고, 이후 담당자 지정에서 비활성 사용자를 409 `INACTIVE_ASSIGNEE`로 거부한다(api v1.0.16 설계 이탈) |
 | `quotation.public.QuotationAcceptedHandler` (v1.0.5) | Integration | **필수.** 도메인 이벤트 `QuotationAccepted`(수락 버전 ID, 상업 스냅샷 생성에 필요한 값)를 받아 **같은 트랜잭션에서** `integration_request`(상업 스냅샷·`event_id` 고정)와 Outbox `crm.quotation.accepted`를 삽입 (dm §3.3 수락 트랜잭션, ic §2) |
 | `customer.public.CustomerChangedHandler` (v1.0.5) | Integration | **필수.** Customer 생성·연동 대상 변경·비활성화 사실을 받아 **같은 트랜잭션에서** Outbox `crm.customer.*` 기록 (ic §3) |
 | `iam.public.SECURITY_EVENT_RECORDER` (v1.0.8, F-06) | Audit | 보안 이벤트를 `security_event`에 기록(iam → audit import 금지라 iam이 선언하고 audit가 구현, §5) |
@@ -276,6 +277,7 @@ idempotency_record(
   - **리더 잠금을 잃으면 쿨다운(기본 10초) 뒤 재시도**한다. 대기 중이던 인스턴스가 먼저 이어받게 하기 위해서다(F-01 구현 be72aac와 일치).
 - 점유는 그래도 `FOR UPDATE SKIP LOCKED` + `claimed_at`/`claim_expires_at`으로 한다. Worker가 재시작해도 안전하고, 나중에 다중화할 때 코드가 바뀌지 않는다.
 - 점유 조건은 `status IN (처리 대상 상태) AND next_attempt_at <= :now`(`:now`는 Clock 바인드, §6) 하나로 끝낸다. 이를 위해 `next_attempt_at`은 **NOT NULL**이고 생성 시 생성 시각(Clock)으로 채운다(dm §3.4). 인덱스는 `(status, next_attempt_at)` 부분 인덱스 `WHERE status IN (처리 대상 상태)` — §1 인덱스 선두 규칙의 유일한 예외다. 종결 상태(SUCCEEDED·SENT 등)는 부분 인덱스에서 빠지므로 `next_attempt_at` 값이 남아 있어도 된다 (v1.0.3, F-02 (a23e9e6)).
+- **점유 토큰** (v1.0.21, V7-BE 구현 기준 — 새 컬럼 없음): `integration_request`의 점유 토큰은 요청 행 `version`이다. 점유 트랜잭션이 PROCESSING으로 바꾸며 `version`을 올리고, 외부 호출 뒤 결과 기록은 `id`·`status = PROCESSING`·`version = 점유한 값`인 행만 `FOR UPDATE`로 다시 잡아 쓴다. 회수·재개·매핑 정정이 먼저 행을 바꾸면 `version`이 달라지므로 **회수된 점유의 늦은 결과는 기록되지 않는다**. 처리 중(PROCESSING) 요청의 매핑 정정은 409 `INTEGRATION_NOT_RETRYABLE`(ic §5.0).
 - 점유가 만료된 PROCESSING(Worker 중단)은 회수한다. `integration_request`는 RETRYABLE_FAILURE로 바꾸고 시도 결과는 `CLAIM_EXPIRED`로 남긴다. 다음 시도는 `lookup`부터 한다.
   - (v1.0.7, F-02b (100d208)) 회수 쿼리(`status = 'PROCESSING' AND claim_expires_at < :now`)용 교차 기업 인덱스는 **지금 두지 않는다.** PROCESSING 행은 단일 Worker 기준 극소라 점유 부분 인덱스 밖에서 찾아도 비용이 작다. 성능 문제가 관측되면 `WHERE status = 'PROCESSING'` 부분 인덱스를 큐 점유 예외 목록(§1)에 추가한다.
 - 정리 작업도 같은 Worker가 맡는다: 멱등 기록 정리, (선택) 만료 정리. 멱등 기록 정리는 `crm_worker` 전용 만료 행 정책과 **nil UUID 정리 컨텍스트**로 일 1회 작은 묶음 삭제한다(§7 "만료 멱등 기록 정리", v1.0.6·v1.0.7). 다른 보존 정리를 추가할 때도 같은 방식을 쓴다.
