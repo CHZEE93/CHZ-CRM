@@ -85,5 +85,5 @@ def test_cli_reset_of_unknown_user_changes_no_flag(
 ) -> None:
     account = create_account(owner_engine)
     _env(monkeypatch, test_db_url, CRM_RESET_PASSWORD="whatever-pw-123456")
-    assert reset_password.main(["--email", f"nobody-{new_id()}@f04.test"], auth.clock) == 1
+    assert reset_password.main(["--email", f"ghost-{new_id()}@f04.test"], auth.clock) == 1
     assert user_row(admin_engine, account.user_id)["must_change_password"] is False
