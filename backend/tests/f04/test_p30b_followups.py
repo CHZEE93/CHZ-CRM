@@ -135,6 +135,7 @@ def test_dev_users_log_in_with_their_role_and_permissions(
         client = auth.new_client()
         res = client.post(LOGIN, json={"email": email, "password": password})
         assert res.status_code == 200, (role, res.text)
+        assert res.json()["mustChangePassword"] is False  # 개발 시드 계정은 변경 강제 없음
         body = client.get(ME).json()
         assert body["roles"] == [role.value]
         assert body["company"]["id"] == str(company)

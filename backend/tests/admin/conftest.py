@@ -18,13 +18,15 @@ from chz_crm.provisioning import provision_company
 from tests.conftest import T0
 from tests.customer.conftest import Env, User, build_env
 from tests.f04.conftest import PASSWORD
-from tests.rbac.conftest import add_member, login_client
+from tests.rbac.conftest import add_member, login_client, new_client
 
 USERS = "/api/v1/admin/users"
 COMPANY = "/api/v1/admin/company"
 CODE_SETS = "/api/v1/admin/code-sets"
 AUDIT = "/api/v1/audit-logs"
 INITIAL_PASSWORD = "initial-pw-123456"
+SETTLED_PASSWORD = "settled-pw-123456"
+PASSWORD_URL = "/api/v1/auth/password"
 
 
 @pytest.fixture(scope="module")
@@ -84,9 +86,36 @@ def create_user(
     return body
 
 
+def login_unsettled(env: Env, created: dict[str, Any]) -> tuple[Any, str]:
+    """초기 비밀번호로 로그인한 `(클라이언트, CSRF)`. 이미 바뀐 사용자면 `(None, "")`."""
+    client = new_client(env.app)
+    res = client.post(
+        "/api/v1/auth/login", json={"email": created["email"], "password": INITIAL_PASSWORD}
+    )
+    if res.status_code == 401:
+        client.close()
+        return None, ""
+    assert res.status_code == 200, res.text
+    return client, str(res.json()["csrfToken"])
+
+
 def login_as(env: Env, admin: User, created: dict[str, Any]) -> User:
-    """`create_user`로 만든 사용자로 로그인한 클라이언트."""
-    client, csrf = login_client(env.app, created["email"], INITIAL_PASSWORD)
+    """`create_user`로 만든 사용자로 로그인한 클라이언트.
+
+    관리자가 만든 사용자는 첫 로그인에서 비밀번호를 바꿔야 한다(`mustChangePassword`) - 다른 시험이 업무 API를 부를 수 있게
+    첫 호출에서 `SETTLED_PASSWORD`로 바꿔 둔다(이후 호출은 바뀐 비밀번호로 로그인). 변경 강제 자체는
+    `test_must_change_password.py`가 `login_unsettled`로 따로 다룬다.
+    """
+    client, csrf = login_unsettled(env, created)
+    if client is None:
+        client, csrf = login_client(env.app, created["email"], SETTLED_PASSWORD)
+    else:
+        res = client.post(
+            PASSWORD_URL,
+            json={"currentPassword": INITIAL_PASSWORD, "newPassword": SETTLED_PASSWORD},
+            headers={"X-CSRF-Token": csrf},
+        )
+        assert res.status_code == 204, res.text
     return User(
         admin.company,
         "created",
