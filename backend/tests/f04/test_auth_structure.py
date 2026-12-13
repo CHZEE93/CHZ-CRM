@@ -230,6 +230,9 @@ def test_c9_seed_admin_from_environment(
     res = auth.client.post(LOGIN, json={"email": email, "password": password})
     assert res.status_code == 200, res.text
     assert res.json()["company"]["name"] == "시드 가상기업"
+    assert (
+        res.json()["mustChangePassword"] is False
+    )  # 시드 관리자는 비밀번호 변경 강제 없음(개발 편의·ci live 로그인)
     with admin_engine.connect() as conn:
         (hash_,) = conn.execute(
             text("SELECT password_hash FROM app_user WHERE email = :e"), {"e": email}

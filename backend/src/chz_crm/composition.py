@@ -30,6 +30,11 @@ from chz_crm.modules.sales import public as sales
 from chz_crm.shared.config import Settings
 from chz_crm.shared.hooks import HookPoint, HookRegistry
 
+
+class ErpAdapterNotAllowedError(RuntimeError):
+    """운영에서 허용되지 않는 ERP 어댑터 설정 — 시작하지 않는다."""
+
+
 #: 앱에 선언된 훅 자리. 각 항목은 상류 모듈 `public.py`의 `HookPoint`다.
 HOOK_POINTS: tuple[HookPoint[Any], ...] = (
     iam.SECURITY_EVENT_RECORDER,
@@ -177,10 +182,25 @@ def assemble(settings: Settings | None = None) -> HookRegistry:
     """진입점 공통 조립: ORM 모델 전체 등록 + 훅 등록 + 필수 훅 검사(빠지면 `MissingHookError` — 시작하지 않는다).
 
     API(`chz_crm.main.create_app`)와 Worker(`python -m chz_crm.worker`)가 같은 함수를 부른다."""
+    if settings is not None:
+        check_erp_adapter_for_env(settings)
     registered_metadata()
     registry = build_hook_registry(settings)
     registry.validate()
     return registry
+
+
+def check_erp_adapter_for_env(settings: Settings) -> None:
+    """운영(`CRM_ENV=prod`)에서는 Mock ERP 어댑터로 시작하지 않는다 (integration-contract §6).
+
+    기본값이 `mock`이므로 `CRM_ERP_ADAPTER`를 명시하지 않은 운영도 여기서 막힌다 — 운영자가 실제 어댑터를 골라야 한다.
+    API·Worker가 같은 `assemble`을 거치므로 한 곳에서 검사한다. 비밀값은 메시지에 넣지 않는다."""
+    if settings.env == "prod" and settings.erp_adapter == "mock":
+        raise ErpAdapterNotAllowedError(
+            "운영 환경(CRM_ENV=prod)에서는 Mock ERP 어댑터(CRM_ERP_ADAPTER=mock, 미설정 시 기본값)로 시작하지 않는다 — "
+            "CRM_ERP_ADAPTER에 실제 ERP 어댑터를 명시하라. 실제 어댑터(http)는 아직 구현되지 않았으므로 "
+            "ERP 연결 전에는 운영을 시작할 수 없다. 개발·테스트는 CRM_ENV=dev|test."
+        )
 
 
 def build_hook_registry(settings: Settings | None = None) -> HookRegistry:
