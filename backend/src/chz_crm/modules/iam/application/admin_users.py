@@ -38,6 +38,7 @@ from chz_crm.modules.iam.infrastructure.models import (
 from chz_crm.modules.iam.infrastructure.rbac_models import MembershipRole, Role
 from chz_crm.shared.audit import AuditContext, record_audit
 from chz_crm.shared.errors import ApiError, FieldError
+from chz_crm.shared.hooks import HookRegistry
 from chz_crm.shared.locking import LockMode, lock_rows
 from chz_crm.shared.model import new_id
 
@@ -200,12 +201,22 @@ def _active_admin_membership_ids(session: Session, company_id: UUID) -> set[UUID
     return {r.membership.id for r in _rows(session, active) if r.user.status == ACTIVE}
 
 
-def lock_row(session: Session, *, company_id: UUID, user_id: UUID) -> UserRow:
-    """대상 membership + 활성 ADMIN membership 전체를 잠그고 최신 값으로 돌려준다. 없으면 404."""
+def lock_row(
+    session: Session, *, company_id: UUID, user_id: UUID, also_lock: UUID | None = None
+) -> UserRow:
+    """대상 membership + 활성 ADMIN membership 전체를 잠그고 최신 값으로 돌려준다. 없으면 404.
+
+    `also_lock`(비활성화의 이관 대상 사용자)이 있으면 그 기업 membership도 **같은 `lock_rows` 한 번에** `FOR UPDATE`로
+    잠근다 — 같은 테이블 행은 id 오름차순으로 한 번에 잡아야 하므로 따로 `FOR SHARE`로 잡을 수 없다(rules §3.1).
+    없는 사용자·다른 기업이면 아무것도 더 잠그지 않는다(검증은 비활성화 서비스가 한다)."""
     row = get_row(session, company_id=company_id, user_id=user_id)
     if row is None:
         raise _not_found()
     ids = {row.membership.id} | _active_admin_membership_ids(session, company_id)
+    if also_lock is not None:
+        extra = repo.get_membership(session, company_id=company_id, user_id=also_lock)
+        if extra is not None:
+            ids.add(extra.id)
     lock_rows(session, CompanyMembership, ids, LockMode.UPDATE)
     fresh = get_row(session, company_id=company_id, user_id=user_id)
     if fresh is None:  # 잠그는 사이에 지워질 일은 없지만 방어
@@ -369,7 +380,15 @@ def assign_roles(
     return row
 
 
-def deactivate(session: Session, row: UserRow, *, actor_user_id: UUID, now: datetime) -> UserRow:
+def deactivate(
+    session: Session,
+    row: UserRow,
+    *,
+    actor_user_id: UUID,
+    now: datetime,
+    hooks: HookRegistry | None = None,
+    transfer_to_user_id: UUID | None = None,
+) -> UserRow:
     if row.membership.status != ACTIVE:
         raise _conflict(INVALID_TRANSITION, "이미 비활성인 사용자입니다.")
     if row.user.id == actor_user_id:

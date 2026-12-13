@@ -81,6 +81,16 @@ class UserRolesIn(ApiRequest):
     roles: list[RoleCode] = Field(min_length=1, max_length=4)
 
 
+class UserDeactivateIn(ApiRequest):
+    """비활성화 요청 본문(선택). 본문이 없거나 `{}`이면 이관 없이 비활성화한다.
+
+    대상 사용자에게 열린 소유 레코드(Lead·고객·담당자·영업기회·Task, 견적은 영업기회를 따름)가 있으면
+    `transferToUserId`(같은 기업의 활성 구성원, 영업 역할 보유 — `GET /lookups/assignable-members`)에게 같은
+    트랜잭션에서 모두 이관한 뒤 비활성화한다. 열린 레코드가 없으면 이 값은 무시한다."""
+
+    transfer_to_user_id: UUID | None = None
+
+
 class AdminUserPage(ApiModel):
     items: list[AdminUserItem]
     page: int

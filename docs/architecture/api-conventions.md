@@ -1,6 +1,7 @@
 # CHZ CRM — API Conventions
 
 - **버전 1.0 · 2026-11-30 · 오너 결정 반영** (작성: Architect)
+- v1.0.22 · 2026-12-13 · P4 구성원 비활성화 가드(오너 결정 ①) — §3.3(비활성화 본문 `{ transferToUserId? }`·검사 순서·열린 소유 레코드 정의·`admin.user.manage`만으로 일괄 이관 = 운영 관리자가 영업 레코드 소유자를 바꾸는 유일한 경로·이관 대상 영업 역할·상한 2,000·화면 흐름), §6.2(409 `OPEN_RECORDS_OWNED` 신규 + `openRecords`·`transferLimit`, `INACTIVE_ASSIGNEE` 이관 대상 포함). 근거: task/P4-deactivation-guard, Architect·Domain Expert 승인(2026-12-13). v1.0.16의 설계 이탈(이관 가드 없음)을 해소한다.
 - v1.0.21 · 2026-12-13 · 문서 묶음 p4-batch-3 — §3(시스템 관리 사용자 비활성·재활성 = 행위 엔드포인트), §3.3(사용자 생성 = 관리자 직접 생성·첫 로그인 변경 강제는 권고·미구현, 기업 설정 수정 3항목, 감사 조회 가림 목록 한 곳·`account.registration_no` 비가림·사용자 감사 `entityId` = membership id·`changes` 키 표기 결정 대기), §6.2(V9 409 코드 조건·문구, `EMAIL_ALREADY_REGISTERED` 기업 간 존재 노출 P1 백로그, `EXTERNAL_ID_ALREADY_LINKED` 해결 방법), §10(경로 목록에 `owner-performance`, 기간 경계 변환, 금액 통화 묶음). 근거: V7-BE·V8-BE·V9-BE 구현(develop 9921b3e) — 구현된 내용 기재, 새 코드·계약 변경 없음.
 - v1.0.20 · 2026-12-12 · `GET /admin/users` 정렬 키 오류를 422 `VALIDATION_ERROR`(INVALID_CHOICE)에서 다른 목록과 같은 400 `INVALID_SORT`(`errors[]` `sort`·`SORT_NOT_ALLOWED`)로(§3.3·§4). 근거: PM 결정(2026-12-12, Frontend 대조).
 - v1.0.19 · 2026-12-12 · V7-BE 매핑 정정 — §6.2 422 업무 세부 코드 `EXTERNAL_ID_ALREADY_LINKED` 신설(ERP ID가 다른 고객·품목에 이미 연결됨, `UNIQUE(company_id, system, target_id, entity_type, external_id)`). 근거: PM 승인(2026-12-12). (develop 병합 때 v1.0.17·v1.0.18에서 다시 매김)
@@ -164,13 +165,20 @@
 | 사용자 생성 | `POST /admin/users` `{ email, displayName, password, roles[] }` → 201 | `admin.user.manage` | **관리자 직접 생성**(초대 흐름 없음, v1.0.21): 관리자가 정한 초기 비밀번호(최소 12자)를 Argon2id 해시로만 저장하고 응답·감사·로그·예외에 남기지 않는다. 첫 로그인 때 비밀번호 변경 강제는 **권고·미구현**. 이미 있는 이메일은 409 `EMAIL_ALREADY_REGISTERED` |
 | 사용자 수정 | `PATCH /admin/users/{id}` `{ displayName? }` | `admin.user.manage` | 상태·역할은 PATCH로 바꾸지 않는다 |
 | 역할 배정 | `PUT /admin/users/{id}/roles` `{ roles[] }`(전체 교체) | `admin.role.manage` | `iam.assign_roles`. 바뀌면 그 사용자의 세션을 모두 무효화. 마지막 활성 ADMIN의 ADMIN 제거 409 `LAST_ADMIN_REQUIRED`, 자기 자신 409 `SELF_CHANGE_FORBIDDEN` |
-| 비활성·재활성 | `POST /admin/users/{id}/actions/deactivate`·`reactivate` | `admin.user.manage` | 비활성화는 세션 즉시 폐기. 자기 자신 409 `SELF_CHANGE_FORBIDDEN`, 마지막 활성 관리자 409 `LAST_ADMIN_REQUIRED`, 이미 그 상태면 409 `INVALID_STATE_TRANSITION` |
+| 비활성·재활성 | `POST /admin/users/{id}/actions/deactivate` `{ transferToUserId? }`(본문 선택, v1.0.22)·`reactivate` | `admin.user.manage` | 비활성화는 세션 즉시 폐기. 검사 순서(v1.0.22): 이미 그 상태면 409 `INVALID_STATE_TRANSITION` → 자기 자신 409 `SELF_CHANGE_FORBIDDEN` → 마지막 활성 관리자 409 `LAST_ADMIN_REQUIRED` → **열린 소유 레코드**(아래)가 있는데 `transferToUserId`가 없으면 409 `OPEN_RECORDS_OWNED` → 이관 대상이 없음·다른 기업·비활성이면 409 `INACTIVE_ASSIGNEE`, 비활성화 대상 자신이거나 영업 역할(SALES_REP·SALES_MANAGER)이 없으면 422 `transferToUserId`·`INVALID_VALUE`(한 번에) → 같은 트랜잭션에서 모두 이관한 뒤 비활성화(어느 단계든 실패하면 전부 롤백). 열린 레코드가 없으면 `transferToUserId`는 무시한다 |
 | 기업 설정 | `GET·PATCH /admin/company` `{ name?, baseCurrency?, timezone? }` | `admin.company.manage` | **수정 가능 항목은 `name`·`baseCurrency`·`timezone` 3개뿐**(v1.0.21). 기준 통화는 견적·영업기회가 있으면 409 `BASE_CURRENCY_LOCKED`. 시간대·통화 검증 실패는 422(필드별 `INVALID_CHOICE`) — 로캘·`settings`는 응답에만 있고 읽기 전용(dm §3.1) |
 | 코드 그룹 | `GET /admin/code-sets` | `admin.code.manage` | `{ items: [{ id, code, name, isSystem, valueCount }] }` |
 | 코드값 | `GET /admin/code-sets/{setId}/values` · `GET …/values/{id}` · `POST …/values` · `PATCH …/values/{id}` `{ code?, label?, requiresNote?, sortOrder? }` · `POST …/values/{id}/actions/activate`\|`deactivate` · `DELETE …/values/{id}` → 204 | `admin.code.manage` | 시스템 그룹 값의 `code`·`requiresNote` 변경과 삭제는 409 `SYSTEM_CODE_PROTECTED`, 사용 중인 코드 삭제는 409 `CODE_IN_USE`(비활성화만). `availableActions`: `update`·`activate`·`deactivate`·`delete` |
 | 감사 조회 | `GET /audit-logs`(cursor: `limit`·`cursor` → `nextCursor`) | `audit.read` | 읽기 전용. 필터 `occurredAt[gte\|lt]`(기간)·`actorUserId`·`entityType`·`entityId`·`action`, 정렬 `-occurredAt`(기본, 동률 `id`). 항목: `id, occurredAt, actor{id,name}, actorType, action, entityType, entityId, changes, reason, requestRef, traceId`. 민감 키(비밀번호·토큰 등)는 기록 시 제외되고, 조회에서도 연락처(`email`·`phone`·`mobile`)·증빙(`acceptance_evidence_ref`)·해시(`acceptance_input_hash`)·민감 키 값은 `***`로 가린다(누구에게나, `quotation.evidence.read`가 있어도 풀지 않는다. 가림 목록은 코드 `audit_logs.MASKED_FIELDS`·`MASKED_NAME_PARTS` 한 곳, 값만 가리고 DB 원문은 그대로) |
 
-`availableActions`(사용자): `update`·`assign-roles`·`deactivate`·`reactivate`, 불가 사유 `reasonCode`는 `LAST_ADMIN_REQUIRED`·`SELF_CHANGE_FORBIDDEN`·`INVALID_STATE_TRANSITION`.
+`availableActions`(사용자): `update`·`assign-roles`·`deactivate`·`reactivate`, 불가 사유 `reasonCode`는 `LAST_ADMIN_REQUIRED`·`SELF_CHANGE_FORBIDDEN`·`INVALID_STATE_TRANSITION`. 열린 소유 레코드는 `deactivate`의 불가 사유가 아니다(이관과 함께 할 수 있다 — 단건 조회마다 건수를 세지 않는다, v1.0.22).
+
+**구성원 비활성화와 열린 소유 레코드 이관** (v1.0.22, P4 오너 결정 ①, rules §4 `OwnedRecordCounter`·`OwnedRecordTransfer`):
+- 열린 소유 레코드: Lead `NEW`·`CONTACTING`·`QUALIFIED`, 고객 `ACTIVE`, 담당자 `ACTIVE`(활성 고객 소속), 영업기회 `OPEN`, Task `OPEN`(담당), 견적 계보 `latest_status` ∈ DRAFT·PENDING_APPROVAL·APPROVED·SENT(유효일 무관). 견적은 **세기만** 하고 따로 옮기지 않는다 — 견적 소유자는 영업기회 소유자를 따르므로 영업기회 이관이 함께 옮긴다. 종결 레코드(전환·부적격 Lead, 성공·실패 영업기회, 완료·취소 Task, 보관 고객과 그 담당자, 비활성 담당자)와 활동은 대상이 아니다.
+- 409 `OPEN_RECORDS_OWNED` 본문의 확장 멤버 `openRecords` = `{ leads, accounts, contacts, opportunities, quotations, tasks }`(6개 키 항상, 0 포함). `related[]`는 쓰지 않는다. 한 번에 이관할 건수(견적 제외 합계)가 상한 **2,000**을 넘으면 같은 409에 `transferLimit`(상한 값)이 붙고 이관하지 않는다 — 단건 이관으로 먼저 줄인다.
+- **권한**: 이관은 `admin.user.manage`만으로 한다(`*.transfer` 권한·행 범위 검사 없음). 운영 관리자가 영업 레코드 소유자를 바꿀 수 있는 **유일한 경로**다. 레코드마다 기존 이관 감사(`lead.transfer`·`account.transfer`·`contact.transfer`·`opportunity.transfer`(+단계 이력 TRANSFER)·`quotation.owner_sync`·`task.reassign`, 행위자 = 운영 관리자)를 남기고, `membership.deactivate` 맥락 `extra`에 `transferToUserId`와 종류별 이관 건수 `transferred`를 남긴다.
+- 이관 대상 영업 역할 요구는 이 일괄 이관에만 적용한다(단건 이관 경로의 정책은 그대로).
+- 화면 흐름: 본문 없이 요청 → 409 `OPEN_RECORDS_OWNED`면 `openRecords` 표시 + `GET /lookups/assignable-members`에서 영업 역할 보유자 선택 → 같은 `If-Match`(거부는 버전을 올리지 않는다)·새 `Idempotency-Key`로 `{ transferToUserId }` 재요청.
 
 **감사 조회 보충** (v1.0.21, V9-BE 구현 기준 — ADR-010 v1.0.21):
 - **가림 목록은 코드 한 곳**(`modules/audit/application/audit_logs.py`): 정확한 키 `MASKED_FIELDS`(`acceptance_evidence_ref`·`acceptance_input_hash`·`idempotency_key`·`commercial_snapshot`, 대소문자·`_` 무시라 camelCase 표기도 같은 키) + 이름 조각 `MASKED_NAME_PARTS`(`email`·`phone`·`mobile`·`evidence`·`hash`) + 기록 시점 제외 조각(`shared/audit.py` `SENSITIVE_FIELD_PARTS`: `password`·`token`·`secret`·`api_key`·`credential` — 조회에서도 한 번 더 가림). 값 안의 **중첩 객체·배열 안 객체의 키도 같은 규칙으로 재귀 판정**한다. 값만 `***`(null은 null 유지)이고 키는 남는다.
@@ -311,7 +319,8 @@ F-01에서 확인됨 [사실]: RFC 9457(RFC 7807 대체)의 표준 멤버는 `ty
 | `LEAD_STEP_SKIPPED` | Lead NEW → QUALIFIED 직접 이동 | `START_CONTACT` |
 | `TASK_CLOSED` | 완료·취소된 Task 조작 | `CREATE_FOLLOW_UP` |
 | `TASK_TARGET_CLOSED` | 종결된 Lead(전환 완료·부적격)·영업기회(성공·실패)에 **새 Task**를 연결하려 함(연결 대상 중 하나라도 종결이면 거부). 활동은 해당 없음(사후 기록 허용). 이미 있던 Task의 완료·취소·기한 변경·재배정은 막지 않는다. 전환된 Lead면 `related`에 연결된 진행 중 영업기회(조회 범위 안) | `CHOOSE_OPEN_TARGET` |
-| `INACTIVE_ASSIGNEE` | 비활성 사용자 배정. (v1.0.8, F-05) **다른 기업 사용자·없는 사용자를 소유자·담당자로 지정해도 같은 코드** — 존재를 드러내지 않는다 | `CHOOSE_ASSIGNEE` |
+| `INACTIVE_ASSIGNEE` | 비활성 사용자 배정. (v1.0.8, F-05) **다른 기업 사용자·없는 사용자를 소유자·담당자로 지정해도 같은 코드** — 존재를 드러내지 않는다. (v1.0.22) 구성원 비활성화의 이관 대상(`transferToUserId`)에도 같다 | `CHOOSE_ASSIGNEE` |
+| `OPEN_RECORDS_OWNED` | (v1.0.22, P4) 열린 소유 레코드가 있는 구성원을 이관 대상(`transferToUserId`) 없이 비활성화하려 함, 또는 이관 건수가 상한을 넘음. 확장 멤버 `openRecords`(종류별 건수 6키), 상한 초과면 `transferLimit`(§3.3). 문구 "열린 소유 레코드가 있습니다. 이관받을 사용자를 선택해 주세요." | `CHOOSE_ASSIGNEE` |
 | `INTEGRATION_NOT_RETRYABLE` | SUCCEEDED·PROCESSING(·PENDING) 요청 재시도, PROCESSING·SUCCEEDED 요청 매핑 정정(v1.0.18) | `RELOAD` |
 | `LAST_ADMIN_REQUIRED` | 마지막 활성 운영 관리자(ADMIN)의 비활성화·ADMIN 역할 제거(v1.0.16, V9-BE). 판정은 대상과 기업의 활성 ADMIN membership 전체를 잠근 뒤 최신 값으로 한다. 문구 "마지막 운영 관리자는 비활성화할 수 없습니다."·"마지막 운영 관리자의 관리자 역할은 제거할 수 없습니다."(v1.0.21). `availableActions` 사유로도 쓴다 | — |
 | `SELF_CHANGE_FORBIDDEN` | 자기 자신의 비활성화·역할 변경(v1.0.16, V9-BE). 문구 "자기 자신은 비활성화할 수 없습니다."·"자기 자신의 역할은 바꿀 수 없습니다. 다른 관리자에게 요청해 주세요."(v1.0.21). `availableActions` 사유로도 쓴다 | — |
