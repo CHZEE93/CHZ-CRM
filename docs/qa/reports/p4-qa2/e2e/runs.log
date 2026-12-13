@@ -39,3 +39,24 @@ ALL DONE mvp1b
 === admin start 2026-12-13T06:06:19Z
 === admin end rc=0 dur=34s tag=mvp2
 ALL DONE mvp2
+=== lead start 2026-12-13T06:20:28Z tag=fix1
+=== lead end rc=1 dur=20s tag=fix1
+ALL DONE fix1
+=== note: lead fix1 = 환경 오류(허용 출처에 live-lead-flow 고정 포트 5173 누락) → 출처 추가·DB 초기화 후 fix2
+=== lead start 2026-12-13T06:23:16Z tag=fix2
+=== lead end rc=0 dur=12s tag=fix2
+ALL DONE fix2
+=== dashboard start 2026-12-13T06:25:17Z tag=fix1
+=== dashboard end rc=1 dur=8s tag=fix1
+ALL DONE fix1
+=== dashboard start 2026-12-13T06:27:46Z tag=fix2-rep2
+=== dashboard end rc=0 dur=41s tag=fix2-rep2
+ALL DONE fix2-rep2
+=== admin start 2026-12-13T06:29:40Z tag=fix1
+=== admin end rc=0 dur=29s tag=fix1
+ALL DONE fix1
+=== admin start 2026-12-13T06:31:50Z tag=fix2
+=== admin end rc=0 dur=27s tag=fix2
+ALL DONE fix2
+=== note: dashboard fix1 = 빈 DB·REP2 미지정(스크립트가 담당자2 생성) → 시드 rep2 고객 403. 원인: 관리자 생성 사용자 mustChangePassword=true(P4-C) → QA2-04. fix2-rep2 = 빈 DB에 비밀번호 변경까지 마친 rep2 준비(probes/prep-rep2.mjs) 후 REP2 지정
+=== note: admin fix1 = 이관 대상 이름에 ' · ' 없음(라벨 수정 미행사). fix2 = 새 시드(대상 '영업 관리자(개발용 · sales-manager)')로 재실행
