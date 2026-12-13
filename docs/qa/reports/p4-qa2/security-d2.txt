@@ -1,0 +1,12 @@
+PASS  A-retry  연동 재시도(Idempotency-Key 포함): 연동 운영자만 권한 통과(없는 요청 404), 나머지 403
+PASS  A-mapping  연동 매핑 정정: 연동 운영자만 권한 통과(404), 나머지 403
+FAIL  D-setup  기회 제안 단계 이동 → 발송(개정 상태 APPROVED) → 수락(증빙 참조) 성공  → ["200","200","422 VALIDATION_ERROR"]
+FAIL  D-evidence-owner  증빙 참조: 소유자·영업 관리자(quotation.evidence.read) 조회에는 보임  → [false,false]
+PASS  D-evidence-rep2  다른 영업 담당자: 증빙 포함 개정 404
+PASS  D-audit-accept-present  감사에 quotation.accept 기록이 있다(가림 확인 대상 존재)
+PASS  D-audit-evidence  감사 조회 응답 전체에 증빙 참조 원문 없음(중첩 포함)
+FAIL  D-audit-evidence-masked  수락 감사 항목의 증빙 필드는 *** 로 표시  → []
+FAIL  D-int-evidence  연동 운영자: 이 수락의 연동 요청 목록·상세에 증빙 참조 원문 없음  → {"found":false}
+PASS  D-evidence-others  운영 관리자·연동 운영자 견적 개정(증빙) 조회 403
+
+[probe] 확인 10 · 실패 4

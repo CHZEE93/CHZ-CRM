@@ -1,0 +1,103 @@
+quotation-transition 1
+integration 0
+activity 1
+opportunity 1
+paused 0
+quotation-transition-observed 1
+activity-observed 0
+
+first.md
+실행 2026-12-13T02:07:34.015Z · 백엔드 http://127.0.0.1:18461 · UI 로그인 4회(운영 관리자 1·영업 담당자 2·영업 관리자 1)
+- ✓ 헤더에 `ERP 요청 대기` 칩
+- ✗ 서버: 영업기회 성공 + integration PENDING
+- ✗ 영업기회 관련 패널 견적 요약에 ERP 요청 대기
+## 실패: 2건
+
+paused.md
+실행 2026-12-13T02:10:37.948Z · 백엔드 http://127.0.0.1:18461 · UI 로그인 4회(운영 관리자 1·영업 담당자 2·영업 관리자 1)
+- ✓ 헤더에 `ERP 요청 대기` 칩
+- ✓ 서버: 영업기회 성공 + integration PENDING
+- ✓ 영업기회 관련 패널 견적 요약에 ERP 요청 대기
+## 실패: 0건
+
+frontend/docs/quotation-check/live-transition-flow.md
+실행 2026-12-13T02:13:38.206Z · 백엔드 http://127.0.0.1:18461 · UI 로그인 4회(운영 관리자 1·영업 담당자 2·영업 관리자 1)
+- ✓ 헤더에 `ERP 요청 대기` 칩
+- ✗ 서버: 영업기회 성공 + integration PENDING
+- ✗ 영업기회 관련 패널 견적 요약에 ERP 요청 대기
+## 실패: 2건
+
+act-first.md
+- 결과: **실패 1건** · 단계 27개 · 콘솔 오류·경고 2건
+- **✗** 패널 건수 1(relatedCounts.openTasks) + 목록에 새 Task
+- ✓ 두 번째 Task 등록 → 패널 건수 2
+
+frontend/docs/activity-check/live-flow.md
+- 결과: **통과** · 단계 27개 · 콘솔 오류·경고 2건
+- ✓ 패널 건수 1(relatedCounts.openTasks) + 목록에 새 Task
+- ✓ 두 번째 Task 등록 → 패널 건수 2
+
+opportunity.log
+✓ 영업 담당자 로그인(UI) 성공
+✓ 대조용 고객 시드(API 201)
+✓ 영업기회 등록(모달 → 실서버 POST 201) → 모달 닫힘
+✓ 목록: 검색(q) → 1건, 금액 표시 true
+✓ 상세 열림, 진행 막대 단계(서버 표시명): ●자격 확인 현재 | 제안 | 협상 | 성공 견적 수락 시
+✓ 영업 담당자: 헤더에 수정·바 끝 실패 처리, 재개·이관 없음
+✗ 영업 담당자에게 재개·소유자 이관(⋯) 없음
+✓ 다음 단계: 확인 창 → 실서버 change-stage → 현재 단계 '제안'
+✓ 이전 단계: 사유 없으면 이동 비활성
+✓ 이전 단계: 사유 입력 → 실서버 change-stage(reason) 200
+✓ 단계 이력 2줄(최신이 위, 사유 표시): 2026-12-13 11:08제안 → 자격 확인 이전  / 2026-12-13 11:08자격 확인 → 제안 다음 
+✓ 실패 사유 선택지(조회 결과): 사유 선택, 예산/가격, 경쟁사, 프로젝트 보류·취소, 요구 불일치, 무응답, 기타
+✓ 기타 선택: 메모 없으면 실패 처리 비활성
+✓ 실패 처리(실서버 lose 200) → 실패 상태·읽기 전용
+✓ 영업 담당자는 재개 버튼이 없다(영업 관리자만)
+✓ 영업 관리자 로그인(UI) 성공
+✓ 재개 창: 직전 진행 단계 '자격 확인'(으)로 돌아갑니다.
+✓ 재개(실서버 reopen 200) → 진행 중, 직전 단계로 돌아옴
+✓ Kanban: 열 3개, 건수가 stage-summary와 같다(1/0/0)
+✓ Kanban: 열 합계가 stage-summary와 같다(예상 공급가액 50,000,000 / 예상 공급가액 0 / 예상 공급가액 0)
+✓ 소유자 이관(실서버 transfer 200) → 헤더 담당 '영업 관리자(개발용 · sales-manager) · 영업 관리자'
+✓ 이관 뒤 영업 담당자 목록에서 사라짐(접근 범위)
+✓ 콘솔 오류·경고 0건(로그인 전 /auth/me 401 제외)
+✓ 4xx·5xx 응답은 로그인 전 세션 확인 401뿐(3건)
+
+integration.log
+OK   역할별 로그인(UI) 4회: 운영 관리자·영업 관리자·영업 담당자·연동 운영자
+OK   시드: 견적 Q-2026-000004 개정 1 수락 → integration 요약 PENDING, requestId 있음
+OK   Worker 처리: ACTION_REQUIRED · UNMAPPED_CUSTOMER · 시도 1회
+OK   영업 담당자 견적 헤더 칩: ⚠ ERP 조치 필요
+OK   배너 요청 참조 = 견적 번호 + 개정: Q-2026-000004 개정 1
+OK   배너 조치 사유 = integration-contract §5.0 표 문구(코드 문자열 아님)
+OK   권한 없는 영업 담당자: 문의 안내
+OK   코드 문자열이 화면에 나오지 않음
+OK   연동 운영자: 메뉴 `ERP 연동 요청` 보임
+OK   머리 총 건수(summary): 3건
+OK   머리 `조치 필요 n건`
+OK   검색 Q-2026-000004 → 1행, 첫 열 Q-2026-000004 개정 1
+OK   서랍 배너: 서버 actionMessage + actionGuidance
+OK   서랍 배너 세부 항목·요청 참조(Q-2026-000004 개정 1)
+OK   서랍에 요청 uuid가 글자로 나오지 않음
+OK   시도 이력 표시
+OK   다른 고객(전이흐름 고객 mxl7czmb)의 요청에 ERP ID 연결(준비) → 200
+OK   422 EXTERNAL_ID_ALREADY_LINKED — 칸 아래 서버 문구: 이 ERP ID는 다른 고객에 이미 연결되어 있습니다.
+OK   초점이 오류 칸으로
+OK   고객 매핑 저장(형식 밖 ID도 저장됨 — 전달 때 판정)
+OK   재시도 시도 구분 = 수동 재개(MANUAL_RESUME), 결과 ACTION_REQUIRED
+OK   412(다른 곳에서 먼저 정정, 서버 version 7 → 이후): 창 안 배너 + 최신 내용 불러오기
+OK   412 뒤 같은 입력으로 저장 성공(입력 유지)
+OK   고객 매핑 후: UNMAPPED_ITEM · 시도 3회
+OK   서랍 배너가 품목 사유로 갱신: ERP에서 견적 품목을 찾을 수 없습니다.
+OK   행 매핑 등록 저장
+OK   Worker 전달 → SUCCEEDED, 외부 주문 참조 SO-MOCK-000002, 모의 주문 true
+OK   서랍: 외부 주문 참조 + 모의 주문
+OK   성공 요청: 재시도 비활성 + 사유
+OK   성공 요청: 매핑 버튼 없음(INTEGRATION_NOT_RETRYABLE 사유)
+OK   성공 요청 매핑 정정 → 409 INTEGRATION_NOT_RETRYABLE
+OK   영업 담당자 견적 칩: ERP 성공SO-MOCK-000002모의 주문
+OK   조치 필요 배너 사라짐
+OK   영업기회 상세 견적 패널: ERP 성공SO-MOCK-000002모의 주문
+OK   영업 담당자: 메뉴 `ERP 연동 요청` 숨김
+OK   영업 담당자 requestId 단건 API → 403
+OK   콘솔 오류·경고 0건 

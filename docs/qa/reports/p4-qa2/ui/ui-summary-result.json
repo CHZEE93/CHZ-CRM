@@ -1,0 +1,63 @@
+[
+  {
+    "id": "U1",
+    "desc": "rep2 고객 상세: SUMMARY 표시, 전화·주소·등록번호·소유자·도메인 문자열 없음",
+    "ok": true,
+    "detail": {
+      "leaked": [],
+      "buttons": [
+        "‹",
+        "›"
+      ]
+    }
+  },
+  {
+    "id": "U2",
+    "desc": "rep2 고객 상세: 수정·보관·이관·담당자 추가 버튼 없음",
+    "ok": true,
+    "detail": {
+      "buttons": [
+        "‹",
+        "›"
+      ]
+    }
+  },
+  {
+    "id": "U3",
+    "desc": "rep2 담당자 상세: 직함·소유자 없음, 수정·비활성화 버튼 없음",
+    "ok": true,
+    "detail": {
+      "buttons": [
+        "‹",
+        "›"
+      ]
+    }
+  },
+  {
+    "id": "U4",
+    "desc": "rep2 타 소유 기회 URL 직접: 내용 없음(이름·금액 미표시), API 404",
+    "ok": true,
+    "detail": {
+      "text": "영업기회\n›\n01a26d8e-24f5-74de-8b3b-df56edede308\n‹\n›\n영업기회를 찾을 수 없습니다.\n삭제되었거나 접근할 수 없습니다. (요청 참조 3342c1cfd0a22d94e85d2198e6b448af)\n목록으로",
+      "net": [
+        "GET /api/v1/auth/me 200",
+        "GET /api/v1/opportunities/01a26d8e-24f5-74de-8b3b-df56edede308 404",
+        "GET /api/v1/auth/me 200",
+        "GET /api/v1/lookups/code-sets/ACCOUNT_CLASS/values 200",
+        "GET /api/v1/accounts 200"
+      ]
+    }
+  },
+  {
+    "id": "U5",
+    "desc": "rep2 고객 목록 검색: 행은 보이고 전화 값 없음",
+    "ok": true,
+    "detail": "고객사\n1건\n＋ 신규 고객사\n활성\n보관\n분류\n↻\n고객 코드\n↕\n\t표시명\n↑\n\t분류\t소유자\t활성\t수정일\n↕\n\nC-000003\tQA2요약72194 요약 보기\t—\t—\t활성\t—\n1건 중 1–1\n페이지당 50건\n‹\n1 / 1\n›\n고객사 1건 중 1–1"
+  },
+  {
+    "id": "U6",
+    "desc": "대조: 영업 관리자 같은 고객 FULL(전화 표시)",
+    "ok": true,
+    "detail": "고객사\n›\nC-000003 QA2요약72194\n‹\n›\nQA2요약72194\n활성\n수정\n⋯\n고객 코드\nC-000003\n소유자\n영업 담당자(개발용 · sales-rep)\n전화\n010-9681-1312\n웹 도메인\nqa2-721945083.example\n개요\n담당자\n2\n활동\n2\n기본 정보\n고객 코드\nC-000003\n표시명\nQA2요약72194\n분류\n—\n소유자\n영업 담당자(개발용 · sales-rep)\n등록번호\nKR 사업자등록번호 721-94-50830\n정규화된 번호\n7219450830\n웹 도메인\nqa2-721945083.example\n전화\n0"
+  }
+]

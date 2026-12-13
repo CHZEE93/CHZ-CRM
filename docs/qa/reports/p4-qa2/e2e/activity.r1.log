@@ -1,0 +1,4 @@
+# V4-FE 실서버 브라우저 대조 (활동·Task)
+
+- 실행: `npm run live-activity-flow` (개발 서버 /api 프록시 → 실제 백엔드 http://127.0.0.1:18727, Playwright Chromium 1440)
+- 결과: **통과** · 단계 27개 · 콘솔 오류·경고 2건
