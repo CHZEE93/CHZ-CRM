@@ -383,11 +383,11 @@ export function DashboardPage() {
   const period = periodFromParams(sp, today);
   // 최신 기간: 주소가 바뀌어 다시 그려지기 전에 연달아 오는 입력도 앞 입력을 이어받게 한다.
   // react-router의 setSearchParams(함수형)는 그려진 시점의 값을 주므로(8.5.3 확인) 쓰지 않고 직접 들고 있는다.
-  // 아직 주소에 반영되지 않은 마지막 갱신(pending)만 들고, 주소가 그 값에 도달하면 비운다(낡은 렌더가 끼어도 앞선 갱신을 지우지 않는다).
-  const pending = useRef<{ key: string; period: Period } | null>(null);
+  // 아직 주소에 반영되지 않은 마지막 갱신(pending)만 들고, 주소가 바뀌어 그려지면 비운다(한 번에 이어진 입력은 같은 렌더 전이라 유지된다).
+  const pending = useRef<Period | null>(null);
   const spKey = sp.toString();
   useEffect(() => {
-    if (pending.current?.key === spKey) pending.current = null;
+    pending.current = null; // 주소가 바뀌어 그려졌다 = 그 값(또는 밖에서 바뀐 값)이 이제 기준이다 — 직렬화·뒤로 가기와 무관하게 낡은 pending을 버린다
   }, [spKey]);
   const range: ReportRange = { from: period.from, to: period.to };
   const invalid = customInvalid(period);
@@ -403,9 +403,9 @@ export function DashboardPage() {
   const rangeMessage = invalid ? DASHBOARD_TEXTS.invalidRange : serverRange;
   const disabled = rangeMessage;
   const setPeriod = (update: (cur: Period) => Period) => {
-    const next = update(pending.current?.period ?? period);
+    const next = update(pending.current ?? period);
     const params = periodToParams(next, today);
-    pending.current = params.toString() === spKey ? null : { key: params.toString(), period: next };
+    pending.current = params.toString() === spKey ? null : next;
     setSp(params, { replace: true });
   };
   if (forbidden) {

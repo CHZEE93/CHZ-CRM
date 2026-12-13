@@ -6,7 +6,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, useLocation } from 'react-router';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApiClient } from '../src/api/client';
 import { createQueryClient } from '../src/api/query';
@@ -83,6 +83,16 @@ function Loc() {
   return <output data-testid="loc">{l.pathname + l.search}</output>;
 }
 
+/** 화면 밖에서 주소를 바꾸는 수단(뒤로 가기·다른 링크 대용) */
+function Outside() {
+  const nav = useNavigate();
+  return (
+    <button type="button" data-testid="outside" onClick={() => nav('/dashboard?period=custom&from=2026-11-01&to=2026-11-30')}>
+      밖에서 이동
+    </button>
+  );
+}
+
 function renderDash(fx: ReturnType<typeof fakeFetch>, url = '/dashboard') {
   window.matchMedia = vi.fn().mockReturnValue({ matches: false, addEventListener() {}, removeEventListener() {} });
   const api = createApiClient({ fetch: fx.fetch, getCsrfToken: () => 'csrf' });
@@ -96,6 +106,7 @@ function renderDash(fx: ReturnType<typeof fakeFetch>, url = '/dashboard') {
             <MemoryRouter initialEntries={[url]}>
               <DashboardPage />
               <Loc />
+              <Outside />
             </MemoryRouter>
           </DashboardClock.Provider>
         </UserProvider>
@@ -260,6 +271,29 @@ describe('대시보드 화면', () => {
     expect(screen.getByTestId('loc').textContent).toBe('/dashboard?period=custom&from=2026-12-05&to=2026-12-20');
     await waitFor(() => expect(queryOf(fx, 'pipeline-summary')!.get('from')).toBe('2026-12-05'));
     expect(queryOf(fx, 'pipeline-summary')!.get('to')).toBe('2026-12-20');
+  });
+
+  it('직접 입력: 입력이 주소에 반영된 뒤 밖에서 주소가 바뀌면(뒤로 가기·링크) 다음 입력은 화면에 보이는 기간이 기준이다', async () => {
+    renderDash(server(), '/dashboard?period=custom&from=2026-12-01&to=2026-12-31');
+    const inputs = () => [...document.querySelectorAll<HTMLInputElement>('.c-dash-custom input[type="date"]')];
+    fireEvent.change(inputs()[0]!, { target: { value: '2026-12-05' } });
+    expect(screen.getByTestId('loc').textContent).toBe('/dashboard?period=custom&from=2026-12-05&to=2026-12-31');
+    fireEvent.click(screen.getByTestId('outside'));
+    expect(inputs()[0]!.value).toBe('2026-11-01');
+    fireEvent.change(inputs()[1]!, { target: { value: '2026-11-20' } });
+    expect(screen.getByTestId('loc').textContent).toBe('/dashboard?period=custom&from=2026-11-01&to=2026-11-20');
+  });
+
+  it('직접 입력: 입력 직후(주소가 그 값에 닿기 전) 주소가 밖에서 바뀌어도 낡은 입력이 다음 입력의 기준이 되지 않는다', async () => {
+    renderDash(server(), '/dashboard?period=custom&from=2026-12-01&to=2026-12-31');
+    const inputs = () => [...document.querySelectorAll<HTMLInputElement>('.c-dash-custom input[type="date"]')];
+    act(() => {
+      fireEvent.change(inputs()[0]!, { target: { value: '2026-12-05' } });
+      fireEvent.click(screen.getByTestId('outside')); // 마지막 이동이 이긴다 — 주소는 입력이 만든 값에 닿지 않는다
+    });
+    expect(screen.getByTestId('loc').textContent).toBe('/dashboard?period=custom&from=2026-11-01&to=2026-11-30');
+    fireEvent.change(inputs()[1]!, { target: { value: '2026-11-20' } });
+    expect(screen.getByTestId('loc').textContent).toBe('/dashboard?period=custom&from=2026-11-01&to=2026-11-20');
   });
 
   it('기간 종류 전환·이전 기간 이동도 다시 그려지기 전의 연속 조작이 최신 값 기준이다', async () => {
