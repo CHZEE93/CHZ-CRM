@@ -2,7 +2,7 @@
 
 2026-12-13 KST · 브랜치 `qa/p4-integration-qa2` · 독립 검수(제품·시험 코드 무변경). 1일차 원문은 [QA-P4-integration-day1.md](QA-P4-integration-day1.md).
 
-**권고: CONDITIONAL PASS.** 이 문서의 PASS는 이번 작업에서 직접 실행한 결과만 근거로 한다. 범위 1~3(SUMMARY 권한, 역할 4종 E2E, 보안)에서 제품 결함은 0건이다. 결함 3건은 모두 수동 실서버 흐름 스크립트의 결함(Low)이며 제품 동작에는 영향이 없다. 조건은 다음과 같다. ① MVP 추가 2건 중 구성원 비활성화 이관(①)은 87f4b66에서 검수해 PASS다(§10). 첫 로그인 비밀번호 변경 강제(②)는 develop에 병합되지 않아 미검수다. ② 성능(DE-2), 감사 1년 보존, 전 화면 디자인·접근성은 이번 검수에서 실행하지 않았다. ③ prod+http 기동 관찰 1건(OBS-1)은 수용·후속(PM 결정: MVP는 운영 배포 범위 밖, 실제 ERP 어댑터 작업 때 결정 — PM item 136).
+**권고: CONDITIONAL PASS.** 이 문서의 PASS는 이번 작업에서 직접 실행한 결과만 근거로 한다. 범위 1~3(SUMMARY 권한, 역할 4종 E2E, 보안)에서 제품 결함은 0건이다. 결함 3건은 모두 수동 실서버 흐름 스크립트의 결함(Low)이며 제품 동작에는 영향이 없다. 조건은 다음과 같다. ① MVP 추가 2건은 모두 검수해 PASS다: 구성원 비활성화 이관(①, 87f4b66, §10), 첫 로그인 비밀번호 변경 강제(②, 4cf1b4b, §11). 비밀번호 변경 오입력 제한(429)은 후속 브랜치라 병합 대기다. ② 성능(DE-2), 감사 1년 보존, 전 화면 디자인·접근성은 이번 검수에서 실행하지 않았다. ③ prod+http 기동 관찰 1건(OBS-1)은 수용·후속(PM 결정: MVP는 운영 배포 범위 밖, 실제 ERP 어댑터 작업 때 결정 — PM item 136).
 
 ## 1. 대상과 이력
 
@@ -148,7 +148,7 @@ S4-3·S4-4 **PASS**(PM 판정 2026-12-13: 결정 D-11 A-1안에 따른 의도된
 
 | 항목 | 이유 |
 |---|---|
-| MVP 추가 ②: 첫 로그인 비밀번호 변경 강제(task/P4-must-change-password, P4-C-FE) | 87f4b66 기준 develop 미병합 → **병합 대기**. MVP 추가 ①(구성원 비활성화 이관)은 87f4b66에서 검수 완료(§10) |
+| 비밀번호 변경 오입력 제한(429) | 후속 브랜치 미병합 → **병합 대기**. MVP 추가 ①(87f4b66, §10)·②(4cf1b4b, §11)는 검수 완료 |
 | 성능 DE-2(1만/5만/20만, 25명 p95 ≤ 2초) | QA 실행 안 함. 2834c5e에 perf 보고서가 있으나 다른 담당 실행이라 근거로 쓰지 않음 |
 | 감사·증빙 1년 보존·자동 삭제 없음(F-06) | 해당 시험을 찾지 못했고 실서버로 1년을 재현할 수 없음 |
 | 절대 12시간 세션 실서버 | 설정 최소 단위가 1시간이라 시간 부족. pytest 고정 시계 PASS로 대체 |
@@ -162,11 +162,11 @@ S4-3·S4-4 **PASS**(PM 판정 2026-12-13: 결정 D-11 A-1안에 따른 의도된
 2. V4 Task 건수 단언은 1회 통과만 확인했다. 부하 중 간헐 실패 재발 여부는 모른다.
 3. OBS-1(수용·후속): prod+http 조합에서 api만 기동해 연동 요청이 쌓일 수 있다. MVP는 운영 배포 범위 밖이라 현재 동작을 수용하고, 실제 ERP 어댑터 작업 때 api 일관 거부 여부를 결정한다(PM item 136).
 4. (해소) 공유 고객 아래 타 담당자 소유 담당자가 생기는 동작(S4-3)은 D-11 A-1안의 의도된 동작으로 PM이 판정했다(PASS).
-5. MVP 추가 ②(첫 로그인 비밀번호 변경 강제) 병합 뒤 권한·세션 경로가 바뀌므로 §3.1·§3.3 일부(사용자 비활성화·세션 무효화·로그인)는 재실행이 필요하다.
+5. (갱신) MVP 추가 ② 병합 뒤 세션·로그인 경로는 4cf1b4b에서 pytest f04·f06·admin·rbac(2549/0)와 ci.sh live(238/0/0)로 재확인했다. §3.3의 QA 직접 보안 프로브 전체는 다시 돌리지 않았다. 비밀번호 변경 오입력 제한(429)은 병합 뒤 검수가 필요하다.
 
 ## 8. Quality Gate 권고
 
-**CONDITIONAL PASS**: 범위 1~3과 필수 11종은 현재 develop(2834c5e, 제품 코드 = 5f4706d)에서 PASS다. 미해결 Critical·High는 없다. 조건은 ① MVP 추가 ② 병합 후 해당 기능과 §3.3 세션·사용자 경로 재검수(MVP 추가 ①은 §10 PASS), ② QA2-01~03 스크립트 수정(P3), ③ OBS-1은 수용·후속(PM item 136, 실제 ERP 어댑터 작업 때 결정), ④ 성능·보존·디자인 인수는 별도 증거로 판정이다.
+**CONDITIONAL PASS**(최종, 4cf1b4b 기준 · MVP 추가 2건 포함): 범위 1~3과 필수 11종(2834c5e)이 PASS이고, MVP 추가 ①(87f4b66, §10)·②(4cf1b4b, §11)도 PASS다. 4cf1b4b 회귀는 ci.sh live 238/0/0, pytest f04·f06·admin·rbac 2549/0이다. 미해결 Critical·High·Medium 제품 결함은 없다. 남은 조건은 다섯 가지다. ① 비밀번호 변경 오입력 제한(429)은 병합 대기(병합 후 검수). ② 수동 흐름 스크립트 QA2-01·02 수정(P3, QA2-03은 87f4b66에서 수정 확인). ③ OBS-1 수용·후속(PM item 136), OBS-2·OBS-3은 결정 선택. ④ 성능(DE-2)·감사 1년 보존·전 화면 디자인·접근성은 QA 미실행이라 별도 증거로 판정. ⑤ 재활성화 시 소유자 재지정은 수용된 예외(MVP 이후).
 
 ## 9. RTM
 
@@ -221,3 +221,50 @@ S4-3·S4-4 **PASS**(PM 판정 2026-12-13: 결정 D-11 A-1안에 따른 의도된
   - 감사 화면에서 "누구에게 몇 건"을 보려면 같은 traceId의 레코드별 이관 항목을 세야 한다.
   - 문서 위반이 아니다. 요약 노출이 필요한지는 PM이 판단한다.
 - **QA2-03 상태 갱신(사실)**: `live-admin-flow`의 `q=ci-admin` 고정은 87f4b66에서 `CRM_LIVE_ADMIN_EMAIL` 앞부분으로 바뀌었다. 이번 실행에서 `ci-admin`이 들어가지 않은 관리자로 PASS → **수정 확인**.
+
+## 11. MVP 추가 ② · 첫 로그인 비밀번호 변경 강제(P4-C) — PASS
+
+2026-12-13 KST · 대상 `4cf1b4b`(develop. 브랜치를 ff로 맞춤, f4780d5 위). Compose `qa2` 재기동(db 55727·api 18727·Worker 1, 이미지는 4cf1b4b로 다시 빌드). 시드는 §1 README 절차를 따랐다. api는 `CRM_AUTH_ALLOWED_ORIGINS=["http://localhost:17727","http://127.0.0.1:18727"]`로 다시 만들었다(화면 흐름의 vite 출처 + 직접 API 호출 출처). ci.sh live는 `qa2ci-live`에서 실행했다. 기대값은 **문서 기준**([api-conventions v1.0.23 §3.3·§6.1·§8·§9](../../architecture/api-conventions.md), [data-model v1.0.22 §3.1](../../architecture/data-model.md), [rules v1.0.23 §7](../../architecture/transaction-and-consistency-rules.md))이다.
+
+### 11.1 실행과 횟수
+
+| # | 무엇 | 실행 | 결과 |
+|---|---|---|---|
+| P1 | API 1단계 [must-change.mjs phase1](p4-qa2/probes/must-change.mjs) | 2 | 1회: 첫 로그인 403 `CSRF_FAILED`로 중단. **환경 오류**다(내가 허용 출처를 vite 출처 하나로만 줘서 직접 호출 출처가 막힘, [기록](p4-qa2/mvp2-mustchange-phase1.run1-env-error.txt)). 2회: **31확인 30 PASS · 1 FAIL**([txt](p4-qa2/mvp2-mustchange-phase1.txt)·[jsonl](p4-qa2/mvp2-mustchange.jsonl)). FAIL F4-both는 내 기대 오류다(아래 OBS-3) |
+| P2 | 422 보강 [must-change-extra.mjs](p4-qa2/probes/must-change-extra.mjs) | 1 | 1확인 FAIL. **내 기대 오류**다(아래 OBS-3. 서버가 "같음"을 입력한 현재 비밀번호와 비교하므로 비밀번호 추측 단서를 주지 않는다) |
+| P3 | CLI 재설정 [reset-cli.sh](p4-qa2/probes/infra/reset-cli.sh) → phase2 | 1 | 재설정 출력 "세션 2개 무효화"([기록](p4-qa2/mvp2-reset-cli.txt)), **5/5 PASS**([txt](p4-qa2/mvp2-mustchange-phase2.txt)) |
+| P4 | 보안 이벤트·원문 검사 [mvp2-db-logs.sh](p4-qa2/probes/infra/mvp2-db-logs.sh) | 1 | `PASSWORD_CHANGED` 3·`PASSWORD_CHANGE_FAILED`(WRONG_PASSWORD) 2·`PASSWORD_RESET` 1. 사용한 비밀번호 5종의 원문이 security_event·audit_log·api/worker/db 로그 어디에도 0건([결과](p4-qa2/mvp2-db-logs.txt)) |
+| P5 | 화면 [must-change-ui.mjs](p4-qa2/probes/must-change-ui.mjs) | 1 | **15/15 PASS**([결과](p4-qa2/ui-mc/ui-mc-result.txt), [화면·네트워크](p4-qa2/ui-mc/)) |
+| P6 | 화면 흐름 `live-admin-flow`(4cf1b4b) | 1 | **51단계 PASS**(생성 서랍의 "비밀번호 변경 필요" 표시 → 첫 로그인 변경 화면 → 422 두 필드 동시 표시·초점 → 변경 뒤 표시 해제, [결과](p4-qa2/e2e/admin-check__live-flow.mvp2.md)) |
+| P7 | pytest `tests/f04 tests/f06 tests/admin tests/rbac`(test_must_change_password 13건 포함) | 1 | **2549 passed · 818 skipped · 0 failed**(446초), [로그](p4-qa2/mvp2-pytest.txt) |
+| P8 | 회귀 `ci.sh live` @4cf1b4b | 1 | **통과 238 · 실패 0 · 건너뜀 0**(최소 238), [로그](p4-qa2/mvp2-ci-live.txt) |
+
+합계 실행 9회. 환경 오류 1회, 기대 오류 2확인. 최종 제품 실패 0.
+
+### 11.2 시나리오별 판정
+
+| # | 시나리오 | 판정 | 관측(사실) |
+|---|---|---|---|
+| 1 | 플래그 설정 경로 | PASS | 관리자 생성 6명(4역할 포함)은 생성 응답·관리자 목록 모두 `true`. 생성 감사 `changes`에 `mustChange [null,true]`, 비밀번호 값 없음. 시드 4명(최초 관리자·개발 3명)은 `false`. CLI 재설정(sales-rep)은 기존 세션 401, 새 비밀번호 로그인 시 `true`, 업무 API 차단, 관리자 목록 `true`. 본인 변경 뒤 해제. **관리자 화면·API 재설정 경로는 없다**(문서: P1). 그래서 대상이 없다 |
+| 2 | 차단 범위·우회 | PASS | 대표 API 14종(고객 조회·생성·수정, 기회, Lead 생성, 품목, 조회 목록, 보고서, 연동, 사용자 목록·역할 변경, 코드 삭제, 감사, 단계) → 모두 403 `PASSWORD_CHANGE_REQUIRED`(`nextAction` null). 권한 없는 역할에도 같은 코드라 CSRF·권한보다 앞이다. `/auth/me` 200(true). 우회 14종에서 업무 데이터 2xx 0건: 끝 슬래시 307(리다이렉트 후 차단), 대소문자·이중 슬래시·`..`·인코딩·접두사 없음 404, 쿼리 끼우기 403, HEAD·OPTIONS·메서드 바꾸기 405, CSRF 없는 POST도 403 `PASSWORD_CHANGE_REQUIRED`. 같은 사용자의 두 번째 세션도 차단 |
+| 3 | 변경 성공 | PASS | 새 비밀번호 정확히 12자 → 204. 현재 세션 유지(`/auth/me` false, 업무 API 200), 같은 사용자의 다른 세션 401. 새 비밀번호 로그인 200(false), 옛 비밀번호 401. 관리자 단건 false. 플래그 없는 사용자의 자발적 변경도 204. 기록은 보안 이벤트 `PASSWORD_CHANGED`(행위자·세션·IP·traceId, 비밀번호 원문 없음) |
+| 4 | 422 | PASS | 현재 틀림 → `currentPassword` INVALID_VALUE. 새 11자 → `newPassword` TOO_SHORT. 새 = 현재 → `newPassword` INVALID_VALUE. 1025자·필드 누락 → 422. CSRF 없음 403 `CSRF_FAILED`, 무세션 401. 실패 후 플래그 유지·계속 차단. 현재 틀림은 `PASSWORD_CHANGE_FAILED`로 기록 |
+| 5 | 화면 | PASS | 영업 담당자·운영 관리자 각각: 로그인 직후 `/password-change`, 주소 8개(`/`·고객·관리·Kanban·대시보드·없는 고객·연동·없는 페이지) 직접 입력 → 모두 변경 화면, 뒤로가기·새로고침도 변경 화면. 변경 전 업무 API 호출 0건. 틀린 현재 비밀번호 → 오류 문구·화면 유지. 올바른 변경 → 셸 진입·새로고침 유지. 콘솔은 로그인 전 `/auth/me` 401과 의도한 422 자원 오류만 |
+| 6 | 역할 4종 | PASS | 영업 담당자·영업 관리자·연동 운영자·운영 관리자 모두 2번과 같은 결과 |
+| 7 | 기업 간 | PASS | B 관리자가 만든 사용자는 B에서만 `true`. A 목록·플래그에 영향 없음, B 관리자가 A 사용자 조회 시 404 |
+| 8 | 회귀 | PASS | ci.sh live 238/0/0, pytest 2549/0 |
+| — | 오입력 제한(429) | **병합 대기** | 후속 브랜치(PM). 이번 대상 아님 |
+
+### 11.3 PM 요약과 문서의 차이(문서 기준 판정)
+
+1. **"감사 기록"**: 문서·실제 모두 비밀번호 변경 기록은 감사(audit_log)가 아니라 **보안 이벤트 `PASSWORD_CHANGED`·`PASSWORD_CHANGE_FAILED`**(security_event)다. 감사 조회 화면에는 나오지 않는다. 감사에 남는 것은 사용자 생성의 `mustChange`다.
+2. **허용 목록**: 문서는 `GET /auth/me`·`POST /auth/password`·`POST /auth/logout` 셋뿐이다(인증 밖 `/health`, 세션을 만드는 `/auth/login`은 원래 해당 없음).
+3. **422 "한 번에 모든 필드 오류"**: 스키마 검증(길이·필수)이 먼저 끝나면 업무 검증(현재 불일치·같음)은 그 응답에 없다. 또 "같음"은 저장된 비밀번호가 아니라 **입력한 현재 비밀번호와 비교**한다(OBS-3).
+4. **관리자 재설정 경로**: 문서상 관리자용 재설정 API는 없다(P1). 플래그를 켜는 경로는 생성과 CLI 둘뿐이다.
+
+### 11.4 결함·관찰
+
+- 제품 결함 **0건**.
+- **OBS-3 · 비밀번호 변경 422가 두 단계로 나뉨 · 관찰(Low, 결정 선택) · Backend/Domain**
+  - 사실: 현재 틀림 + 새 비밀번호 5자는 `newPassword` TOO_SHORT 하나만 돌려준다. 고친 뒤 다시 보내야 `currentPassword` 오류가 나온다.
+  - 판단: 문서의 "한 번에"를 업무 오류 묶음으로 읽으면 맞다. 화면에서 길이를 미리 막는지는 확인하지 않았다. 사용자 영향은 다시 보내는 한 번으로 작다(추정). 현재가 틀릴 때 새 비밀번호를 저장된 값과 비교하지 않는 것은 안전한 쪽이다.
