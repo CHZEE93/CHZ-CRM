@@ -32,11 +32,13 @@ from chz_crm.modules.iam.api.admin_dto import (
     CodeValuePatchIn,
     CompanyPatchIn,
     UserCreateIn,
+    UserDeactivateIn,
     UserPatchIn,
     UserRolesIn,
 )
 from chz_crm.modules.iam.application import admin_codes, admin_company, admin_users
 from chz_crm.modules.iam.application.permissions import Permission, context_authorization
+from chz_crm.modules.iam.domain.owned_records import OwnedRecordKind
 from chz_crm.modules.iam.domain.rbac import ROLE_NAMES, Authorization, RoleCode
 from chz_crm.shared.api_model import AvailableAction
 from chz_crm.shared.command import (
@@ -49,7 +51,7 @@ from chz_crm.shared.command import (
 from chz_crm.shared.concurrency import versioned_response
 from chz_crm.shared.errors import ApiError
 from chz_crm.shared.listing import parse_sort_choice
-from chz_crm.shared.openapi import problem_responses
+from chz_crm.shared.openapi import problem_extension, problem_responses
 from chz_crm.shared.uow import UnitOfWorkDep
 
 USER_MANAGE = Permission("admin.user.manage")
@@ -60,6 +62,34 @@ CODE_MANAGE = Permission("admin.code.manage")
 USERS = "/admin/users"
 COMPANY = "/admin/company"
 CODE_SETS = "/admin/code-sets"
+
+_OPEN_RECORDS_409 = problem_extension(
+    409,
+    "OpenRecordsOwnedProblem",
+    description=(
+        "업무 규칙 거부: OPEN_RECORDS_OWNED(openRecords 포함, 상한 초과면 transferLimit), INACTIVE_ASSIGNEE, "
+        "LAST_ADMIN_REQUIRED, SELF_CHANGE_FORBIDDEN, INVALID_STATE_TRANSITION, IDEMPOTENCY_IN_PROGRESS, …"
+    ),
+    properties={
+        "openRecords": {
+            "type": "object",
+            "description": (
+                "OPEN_RECORDS_OWNED일 때만 있다. 대상 사용자의 열린 소유 레코드 종류별 건수(6개 키 항상, 0 포함). "
+                "quotations는 표시만 — 영업기회 이관이 함께 옮긴다"
+            ),
+            "properties": {k.value: {"type": "integer", "minimum": 0} for k in OwnedRecordKind},
+            "required": [k.value for k in OwnedRecordKind],
+            "additionalProperties": False,
+        },
+        "transferLimit": {
+            "type": "integer",
+            "description": (
+                "OPEN_RECORDS_OWNED이고 한 번에 이관할 수 있는 건수(견적 제외 합계)를 넘을 때만 있다. "
+                "단건 이관으로 먼저 줄인다"
+            ),
+        },
+    },
+)
 
 
 def _not_found() -> ApiError:
@@ -275,10 +305,10 @@ def build_router() -> APIRouter:
 
         return runner.run(Command(authorize=USER_MANAGE.authorize, execute=execute))
 
-    def _user_scope(user_id: UUID) -> Any:
+    def _user_scope(user_id: UUID, *, also_lock: UUID | None = None) -> Any:
         def scope(ctx: CommandContext) -> None:
             ctx.target = admin_users.lock_row(
-                ctx.session, company_id=ctx.tenant.company_id, user_id=user_id
+                ctx.session, company_id=ctx.tenant.company_id, user_id=user_id, also_lock=also_lock
             )
 
         return scope
@@ -288,6 +318,8 @@ def build_router() -> APIRouter:
         runner: VersionedCommandRunnerDep,
         permission: Permission,
         run: Any,
+        *,
+        also_lock: UUID | None = None,
     ) -> Response:
         def execute(ctx: CommandContext) -> CommandResult:
             auth = context_authorization(ctx)
@@ -297,7 +329,7 @@ def build_router() -> APIRouter:
         return runner.run(
             Command(
                 authorize=permission.authorize,
-                scope=_user_scope(user_id),
+                scope=_user_scope(user_id, also_lock=also_lock),
                 current_version=lambda ctx: ctx.target.membership.version,
                 execute=execute,
             )
@@ -356,18 +388,34 @@ def build_router() -> APIRouter:
         f"{USERS}/{{user_id}}/actions/deactivate",
         response_model=AdminUserOut,
         dependencies=[Depends(USER_MANAGE.declared)],
-        responses=problem_responses(401, 403, 404, 409, 412, 428),
+        responses={
+            **problem_responses(401, 403, 404, 412, 422, 428),
+            **_OPEN_RECORDS_409,
+        },
     )
-    def deactivate_user(user_id: UUID, runner: VersionedCommandRunnerDep) -> Response:
-        """비활성화(세션 즉시 폐기). 자기 자신은 409 `SELF_CHANGE_FORBIDDEN`, 마지막 활성 관리자는 409
-        `LAST_ADMIN_REQUIRED`, 이미 비활성이면 409 `INVALID_STATE_TRANSITION`."""
+    def deactivate_user(
+        user_id: UUID, runner: VersionedCommandRunnerDep, body: UserDeactivateIn | None = None
+    ) -> Response:
+        """비활성화(세션 즉시 폐기). 검사 순서: 이미 비활성 409 `INVALID_STATE_TRANSITION` → 자기 자신 409
+        `SELF_CHANGE_FORBIDDEN` → 마지막 활성 관리자 409 `LAST_ADMIN_REQUIRED` → 열린 소유 레코드가 있는데
+        `transferToUserId`가 없으면 409 `OPEN_RECORDS_OWNED`(`openRecords` 종류별 건수, 상한 초과면 `transferLimit`)
+        → 이관 대상이 없음·다른 기업·비활성이면 409 `INACTIVE_ASSIGNEE`, 자기 자신·영업 역할 없음이면 422
+        (`transferToUserId`·`INVALID_VALUE`) → 같은 트랜잭션에서 이관 + 비활성화. 운영 관리자가 영업 레코드 소유자를
+        바꿀 수 있는 유일한 경로다(`*.transfer` 권한·행 범위 검사 없음, 레코드마다 기존 이관 감사)."""
+        transfer_to = body.transfer_to_user_id if body is not None else None
         return _user_command(
             user_id,
             runner,
             USER_MANAGE,
             lambda ctx, auth: admin_users.deactivate(
-                ctx.session, ctx.target, actor_user_id=ctx.tenant.user_id, now=ctx.now
+                ctx.session,
+                ctx.target,
+                actor_user_id=ctx.tenant.user_id,
+                now=ctx.now,
+                hooks=ctx.hooks,
+                transfer_to_user_id=transfer_to,
             ),
+            also_lock=transfer_to,
         )
 
     @router.post(

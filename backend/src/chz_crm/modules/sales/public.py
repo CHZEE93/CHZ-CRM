@@ -213,6 +213,13 @@ def opportunity_archive_guard() -> AccountArchiveGuard:
     return OpportunityArchiveGuard()
 
 
+def owned_records() -> iam.OwnedRecordHandler:
+    """`iam.OWNED_RECORD_COUNTER`·`iam.OWNED_RECORD_TRANSFER` 구현(Lead·영업기회, P4 구성원 비활성화 가드)."""
+    from chz_crm.modules.sales.application.owned_records import SalesOwnedRecords
+
+    return SalesOwnedRecords()
+
+
 def loss_reason_code_usage_guard() -> iam.CodeUsageGuard:
     """iam `CODE_USAGE_GUARD` 구현(손실 사유 `LOSS_REASON`)."""
     from chz_crm.modules.sales.application.opportunity_hooks import LossReasonCodeUsageGuard
@@ -330,6 +337,14 @@ class OpportunityOwnerChangedHook(Protocol):
     def owner_changed(
         self, session: Session, *, opportunity_id: UUID, owner_user_id: UUID
     ) -> None: ...
+
+    def owners_changed(
+        self, session: Session, *, opportunity_ids: Sequence[UUID], owner_user_id: UUID
+    ) -> None:
+        """묶음(P4 구성원 비활성화 일괄 이관, rules §4 v1.0.22): 호출 전 기회 **전체**를 `FOR UPDATE`로 잠갔다.
+        구현은 하류 행을 id 오름차순으로 한 번에 잠근다(단건 반복은 opportunity → quotation → opportunity로
+        잠금 순서 위반)."""
+        ...
 
 
 #: 필수 훅(V6 C-09): 견적이 구현한다(견적 소유자 = 기회 소유자)
@@ -558,6 +573,7 @@ __all__ = [
     "opportunity_links",
     "opportunity_primary_contact",
     "opportunity_refs",
+    "owned_records",
     "owned_sales_records",
     "pipeline_seed_summary",
     "resolve_lead",

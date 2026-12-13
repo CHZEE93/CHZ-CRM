@@ -159,6 +159,13 @@ def opportunity_owner_changed_hook() -> sales.OpportunityOwnerChangedHook:
     return QuotationOwnerSync()
 
 
+def owned_record_counter() -> iam.OwnedRecordCounter:
+    """`iam.OWNED_RECORD_COUNTER` 구현(비활성화 대상의 미결 견적 수, 표시만) — P4."""
+    from chz_crm.modules.quotation.application.hooks import QuotationOwnedRecordCounter
+
+    return QuotationOwnedRecordCounter()
+
+
 def base_currency_change_guard() -> iam.BaseCurrencyChangeGuard:
     """iam `BASE_CURRENCY_CHANGE_GUARD` 구현(견적이 있으면 기준 통화 변경 거부)."""
     from chz_crm.modules.quotation.application.hooks import QuotationBaseCurrencyGuard
@@ -201,5 +208,6 @@ __all__ = [
     "opportunity_lose_hook",
     "opportunity_owner_changed_hook",
     "opportunity_related_counter",
+    "owned_record_counter",
     "sales_related_actions",
 ]

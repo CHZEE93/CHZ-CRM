@@ -56,6 +56,7 @@ export const MESSAGES_KO = {
   'error.codeInUse': '사용 중인 코드는 삭제할 수 없습니다. 대신 사용 안 함으로 바꿔주세요.',
   'error.baseCurrencyLocked': '영업기회나 견적이 있어 기준 통화를 바꿀 수 없습니다.',
   'error.emailAlreadyRegistered': '이미 등록된 이메일입니다. 다른 이메일을 입력해주세요.',
+  'error.openRecordsOwned': '열린 소유 레코드가 있습니다. 이관받을 사용자를 선택해 주세요.',
   // 버튼
   'action.reload': '최신 내용 불러오기', // screen-spec §10 동시 수정
   'action.refresh': '새로고침', // screen-spec §10 중복 요청
@@ -190,6 +191,8 @@ export const RESPONSE_CODES: Readonly<Record<string, CodeDef>> = {
   CODE_IN_USE: { status: 409, display: 'banner', messageKey: 'error.codeInUse' },
   BASE_CURRENCY_LOCKED: { status: 409, display: 'banner', messageKey: 'error.baseCurrencyLocked' },
   EMAIL_ALREADY_REGISTERED: { status: 409, display: 'field', messageKey: 'error.emailAlreadyRegistered' },
+  // 비활성화 때 열린 소유 레코드가 있음 — 다음 조치 CHOOSE_ASSIGNEE: 비활성화 확인 창이 이관 단계(건수 + 이관받을 사용자 선택)로 넘어간다
+  OPEN_RECORDS_OWNED: { status: 409, display: 'banner', messageKey: 'error.openRecordsOwned' },
   // 412·428
   VERSION_CONFLICT: { status: 412, display: 'banner', messageKey: 'error.versionConflict' },
   PRECONDITION_REQUIRED: { status: 428, display: 'banner', messageKey: null, clientBug: true },
