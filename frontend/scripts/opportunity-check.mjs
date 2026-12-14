@@ -22,6 +22,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build, preview } from 'vite';
 import { contrastInPage } from './contrast-in-page.mjs';
 import { mockAuth } from './mock-auth.mjs';
+import { hasOverflow } from './overflow-in-page.mjs';
 
 const FRONTEND_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SHOTS = path.join(FRONTEND_DIR, 'docs/screenshots');
@@ -79,7 +80,7 @@ async function open(page, base, url, ready) {
   await page.mouse.move(2, 2);
 }
 
-const hScroll = (page) => page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+const hScroll = (page) => hasOverflow(page);
 async function scan(page, theme, screen, contrast) {
   const rs = await page.evaluate(contrastInPage);
   for (const r of rs) contrast.push({ theme, screen, ...r });

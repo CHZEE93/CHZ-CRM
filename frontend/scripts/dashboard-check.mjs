@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { build, preview } from 'vite';
 import { contrastInPage } from './contrast-in-page.mjs';
 import { mockAuth } from './mock-auth.mjs';
+import { hasOverflow } from './overflow-in-page.mjs';
 
 const FRONTEND_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SHOTS = path.join(FRONTEND_DIR, 'docs/screenshots');
@@ -128,7 +129,7 @@ async function scan(page, label) {
 }
 
 async function hscroll(page, label) {
-  const h = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+  const h = await hasOverflow(page);
   if (h) fail(`가로 스크롤 ${label}`);
   return h;
 }

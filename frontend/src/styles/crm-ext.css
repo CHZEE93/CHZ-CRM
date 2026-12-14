@@ -717,7 +717,7 @@ a.p-btn { text-decoration: none; }
 /* ---------- 견적 문서 (V6-FE-a, screen-spec §7·§7.1 — 목업 quotation.html의 c-items·c-uin·c-total-wrap·c-catlist를 옮긴 것) ----------
  * 색은 토큰만. 흐림(계산 중·실패 때 이전 값)은 투명도가 아니라 보조 글자색으로 표시해 대비를 지킨다. 숫자 열은 오른쪽 정렬·고정폭 숫자.
  * 목업의 주황 글자(단가 수정됨)·투명도 흐림은 라이트 대비 4.5 미달이라 보조 글자색 + 굵게로 대신했다(글자가 신호다). */
-.c-qdoc { display: grid; gap: 12px; padding: 12px; min-width: 0; }
+.c-qdoc { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 12px; min-width: 0; }
 .c-qdoc .p-card { margin: 0; }
 .c-q-lead { display: contents; }
 .c-qmsgs { display: grid; gap: 6px; padding: 0 14px; }

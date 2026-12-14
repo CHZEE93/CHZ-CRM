@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { build, preview } from 'vite';
 import { contrastInPage } from './contrast-in-page.mjs';
 import { mockAuth } from './mock-auth.mjs';
+import { hasOverflow } from './overflow-in-page.mjs';
 
 const FRONTEND_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MOCKUPS = path.resolve(FRONTEND_DIR, '../mockups');
@@ -174,7 +175,7 @@ async function main() {
         const label = `${theme}/${width}`;
         const { ctx, page } = await newPage(browser, theme, width, label);
         await openForms(page, base);
-        const h = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+        const h = await hasOverflow(page);
         if (h) fail(`${label} /dev/forms: 페이지 가로 스크롤`);
         await scan(page, theme, `예시 화면 ${width}`);
         if (width === 1440) await shot(page, 'page', width, theme);

@@ -71,7 +71,7 @@ function measureList() {
   const firstTd = document.querySelector('tr[data-row-id] td');
   const r = card?.getBoundingClientRect();
   return {
-    pageHScroll: de.scrollWidth > de.clientWidth,
+    pageHScroll: de.scrollWidth > de.clientWidth || (document.querySelector('main.p-body')?.scrollWidth ?? 0) > (document.querySelector('main.p-body')?.clientWidth ?? 0), // 문서 전체와 본문(main.p-body) 둘 다(P5-01)
     gridHScroll: grid ? grid.scrollWidth > grid.clientWidth : null,
     cardX: r ? Math.round(r.x) : null,
     cardW: r ? Math.round(r.width) : null,
