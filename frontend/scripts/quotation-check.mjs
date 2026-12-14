@@ -543,6 +543,42 @@ async function main() {
       await ctx.close();
     }
 
+    // ---------------------------------------------------------------- 날짜 입력의 달력 버튼 초점 (P5-10, 1440 × 두 테마)
+    // 견적 작성 모달의 '유효 기한'은 월·일·연 칸 뒤에 브라우저 기본 달력 버튼(shadow DOM)이 Tab 정지로 하나 더 있다.
+    // 초점이 그 안에 있어도 입력 둘레의 앱 초점 링(box-shadow)이 유지되어야 한다. activeElement는 입력 그대로이므로 정지 횟수로 센다.
+    for (const theme of THEMES) {
+      const state = createState();
+      state.oppHasQuote = false;
+      const { ctx, page } = await newPage(browser, theme, 1440, msgs, `${theme}/1440 달력 버튼 초점`, state);
+      await page.goto(`${base}/opportunities/${OPP}`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('[data-slot="record-actions"]');
+      await page.getByRole('button', { name: '더보기' }).click();
+      await page.getByRole('menuitem', { name: '＋ 견적 작성' }).click();
+      await page.waitForSelector('[role="dialog"]:not([hidden]) [data-state-region="contact-select"][data-state="ready"]');
+      await page.waitForTimeout(300);
+      const probe = () =>
+        page.evaluate(() => {
+          const el = document.activeElement;
+          const cs = el && getComputedStyle(el);
+          return { isDate: !!el && el.tagName === 'INPUT' && el.type === 'date', focusVisible: !!el && el.matches(':focus-visible'), shadow: cs ? cs.boxShadow : '', outline: cs ? `${cs.outlineStyle} ${cs.outlineWidth}` : '' };
+        });
+      const stops = [];
+      // 모달이 열리면 초점은 유효 기한 첫 칸(월)에 있다. 날짜 입력에서 벗어날 때까지 Tab으로 정지를 센다
+      for (let i = 0; i < 6; i++) {
+        const p = await probe();
+        if (!p.isDate) break;
+        stops.push(p);
+        await page.screenshot({ path: path.join(SHOTS, `quotation-date-focus-${theme}-${stops.length}.png`), clip: { x: 0, y: 0, width: 1440, height: 900 } });
+        await page.keyboard.press('Tab');
+      }
+      steps.push(`${theme} 날짜 입력 Tab 정지 ${stops.length}회: ${stops.map((s) => `[focus-visible ${s.focusVisible}, box-shadow ${s.shadow === 'none' ? 'none' : 'ring'}]`).join(' ')}`);
+      if (stops.length < 4) fail(`${theme}/1440 날짜 입력 Tab 정지가 ${stops.length}회(월·일·연·달력 버튼 4회 기대)`);
+      stops.forEach((s, i) => {
+        if (s.shadow === 'none') fail(`${theme}/1440 날짜 입력 ${i + 1}번째 Tab 정지에서 앱 초점 링이 없음(box-shadow none, outline ${s.outline})`);
+      });
+      await ctx.close();
+    }
+
     // ---------------------------------------------------------------- 품목 없는 작성중 견적의 빈 안내 대비 (P5-04, 1440 × 두 테마)
     for (const theme of THEMES) {
       const state = createState();
