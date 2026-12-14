@@ -143,6 +143,10 @@ describe('crm-ext.css — P5 접근성 보정', () => {
     expect(block(':root[data-theme="dark"]')).toContain('--c-text-chip-gray: var(--p-text-2);');
   });
 
+  it('P5-09: 빨강 아웃라인 칩(.p-chip.request, 반려됨 등) 글자는 --c-text-error — 테두리는 벤더 그대로', () => {
+    expect(block('.p-app .p-chip.request').trim()).toBe('color: var(--c-text-error);');
+  });
+
   it('P5-03: 본문(.p-body)이 .c-sr(absolute)의 위치 기준 — 숨김 요소가 문서를 세로로 늘리지 않는다', () => {
     expect(block('.p-app .p-body')).toContain('position: relative');
     expect(block('.c-sr')).toContain('position: absolute');
