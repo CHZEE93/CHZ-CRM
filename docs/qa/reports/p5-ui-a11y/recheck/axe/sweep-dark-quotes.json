@@ -1,0 +1,226 @@
+{
+  "base": "http://127.0.0.1:5623",
+  "theme": "dark",
+  "ids": {
+    "admin": {
+      "account": "01a27459-1c15-71bd-85ff-99a05a9e637e",
+      "contact": "01a27459-7cb4-7524-b840-9c1f1afc95c9",
+      "product": "01a27459-cfc8-707c-a006-1803453c1dda"
+    },
+    "mgr": {
+      "account": "01a27459-1c15-71bd-85ff-99a05a9e637e",
+      "contact": "01a27459-7cb4-7524-b840-9c1f1afc95c9",
+      "lead": "01a27459-8338-72e8-92d0-cae3cbc03b37",
+      "opportunity": "01a27459-7cc7-7752-8adc-aaa1d682fe69",
+      "product": "01a27459-cfc8-707c-a006-1803453c1dda",
+      "quoteAny": "01a2745c-a4c9-70b7-9a8f-b495cf40644b",
+      "quoteDraft": "01a2745c-a23e-76ad-9436-1a4fbb0b2a24"
+    }
+  },
+  "results": [
+    {
+      "screen": "quotes",
+      "path": "/quotes",
+      "theme": "dark",
+      "width": 1440,
+      "note": "",
+      "finalPath": "/quotes",
+      "dataTheme": "dark",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "hOverflow": false,
+      "bodyScrollWidth": 1440,
+      "offenders": [],
+      "offenderCount": 0,
+      "h1": "견적",
+      "alerts": [
+        "견적 16건 중 1–16"
+      ],
+      "shot": "shots/quotes__dark__1440.png",
+      "axe": [],
+      "consoleErr": [],
+      "ok": true
+    },
+    {
+      "screen": "quotes",
+      "path": "/quotes",
+      "theme": "dark",
+      "width": 390,
+      "note": "",
+      "finalPath": "/quotes",
+      "dataTheme": "dark",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "hOverflow": false,
+      "bodyScrollWidth": 390,
+      "offenders": [],
+      "offenderCount": 0,
+      "h1": "견적",
+      "alerts": [
+        "견적 16건 중 1–16"
+      ],
+      "shot": "shots/quotes__dark__390.png",
+      "axe": [],
+      "consoleErr": [],
+      "ok": true
+    },
+    {
+      "screen": "quote-approvals",
+      "path": "/quotes/approvals",
+      "theme": "dark",
+      "width": 1440,
+      "note": "",
+      "finalPath": "/quotes/approvals",
+      "dataTheme": "dark",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "hOverflow": false,
+      "bodyScrollWidth": 1440,
+      "offenders": [],
+      "offenderCount": 0,
+      "h1": "견적 승인함",
+      "alerts": [
+        "견적 1건 중 1–1"
+      ],
+      "shot": "shots/quote-approvals__dark__1440.png",
+      "axe": [],
+      "consoleErr": [],
+      "ok": true
+    },
+    {
+      "screen": "quote-approvals",
+      "path": "/quotes/approvals",
+      "theme": "dark",
+      "width": 390,
+      "note": "",
+      "finalPath": "/quotes/approvals",
+      "dataTheme": "dark",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "hOverflow": false,
+      "bodyScrollWidth": 390,
+      "offenders": [],
+      "offenderCount": 0,
+      "h1": "견적 승인함",
+      "alerts": [
+        "견적 1건 중 1–1"
+      ],
+      "shot": "shots/quote-approvals__dark__390.png",
+      "axe": [],
+      "consoleErr": [],
+      "ok": true
+    },
+    {
+      "screen": "quote-detail",
+      "path": "/quotes/01a2745c-a4c9-70b7-9a8f-b495cf40644b",
+      "theme": "dark",
+      "width": 1440,
+      "note": "",
+      "finalPath": "/quotes/01a2745c-a4c9-70b7-9a8f-b495cf40644b",
+      "dataTheme": "dark",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "hOverflow": false,
+      "bodyScrollWidth": 1440,
+      "offenders": [],
+      "offenderCount": 0,
+      "h1": "견적",
+      "alerts": [],
+      "shot": "shots/quote-detail__dark__1440.png",
+      "axe": [],
+      "consoleErr": [],
+      "ok": true
+    },
+    {
+      "screen": "quote-detail",
+      "path": "/quotes/01a2745c-a4c9-70b7-9a8f-b495cf40644b",
+      "theme": "dark",
+      "width": 390,
+      "note": "",
+      "finalPath": "/quotes/01a2745c-a4c9-70b7-9a8f-b495cf40644b",
+      "dataTheme": "dark",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "hOverflow": false,
+      "bodyScrollWidth": 390,
+      "offenders": [],
+      "offenderCount": 0,
+      "h1": "견적",
+      "alerts": [],
+      "shot": "shots/quote-detail__dark__390.png",
+      "axe": [
+        {
+          "id": "scrollable-region-focusable",
+          "impact": "serious",
+          "help": "Scrollable region must have keyboard access",
+          "count": 1,
+          "nodes": [
+            {
+              "target": ".c-itemswrap",
+              "summary": "Fix any of the following:\n  Element should have focusable content\n  Element should be focusable",
+              "html": "<div class=\"c-itemswrap\">"
+            }
+          ]
+        }
+      ],
+      "consoleErr": [],
+      "ok": true
+    },
+    {
+      "screen": "quote-detail-draft",
+      "path": "/quotes/01a2745c-a23e-76ad-9436-1a4fbb0b2a24",
+      "theme": "dark",
+      "width": 1440,
+      "note": "작성중 견적(편집 표)",
+      "finalPath": "/quotes/01a2745c-a23e-76ad-9436-1a4fbb0b2a24",
+      "dataTheme": "dark",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "hOverflow": false,
+      "bodyScrollWidth": 1440,
+      "offenders": [],
+      "offenderCount": 0,
+      "h1": "견적",
+      "alerts": [],
+      "shot": "shots/quote-detail-draft__dark__1440.png",
+      "axe": [],
+      "consoleErr": [],
+      "ok": true
+    },
+    {
+      "screen": "quote-detail-draft",
+      "path": "/quotes/01a2745c-a23e-76ad-9436-1a4fbb0b2a24",
+      "theme": "dark",
+      "width": 390,
+      "note": "작성중 견적(편집 표)",
+      "finalPath": "/quotes/01a2745c-a23e-76ad-9436-1a4fbb0b2a24",
+      "dataTheme": "dark",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "hOverflow": false,
+      "bodyScrollWidth": 390,
+      "offenders": [],
+      "offenderCount": 0,
+      "h1": "견적",
+      "alerts": [],
+      "shot": "shots/quote-detail-draft__dark__390.png",
+      "axe": [
+        {
+          "id": "scrollable-region-focusable",
+          "impact": "serious",
+          "help": "Scrollable region must have keyboard access",
+          "count": 1,
+          "nodes": [
+            {
+              "target": ".c-itemswrap",
+              "summary": "Fix any of the following:\n  Element should have focusable content\n  Element should be focusable",
+              "html": "<div class=\"c-itemswrap\">"
+            }
+          ]
+        }
+      ],
+      "consoleErr": [],
+      "ok": true
+    }
+  ]
+}
