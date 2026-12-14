@@ -23,6 +23,7 @@
     { "id": "outline.surface", "fg": "--c-text-outline", "bg": "--p-surface", "need": 4.5 },
     { "id": "error.surface", "fg": "--c-text-error", "bg": "--p-surface", "need": 4.5 },
     { "id": "error.danger-bg", "fg": "--c-text-error", "bg": "--p-danger-bg", "need": 4.5 },
+    { "id": "error-icon.surface", "fg": "--p-danger", "bg": "--p-surface", "need": 3 },
     { "id": "danger-action.surface", "fg": "--c-text-danger-action", "bg": "--p-surface", "need": 4.5 },
     { "id": "accent.surface-box", "fg": "--c-text-accent", "bg": "--p-surface-box", "need": 4.5 },
     { "id": "tint-btn.info-bg", "fg": "--c-text-tint", "bg": "--p-info-bg", "need": 4.5 },

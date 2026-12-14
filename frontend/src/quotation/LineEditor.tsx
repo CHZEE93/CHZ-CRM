@@ -19,9 +19,11 @@ import type { ErrorAction } from '../api/errorCatalog';
 import { formatDecimal } from '../api/decimal';
 import type { ProductItem } from '../api/generated';
 import { ConfirmDialog, FormBanner, FormScope, LeaveGuard, useAppForm, useModalFlow } from '../forms';
+import { focusableIn } from '../ui/focus';
 import { Layer } from '../ui/Layer';
 import { MenuButton } from '../ui/Menu';
 import { useToast } from '../ui/toast';
+import { useSettleFocus } from '../ui/useSettleFocus';
 import { MAX_LINES, NEAR_LINE_LIMIT, editLineOf, preparePutLines, revisionRef, toLineIn, type EditLine, type QuotationRevisionDetail } from './api';
 import { CatalogDrawer, ItemSearch } from './ItemPicker';
 import { changedCount, lineFromProduct, sameDecimal, trimZeros } from './lineLogic';
@@ -55,6 +57,16 @@ export interface LineEditorProps {
 
 const CELL_FIELDS = ['quantity', 'unitPrice', 'discountRate'] as const;
 export const LIMIT_TEXT = (n: number) => `한 견적에 품목은 ${n}개까지 넣을 수 있습니다.`;
+
+/** 저장 직후의 초점 목적지: 헤더 액션 영역에서 `임시 저장`을 뺀 첫 초점 요소(비활성이 될 버튼에는 두지 않는다), 없으면 견적 이름 */
+function nextAfterSave(): HTMLElement | null {
+  const actions = document.querySelector<HTMLElement>('[data-slot="record-actions"]');
+  const next = actions ? focusableIn(actions).find((el) => !el.matches('[data-action="save-lines"]')) : undefined;
+  if (next) return next;
+  const h = document.getElementById('rec-name');
+  h?.setAttribute('tabindex', '-1');
+  return h;
+}
 
 export function LineEditor({ api, quotationId, rev, onSaved, onReload, onNextAction, maxLines = MAX_LINES, headerSlot, noteSlot, onChanges }: LineEditorProps) {
   const toast = useToast();
@@ -171,6 +183,8 @@ export function LineEditor({ api, quotationId, rev, onSaved, onReload, onNextAct
     onChanges?.(changes);
     return () => onChanges?.(0);
   }, [changes, onChanges]);
+  // 저장이 성공하면 `임시 저장`이 비활성이 되어 초점을 잃는다 — 헤더의 다음 행위(없으면 견적 이름)로 옮긴다(ui/useSettleFocus, screen-spec §1)
+  const settleSave = useSettleFocus({ open: form.busy, version: rev.version, find: nextAfterSave });
   const saveBlocked = changes === 0 ? '변경한 내용이 없습니다.' : null;
   const hint = saveBlocked ?? form.reason;
   const reasonId = useId();
@@ -206,7 +220,11 @@ export function LineEditor({ api, quotationId, rev, onSaved, onReload, onNextAct
         <button
           className="p-btn"
           type="button"
-          onClick={() => !saveBlocked && form.canSubmit && form.onSubmit()}
+          onClick={() => {
+            if (saveBlocked || !form.canSubmit) return;
+            settleSave();
+            form.onSubmit();
+          }}
           disabled={!!saveBlocked || !form.canSubmit}
           aria-describedby={hint ? reasonId : undefined}
           data-action="save-lines"
