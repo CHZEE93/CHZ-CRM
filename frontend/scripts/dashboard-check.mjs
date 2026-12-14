@@ -65,6 +65,8 @@ const OWNERS = {
   owners: [
     { user: { id: 'u-1', name: '지은솔' }, wonCount: 3, wonAmounts: [{ currency: 'KRW', amount: '900000' }], openCount: 2 },
     { user: { id: 'u-2', name: '한민재' }, wonCount: 1, wonAmounts: [{ currency: 'KRW', amount: '100000' }], openCount: 0 },
+    // P5-03 잔여: 실데이터 길이(긴 이름·큰 건수·큰 금액·통화 여러 개)에서도 본문이 넘치지 않아야 한다
+    { user: { id: 'u-3', name: 'Alexandra Konstantinopoulos-Hernandez' }, wonCount: 12345, wonAmounts: [{ currency: 'KRW', amount: '123456789012' }, { currency: 'USD', amount: '9876543.21' }], openCount: 4321 },
   ],
 };
 const QUOTES = {
