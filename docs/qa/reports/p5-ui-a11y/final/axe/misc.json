@@ -1,0 +1,348 @@
+[
+  {
+    "item": "P5-06",
+    "theme": "light",
+    "width": 1440,
+    "firstTab": {
+      "tag": "a",
+      "id": "",
+      "cls": "c-skip",
+      "name": "본문 바로가기",
+      "rect": [
+        8,
+        8,
+        115,
+        47
+      ],
+      "color": "rgb(37, 107, 203)",
+      "bg": "rgb(255, 255, 255)",
+      "focusVisible": true,
+      "outline": "solid 2px",
+      "boxShadow": "none"
+    },
+    "firstTabInView": true,
+    "axeSkip": [],
+    "afterEnter": {
+      "tag": "main",
+      "id": "main",
+      "cls": "p-body",
+      "name": "고객사14건＋ 신규 고객사활성보관분류↻고객 코드 ↕표시",
+      "rect": [
+        160,
+        56,
+        1440,
+        900
+      ],
+      "color": "rgb(43, 47, 54)",
+      "bg": "rgba(0, 0, 0, 0)",
+      "focusVisible": true,
+      "outline": "none 3px",
+      "boxShadow": "none"
+    },
+    "urlAfter": "/accounts",
+    "nextTabs": [
+      "button \"＋ 신규 고객사\" main=true"
+    ],
+    "skipHiddenAfter": true,
+    "ok": true
+  },
+  {
+    "item": "P5-04",
+    "theme": "light",
+    "width": 1440,
+    "placeholder": [
+      {
+        "text": "품목을 1개 이상 추가해주세요.",
+        "color": "rgb(43, 47, 54)",
+        "before": "\"⚠\" / \"\"",
+        "beforeColor": "rgb(229, 72, 77)"
+      }
+    ],
+    "narrowNote": null,
+    "axe": [
+      "color-contrast:serious:1 [.check]"
+    ],
+    "placeholderInAxe": false,
+    "ok": true
+  },
+  {
+    "item": "toast",
+    "theme": "light",
+    "width": 1440,
+    "toast": {
+      "l": 0,
+      "t": 900,
+      "r": 0,
+      "b": 900
+    },
+    "vp": {
+      "w": 1440,
+      "h": 900
+    },
+    "inView": true,
+    "docSH": [
+      900,
+      900
+    ],
+    "ok": true
+  },
+  {
+    "item": "P5-06",
+    "theme": "light",
+    "width": 390,
+    "firstTab": {
+      "tag": "a",
+      "id": "",
+      "cls": "c-skip",
+      "name": "본문 바로가기",
+      "rect": [
+        8,
+        8,
+        115,
+        47
+      ],
+      "color": "rgb(37, 107, 203)",
+      "bg": "rgb(255, 255, 255)",
+      "focusVisible": true,
+      "outline": "solid 2px",
+      "boxShadow": "none"
+    },
+    "firstTabInView": true,
+    "axeSkip": [],
+    "afterEnter": {
+      "tag": "main",
+      "id": "main",
+      "cls": "p-body",
+      "name": "고객사15건＋ 신규 고객사활성보관분류↻고객 코드 ↕표시",
+      "rect": [
+        0,
+        96,
+        390,
+        844
+      ],
+      "color": "rgb(43, 47, 54)",
+      "bg": "rgba(0, 0, 0, 0)",
+      "focusVisible": true,
+      "outline": "none 3px",
+      "boxShadow": "none"
+    },
+    "urlAfter": "/accounts",
+    "nextTabs": [
+      "button \"＋ 신규 고객사\" main=true"
+    ],
+    "skipHiddenAfter": true,
+    "ok": true
+  },
+  {
+    "item": "P5-04",
+    "theme": "light",
+    "width": 390,
+    "placeholder": [
+      {
+        "text": "품목을 1개 이상 추가해주세요.",
+        "color": "rgb(43, 47, 54)",
+        "before": "\"⚠\" / \"\"",
+        "beforeColor": "rgb(229, 72, 77)"
+      }
+    ],
+    "narrowNote": "품목 편집은 더 넓은 화면에서 할 수 있습니다.",
+    "axe": [
+      "scrollable-region-focusable:serious:1 [.c-itemswrap]"
+    ],
+    "placeholderInAxe": false,
+    "ok": true
+  },
+  {
+    "item": "toast",
+    "theme": "light",
+    "width": 390,
+    "toast": {
+      "l": 0,
+      "t": 844,
+      "r": 0,
+      "b": 844
+    },
+    "vp": {
+      "w": 390,
+      "h": 844
+    },
+    "inView": true,
+    "docSH": [
+      844,
+      844
+    ],
+    "ok": true
+  },
+  {
+    "item": "P5-06",
+    "theme": "dark",
+    "width": 1440,
+    "firstTab": {
+      "tag": "a",
+      "id": "",
+      "cls": "c-skip",
+      "name": "본문 바로가기",
+      "rect": [
+        8,
+        8,
+        115,
+        47
+      ],
+      "color": "rgb(151, 197, 255)",
+      "bg": "rgb(25, 37, 50)",
+      "focusVisible": true,
+      "outline": "solid 2px",
+      "boxShadow": "none"
+    },
+    "firstTabInView": true,
+    "axeSkip": [],
+    "afterEnter": {
+      "tag": "main",
+      "id": "main",
+      "cls": "p-body",
+      "name": "고객사16건＋ 신규 고객사활성보관분류↻고객 코드 ↕표시",
+      "rect": [
+        160,
+        56,
+        1440,
+        900
+      ],
+      "color": "rgb(233, 240, 247)",
+      "bg": "rgba(0, 0, 0, 0)",
+      "focusVisible": true,
+      "outline": "none 3px",
+      "boxShadow": "none"
+    },
+    "urlAfter": "/accounts",
+    "nextTabs": [
+      "button \"＋ 신규 고객사\" main=true"
+    ],
+    "skipHiddenAfter": true,
+    "ok": true
+  },
+  {
+    "item": "P5-04",
+    "theme": "dark",
+    "width": 1440,
+    "placeholder": [
+      {
+        "text": "품목을 1개 이상 추가해주세요.",
+        "color": "rgb(255, 170, 167)",
+        "before": "\"⚠\" / \"\"",
+        "beforeColor": "rgb(255, 170, 167)"
+      }
+    ],
+    "narrowNote": null,
+    "axe": [],
+    "placeholderInAxe": false,
+    "ok": true
+  },
+  {
+    "item": "toast",
+    "theme": "dark",
+    "width": 1440,
+    "toast": {
+      "l": 0,
+      "t": 900,
+      "r": 0,
+      "b": 900
+    },
+    "vp": {
+      "w": 1440,
+      "h": 900
+    },
+    "inView": true,
+    "docSH": [
+      900,
+      900
+    ],
+    "ok": true
+  },
+  {
+    "item": "P5-06",
+    "theme": "dark",
+    "width": 390,
+    "firstTab": {
+      "tag": "a",
+      "id": "",
+      "cls": "c-skip",
+      "name": "본문 바로가기",
+      "rect": [
+        8,
+        8,
+        115,
+        47
+      ],
+      "color": "rgb(151, 197, 255)",
+      "bg": "rgb(25, 37, 50)",
+      "focusVisible": true,
+      "outline": "solid 2px",
+      "boxShadow": "none"
+    },
+    "firstTabInView": true,
+    "axeSkip": [],
+    "afterEnter": {
+      "tag": "main",
+      "id": "main",
+      "cls": "p-body",
+      "name": "고객사17건＋ 신규 고객사활성보관분류↻고객 코드 ↕표시",
+      "rect": [
+        0,
+        96,
+        390,
+        844
+      ],
+      "color": "rgb(233, 240, 247)",
+      "bg": "rgba(0, 0, 0, 0)",
+      "focusVisible": true,
+      "outline": "none 3px",
+      "boxShadow": "none"
+    },
+    "urlAfter": "/accounts",
+    "nextTabs": [
+      "button \"＋ 신규 고객사\" main=true"
+    ],
+    "skipHiddenAfter": true,
+    "ok": true
+  },
+  {
+    "item": "P5-04",
+    "theme": "dark",
+    "width": 390,
+    "placeholder": [
+      {
+        "text": "품목을 1개 이상 추가해주세요.",
+        "color": "rgb(255, 170, 167)",
+        "before": "\"⚠\" / \"\"",
+        "beforeColor": "rgb(255, 170, 167)"
+      }
+    ],
+    "narrowNote": "품목 편집은 더 넓은 화면에서 할 수 있습니다.",
+    "axe": [
+      "scrollable-region-focusable:serious:1 [.c-itemswrap]"
+    ],
+    "placeholderInAxe": false,
+    "ok": true
+  },
+  {
+    "item": "toast",
+    "theme": "dark",
+    "width": 390,
+    "toast": {
+      "l": 0,
+      "t": 844,
+      "r": 0,
+      "b": 844
+    },
+    "vp": {
+      "w": 390,
+      "h": 844
+    },
+    "inView": true,
+    "docSH": [
+      844,
+      844
+    ],
+    "ok": true
+  }
+]
