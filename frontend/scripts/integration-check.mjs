@@ -17,6 +17,7 @@ import { build, preview } from 'vite';
 import { contrastInPage } from './contrast-in-page.mjs';
 import { createIntegrationFake } from './integration-fake.mjs';
 import { mockAuth } from './mock-auth.mjs';
+import { hasOverflow } from './overflow-in-page.mjs';
 
 const FRONTEND_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SHOTS = path.join(FRONTEND_DIR, 'docs/screenshots');
@@ -24,7 +25,7 @@ const OUT = path.join(FRONTEND_DIR, 'docs/integration-check');
 mkdirSync(SHOTS, { recursive: true });
 mkdirSync(OUT, { recursive: true });
 
-const WIDTHS = [1440, 1100, 1024, 390];
+const WIDTHS = [1440, 1100, 1024, 719, 390];
 const THEMES = ['light', 'dark'];
 const failures = [];
 const fail = (m) => failures.push(m);
@@ -64,7 +65,7 @@ async function scan(page, label) {
 }
 
 async function hscroll(page, label) {
-  const h = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+  const h = await hasOverflow(page);
   if (h) fail(`가로 스크롤 ${label}`);
   return h;
 }

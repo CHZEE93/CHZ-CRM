@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { build, preview } from 'vite';
 import { contrastInPage } from './contrast-in-page.mjs';
 import { mockAuth } from './mock-auth.mjs';
+import { overflowInPage } from './overflow-in-page.mjs';
 
 const FRONTEND_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SHOTS = path.join(FRONTEND_DIR, 'docs/screenshots');
@@ -23,7 +24,9 @@ const OUT = path.join(FRONTEND_DIR, 'docs/quotation-check');
 mkdirSync(SHOTS, { recursive: true });
 mkdirSync(OUT, { recursive: true });
 
-const WIDTHS = [1440, 1100, 1024, 390];
+const WIDTHS = [1440, 1100, 1024, 719, 390];
+// 문서 화면 상태별 넘침 확인(P5-01): 작성 중은 위 편집 화면, 나머지는 읽기 전용 화면
+const DOC_STATUSES = ['PENDING_APPROVAL', 'APPROVED', 'SENT', 'ACCEPTED', 'REJECTED', 'WITHDRAWN', 'DECLINED', 'EXPIRED'];
 const THEMES = ['light', 'dark'];
 const failures = [];
 const fail = (m) => failures.push(m);
@@ -332,9 +335,11 @@ async function scan(page, label) {
   return rs.length;
 }
 
+// 문서 전체와 본문(main.p-body) 둘 다 본다 — 본문이 자기 안에서 가로로 넘치면 문서 scrollWidth는 그대로라 놓친다(P5-01)
 async function hscroll(page, label) {
-  const h = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
-  if (h) fail(`가로 스크롤 ${label}`);
+  const o = await page.evaluate(overflowInPage);
+  const h = o.doc > 0 || o.body > 0;
+  if (h) fail(`가로 스크롤 ${label}: 문서 +${o.doc}px, 본문 +${o.body}px${o.offenders.length ? ` — ${o.offenders.join(', ')}` : ''}`);
   return h;
 }
 
@@ -401,6 +406,19 @@ async function main() {
         const h4 = await hscroll(page, `${label} 문서(읽기 전용)`);
         const n4 = await scan(page, `${label} 문서(읽기 전용)`);
         if (width === 1440 || width === 390) await page.screenshot({ path: path.join(SHOTS, `quotation-document-readonly-${theme}-${width}.png`), fullPage: true });
+        // 상태별 문서 화면 — 본문 가로 넘침 0
+        for (const st of DOC_STATUSES) {
+          const sx = createState();
+          sx.revisions[0].status = st;
+          await ctx.unroute('**/api/v1/**');
+          await ctx.route('**/api/v1/**', fakeApi(sx));
+          await page.goto(`${base}/quotes/${QID}`, { waitUntil: 'networkidle' });
+          await page.waitForSelector('[data-slot="lines-readonly"]');
+          await page.mouse.move(2, 2);
+          await hscroll(page, `${label} 문서(${st})`);
+        }
+        await ctx.unroute('**/api/v1/**');
+        await ctx.route('**/api/v1/**', fakeApi(s2));
         await page.goto(`${base}/quotes/${QID}?tab=history`, { waitUntil: 'networkidle' });
         await page.waitForSelector('[data-slot="revision-history"]');
         const h5 = await hscroll(page, `${label} 개정 이력`);

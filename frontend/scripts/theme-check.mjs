@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { build, preview } from 'vite';
 import { contrastInPage } from './contrast-in-page.mjs';
 import { mockAuth } from './mock-auth.mjs';
+import { hasOverflow } from './overflow-in-page.mjs';
 
 const FRONTEND_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SHOTS = path.join(FRONTEND_DIR, 'docs/screenshots');
@@ -273,7 +274,7 @@ async function main() {
         await radio(page, theme === 'dark' ? '라이트' : '다크').click();
         const a = await attr(page);
         record(S, '이 폭에서 테마를 바꿀 수 있다', JSON.stringify(a), a.theme === (theme === 'dark' ? 'light' : 'dark'));
-        const hs = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+        const hs = await hasOverflow(page);
         record(S, '페이지 가로 스크롤 없음', String(hs), hs === false);
         await shot(page, `settings-${width}`, a.theme);
         if (width === 720) {
