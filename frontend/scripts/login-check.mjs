@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { build, preview } from 'vite';
 import { contrastInPage } from './contrast-in-page.mjs';
 import { jsonResponse, mockAuth, problem } from './mock-auth.mjs';
+import { hasOverflow } from './overflow-in-page.mjs';
 
 const FRONTEND_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SHOTS = path.join(FRONTEND_DIR, 'docs/screenshots');
@@ -65,7 +66,7 @@ const scan = async (page, theme, screen) => {
 };
 const shot = (page, name, width, theme) => page.screenshot({ path: path.join(SHOTS, `login-${name}-${width}-${theme}.png`) });
 const noHScroll = async (page, label) => {
-  if (await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)) fail(`${label}: 페이지 가로 스크롤`);
+  if (await hasOverflow(page)) fail(`${label}: 페이지 가로 스크롤`);
 };
 const active = (page) =>
   page.evaluate(() => {
