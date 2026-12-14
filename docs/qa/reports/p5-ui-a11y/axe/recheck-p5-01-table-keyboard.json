@@ -1,0 +1,272 @@
+[
+  {
+    "status": "DRAFT",
+    "width": 390,
+    "tabindex": null,
+    "role": null,
+    "label": null,
+    "focusables": 0,
+    "sw": 780,
+    "cw": 330,
+    "tabReached": 24,
+    "scrollLeftAfterArrows": 450,
+    "axe": [
+      "scrollable-region-focusable:serious:1"
+    ]
+  },
+  {
+    "status": "DRAFT",
+    "width": 719,
+    "tabindex": null,
+    "role": null,
+    "label": null,
+    "focusables": 0,
+    "sw": 780,
+    "cw": 659,
+    "tabReached": 24,
+    "scrollLeftAfterArrows": 121,
+    "axe": [
+      "scrollable-region-focusable:serious:1"
+    ]
+  },
+  {
+    "status": "PENDING_APPROVAL",
+    "width": 390,
+    "tabindex": null,
+    "role": null,
+    "label": null,
+    "focusables": 0,
+    "sw": 780,
+    "cw": 330,
+    "tabReached": 23,
+    "scrollLeftAfterArrows": 450,
+    "axe": [
+      "scrollable-region-focusable:serious:1"
+    ]
+  },
+  {
+    "status": "PENDING_APPROVAL",
+    "width": 719,
+    "tabindex": null,
+    "role": null,
+    "label": null,
+    "focusables": 0,
+    "sw": 780,
+    "cw": 659,
+    "tabReached": 23,
+    "scrollLeftAfterArrows": 121,
+    "axe": [
+      "scrollable-region-focusable:serious:1"
+    ]
+  },
+  {
+    "status": "APPROVED",
+    "width": 390,
+    "tabindex": null,
+    "role": null,
+    "label": null,
+    "focusables": 0,
+    "sw": 780,
+    "cw": 330,
+    "tabReached": 24,
+    "scrollLeftAfterArrows": 450,
+    "axe": [
+      "scrollable-region-focusable:serious:1"
+    ]
+  },
+  {
+    "status": "APPROVED",
+    "width": 719,
+    "tabindex": null,
+    "role": null,
+    "label": null,
+    "focusables": 0,
+    "sw": 780,
+    "cw": 659,
+    "tabReached": 24,
+    "scrollLeftAfterArrows": 121,
+    "axe": [
+      "scrollable-region-focusable:serious:1"
+    ]
+  },
+  {
+    "status": "REJECTED",
+    "width": 390,
+    "tabindex": null,
+    "role": null,
+    "label": null,
+    "focusables": 0,
+    "sw": 780,
+    "cw": 330,
+    "tabReached": 24,
+    "scrollLeftAfterArrows": 450,
+    "axe": [
+      "scrollable-region-focusable:serious:1"
+    ]
+  },
+  {
+    "status": "REJECTED",
+    "width": 719,
+    "tabindex": null,
+    "role": null,
+    "label": null,
+    "focusables": 0,
+    "sw": 780,
+    "cw": 659,
+    "tabReached": 24,
+    "scrollLeftAfterArrows": 121,
+    "axe": [
+      "scrollable-region-focusable:serious:1"
+    ]
+  },
+  {
+    "status": "SENT",
+    "width": 390,
+    "tabindex": null,
+    "role": null,
+    "label": null,
+    "focusables": 0,
+    "sw": 780,
+    "cw": 330,
+    "tabReached": 27,
+    "scrollLeftAfterArrows": 450,
+    "axe": [
+      "scrollable-region-focusable:serious:1"
+    ]
+  },
+  {
+    "status": "SENT",
+    "width": 719,
+    "tabindex": null,
+    "role": null,
+    "label": null,
+    "focusables": 0,
+    "sw": 780,
+    "cw": 659,
+    "tabReached": 27,
+    "scrollLeftAfterArrows": 121,
+    "axe": [
+      "scrollable-region-focusable:serious:1"
+    ]
+  },
+  {
+    "status": "ACCEPTED",
+    "width": 390,
+    "tabindex": null,
+    "role": null,
+    "label": null,
+    "focusables": 0,
+    "sw": 780,
+    "cw": 330,
+    "tabReached": 22,
+    "scrollLeftAfterArrows": 450,
+    "axe": [
+      "scrollable-region-focusable:serious:1"
+    ]
+  },
+  {
+    "status": "ACCEPTED",
+    "width": 719,
+    "tabindex": null,
+    "role": null,
+    "label": null,
+    "focusables": 0,
+    "sw": 780,
+    "cw": 659,
+    "tabReached": 22,
+    "scrollLeftAfterArrows": 121,
+    "axe": [
+      "scrollable-region-focusable:serious:1"
+    ]
+  },
+  {
+    "status": "DECLINED",
+    "width": 390,
+    "tabindex": null,
+    "role": null,
+    "label": null,
+    "focusables": 0,
+    "sw": 780,
+    "cw": 330,
+    "tabReached": 24,
+    "scrollLeftAfterArrows": 450,
+    "axe": [
+      "scrollable-region-focusable:serious:1"
+    ]
+  },
+  {
+    "status": "DECLINED",
+    "width": 719,
+    "tabindex": null,
+    "role": null,
+    "label": null,
+    "focusables": 0,
+    "sw": 780,
+    "cw": 659,
+    "tabReached": 24,
+    "scrollLeftAfterArrows": 121,
+    "axe": [
+      "scrollable-region-focusable:serious:1"
+    ]
+  },
+  {
+    "status": "WITHDRAWN",
+    "width": 390,
+    "tabindex": null,
+    "role": null,
+    "label": null,
+    "focusables": 0,
+    "sw": 780,
+    "cw": 330,
+    "tabReached": 24,
+    "scrollLeftAfterArrows": 450,
+    "axe": [
+      "scrollable-region-focusable:serious:1"
+    ]
+  },
+  {
+    "status": "WITHDRAWN",
+    "width": 719,
+    "tabindex": null,
+    "role": null,
+    "label": null,
+    "focusables": 0,
+    "sw": 780,
+    "cw": 659,
+    "tabReached": 24,
+    "scrollLeftAfterArrows": 121,
+    "axe": [
+      "scrollable-region-focusable:serious:1"
+    ]
+  },
+  {
+    "status": "EXPIRED",
+    "width": 390,
+    "tabindex": null,
+    "role": null,
+    "label": null,
+    "focusables": 0,
+    "sw": 780,
+    "cw": 330,
+    "tabReached": 26,
+    "scrollLeftAfterArrows": 450,
+    "axe": [
+      "scrollable-region-focusable:serious:1"
+    ]
+  },
+  {
+    "status": "EXPIRED",
+    "width": 719,
+    "tabindex": null,
+    "role": null,
+    "label": null,
+    "focusables": 0,
+    "sw": 780,
+    "cw": 659,
+    "tabReached": 26,
+    "scrollLeftAfterArrows": 121,
+    "axe": [
+      "scrollable-region-focusable:serious:1"
+    ]
+  }
+]

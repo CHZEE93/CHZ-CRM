@@ -4,6 +4,7 @@
 - 대상 커밋: `origin/develop` **9ce112c** (= main c13eef4), 브랜치 `qa/p5-ui-a11y`(로컬 커밋만, push 없음)
 - 근거는 이 문서에 적은 실행에서 직접 관찰한 값뿐이다. 하지 않은 것은 "미점검(이유)"로 적었다.
 - 증거 폴더: `docs/qa/reports/p5-ui-a11y/` — `shots/`(스크린샷 145장), `axe/`(원시 JSON), `keyboard/`(키보드 흐름 로그·스크린샷), `tools/`(실행 스크립트), `aggregate.md`(자동 집계표)
+- **재확인(§12)**: P5-01 수정 병합 뒤 `origin/develop` **498b229**(수정 커밋 0222612)에서 다시 측정 → **P5-01 수정 확인**. 증거 `shots-recheck/`, `recheck/`, `axe/recheck-*.json`, `tools/recheck-*.mjs`
 
 ## 1. 판정 요약
 
@@ -13,8 +14,8 @@
 | axe-core 4.10 (WCAG 2.0/2.1 A·AA + best-practice) | 위반 노드 **serious 90 / minor 4** (critical·moderate 0). 그중 승인된 대비 예외가 아닌 것 **2종**: 견적 품목 빈 안내 빨강 글자(P5-04), Kanban 빈 열 목록 구조(P5-05). 다크 테마 대비 위반 0 |
 | 키보드 전용 흐름 (로그인 → 고객사 등록 → 견적 작성 → 승인), 라이트·다크 | **흐름 완주 PASS**(마우스 0회). 결함 2: 임시 저장 뒤 초점 소실(P5-02), 본문 바로가기 없음(P5-06) |
 | 디자인 톤(색 토큰·타이포·간격) | 하드코딩 색 0건(토큰 정의부 제외). 타이포 스케일 밖 16px 3곳·13px/700 소제목(P5-08, 낮음) |
-| 결함 | **높음 1 · 중간 5 · 낮음 4** (치명 0) |
-| **Quality Gate 권고** | **CONDITIONAL PASS** — P5-01(높음) 수정·재확인을 조건으로. 중간 5건은 다음 묶음 수정 권고 |
+| 결함 | **높음 1 · 중간 5 · 낮음 4** (치명 0) → 재확인 뒤 **높음 0**(P5-01 수정 확인) · 중간 5 · 낮음 5(재확인에서 P5-11 추가) |
+| **Quality Gate 권고** | ~~CONDITIONAL PASS — P5-01 수정·재확인 조건~~ → **PASS (조건 충족, 2026-12-14 재확인 §12)**. 중간 5건(P5-02~06)은 다음 묶음 수정 권고 유지 |
 
 ## 2. 환경
 
@@ -156,7 +157,7 @@
 
 사실(관찰)과 추정을 구분했다. 담당은 모두 추정.
 
-### P5-01 견적 문서가 720px 미만·719px에서 본문 전체가 가로로 넘친다 — **높음**
+### P5-01 견적 문서가 720px 미만·719px에서 본문 전체가 가로로 넘친다 — **높음** · 상태: **수정 확인**(498b229, §12)
 - 화면·모드·폭: `/quotes/:id` 승인대기·작성중 두 상태, 라이트·다크, 390·719px(1099px은 정상)
 - 재현: 영업 관리자 로그인 → 폭 390px → 견적 문서 열기 → 탭 `견적서`
 - 기대: layout §5 `< 720`: "읽기 전용 + 안내, 표만 가로 스크롤", 본문 영역 가로 넘침 0(명세 실측 84회 0). test-plan D01/D02 인수 기준과 같은 내용
@@ -218,7 +219,15 @@
 ### P5-10 날짜 입력의 달력 버튼에 초점 표시가 없다 — 낮음
 - 견적 작성 모달 `유효 기한`의 4번째 Tab 정지(Chromium 기본 달력 버튼): outline·그림자 없음, `:focus-visible` false. 브라우저 기본 컨트롤이라 영향이 작다. Frontend(::-webkit-calendar-picker-indicator 초점 스타일)
 
-심각도별: 치명 0 · **높음 1**(P5-01) · 중간 5(P5-02·03·04·05·06) · 낮음 4(P5-07·08·09·10).
+### P5-11 좁은 폭 품목 표 스크롤 영역에 이름·tabindex가 없다(axe `scrollable-region-focusable`) — 낮음 · 재확인에서 발견
+- 화면: `/quotes/:id` 상태 9종 모두, 390·719px(두 테마). P5-01 수정 전에는 본문 전체가 넘쳐 표 영역이 스크롤되지 않았기 때문에 이 규칙이 잡히지 않았다 — 수정으로 표만 스크롤되면서 드러남
+- 실제(사실): `<div class="c-itemswrap">` 에 `tabindex`·`role`·`aria-label` 없음, 안에 초점 가능한 요소 0(읽기 전용 표). axe `scrollable-region-focusable` serious 1(9상태 × 2폭 = 18회 모두)
+- 그러나 Chromium(Playwright 1.65.1)에서는 Tab으로 이 영역에 초점이 가고(22~27번째 Tab) → 오른쪽 화살표 20회로 끝까지 스크롤됨(scrollLeft 390px: 450 = 최대, 719px: 121 = 최대). 즉 이 브라우저에서 키보드 사용자는 단가·공급가액·세액 열에 닿을 수 있다. 다른 브라우저(스크롤 영역 자동 초점 미지원)는 미점검
+- 기대: 스크롤 영역에 `tabindex="0"` + `role="region"` + 이름(예: `aria-label="품목 표"`) — 초점이 갔을 때 무엇인지 읽히고 브라우저와 무관하게 키보드로 스크롤
+- 증거: `axe/recheck-p5-01-table-keyboard.json`, `recheck/axe/sweep-{light,dark}-quotes.json`(390 quote-detail·quote-detail-draft)
+- 추정 담당: Frontend(`LineTable.tsx:110`·`LineEditor.tsx:283` 의 `c-itemswrap`)
+
+심각도별: 치명 0 · **높음 1**(P5-01, **수정 확인**) · 중간 5(P5-02·03·04·05·06) · 낮음 5(P5-07·08·09·10·11).
 
 ## 9. 미점검과 이유
 
@@ -247,4 +256,95 @@
 
 ## 11. Quality Gate 권고
 
+**갱신(2026-12-14 재확인, §12): PASS.** 조건이던 P5-01은 develop 498b229에서 견적 상태 9종 × 390·719·1099·1440 × 라이트·다크 88회 + 경계 데이터 16회 측정 모두 본문·문서 가로 넘침 0으로 **수정 확인**. 남은 결함: 높음 0 · 중간 5(P5-02~06, 다음 수정 묶음 권고 — 이번 재확인 범위 밖이라 다시 보지 않음) · 낮음 5(P5-11 신규: 좁은 폭 표 스크롤 영역 이름·tabindex 없음, Chromium에서는 키보드로 스크롤 가능).
+
+아래는 최초 판정(9ce112c) 원문이다.
+
 **CONDITIONAL PASS.** 치명 0, 자동 접근성 검사에서 승인 예외 밖 위반은 2종(P5-04, P5-05)으로 작고, 키보드만으로 핵심 흐름(로그인 → 고객 등록 → 견적 작성 → 승인)을 두 테마에서 끝까지 수행했다. 다크 테마는 대비 위반 0이다. 조건: **P5-01(견적 문서 좁은 폭 본문 넘침)** 은 명세 폭 구간 인수 기준(D01/D02) 위반이라 수정 후 390·719px 두 테마 재확인. P5-02~06(중간 5건)은 다음 수정 묶음 권고, 낮음 4건은 백로그.
+
+## 12. P5-01 재확인 (2026-12-14)
+
+- 대상: `origin/develop` **498b229** (Merge fix/p5-quote-narrow, 수정 커밋 **0222612**). `qa/p5-ui-a11y` 를 fast-forward(f457b52 → 498b229) 후 측정. 제품·테스트 코드 수정 없음.
+- 범위: P5-01만. 중간 5건(P5-02~06)은 아직 병합 전이라 다시 보지 않았다.
+
+### 12.1 수정 내용 확인 (diff 직접 읽음)
+
+- 제품 변경은 `frontend/src/styles/crm-ext.css:707` 한 줄: `.c-qdoc { display: grid; … }` → `grid-template-columns: minmax(0, 1fr)` 추가. 나머지 19파일은 점검 스크립트(`overflow-in-page.mjs` 신설, 17개 `*-check.mjs` 가 본문 넘침을 단언, `quotation-check.mjs` 에 719폭·상태 8종 추가)와 그 결과 요약.
+- 원인 설명("격자 열이 auto라 품목 표 최소 폭 760 + 카드 여백이 열 최소 폭이 됨")과 맞다: 수정 뒤 390px에서 표 영역 `.c-itemswrap` scrollWidth 780 / clientWidth 330 — 표만 자기 안에서 스크롤되고 본문은 390/390.
+- 공통 클래스 영향: `c-qdoc` 사용처는 `QuotationDetailPage.tsx:534` 하나뿐(`frontend/src` grep). 다른 화면에 영향 없는 국소 변경. 그래서 회귀는 견적 관련 화면으로 한정했다(§12.5).
+
+### 12.2 환경·데이터
+
+- compose `qa2`(이미지 `chz-crm-qa2-backend:dev` — 9ce112c→498b229 사이 backend·compose 변경 0 확인 후 재사용), DB 55623 / API 18623, `CRM_AUTH_ALLOWED_ORIGINS` 에 5623·5624·5173 포함. vite 개발 서버 127.0.0.1:5623. 시드: provisioning admin·dev-users → live 흐름 6종(customer·catalog·lead·opportunity·quotation·quotation-transition) 모두 통과. 흐름이 덮어쓴 `frontend/docs/*` 는 되돌림.
+- 견적 상태 9종(`REVISION_STATUSES`, `quotation/infrastructure/models.py:50`): `tools/recheck-prep.mjs` 가 API로 상태마다 영업기회 1개 + 견적 1건(품목 2줄)을 만들고 전이(제출·승인·반려·발송·수락·거절·철회)를 실제 API로 수행. **EXPIRED** 는 API로 만들 방법이 없어(유효기한은 오늘 이후만 허용, 만료는 시각 경과로만 발생) 승인된 견적 1건의 `quotation_revision.expires_at`·`quotation.latest_expires_at` 을 DB에서 어제로 바꿈(데이터 조작, 제품 코드 아님). 화면 칩 `만료됨` 확인. 그 때문에 이 견적의 유효기한 표시는 2099-12-31 그대로다(조작의 부산물, 결함 아님).
+- 경계 데이터 2건(작성중 = 편집 표, 발송됨 = 읽기 표): 고객명 200자 한도 근처 긴 이름, 품목명 약 120자 + 품목 코드 50자, 품목 30줄, 첫 줄 수량 900 × 단가 999,999,999 = 공급가 899,999,999,100, 합계 **990,005,788,271 원**(서버 한도 `AMOUNT_MAX` 999,999,999,999 바로 아래), 첫 줄 설명 140자(공백 없음). ID는 `axe/recheck-prep-*.json`.
+
+### 12.3 상태 9종 × 폭 × 테마 결과 (`tools/recheck-measure.mjs`, `axe/recheck-p5-01.json`)
+
+측정: `main.p-body` 와 `documentElement` 의 scrollWidth/clientWidth, 문서 scrollHeight/clientHeight, 본문 오른쪽 끝을 넘는 요소(표 스크롤 영역 안 제외), 두 번째 탭(개정·상태 이력) 본문 넘침, 좁은 폭에서 표를 끝까지 가로 스크롤한 뒤 `main.p-body.scrollLeft`. 영업 담당자(작성자)로 열람. 매 실행 `html[data-theme]` = 지정 테마(88/88).
+
+| 상태(화면 칩) | 390 L/D | 719 L/D | 1099 L/D | 1440 L/D | 720 미만 표시 |
+|---|---|---|---|---|---|
+| DRAFT(작성중) | PASS/PASS | PASS/PASS | PASS/PASS | PASS/PASS | 안내 `품목 편집은 더 넓은 화면에서 할 수 있습니다.` + 입력 0 |
+| PENDING_APPROVAL(승인대기) | PASS/PASS | PASS/PASS | PASS/PASS | PASS/PASS | 잠금 사유 `작성중 상태에서만 수정할 수 있습니다. 개정 작성`, 입력 0 |
+| APPROVED(승인됨) | PASS/PASS | PASS/PASS | PASS/PASS | PASS/PASS | 같음 |
+| REJECTED(반려됨) | PASS/PASS | PASS/PASS | PASS/PASS | PASS/PASS | 같음 |
+| SENT(발송됨) | PASS/PASS | PASS/PASS | PASS/PASS | PASS/PASS | 같음 |
+| ACCEPTED(수락됨) | PASS/PASS | PASS/PASS | PASS/PASS | PASS/PASS | 같음 |
+| DECLINED(거절됨) | PASS/PASS | PASS/PASS | PASS/PASS | PASS/PASS | 같음 |
+| WITHDRAWN(철회됨) | PASS/PASS | PASS/PASS | PASS/PASS | PASS/PASS | 같음 |
+| EXPIRED(만료됨, DB 조작) | PASS/PASS | PASS/PASS | PASS/PASS | PASS/PASS | 같음 |
+
+- 72회(9 × 4 × 2) 모두 본문·문서 가로 넘침 0, 문서 세로 넘침 0, 본문 밖 요소 0, 이력 탭 넘침 0, 콘솔 오류 0. 측정값: 390 → main 390/390, 719 → 719/719, 1099 → 1043/1043, 1440 → 1280/1280. 표 영역: 390 780/330, 719 780/659(표만 가로 스크롤), 1099 975/975, 1440 1204/1204.
+- 표를 끝까지 가로 스크롤해도 `main.p-body.scrollLeft` = 0(44/44회) — 표만 움직이고 본문·헤더·카드 테두리는 제자리(스크린샷 `*__table-scrolled.png`).
+- 720 미만 "읽기 전용 + 안내"(layout §5): 작성중은 `narrow-note` 안내 + 표 입력 0, 그 밖 상태는 원래 읽기 전용이라 카드 머리 잠금 사유 표시 + 입력 0. 1099에서도 작성중은 안내 + 입력 0, 1440에서는 입력 표(입력 6) — §5 "1099 이하 안내, 1100부터 편집"과 일치(`WIDE_QUERY = (min-width: 1100px)`).
+
+### 12.4 경계 데이터 (`axe/recheck-p5-01.json` 의 edge-*, `tools/recheck-probe.mjs` → `axe/recheck-p5-01-edge-probe.json`)
+
+| 경계 견적 | 390 L/D | 719 L/D | 1099 L/D | 1440 L/D |
+|---|---|---|---|---|
+| 작성중(30줄·긴 이름·큰 금액) | PASS/PASS | PASS/PASS | PASS/PASS | PASS/PASS |
+| 발송됨(같은 데이터) | PASS/PASS | PASS/PASS | PASS/PASS | PASS/PASS |
+
+- 16회 모두 본문·문서 넘침 0. 헤더의 긴 고객명·영업기회명은 줄바꿈되어 헤더 카드 안에 들어감(잘림 0, 겹침 0 — 스크린샷 확인).
+- 품목 표 첫 행 셀: 수량·단가·할인·세율·공급가액(899,999,999,100)·세액(89,999,999,910) 모두 글자 폭 = 칸 폭(잘림 0). 품목명 칸만 말줄임(…)이며 셀에 전체 이름 `title` 이 있다(설계된 동작으로 봄).
+- 합계 상자: `900,005,262,063 원 / 90,000,526,208 원 / 990,005,788,271 원` 잘림 0, 상자 오른쪽 끝이 카드 안(390: 332 < 361).
+- 관찰(결함 아님): 1440 작성중 편집 표는 공백 없는 140자 설명 때문에 표 scrollWidth 1455 / 1204 로 **표만** 가로 스크롤된다(본문 0). 실제 설명에는 공백이 있어 드물다. 읽기 표(발송됨)는 같은 데이터에서 1204/1204.
+
+### 12.5 회귀
+
+- 같은 공통 스타일을 쓰는 다른 화면: 없음(§12.1).
+- 지난번 일괄 스크립트 재실행: `tools/sweep.mjs light|dark quotes,quote-approvals,quote-detail-submitted,quote-detail,quote-detail-draft` (`P5_OUT=recheck/`). 2회 × 8 = 16회 모두 문서 넘침 0·화면 밖 요소 0. `quote-detail-submitted` 는 스크립트의 `status=SUBMITTED` 조회로 ID를 못 찾아 목록에서 빠졌다 — 승인대기 견적은 §12.3에서 측정함. `quote-detail`·`quote-detail-draft` 는 이번 데이터에서 경계 견적 2건이 잡혔다.
+  - axe(라이트): 승인 예외 #1(Primary 2.74)·#3(정보 칩 4.15) + 견적 목록 회색 칩 `만료됨`·`철회됨` 4.27(**P5-09 와 같은 원인** `.p-chip.gray`) + **390 `scrollable-region-focusable` → P5-11**. 다크: 대비 0, 390에서 P5-11만.
+- 견적 목록·승인함 본문 넘침(`tools/recheck-lists.mjs`, `axe/recheck-p5-01-lists.json`): 390·719·1440 × 두 테마 12회 모두 main·문서 가로·세로 넘침 0.
+- P5-11 키보드 확인(`tools/recheck-kbd.mjs`, `axe/recheck-p5-01-table-keyboard.json`): 상태 9종 × 390·719 = 18회 — §8 P5-11 참고.
+
+대표 스크린샷:
+- `p5-ui-a11y/shots-recheck/DRAFT__dark__390__table-scrolled.png` — 표만 끝까지 스크롤, 안내 표시, 카드 테두리 화면 안
+- `p5-ui-a11y/shots-recheck/edge-sent__light__390.png` — 긴 고객명·영업기회명 줄바꿈, 큰 합계, 본문 390 안
+- `p5-ui-a11y/shots-recheck/EXPIRED__light__719.png` — 719 읽기 전용(잠금 사유), 표만 잘려 스크롤
+- 이전 실패 비교: `p5-ui-a11y/shots/quote-draft__probe__390.png`(수정 전 811px 넘침)
+
+### 12.6 미점검
+
+| 항목 | 이유 |
+|---|---|
+| EXPIRED 를 시간 경과로 만든 실제 만료 | API로 과거 유효기한 불가 → DB 조작으로 대신(유효 상태 계산은 같은 `expires_at` 기준) |
+| 다른 브라우저(Firefox·Safari)의 표 스크롤 키보드 접근 | Chromium만 설치됨 |
+| 견적 상세의 axe 전체를 9상태 × 4폭 모두 | 넘침 측정이 목적. axe는 sweep(1440·390, 2건)과 P5-11 규칙(9상태 × 2폭)만 |
+| P5-02~06 | 수정 병합 전, 이번 범위 밖 |
+
+### 12.7 실행 기록 (재확인)
+
+| 실행 | 횟수 | 실패 | 비고 |
+|---|---|---|---|
+| 환경(compose up, provisioning, vite) | 3 | 0 | |
+| 시드 흐름(live-*-flow 6종) | 6 | 0 | |
+| 데이터 준비 `recheck-prep` | 2 | 1(데이터) | 1차: 상태 9종 성공, 경계 2건이 행 공급가 한도(999,999,999,999) 초과 422 — 내 입력값 오류, 제품 결함 아님. 2차(경계만, 값 낮춤) 성공 |
+| EXPIRED DB 조작(psql 컬럼 조회 1 + 갱신 1) | 2 | 0 | |
+| 상태·폭·테마 측정 `recheck-measure` | 1 | 0 | 88회 측정, FAIL 0 |
+| 경계 관찰 `recheck-probe` | 1 | 0 | 16회 |
+| 일괄 스윕 `sweep.mjs`(light·dark) | 2 | 0 | 16회 |
+| 표 키보드·axe `recheck-kbd` | 2 | 1(스크립트) | 1차: 화살표 직후 바로 읽어 부드러운 스크롤 전 값 0 기록(무효). 2차: 800ms 대기 후 정상 값 |
+| 목록·승인함 넘침 `recheck-lists` | 1 | 0 | 12회 |
+| 합계 | 20 | 2 | 제품 결함으로 인한 실패 0 |
