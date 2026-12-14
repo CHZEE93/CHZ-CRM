@@ -2,7 +2,7 @@
 
 작성 2026-12-14 · 기준 develop `9ce112c` · 대상: 오너(Project Owner)
 
-위에서부터 순서대로 따라 하면 MVP를 띄우고 업무 흐름을 끝까지 확인할 수 있습니다. 저장소 문서·스크립트·보고서에 있는 내용만 적었습니다. 저장소에서 확인하지 못한 값은 **확인 필요**로 표시했습니다.
+위에서부터 순서대로 따라 하면 MVP를 띄우고 업무 흐름을 끝까지 확인할 수 있습니다. 저장소 문서·스크립트·보고서에 있는 내용만 적었습니다. 저장소 밖 근거(Frontend 보고·PM 결정)를 쓴 곳은 그 출처를 따로 적었습니다.
 
 ---
 
@@ -15,7 +15,7 @@
 ```sh
 wsl -u root
 export DOCKER_HOST=unix:///mnt/wsl/docker-desktop/shared-sockets/guest-services/docker.sock
-cd /mnt/c/...        # 저장소 경로(Windows 경로를 /mnt/c/... 로 바꿔 적습니다)
+cd /mnt/c/Users/user/orca/projects/chz-crm        # 저장소 경로
 ```
 
 ### 1-2. `.env` 만들기
@@ -119,10 +119,18 @@ cd frontend && npm ci && npm run dev        # Node 24 이상(package.json engine
 | MVP 추가 ②a | 비밀번호 변경 오입력 제한(20회 뒤 429) | `/password-change` |
 
 - 로그인 화면은 `/login`, 개인 환경설정은 `/settings`입니다.
-- `/admin/roles`·`/admin/pipeline`·`/admin/erp-mapping` 경로는 등록돼 있습니다. 하지만 V9-FE는 파이프라인 단계 화면과 역할·권한 편집 화면을 만들지 않았습니다(7절 백로그). 이 세 경로의 실제 화면 상태는 **확인 필요**입니다.
+- 관리 메뉴의 아래 세 화면은 메뉴와 경로는 있지만 **자리 표시**입니다. 열면 "이후 작업에서 만듭니다" 안내만 나옵니다. 화면 코드 대응표에 연결된 실제 화면이 없습니다.
+
+  | 경로 | 상태 | 대신 쓰는 곳 |
+  |---|---|---|
+  | `/admin/roles` 역할·권한 | 자리 표시 | 역할은 고정 4종입니다. 역할 배정은 `/admin/users`에서 합니다 |
+  | `/admin/pipeline` 파이프라인 단계 | 자리 표시 | 단계 관리 화면은 백로그 4번(공통 코드 트리·단계 관리 화면)입니다 |
+  | `/admin/erp-mapping` ERP 매핑 점검 | 자리 표시 | 매핑 정정은 `/admin/integrations` 행 서랍에서 합니다 |
+
+- 위 세 경로를 뺀 표의 모든 경로와 `/settings`는 실제 화면이 연결돼 있습니다.
 - MVP 추가 3건의 이름은 QA 보고서의 표기를 따랐습니다. PHASE 4 계획 문서는 저장소에 없습니다.
 
-근거: `docs/project/phase3-execution-plan.md`(단계와 작업), `frontend/src/app/screens.ts`, `frontend/src/app/routes.tsx`, `frontend/docs/v9-fe-admin.md`, `frontend/docs/v7-fe-integration.md`, `docs/qa/reports/QA-P4-integration.md` §10·§11·§13
+근거: `docs/project/phase3-execution-plan.md`(단계와 작업), `frontend/src/app/screens.ts`, `frontend/src/app/routes.tsx`(화면 연결·자리 표시), `frontend/src/app/menu.ts`, `frontend/src/admin/index.ts`, `frontend/src/pages/states.tsx`, `frontend/docs/v9-fe-admin.md`, `frontend/docs/v7-fe-integration.md`, `docs/qa/reports/QA-P4-integration.md` §10·§11·§13
 
 ---
 
@@ -142,14 +150,14 @@ cd frontend && npm ci && npm run dev        # Node 24 이상(package.json engine
 | 9 | ERP 요청 확인 → 매핑 정정 → 재개 | 연동 운영자 | `/admin/integrations` → 행 서랍 |
 | 10 | 대시보드 확인 | 영업 관리자 | `/dashboard` |
 
-- 기회가 견적을 발송할 수 없는 단계이면 발송·수락은 409로 막힙니다(QA2 §2 #6). 어느 단계부터 발송할 수 있는지는 **확인 필요**입니다.
+- **견적 발송은 기회가 제안(PROPOSAL)이나 협상(NEGOTIATION) 단계일 때만 됩니다**(`allows_quote_send = true`). 견적 작성·개정·승인 요청은 진행 중인 단계면 어디서나 됩니다. 다른 단계에서 발송하면 409로 막힙니다(QA2 §2 #6). 그러니 7단계 전에 기회를 제안이나 협상 단계로 옮겨 둡니다.
 - **Mock ERP ID 규칙**(기본 시나리오 `ACCEPT`에서도 재현됩니다):
   - 고객: `ERP-C-` + 숫자 4~8자리 (예: `ERP-C-0001`)
   - 품목: `ERP-I-<판매 단위>-` + 숫자 4~8자리 (예: `ERP-I-EA-0001`은 EA 품목)
 - **미매핑 재현**: 매핑이 없거나 규칙에 맞지 않는 ID(예: 숫자가 3자리 이하인 `ERP-C-12`)를 넣으면 `UNMAPPED_CUSTOMER` 또는 `UNMAPPED_ITEM`(조치 필요)이 됩니다. 품목 ID의 단위가 보낼 단위와 다르면 `UOM_MISMATCH`가 됩니다. 규칙에 맞는 ID로 정정한 뒤 재개(사유 입력)하면 모의 주문 `SO-MOCK-000001…`이 생깁니다.
 - 이 ID 규칙은 Mock 전용입니다. 실제 ERP의 계약이 아닙니다.
 
-근거: `docs/architecture/integration-contract.md` §6, `backend/README.md`(ERP 연동), `docs/ux/ui-sitemap.md` §2.3·§4, `docs/architecture/api-conventions.md` §3.2, `docs/qa/reports/QA-P4-integration.md` §2
+근거: `docs/architecture/integration-contract.md` §6, `docs/architecture/data-model.md` §3.2(`allows_quote_send`), `backend/README.md`(ERP 연동), `docs/ux/ui-sitemap.md` §2.3·§4, `docs/architecture/api-conventions.md` §3.2, `docs/qa/reports/QA-P4-integration.md` §2
 
 ---
 
@@ -162,7 +170,7 @@ cd frontend && npm ci && npm run dev        # Node 24 이상(package.json engine
 | ci.sh live(실서버 대조) | 238 통과 · 0 실패 · 0 건너뜀, 종료 코드 0 (8a88585) | QA-P4-integration.md §13 T-7, `p4-qa2/ci-live-8a88585.txt` |
 | 백엔드 보안 시험 부분 | pytest f04·f06·admin·rbac 2549 passed · 0 failed (4cf1b4b) | QA-P4-integration.md §7-5 |
 | ci.sh 전체 | 9921b3e 병합 시점 기록: 백엔드 3607 passed, live 229, 결과 통과. QA는 이 값을 참고로만 두고 판정 근거로 쓰지 않았습니다(QA2 §2) | `docs/qa/reports/p4-day1/ci.txt` |
-| ci.sh 전체(최신 develop 9ce112c) | 병합 커밋 메시지에 "ci.sh 0"만 있습니다. 세부 수치와 로그 경로는 **확인 필요** | `git log 9ce112c` |
+| **ci.sh 전체(최종, develop 9ce112c)** | 2026-12-13 18:09~18:39(약 31분), **종료 코드 0**. backend pytest 3,685 통과 · 0 실패(819 건너뜀), vitest 1,300 통과, 화면 점검 18종 PASS, live 238 통과 · 0 실패 · 0 건너뜀 | Frontend 보고(PM item 151). 로그는 저장소 밖 작업 공간에서 실행해 보관하지 않았습니다 |
 
 **성능 요약** (목표: 대표 목록·집계 각각 p95 ≤ 2초. DE-2 규모, 동시 25명)
 
@@ -174,7 +182,7 @@ cd frontend && npm ci && npm run dev        # Node 24 이상(package.json engine
 - 인덱스 3개 적용 후(마이그레이션 0022) 담당자 목록 깊은 쪽 p95가 778ms에서 67ms로 줄었습니다.
 - 측정 환경 한계: 단일 PC·WSL에서 측정했고, 다른 작업이 동시에 돌고 있었습니다.
 
-근거: `docs/qa/reports/QA-P4-integration.md`, `docs/qa/reports/QA-P4-final-recheck.md`, `docs/qa/reports/perf-p4.md` §1·§5·§7
+근거: `docs/qa/reports/QA-P4-integration.md`, `docs/qa/reports/QA-P4-final-recheck.md`, `docs/qa/reports/perf-p4.md` §1·§5·§7, Frontend 보고(PM item 151, 최종 ci.sh)
 
 ---
 
@@ -229,7 +237,7 @@ cd frontend && npm ci && npm run dev        # Node 24 이상(package.json engine
 10. outbox DEAD 재처리 API
 11. 관리자 비밀번호 재설정 API(api-conventions §9: "관리자용 재설정 API는 없다(P1)")
 
-3·9·10번은 PM 목록에서 그대로 옮겼습니다. 저장소 문서에서 해당 백로그 기록은 찾지 못했습니다(**확인 필요**).
+3·9·10번은 저장소 문서에 기록이 없습니다. 근거는 PM 결정(2026-12-12~13, PM item 136)입니다.
 
 ### 7-2. 다음 시스템(ERP) 연계 기준 문서
 
@@ -239,4 +247,4 @@ cd frontend && npm ci && npm run dev        # Node 24 이상(package.json engine
 - [api-conventions.md](../architecture/api-conventions.md): §6 오류 코드, §7 동시성(If-Match), §8 멱등성
 - [transaction-and-consistency-rules.md](../architecture/transaction-and-consistency-rules.md): §1·§2 RLS·DB 역할(Worker 접근), §7 멱등, §9 Worker 실행(Outbox 처리 순서)
 
-근거: `docs/qa/reports/QA-P4-integration.md`, `docs/qa/reports/perf-p4.md`, `frontend/docs/v9-fe-admin.md`, `docs/architecture/api-conventions.md`, `docs/architecture/adr/`
+근거: `docs/qa/reports/QA-P4-integration.md`, `docs/qa/reports/perf-p4.md`, `frontend/docs/v9-fe-admin.md`, PM 결정(2026-12-12~13, PM item 136), `docs/architecture/api-conventions.md`, `docs/architecture/adr/`
