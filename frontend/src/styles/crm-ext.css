@@ -207,6 +207,12 @@
 .c-avatar-btn { border: 0; padding: 0; background: none; border-radius: 50%; flex: none; }
 .c-search { width: 230px; }
 .c-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* .c-sr는 absolute라 위치 기준이 없으면 문서(ICB)가 기준이 되어, 스크롤하는 본문 안 깊은 곳의 숨김 요소가 문서를 세로로 늘린다(P5-03). 본문을 기준으로 삼아 본문 안에서만 스크롤하게 한다. */
+.p-app .p-body { position: relative; }
+/* 본문 바로가기(P5-06): 평소엔 화면 밖, 초점을 받으면 왼쪽 위에 나타난다. 본문(main)은 프로그램으로만 초점을 받으므로 링을 그리지 않는다 */
+.c-skip { position: fixed; left: 8px; top: 8px; z-index: 100; padding: 8px 12px; font-size: 14px; background: var(--p-surface); color: var(--c-text-link); border: 1px solid var(--p-line); border-radius: var(--p-r-ctl); transform: translateY(-200%); }
+.c-skip:focus { transform: none; }
+.p-body:focus { outline: none; }
 
 /* 아바타 메뉴 (FE-01 목업과 같음). 테마 3선택지는 src/theme/ThemeChoice.tsx(FE-05). */
 .c-user-menu { min-width: 300px; }
@@ -501,6 +507,9 @@ a.p-btn { text-decoration: none; }
 /* 필드: 라벨 입력 위 · 필수 * · 도움말/오류는 아래. 오류 안내문은 본문 색 + 빨강 ⚠ (§11.2 C), 입력 테두리는 빨강 */
 .p-app .p-hint.err { color: var(--c-text-error); }
 .p-app .p-hint.err::before { content: "⚠" / ""; color: var(--p-danger); margin-right: 4px; }
+/* 견적 품목 빈 안내(스킬 .p-placeholder-err = --p-danger 3.91:1) — 오류 안내문 규칙대로 본문 색 + 빨강 ⚠ (§11.2 C, P5-04) */
+.p-app .p-placeholder-err { color: var(--c-text-error); }
+.p-app .p-placeholder-err::before { content: "⚠" / ""; color: var(--p-danger); margin-right: 4px; }
 .p-app .p-input[aria-invalid="true"], .p-app .p-select[aria-invalid="true"] { border-color: var(--p-danger); }
 .p-app .p-seg[aria-invalid="true"] { box-shadow: 0 0 0 1px var(--p-danger); }
 .p-app .p-field > label.c-cbx { color: var(--p-text); font-size: 13px; font-weight: 500; }
@@ -540,6 +549,10 @@ a.p-btn { text-decoration: none; }
 
 @media (max-width: 480px) {
   .c-form-row { grid-template-columns: minmax(0, 1fr); }
+  /* 모달 하단 안내문(P5-07): 버튼 옆 좁은 열에서 글자 단위로 줄바꿈되지 않게 버튼 줄 위의 한 줄로 */
+  .p-app .p-modal .p-modal-f { flex-wrap: wrap; }
+  .p-app .p-modal .p-modal-f .c-f-hint { flex-basis: 100%; }
+  .p-app .p-modal .p-modal-f .c-f-hint:empty { display: none; }
 }
 
 .c-inline-form { display: grid; gap: 12px; }

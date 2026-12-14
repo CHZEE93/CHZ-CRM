@@ -3,7 +3,7 @@
  * 내비와 상단바는 화면이 바뀌어도 다시 만들지 않는다. 화면 본문은 <Outlet/>.
  * 성공 토스트(화면 상태 5종의 success)의 라이브 영역은 셸에 하나 둔다(FE-03c, src/ui/toast.tsx — useToast()).
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type MouseEvent } from 'react';
 import { Outlet } from 'react-router';
 import { takeFlashToast } from '../auth/flash';
 import { ToastProvider, useToast } from '../ui/toast';
@@ -20,21 +20,40 @@ function FlashToast() {
   return null;
 }
 
+/** 본문 바로가기(WCAG 2.4.1, P5-06) — 첫 Tab에서 보이고, 누르면 본문(main)으로 초점을 옮긴다. 주소(hash)는 바꾸지 않는다 */
+function SkipLink() {
+  const go = (e: MouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault();
+    const main = document.getElementById('main');
+    if (!main) return;
+    main.setAttribute('tabindex', '-1'); // 평소엔 클릭으로 초점을 받지 않게 두고, 바로가기를 누를 때만 프로그램 초점을 받는다
+    main.focus();
+  };
+  return (
+    <a className="c-skip" href="#main" onClick={go}>
+      본문 바로가기
+    </a>
+  );
+}
+
 export function AppShell() {
   // `메뉴 접기`(1281 이상에서만 의미 있음 — 1280 이하는 스킬 CSS가 늘 접는다). 저장은 하지 않는다.
   const [collapsed, setCollapsed] = useState(false);
   return (
-    <div className={collapsed ? 'p-app c-nav-collapsed' : 'p-app'} data-testid="app-shell">
-      <Nav collapsed={collapsed} onToggleCollapsed={() => setCollapsed((c) => !c)} />
-      <ToastProvider>
-        <FlashToast />
-        <div className="p-main">
-          <TopBar />
-          <main className="p-body" id="main">
-            <Outlet />
-          </main>
-        </div>
-      </ToastProvider>
-    </div>
+    <>
+      <SkipLink />
+      <div className={collapsed ? 'p-app c-nav-collapsed' : 'p-app'} data-testid="app-shell">
+        <Nav collapsed={collapsed} onToggleCollapsed={() => setCollapsed((c) => !c)} />
+        <ToastProvider>
+          <FlashToast />
+          <div className="p-main">
+            <TopBar />
+            <main className="p-body" id="main">
+              <Outlet />
+            </main>
+          </div>
+        </ToastProvider>
+      </div>
+    </>
   );
 }

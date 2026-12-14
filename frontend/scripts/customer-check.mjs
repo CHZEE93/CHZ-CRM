@@ -157,6 +157,11 @@ async function main() {
         await open(page, base, '/accounts', '.c-gridbody tr[data-row-id]');
         await page.getByRole('button', { name: '＋ 신규 고객사' }).click();
         const dlg = page.getByRole('dialog', { name: '고객사를 등록합니다.' });
+        {
+          // P5-07: 하단 안내문(필수 항목 사유)이 좁은 폭에서 버튼 옆 좁은 열로 찌그러지지 않는다 — 두 줄 이내로 읽히는 높이
+          const hint = await dlg.locator('[data-slot="submit-reason"]').evaluate((el) => ({ text: el.textContent, w: el.getBoundingClientRect().width, h: el.getBoundingClientRect().height }));
+          if (hint.text && hint.h > 40) fail(`${label} 등록 모달 하단 안내문이 찌그러짐: ${hint.w}x${hint.h} "${hint.text}"`);
+        }
         await dlg.getByLabel('표시명').fill('우진어패럴');
         await dlg.getByLabel('등록번호').fill('1234567890');
         await page.waitForSelector('[data-dup="weak"]', { timeout: 6000 });

@@ -134,6 +134,16 @@ async function hscroll(page, label) {
   return h;
 }
 
+/** P5-03: 문서 자체가 세로로 늘어나면 안 된다(내용은 main.p-body 안에서만 스크롤). 가로 넘침은 hscroll(overflow-in-page 도우미)이 본다 */
+async function overflow(page, label) {
+  const o = await page.evaluate(() => {
+    const d = document.documentElement;
+    return { docV: d.scrollHeight > d.clientHeight, sh: d.scrollHeight, ch: d.clientHeight };
+  });
+  if (o.docV) fail(`문서 세로 넘침 ${label}: scrollHeight ${o.sh} > clientHeight ${o.ch}`);
+  return o.docV;
+}
+
 async function settled(page, want) {
   await page.waitForFunction(
     ([names, w]) => names.every((n) => document.querySelector(`[data-state-region="${n}"]`)?.getAttribute('data-state') === w[n]),
@@ -167,7 +177,7 @@ async function main() {
         await page.goto(`${base}/dashboard`, { waitUntil: 'networkidle' });
         await settled(page, ALL_OK);
         await page.mouse.move(2, 2);
-        const h1 = await hscroll(page, `${label} 정상`);
+        const h1 = (await hscroll(page, `${label} 정상`)) || (await overflow(page, `${label} 정상`));
         const n1 = await scan(page, `${label} 정상`);
         await page.screenshot({ path: path.join(SHOTS, `dashboard-${theme}-${width}.png`), fullPage: true });
         // 영역별 상태: 오류·0건이 섞여도 견적 현황은 그려진다
@@ -176,7 +186,7 @@ async function main() {
         await m.page.goto(`${base}/dashboard`, { waitUntil: 'networkidle' });
         await settled(m.page, { 'dashboard-pipeline': 'error', 'dashboard-close': 'success', 'dashboard-owners': 'error', 'dashboard-quotations': 'success' });
         await m.page.mouse.move(2, 2);
-        const h2 = await hscroll(m.page, `${label} 영역별 상태`);
+        const h2 = (await hscroll(m.page, `${label} 영역별 상태`)) || (await overflow(m.page, `${label} 영역별 상태`));
         const n2 = await scan(m.page, `${label} 영역별 상태`);
         if (width === 1440 || width === 390) await m.page.screenshot({ path: path.join(SHOTS, `dashboard-states-${theme}-${width}.png`), fullPage: true });
         await m.ctx.close();

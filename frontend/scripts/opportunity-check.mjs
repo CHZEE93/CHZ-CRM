@@ -166,6 +166,12 @@ async function main() {
             board.push({ theme, width, ...m });
             if (!m.stacked && !m.boardScroll && m.gap > 20) fail(`${label} Kanban: 오른쪽 빈 여백 ${m.gap}px`);
             if (m.amtGap !== null && m.amtGap > 14) fail(`${label} Kanban: 금액이 카드 오른쪽에 붙지 않음(${m.amtGap}px)`);
+            // P5-05(axe listitem·aria-allowed-role과 같은 구조 검사): 열 목록(ul)은 역할을 덮어쓰지 않고, 항목(li)은 그 직계 자식이며 역할이 없다
+            const bad = await page.evaluate(() => [...document.querySelectorAll('.c-kcol-b')].flatMap((ul) => [
+              ...(ul.hasAttribute('role') ? ['ul role=' + ul.getAttribute('role')] : []),
+              ...[...ul.children].filter((c) => c.tagName !== 'LI' || c.hasAttribute('role')).map((c) => c.tagName + (c.getAttribute('role') ? ' role=' + c.getAttribute('role') : '')),
+            ]));
+            if (bad.length) fail(`${label} Kanban: 열 목록 구조 오류 ${bad.join(', ')}`);
           }
           await scan(page, theme, `${s.name} @${width}`, contrast);
           if (width === 1440 || width === 390 || (width === 1920 && s.id === 'kanban')) await shot(page, `${s.id}-${theme}-${width}`);

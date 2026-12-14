@@ -252,18 +252,24 @@ export function KanbanBoard({ def, ls, data, timezone, canCreate, onCreate }: Ka
                   {sum ? `예상 공급가액 ${moneyText(sum.expectedAmount)}` : ''}
                 </span>
               </div>
-              <ul className="c-kcol-b" aria-label={`${s.label} 영업기회`} data-focus-region="" {...stateAttrs(colKind, 'kanban-column')}>
+              <ul className="c-kcol-b" aria-label={`${s.label} 영업기회`} data-focus-region="" {...stateAttrs(colKind, 'kanban-column')} role={undefined} aria-live={undefined}>
                 {colKind === 'loading' && (
                   <li className="c-kempty" aria-busy="true">
-                    {BOARD_TEXT.columnLoading}
+                    <span role="status">{BOARD_TEXT.columnLoading}</span>
                   </li>
                 )}
                 {colKind === 'error' && (
                   <li className="c-kempty">
-                    <ErrorContent error={q?.error} title={BOARD_TEXT.columnError} onRetry={() => void q?.refetch()} />
+                    <div role="alert">
+                      <ErrorContent error={q?.error} title={BOARD_TEXT.columnError} onRetry={() => void q?.refetch()} />
+                    </div>
                   </li>
                 )}
-                {colKind === 'empty' && <li className="c-kempty">{BOARD_TEXT.emptyColumn}</li>}
+                {colKind === 'empty' && (
+                  <li className="c-kempty">
+                    <span role="status">{BOARD_TEXT.emptyColumn}</span>
+                  </li>
+                )}
                 {items.map((o) => (
                   <Card
                     key={o.id}

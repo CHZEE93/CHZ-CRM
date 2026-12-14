@@ -507,6 +507,10 @@ async function main() {
       await page.waitForSelector('[data-slot="unsaved-note"]', { state: 'detached' });
       steps.push(`저장 후 변경 표시 없음, 3행 id: ${await page.locator('[data-slot="lines-edit"] tbody tr').nth(2).getAttribute('data-line-id')}`);
       if (!(await page.locator('.p-toast', { hasText: '견적을 저장했습니다.' }).count())) fail('키보드: 저장 토스트 없음');
+      // P5-02: 저장하면 `임시 저장`이 비활성이 된다 — 초점이 body로 사라지거나 비활성 버튼에 남지 않는다
+      const afterSave = await active(page);
+      steps.push(`저장 뒤 초점: ${afterSave}`);
+      if (afterSave === 'none' || afterSave.startsWith('body:') || afterSave.includes('임시 저장')) fail(`키보드: 임시 저장 뒤 초점을 잃음(${afterSave})`);
       // 5) 행 삭제 → 되돌리기(토스트 버튼)
       await page.getByRole('button', { name: '4행 삭제' }).focus();
       await page.keyboard.press('Enter');
@@ -536,6 +540,21 @@ async function main() {
       await page.waitForSelector('[data-slot="lines-edit"]');
       steps.push('새 개정(작성중)은 다시 편집 표');
       await page.screenshot({ path: path.join(SHOTS, 'quotation-revised-light-1440.png'), fullPage: true });
+      await ctx.close();
+    }
+
+    // ---------------------------------------------------------------- 품목 없는 작성중 견적의 빈 안내 대비 (P5-04, 1440 × 두 테마)
+    for (const theme of THEMES) {
+      const state = createState();
+      state.revisions[0].lines = [];
+      const { ctx, page } = await newPage(browser, theme, 1440, msgs, `${theme}/1440 빈 품목`, state);
+      await page.goto(`${base}/quotes/${QID}`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('[data-slot="lines-empty"]');
+      await page.mouse.move(2, 2);
+      const n = await scan(page, `${theme}/1440 빈 품목 안내`); // 예외 아닌 글자는 4.5:1 미만이면 실패 — 안내 문구가 대상
+      const hit = (await page.evaluate(contrastInPage)).find((r) => r.text.startsWith('품목을 1개 이상'));
+      if (!hit) fail(`${theme}/1440 빈 품목 안내 문구를 대비 검사가 보지 못함`);
+      steps.push(`${theme} 빈 품목 안내 대비: ${hit?.ratio ?? '-'} (검사 ${n}건)`);
       await ctx.close();
     }
 
