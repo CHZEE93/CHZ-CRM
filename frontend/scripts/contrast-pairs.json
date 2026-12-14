@@ -40,6 +40,7 @@
     { "id": "status.danger", "fg": "--p-danger", "bg": "--p-surface", "need": 4.5, "exception": "status-text" },
     { "id": "chip.info", "fg": "--p-info-fg", "bg": "--p-info-bg", "need": 4.5, "exception": "status-chip" },
     { "id": "chip.success", "fg": "--p-teal", "bg": "--p-teal-bg", "need": 4.5, "exception": "status-chip" },
+    { "id": "chip.gray", "fg": "--c-text-chip-gray", "bg": "--p-track", "need": 4.5 },
     { "id": "chip.danger", "fg": "--p-danger", "bg": "--p-danger-bg", "need": 4.5, "exception": "status-chip" },
 
     { "id": "placeholder.surface", "fg": "--p-text-3", "bg": "--p-surface", "need": 4.5, "exception": "placeholder" },
