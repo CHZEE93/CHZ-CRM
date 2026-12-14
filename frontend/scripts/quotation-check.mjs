@@ -1,4 +1,4 @@
-/* global document */
+/* global document, getComputedStyle */
 // V6-FE-a 견적 브라우저 확인 — 운영 빌드를 따로 빌드해 실제 브라우저(Playwright Chromium)로 연다.
 // 백엔드는 없다: `/auth/me`는 mock-auth(영업 담당자), `/api/v1/quotations`·`/products`·`/contacts`·`/opportunities`는 이 스크립트의 가짜 응답(Playwright route, 계약 64158ac 기준).
 // 금액 계산은 가짜 서버가 한다(화면은 하지 않는다). 날짜는 먼 미래 고정값이라 현재 날짜에 의존하지 않는다. **실서버 대조는 하지 않는다**(Backend 최종 HEAD 뒤 별도 단위).
