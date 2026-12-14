@@ -1,0 +1,172 @@
+[
+  {
+    "what": "dashboard",
+    "w": 390,
+    "relative": {
+      "pos": "relative",
+      "mainSW": 429,
+      "mainCW": 390,
+      "mainSH": 1721,
+      "docSW": 390,
+      "docSH": 844,
+      "docCH": 844,
+      "off": [
+        "table.p-table.c-dash-table \"담당자별 성공 건수·금액과 진행 중 \" r=429 pos=static",
+        "thead. \"담당자성공 건수성공 금액진행 중\" r=429 pos=static",
+        "tr. \"담당자성공 건수성공 금액진행 중\" r=429 pos=static",
+        "th. \"진행 중\" r=429 pos=static",
+        "tbody. \"영업 담당자(개발용 · sales-r\" r=429 pos=static",
+        "tr. \"영업 담당자(개발용 · sales-r\" r=429 pos=static"
+      ]
+    },
+    "staticSim": {
+      "pos": "static",
+      "mainSW": 429,
+      "mainCW": 390,
+      "mainSH": 1721,
+      "docSW": 390,
+      "docSH": 1357,
+      "docCH": 844,
+      "off": [
+        "table.p-table.c-dash-table \"담당자별 성공 건수·금액과 진행 중 \" r=429 pos=static",
+        "thead. \"담당자성공 건수성공 금액진행 중\" r=429 pos=static",
+        "tr. \"담당자성공 건수성공 금액진행 중\" r=429 pos=static",
+        "th. \"진행 중\" r=429 pos=static",
+        "tbody. \"영업 담당자(개발용 · sales-r\" r=429 pos=static",
+        "tr. \"영업 담당자(개발용 · sales-r\" r=429 pos=static"
+      ]
+    }
+  },
+  {
+    "what": "dashboard",
+    "w": 719,
+    "relative": {
+      "pos": "relative",
+      "mainSW": 719,
+      "mainCW": 719,
+      "mainSH": 1489,
+      "docSW": 719,
+      "docSH": 844,
+      "docCH": 844,
+      "off": []
+    },
+    "staticSim": {
+      "pos": "static",
+      "mainSW": 719,
+      "mainCW": 719,
+      "mainSH": 1489,
+      "docSW": 719,
+      "docSH": 1143,
+      "docCH": 844,
+      "off": []
+    }
+  },
+  {
+    "what": "sticky",
+    "w": 390,
+    "relative": {
+      "0": {
+        "scrollTop": 0,
+        "titleTop": 144,
+        "mainTop": 96,
+        "parentBottom": 1061,
+        "parent": "article.c-rec"
+      },
+      "150": {
+        "scrollTop": 150,
+        "titleTop": -6,
+        "mainTop": 96,
+        "parentBottom": 911,
+        "parent": "article.c-rec"
+      },
+      "400": {
+        "scrollTop": 225,
+        "titleTop": -81,
+        "mainTop": 96,
+        "parentBottom": 836,
+        "parent": "article.c-rec"
+      },
+      "pos": "relative",
+      "maxScroll": 225
+    },
+    "staticSim": {
+      "0": {
+        "scrollTop": 0,
+        "titleTop": 144,
+        "mainTop": 96,
+        "parentBottom": 1061,
+        "parent": "article.c-rec"
+      },
+      "150": {
+        "scrollTop": 150,
+        "titleTop": -6,
+        "mainTop": 96,
+        "parentBottom": 911,
+        "parent": "article.c-rec"
+      },
+      "400": {
+        "scrollTop": 225,
+        "titleTop": -81,
+        "mainTop": 96,
+        "parentBottom": 836,
+        "parent": "article.c-rec"
+      },
+      "pos": "static",
+      "maxScroll": 225
+    }
+  },
+  {
+    "what": "sticky",
+    "w": 1440,
+    "relative": {
+      "0": {
+        "scrollTop": 0,
+        "titleTop": 108,
+        "mainTop": 56,
+        "parentBottom": 903,
+        "parent": "article.c-rec"
+      },
+      "150": {
+        "scrollTop": 15,
+        "titleTop": 93,
+        "mainTop": 56,
+        "parentBottom": 888,
+        "parent": "article.c-rec"
+      },
+      "400": {
+        "scrollTop": 15,
+        "titleTop": 93,
+        "mainTop": 56,
+        "parentBottom": 888,
+        "parent": "article.c-rec"
+      },
+      "pos": "relative",
+      "maxScroll": 15
+    },
+    "staticSim": {
+      "0": {
+        "scrollTop": 0,
+        "titleTop": 108,
+        "mainTop": 56,
+        "parentBottom": 903,
+        "parent": "article.c-rec"
+      },
+      "150": {
+        "scrollTop": 15,
+        "titleTop": 93,
+        "mainTop": 56,
+        "parentBottom": 888,
+        "parent": "article.c-rec"
+      },
+      "400": {
+        "scrollTop": 15,
+        "titleTop": 93,
+        "mainTop": 56,
+        "parentBottom": 888,
+        "parent": "article.c-rec"
+      },
+      "pos": "static",
+      "maxScroll": 15
+    }
+  }
+]

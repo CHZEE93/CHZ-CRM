@@ -5,6 +5,7 @@
 - 근거는 이 문서에 적은 실행에서 직접 관찰한 값뿐이다. 하지 않은 것은 "미점검(이유)"로 적었다.
 - 증거 폴더: `docs/qa/reports/p5-ui-a11y/` — `shots/`(스크린샷 145장), `axe/`(원시 JSON), `keyboard/`(키보드 흐름 로그·스크린샷), `tools/`(실행 스크립트), `aggregate.md`(자동 집계표)
 - **재확인(§12)**: P5-01 수정 병합 뒤 `origin/develop` **498b229**(수정 커밋 0222612)에서 다시 측정 → **P5-01 수정 확인**. 증거 `shots-recheck/`, `recheck/`, `axe/recheck-*.json`, `tools/recheck-*.mjs`
+- **최종 재확인(§13)**: P5-02~07 수정 병합 뒤 `origin/develop` **e5a5137**에서 결함별 재현·키보드 흐름·c-sr 9곳·axe 전체를 다시 실행 → **Quality Gate CONDITIONAL PASS**(§11). 증거 `final/`, `tools/final-*.mjs`
 
 ## 1. 판정 요약
 
@@ -14,8 +15,8 @@
 | axe-core 4.10 (WCAG 2.0/2.1 A·AA + best-practice) | 위반 노드 **serious 90 / minor 4** (critical·moderate 0). 그중 승인된 대비 예외가 아닌 것 **2종**: 견적 품목 빈 안내 빨강 글자(P5-04), Kanban 빈 열 목록 구조(P5-05). 다크 테마 대비 위반 0 |
 | 키보드 전용 흐름 (로그인 → 고객사 등록 → 견적 작성 → 승인), 라이트·다크 | **흐름 완주 PASS**(마우스 0회). 결함 2: 임시 저장 뒤 초점 소실(P5-02), 본문 바로가기 없음(P5-06) |
 | 디자인 톤(색 토큰·타이포·간격) | 하드코딩 색 0건(토큰 정의부 제외). 타이포 스케일 밖 16px 3곳·13px/700 소제목(P5-08, 낮음) |
-| 결함 | **높음 1 · 중간 5 · 낮음 4** (치명 0) → 재확인 뒤 **높음 0**(P5-01 수정 확인) · 중간 5 · 낮음 5(재확인에서 P5-11 추가) |
-| **Quality Gate 권고** | ~~CONDITIONAL PASS — P5-01 수정·재확인 조건~~ → **PASS (조건 충족, 2026-12-14 재확인 §12)**. 중간 5건(P5-02~06)은 다음 묶음 수정 권고 유지 |
+| 결함 | **높음 1 · 중간 5 · 낮음 4** (치명 0) → 재확인 뒤 높음 0 · 중간 5 · 낮음 5(P5-11 추가) → **최종(§13): 미해결 높음 0 · 중간 1(P5-03 가로 넘침 잔여) · 낮음 4(P5-08 결정 대기, P5-09 수정 예정, P5-10 재현됨, P5-11 백로그)** |
+| **Quality Gate 권고** | ~~CONDITIONAL PASS — P5-01 수정·재확인 조건~~ → ~~PASS (§12)~~ → **최종 CONDITIONAL PASS (§11·§13)** |
 
 ## 2. 환경
 
@@ -165,7 +166,7 @@
 - 증거: `p5-ui-a11y/shots/quote-draft__probe__390.png`, `quote-detail__dark__390.png`, `quote-detail-draft__light__390.png`, `axe/body-overflow.json`
 - 추정 원인·담당: 품목 표의 최소 폭이 카드까지 밀어내는 것(표를 감싼 가로 스크롤 영역 또는 카드의 `min-width:0` 부재). Frontend
 
-### P5-02 견적 `임시 저장` 뒤 키보드 초점이 사라진다 — 중간
+### P5-02 견적 `임시 저장` 뒤 키보드 초점이 사라진다 — 중간 · 상태: **수정 확인**(e5a5137, §13)
 - 화면: `/quotes/:id` 작성중, 라이트·다크, 1440
 - 재현: 키보드로 품목 추가 → Tab으로 `임시 저장` → Enter → 토스트 확인 후 `document.activeElement` 확인
 - 기대: 초점이 남아 있다(누른 버튼 또는 다음 주 버튼 `▶ 승인 요청`). WCAG 2.4.3
@@ -173,7 +174,7 @@
 - 증거: `keyboard/keyboard-light.json`·`keyboard-dark.json` 의 note `저장 후 초점`
 - 추정: 저장으로 변경이 없어지면 `임시 저장`이 `disabled`가 되어 초점을 잃는다(같은 흐름 첫 Tab 순서에서 변경 전 `임시 저장`이 Tab 순서에 없음을 관찰). Frontend
 
-### P5-03 대시보드가 390·719px에서 문서 자체가 세로로 스크롤된다 — 중간
+### P5-03 대시보드가 390·719px에서 문서 자체가 세로로 스크롤된다 — 중간 · 상태: **부분 수정** — 세로 수정 확인, 같은 항목에 적은 390px 본문 가로 429/390은 미수정(§13)
 - 화면: `/dashboard` 영업 관리자, 라이트·다크, 390·719px(1440 정상)
 - 재현: 폭 390 → 대시보드 → 창(문서) 스크롤을 끝까지
 - 기대: 다른 화면처럼 문서 높이 = 뷰포트, 내용은 `main.p-body` 안에서만 스크롤
@@ -181,7 +182,7 @@
 - 증거: `shots/dashboard__light__390__doc-scrolled-bottom.png`, `dashboard__dark__390.png`(전체 페이지 캡처의 아래 빈 영역), `axe/body-overflow.json`
 - 추정 원인: `.c-sr` 캡션이 스크롤 영역 밖 기준으로 배치되어 문서를 늘림. Frontend
 
-### P5-04 견적 품목 빈 안내 문구가 빨강 글자 3.91:1 — 중간
+### P5-04 견적 품목 빈 안내 문구가 빨강 글자 3.91:1 — 중간 · 상태: **수정 확인**(§13)
 - 화면: `/quotes/:id` 작성중·품목 0건, 라이트, 1440·390(다크 PASS)
 - 재현: 품목 없는 작성중 견적 열기 → 품목 표의 `품목을 1개 이상 추가해주세요.`
 - 기대: design-system-mapping §11.2 C — 이 문구를 예시로 들어 `--c-text-error`(라이트 = `--p-text` + 빨강 ⚠ 아이콘), 4.5:1. 예외 목록 #2는 "오류 안내문은 예외 아님"
@@ -189,7 +190,7 @@
 - 증거: `shots/quote-detail-draft__light__1440.png`, `axe/sweep-light-pass2.json`
 - 추정: `LineEditor.tsx:295`·`LineTable.tsx:122` 가 스킬 클래스를 그대로 써서 `--c-text-error` 보정이 빠짐. Frontend
 
-### P5-05 Kanban 빈 열의 목록 구조 오류(axe serious) — 중간
+### P5-05 Kanban 빈 열의 목록 구조 오류(axe serious) — 중간 · 상태: **수정 확인**(§13)
 - 화면: `/opportunities` Kanban, 라이트·다크, 1440·390
 - 재현: 영업 담당자 → 영업기회 → `Kanban` → 건수 0인 열(예: 협상)
 - 기대: 목록 항목은 목록 역할 부모 안에 있다(axe `listitem`)
@@ -197,14 +198,14 @@
 - 증거: `axe/extra.json`, `shots/extra-opportunity-kanban__{light,dark}__{1440,390}.png`
 - 추정: 빈 열 알림을 위해 `ul` 에 `role="status"` 를 붙여 목록 의미가 깨짐. Frontend
 
-### P5-06 본문 바로가기(skip link)가 없다 — 중간
+### P5-06 본문 바로가기(skip link)가 없다 — 중간 · 상태: **수정 확인**(관찰 1, §13)
 - 화면: 셸 전체, 두 테마
 - 실제(사실): 로그인 뒤 첫 Tab 대상은 내비 `홈`. 고객사 목록 본문 첫 버튼(`＋ 신규 고객사`)까지 Tab 14회(내비 11 + 상단바 3). 소스에 skip link 없음(`grep 본문 바로가기|skip` 0건)
 - 기대: WCAG 2.4.1(반복 블록 우회). 랜드마크(`navigation` "주 메뉴", `main`)는 있어 보조기기 사용자는 우회 가능 — 키보드만 쓰는 시각 사용자에게는 우회 수단 없음
 - 증거: `keyboard/keyboard-light.json` (where=`accounts`, `nav`)
 - 담당 추정: Frontend(명세에 요구가 있는지는 확인 못 함 — UX 확인 필요)
 
-### P5-07 고객사 등록 모달 하단 안내문이 390px에서 세로로 찌그러진다 — 낮음
+### P5-07 고객사 등록 모달 하단 안내문이 390px에서 세로로 찌그러진다 — 낮음 · 상태: **수정 확인**(§13)
 - 화면: 고객사 등록 모달, 라이트·다크, 390
 - 실제(사실): 하단 `필수 항목(표시명)을 입력해주세요.`가 버튼 3개 옆 좁은 열에서 2~3글자씩 7줄로 줄바꿈
 - 증거: `shots/extra-account-create-modal-errors__light__390.png`, `__dark__390.png`
@@ -216,7 +217,7 @@
 ### P5-09 회색 칩 `모의 주문` 4.27:1이 예외 목록에 없다 — 낮음
 - 연동 요청 라이트, `.p-chip.gray` #6B7280 on #EFF1F5. 예외 #3은 정보·성공·지연·점검·완료 칩을 적었고 회색 칩은 없다. 상태 칩으로 보고 예외에 추가할지, 글자색을 올릴지 결정 필요(Frontend/Architect)
 
-### P5-10 날짜 입력의 달력 버튼에 초점 표시가 없다 — 낮음
+### P5-10 날짜 입력의 달력 버튼에 초점 표시가 없다 — 낮음 · 상태: **재현됨**(재현 조건 §13.5)
 - 견적 작성 모달 `유효 기한`의 4번째 Tab 정지(Chromium 기본 달력 버튼): outline·그림자 없음, `:focus-visible` false. 브라우저 기본 컨트롤이라 영향이 작다. Frontend(::-webkit-calendar-picker-indicator 초점 스타일)
 
 ### P5-11 좁은 폭 품목 표 스크롤 영역에 이름·tabindex가 없다(axe `scrollable-region-focusable`) — 낮음 · 재확인에서 발견
@@ -255,6 +256,10 @@
 | 원인 관찰(probe) | 4 | 0 | 대시보드 2·견적 폭·품목 입력 초점 |
 
 ## 11. Quality Gate 권고
+
+**최종(2026-12-14, develop e5a5137, §13): CONDITIONAL PASS.** 근거 한 줄: 미해결 높음 이상 0이지만 중간 P5-03이 부분 수정(대시보드 390px 본문 가로 넘침 429/390 잔여)이라 "중간 모두 수정 확인" 기준을 채우지 못했고, 제한 사항이 있다. 제한 사항: P5-03 가로 잔여(중간), P5-08 오너 결정 대기, P5-09 수정 예정(같은 성격의 `반려됨` 칩 3.91 포함), P5-10 재현됨·미수정(낮음), P5-11 MVP 이후 백로그, §13.7 미점검 항목. P5-03 가로 잔여만 고쳐 재확인하면 남는 것은 낮음·결정 대기·백로그뿐이다.
+
+아래 "갱신" 문단은 §12 시점(P5-01만 본 재확인)의 판정이다.
 
 **갱신(2026-12-14 재확인, §12): PASS.** 조건이던 P5-01은 develop 498b229에서 견적 상태 9종 × 390·719·1099·1440 × 라이트·다크 88회 + 경계 데이터 16회 측정 모두 본문·문서 가로 넘침 0으로 **수정 확인**. 남은 결함: 높음 0 · 중간 5(P5-02~06, 다음 수정 묶음 권고 — 이번 재확인 범위 밖이라 다시 보지 않음) · 낮음 5(P5-11 신규: 좁은 폭 표 스크롤 영역 이름·tabindex 없음, Chromium에서는 키보드로 스크롤 가능).
 
@@ -348,3 +353,132 @@
 | 표 키보드·axe `recheck-kbd` | 2 | 1(스크립트) | 1차: 화살표 직후 바로 읽어 부드러운 스크롤 전 값 0 기록(무효). 2차: 800ms 대기 후 정상 값 |
 | 목록·승인함 넘침 `recheck-lists` | 1 | 0 | 12회 |
 | 합계 | 20 | 2 | 제품 결함으로 인한 실패 0 |
+
+## 13. 최종 재확인: P5-02~07 수정 + P5-10 재현 + axe 전체 (2026-12-14)
+
+- 대상: `origin/develop` **e5a5137** (Merge fix/p5-a11y-medium). `qa/p5-ui-a11y` 를 fast-forward(095461c → e5a5137) 후 실행. 095461c→e5a5137 사이 backend·compose 변경 0 → 이미지 `chz-crm-qa2-backend:dev` 재사용. 제품·테스트 코드 수정 없음.
+- 환경: compose `qa2`(DB 55623 / API 18623), 허용 출처 5623·5624·5173, vite 127.0.0.1:5623, Playwright 1.65.1 / **Chromium 159.0.8154.6**(headless). 시드: provisioning admin·dev-users → live 흐름 9종(customer·catalog·lead·opportunity·activity·quotation·quotation-transition·integration·dashboard) **모두 통과**(최초 점검과 같은 9종). 흐름이 덮어쓴 `frontend/docs/*` 는 되돌림.
+
+### 13.1 수정 diff 정리 (직접 읽음)
+
+| 결함 | 수정 위치 | 내용 |
+|---|---|---|
+| P5-02 | `quotation/LineEditor.tsx` | 저장 클릭 때 `useSettleFocus` 로 저장 성공 뒤 초점을 헤더 행위 영역의 `임시 저장` 아닌 첫 버튼(없으면 견적 이름)으로 |
+| P5-03 | `styles/crm-ext.css` **`.p-app .p-body { position: relative; }`** (공통) | `.c-sr`(absolute)의 위치 기준을 문서 대신 본문으로 |
+| P5-04 | `crm-ext.css` `.p-app .p-placeholder-err` | 글자 `--c-text-error` + 빨강 ⚠ `::before` |
+| P5-05 | `opportunity/KanbanBoard.tsx` | 열 `ul` 의 `role`·`aria-live` 제거, 빈/로딩 안내는 `li` 안 `span role=status`, 오류는 `div role=alert` |
+| P5-06 | `shell/AppShell.tsx` + `crm-ext.css .c-skip`·`.p-body:focus` | `.p-app` 앞에 `본문 바로가기` 링크, 누르면 `main#main` 에 프로그램 초점 |
+| P5-07 | `crm-ext.css` `@media (max-width:480px) .p-modal-f` | 하단 줄 `flex-wrap`, 안내문 `flex-basis:100%`(버튼 줄 위 한 줄) |
+
+공통 스타일 변경 범위: `.p-app .p-body` 는 모든 셸 화면의 본문이다. 영향 받는 것은 본문 안에서 위치 기준이 없는 absolute 요소 — `.c-sr` 사용 소스 9곳(§13.3). 고정(fixed) 요소는 relative 의 영향을 받지 않고, 모달·서랍은 `ui/Layer.tsx` 가 body로 포털한다.
+
+### 13.2 결함별 재실행 결과
+
+| 결함 | 재현 절차(원래와 같음) | 결과 | 근거 |
+|---|---|---|---|
+| P5-02 | 키보드 흐름 [3] 품목 추가 → Tab `임시 저장` → Enter → 토스트 뒤 `activeElement` | **수정 확인** — 두 테마 모두 초점 `button "철회"`(body 아님). 이어서 `▶ 승인 요청` 도달·제출 성공. 관찰: 목적지가 주 행위(`승인 요청`)가 아니라 헤더 첫 버튼 `철회`(위험 행위 — Enter 시 사유 확인 모달이 먼저 열림) | `final/keyboard/keyboard-{light,dark}.json` |
+| P5-03 | 대시보드 390·719 문서 높이 / 본문 끝까지 스크롤 | **부분 수정** — 문서 세로 넘침 해소(390·719 문서 844/844; 수정 전 1357·1143). 본문을 끝까지 내려도 `window.scrollY` 0, 상단바 제자리. **그러나 390px `main.p-body` 가로 429/390 남음**: `table.c-dash-table`(담당자별 성공 건수·금액과 진행 중) 오른쪽 끝 429, 표를 감싼 가로 스크롤 영역 없음 → `진행 중` 열이 잘림. 최초 P5-03 사실 항목에 같은 값(429/390)을 적었으나 수정은 세로만 다룸(9b1ff79 "대시보드 점검은 세로 넘침만"). 본문 position 을 static 으로 되돌린 시뮬레이션에서도 429/390 동일 → 이번 수정이 만든 것이 아니라 미수정 | `final/axe/csr-impact.json`(2-dashboard), `final/axe/csr-probe.json`, `final/shots-csr/2-dashboard__light__390__scrolled-bottom.png` |
+| P5-04 | 품목 0건 작성중 견적, 라이트·다크 × 1440·390 | **수정 확인** — 문구 글자색 라이트 rgb(43,47,54)=`--p-text` + `⚠` rgb(229,72,77), 다크 rgb(255,170,167). axe 에 `.p-placeholder-err` 위반 0(4회) | `final/axe/misc.json`, `final/shots-misc/p5-04__*.png` |
+| P5-05 | 영업 담당자 → Kanban(빈 열 `협상 0건` 있음), 두 테마 × 1440·390 | **수정 확인** — `listitem`·`aria-allowed-role` 0(최초 각 4). 남은 axe 는 승인 예외 Primary 버튼뿐 | `final/axe/extra.json`, `final/shots/extra-opportunity-kanban__*.png` |
+| P5-06 | 페이지 로드 뒤 첫 Tab → Enter → 다음 Tab (두 테마 × 1440·390) | **수정 확인** — 첫 Tab = `a.c-skip "본문 바로가기"`(왼쪽 위에 보임, outline 2px, axe 0) → Enter → 초점 `main#main`, 주소 변화 없음 → 다음 Tab 1회에 `＋ 신규 고객사`(최초 14회). **관찰(낮음, 번호 없음)**: 로그인 직후(SPA 화면 전환) 첫 Tab은 `body`(문서 밖)로 가고 두 번째 Tab이 바로가기 — 키보드 흐름 두 테마 모두. 최초 점검의 로그인 직후 첫 Tab은 내비 `홈`이었다 | `final/axe/misc.json`, `final/shots-misc/p5-06-*.png`, `final/keyboard/keyboard-*.json`(where=shell-first) |
+| P5-07 | 고객사 등록 모달 → 빈 값 `등록완료`, 390 | **수정 확인** — 안내문 `필수 항목(표시명)을 입력해주세요.` 가 버튼 줄 위 한 줄(390: 폭 318, 높이 17 = 1줄; 719·1440 은 버튼 옆 한 줄) | `final/axe/csr-impact.json`(9-accounts-announcer modalHint), `final/shots/extra-account-create-modal-errors__*__390.png` |
+| 키보드 흐름 전체 | 로그인 → 고객사 등록 → 견적 작성 → 승인, 마우스 0회 | 라이트·다크 각 1회: 23단계 중 22 PASS / 1 FAIL(스크립트의 "로그인 직후 첫 Tab = 바로가기" 판정 — P5-06 관찰). 최초 FAIL 이던 저장 뒤 초점은 PASS. Tab 231회, 초점 표시 없음 8회(날짜 입력 4번째 정지 = P5-10, 품목 표 입력 밑줄 표시 — 최초와 같은 분류) | `final/keyboard/` |
+
+### 13.3 P5-03 공통 스타일 영향 — c-sr 사용 9곳 × 390·719·1440 × 라이트·다크 (54회, `tools/final-csr.mjs`)
+
+측정: 문서·본문 가로/세로 넘침, `.c-sr` 요소가 1px·clip 상태인지(보이지 않는지), `.c-sr` 의 위치 기준(offsetParent)이 본문 안인지, 본문을 끝까지 스크롤했을 때 문서 스크롤 0, 그리고 고정·절대 위치 요소.
+
+| # | c-sr 사용 소스 | 연 화면(역할) | 390 L/D | 719 L/D | 1440 L/D | 고정·절대 요소 확인 |
+|---|---|---|---|---|---|---|
+| 1 | `admin/CodesPage.tsx` | `/admin/codes`(관리자) | PASS/PASS | PASS/PASS | PASS/PASS | — |
+| 2 | `dashboard/DashboardPage.tsx` caption 4 | `/dashboard`(영업 관리자) | **FAIL/FAIL** 본문 가로 429/390 | PASS/PASS | PASS/PASS | 문서 세로 넘침 0, c-sr 3개 본문 기준 |
+| 3 | `detail/actions.tsx` | 고객사 상세(관리자) | PASS/PASS | PASS/PASS | PASS/PASS | `더보기` 메뉴(fixed): 버튼 바로 아래, 화면 안 |
+| 4 | `forms/Combobox.tsx` | 담당자 등록 모달의 고객사 콤보(관리자) | PASS/PASS | PASS/PASS | PASS/PASS | 콤보 목록(absolute) 입력 바로 아래(간격 4px), 화면 안. 알림 `c-sr role=status` 1×1 "후보 9건" |
+| 5 | `list/DataGrid.tsx` | `/quotes`(영업 관리자) | PASS/PASS | PASS/PASS | PASS/PASS | 표 머리 sticky(목록 본문 안) |
+| 6 | `quotation/LineEditor.tsx` | 작성중 견적(영업 담당자) | PASS/PASS | PASS/PASS | PASS/PASS | 1440 품목 검색 팝오버 `.c-qpop`(absolute) 입력 바로 아래 |
+| 7 | `quotation/LineTable.tsx` | 승인대기 견적(영업 담당자) | PASS/PASS | PASS/PASS | PASS/PASS | 이름 줄 sticky: 720 미만은 CSS가 `static`(설계, `crm-ext.css:475`), 1440은 본문 스크롤이 15px뿐이라 판정 불가 — relative/static 시뮬레이션 값 동일 |
+| 8 | `quotation/OpportunityQuotations.tsx` | 영업기회 상세(영업 담당자) | PASS/PASS | PASS/PASS | PASS/PASS | `더보기` 메뉴(fixed) 버튼 아래, 화면 안 |
+| 9 | `ui/states.tsx` 알림 영역 | `/accounts`(관리자) | PASS/PASS | PASS/PASS | PASS/PASS | 고객사 등록 모달: 문서 높이 = 뷰포트, 안내문 1줄(P5-07) |
+
+- 54회 중 52 PASS, 2 FAIL(대시보드 390 두 테마 — 위 P5-03 잔여. 이번 공통 변경과 무관함을 static 시뮬레이션으로 확인).
+- 전 화면: 본문 `position: relative` 적용 확인, `.c-sr` 보임 0, 본문 밖 기준 c-sr 0, 문서 세로 넘침 0, 본문 끝 스크롤 시 `window.scrollY` 0.
+- 토스트(fixed, 고객사 등록 → `…을 등록했습니다.`): 두 테마 × 1440·390 화면 아래 가운데, 화면 안, 문서 높이 = 뷰포트(`final/shots-misc/toast__*.png`).
+- 겹침·숨김 글자 노출: 스크린샷 육안으로 없음(`final/shots-csr/`).
+
+### 13.4 axe 전체 재실행 비교 (`tools/sweep.mjs`·`extra.mjs` 재실행, 집계 `final/axe-compare.md`)
+
+| 항목 | 최초(9ce112c) | 최종(e5a5137) |
+|---|---|---|
+| 실행 수 | 172 (스윕 160 + 추가 상태 12) | 168 (스윕 156 + 추가 상태 12) |
+| critical / moderate | 0 / 0 | 0 / 0 |
+| **serious 노드** | **90** | **81** |
+| **minor 노드** | **4** | **0** |
+| 실행 오류 · 문서 넘침 | 0 · 0 | 0 · 0 |
+
+| 규칙 | 최초 | 최종 | 증감 | 설명 |
+|---|---|---|---|---|
+| `color-contrast` | 86 | 77 | −9 | 줄어든 것: 품목 빈 안내 3.91(P5-04), Kanban 화면·견적 목록의 칩 노드. 다크 0 유지. 남은 것 대부분 승인 예외(#1 Primary 2.74, #2 상태 글자 3.66, #3 칩 2.81·4.15·4.46). 예외 목록에 명시 없는 것: 회색 칩 4.27(P5-09 — `만료됨`·`철회됨`·`기본`) + **새로 잡힌 `반려됨` 칩 `.p-chip.request` #E5484D/#FFF 3.91**(견적 목록 — 이번 데이터에 반려 견적이 있어 나타남. 코드 변경 때문이 아니며 P5-09와 같은 결정 대상으로 묶음) |
+| `listitem` | 4 | 0 | −4 | P5-05 수정 |
+| `aria-allowed-role` | 4 | 0 | −4 | P5-05 수정 |
+| `scrollable-region-focusable` | 0 | 4 | +4 | **새로 생김 = P5-11**(P5-01 수정으로 품목 표만 스크롤하게 되면서 드러남, 견적 문서 390 두 테마 × 2건). 백로그 |
+
+- 실행 수 차이 4: 최초에는 승인함을 `빈 상태`와 `대기 1건` 두 상태로 열었고, 이번 스윕 시점 데이터는 대기 0건이라 한 상태(빈 상태)만 열었다. 승인 대기 행이 있는 승인함은 키보드 흐름 [4](두 테마)에서 열고 승인까지 수행.
+- 관리자로 연 권한 없음 상태 7화면은 스윕 스크립트에 `P5_FORCE_ADMIN` 환경 변수 2줄만 더해 재현(`tools/sweep.mjs`).
+
+### 13.5 P5-10 재현 — **재현됨** (`tools/final-p10.mjs`, `final/p5-10/`)
+
+원래 관찰(최초 키보드 흐름 로그 그대로): 견적 작성 모달 `유효 기한`(`input type=date`)에서 Tab 정지 하나가 `activeElement`=그 input 인 채로 `:focus-visible` false, outline none, box-shadow none — 초점 표시가 없다고 기록했다. 최초 보고서는 이것을 "4번째 Tab 정지 = 브라우저 기본 달력 버튼"이라고 적었는데, 달력 버튼은 shadow DOM 안이라 `activeElement` 로는 구별되지 않는다 — 정지 순서(월·일·연 다음)로 추정한 것이었다. 그때 스크린샷은 찍지 않았다.
+
+재현 조건(이번에 두 테마 모두 재현):
+- 브라우저: Playwright 1.65.1 Chromium **159.0.8154.6** headless, 뷰포트 1440×900, 라이트·다크(`localStorage['chz-crm-theme']` + colorScheme)
+- URL: 영업 담당자 로그인 → 견적 없는 OPEN 영업기회 `/opportunities/:id`
+- 키 순서: Tab… `더보기` → Enter → ArrowDown… `＋ 견적 작성` → Enter(모달 열림, 초점 = 유효 기한 월 칸) → **Tab, Tab, Tab**. 또는 모달의 `닫기` 버튼에서 Tab 4번(월 → 일 → 연 → **4번째**)
+- 기대: 다른 칸과 같은 앱 초점 표시(입력 둘레 `box-shadow 0 0 0 2px rgba(90,157,252,.25)`, `:focus-visible` true)
+- 실제: 4번째 정지에서 `:focus-visible` false, box-shadow none, outline none → 입력 둘레의 앱 초점 링이 사라진다. 스크린샷에는 달력 아이콘 둘레에 Chromium 기본 얇은 사각 링(라이트 진회색, 다크 옅은 회색)만 보인다 — 표시가 전혀 없는 것은 아니고, 앱 초점 스타일이 적용되지 않는 것(최초 기록의 "outline·그림자 없음"은 input 스타일 기준으로 맞고, 아이콘 둘레 기본 링은 이번에 스크린샷으로 처음 확인)
+- 증거: `final/p5-10/light__103.png`(3번째 = 연, 링 있음) vs `light__104.png`(4번째, 앱 링 없음·아이콘 둘레 기본 링), `dark__104.png`, 로그 `final/p5-10/p5-10-{light,dark}.json`
+- Frontend가 재현 못 한 이유 추정: 연 칸까지는 정상이고 마우스로는 이 정지에 오지 않는다. 연 칸 다음 Tab 한 번이 더 필요하다
+
+### 13.6 결함 상태표 (P5-01~11)
+
+| 결함 | 심각도 | 상태 | 근거 |
+|---|---|---|---|
+| P5-01 견적 문서 좁은 폭 본문 가로 넘침 | 높음 | **수정 확인** | §12(498b229), §13.3 #6·#7 에서도 넘침 0 |
+| P5-02 저장 뒤 초점 소실 | 중간 | **수정 확인** | §13.2 |
+| P5-03 대시보드 좁은 폭 넘침 | 중간 | **부분 수정** — 세로 수정 확인 / 390 본문 가로 429/390 미수정 | §13.2·§13.3 |
+| P5-04 품목 빈 안내 대비 | 중간 | **수정 확인** | §13.2 |
+| P5-05 Kanban 빈 열 목록 구조 | 중간 | **수정 확인** | §13.2·§13.4 |
+| P5-06 본문 바로가기 없음 | 중간 | **수정 확인**(관찰: 로그인 직후 첫 Tab은 body) | §13.2 |
+| P5-07 모달 안내문 찌그러짐 | 낮음 | **수정 확인** | §13.2 |
+| P5-08 타이포 스케일 밖 글자 크기 | 낮음 | **오너 결정 대기** | 이번 미점검(결정 전) |
+| P5-09 회색 칩 4.27 예외 목록 미명시 | 낮음 | **수정 예정** — `반려됨` 칩 3.91도 같은 성격으로 함께 결정 필요 | §13.4 |
+| P5-10 날짜 입력 4번째 Tab 정지 앱 초점 표시 없음 | 낮음 | **재현됨**(미수정) — 재현 조건 §13.5 | §13.5 |
+| P5-11 좁은 폭 표 스크롤 영역 tabindex·이름 없음 | 낮음 | **백로그(MVP 이후)** | §13.4 |
+
+### 13.7 미점검
+
+| 항목 | 이유 |
+|---|---|
+| P5-08 | 오너 결정 대기 |
+| Chromium 외 브라우저(P5-10·P5-11 포함) | Chromium만 설치 |
+| 빌드본(prod) | 개발 서버로 점검(최초와 같음) |
+| 승인함 `대기 1건` 상태의 axe | 스윕 시점 데이터에 대기 0건. 대기 행이 있는 승인함은 키보드 흐름으로만 확인 |
+| 스크린 리더 실제 낭독 | 도구 없음 |
+| 1440 이름 줄 sticky 동작 | 측정한 견적 본문이 15px만 스크롤되어 판정 불가(relative·static 동일) |
+
+### 13.8 실행 기록 (최종 재확인)
+
+| 실행 | 횟수 | 실패 | 비고 |
+|---|---|---|---|
+| 환경(compose up, provisioning, vite) | 3 | 0 | |
+| 시드 흐름 live-*-flow 9종 | 9 | 0 | |
+| P5-10 재현 `final-p10`(light·dark) | 2 | 0 | 두 번 다 재현됨(제품 결과) |
+| 일괄 스윕 `sweep.mjs`(light·dark + 관리자 권한 없음 light·dark) | 4 | 0 | 156회, 실행 오류 0 |
+| c-sr 영향 `final-csr` | 1 | 0 | 54회 중 제품 FAIL 2(대시보드 390) |
+| 원인 관찰 `final-probe`(static 시뮬레이션) | 1 | 0 | |
+| 추가 상태 `extra.mjs` | 1 | 0 | 12회 |
+| 키보드 흐름(light·dark) | 2 | 0 | 단계 FAIL 각 1(P5-06 관찰, 제품 결과) |
+| 품목 0건 견적 찾기 `final-empty` | 1 | 0 | 기존 견적 사용(새로 만들지 않음) |
+| 개별 항목 `final-misc`(P5-04·P5-06·토스트) | 1 | 0 | 12회, 고객사 4건 생성 |
+| 비교 집계 `final-compare` | 1 | 0 | |
+| 보고서 절 추가(셸 heredoc 인용 오류) | 1 | 1 | 작업 도구 오류 — 아무것도 쓰이지 않음, 파일 도구로 다시 씀 |
+| 합계 | 27 | 1 | 환경 오류 0, 점검 스크립트 오류 0. 제품 결과로서의 실패: 대시보드 390 가로 2, 로그인 직후 첫 Tab 2, P5-10 재현 2, axe P5-11 4 |

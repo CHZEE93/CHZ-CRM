@@ -102,6 +102,8 @@ const sessions = {};
 for (const who of ['admin', 'mgr', 'op']) sessions[who] = await login(browser, who);
 const NAMES = FILTER ? FILTER.split(',') : null;
 const list = screens(sessions.admin.ids, sessions.mgr.ids).filter((s) => !NAMES || NAMES.includes(s.name));
+// 재확인용: 관리자(영업 권한 없음)로 연 '권한 없음 상태' 화면(최초 1차 실행과 같은 조건)
+if (process.env.P5_FORCE_ADMIN) for (const s of list) { s.who = 'admin'; s.name = `${s.name}@admin`; }
 const results = [];
 
 for (const sc of list) {

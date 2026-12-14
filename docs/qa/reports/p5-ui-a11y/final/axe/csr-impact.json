@@ -1,0 +1,3258 @@
+{
+  "ids": {
+    "account": "01a2747c-b9dd-72a2-8bab-e24203f963f8",
+    "draft": "01a2747f-dc2c-7422-b16f-00a015f44ffe",
+    "pending": "01a2747f-7c0d-773b-8c0d-6e36659d316a",
+    "opp": "01a2747f-dbdf-77a8-844e-4605bf4f7bcc"
+  },
+  "rows": [
+    {
+      "screen": "1-codes",
+      "src": "admin/CodesPage.tsx(편집 열 이름)",
+      "path": "/admin/codes",
+      "theme": "light",
+      "width": 390,
+      "extra": {},
+      "docSW": 390,
+      "docCW": 390,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 390,
+      "mainCW": 390,
+      "mainPos": "relative",
+      "mainRect": [
+        0,
+        96,
+        390,
+        844
+      ],
+      "srCount": 1,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 192,
+          "left": 315,
+          "text": "편집"
+        }
+      ],
+      "dataTheme": "light",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 0,
+        "topbarTop": 47
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "1-codes",
+      "src": "admin/CodesPage.tsx(편집 열 이름)",
+      "path": "/admin/codes",
+      "theme": "light",
+      "width": 719,
+      "extra": {},
+      "docSW": 719,
+      "docCW": 719,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 719,
+      "mainCW": 719,
+      "mainPos": "relative",
+      "mainRect": [
+        0,
+        96,
+        719,
+        844
+      ],
+      "srCount": 1,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 192,
+          "left": 574,
+          "text": "편집"
+        }
+      ],
+      "dataTheme": "light",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 0,
+        "topbarTop": 47
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "1-codes",
+      "src": "admin/CodesPage.tsx(편집 열 이름)",
+      "path": "/admin/codes",
+      "theme": "light",
+      "width": 1440,
+      "extra": {},
+      "docSW": 1440,
+      "docCW": 1440,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1280,
+      "mainCW": 1280,
+      "mainPos": "relative",
+      "mainRect": [
+        160,
+        56,
+        1440,
+        900
+      ],
+      "srCount": 1,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 156,
+          "left": 945,
+          "text": "편집"
+        }
+      ],
+      "dataTheme": "light",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 0,
+        "topbarTop": 0
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "1-codes",
+      "src": "admin/CodesPage.tsx(편집 열 이름)",
+      "path": "/admin/codes",
+      "theme": "dark",
+      "width": 390,
+      "extra": {},
+      "docSW": 390,
+      "docCW": 390,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 390,
+      "mainCW": 390,
+      "mainPos": "relative",
+      "mainRect": [
+        0,
+        96,
+        390,
+        844
+      ],
+      "srCount": 1,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 192,
+          "left": 315,
+          "text": "편집"
+        }
+      ],
+      "dataTheme": "dark",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 0,
+        "topbarTop": 47
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "1-codes",
+      "src": "admin/CodesPage.tsx(편집 열 이름)",
+      "path": "/admin/codes",
+      "theme": "dark",
+      "width": 719,
+      "extra": {},
+      "docSW": 719,
+      "docCW": 719,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 719,
+      "mainCW": 719,
+      "mainPos": "relative",
+      "mainRect": [
+        0,
+        96,
+        719,
+        844
+      ],
+      "srCount": 1,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 192,
+          "left": 574,
+          "text": "편집"
+        }
+      ],
+      "dataTheme": "dark",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 0,
+        "topbarTop": 47
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "1-codes",
+      "src": "admin/CodesPage.tsx(편집 열 이름)",
+      "path": "/admin/codes",
+      "theme": "dark",
+      "width": 1440,
+      "extra": {},
+      "docSW": 1440,
+      "docCW": 1440,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1280,
+      "mainCW": 1280,
+      "mainPos": "relative",
+      "mainRect": [
+        160,
+        56,
+        1440,
+        900
+      ],
+      "srCount": 1,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 156,
+          "left": 945,
+          "text": "편집"
+        }
+      ],
+      "dataTheme": "dark",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 0,
+        "topbarTop": 0
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "2-dashboard",
+      "src": "dashboard/DashboardPage.tsx(표 caption 4)",
+      "path": "/dashboard",
+      "theme": "light",
+      "width": 390,
+      "extra": {},
+      "docSW": 390,
+      "docCW": 390,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 429,
+      "mainCW": 390,
+      "mainPos": "relative",
+      "mainRect": [
+        0,
+        96,
+        390,
+        844
+      ],
+      "srCount": 3,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 321,
+          "left": 23,
+          "text": "단계별 건수·금액"
+        },
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 1015,
+          "left": 23,
+          "text": "담당자별 성공 건수·금액과 진행 중 기회"
+        },
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 1356,
+          "left": 23,
+          "text": "견적 상태별 건수"
+        }
+      ],
+      "dataTheme": "light",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 973,
+        "topbarTop": 47
+      },
+      "ok": true,
+      "bad": true
+    },
+    {
+      "screen": "2-dashboard",
+      "src": "dashboard/DashboardPage.tsx(표 caption 4)",
+      "path": "/dashboard",
+      "theme": "light",
+      "width": 719,
+      "extra": {},
+      "docSW": 719,
+      "docCW": 719,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 719,
+      "mainCW": 719,
+      "mainPos": "relative",
+      "mainRect": [
+        0,
+        96,
+        719,
+        844
+      ],
+      "srCount": 3,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 279,
+          "left": 23,
+          "text": "단계별 건수·금액"
+        },
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 841,
+          "left": 23,
+          "text": "담당자별 성공 건수·금액과 진행 중 기회"
+        },
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 1142,
+          "left": 23,
+          "text": "견적 상태별 건수"
+        }
+      ],
+      "dataTheme": "light",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 741,
+        "topbarTop": 47
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "2-dashboard",
+      "src": "dashboard/DashboardPage.tsx(표 caption 4)",
+      "path": "/dashboard",
+      "theme": "light",
+      "width": 1440,
+      "extra": {},
+      "docSW": 1440,
+      "docCW": 1440,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1280,
+      "mainCW": 1280,
+      "mainPos": "relative",
+      "mainRect": [
+        160,
+        56,
+        1440,
+        900
+      ],
+      "srCount": 3,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 243,
+          "left": 187,
+          "text": "단계별 건수·금액"
+        },
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 517,
+          "left": 821,
+          "text": "담당자별 성공 건수·금액과 진행 중 기회"
+        },
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 818,
+          "left": 187,
+          "text": "견적 상태별 건수"
+        }
+      ],
+      "dataTheme": "light",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 365,
+        "topbarTop": 0
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "2-dashboard",
+      "src": "dashboard/DashboardPage.tsx(표 caption 4)",
+      "path": "/dashboard",
+      "theme": "dark",
+      "width": 390,
+      "extra": {},
+      "docSW": 390,
+      "docCW": 390,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 429,
+      "mainCW": 390,
+      "mainPos": "relative",
+      "mainRect": [
+        0,
+        96,
+        390,
+        844
+      ],
+      "srCount": 3,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 321,
+          "left": 23,
+          "text": "단계별 건수·금액"
+        },
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 1015,
+          "left": 23,
+          "text": "담당자별 성공 건수·금액과 진행 중 기회"
+        },
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 1356,
+          "left": 23,
+          "text": "견적 상태별 건수"
+        }
+      ],
+      "dataTheme": "dark",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 973,
+        "topbarTop": 47
+      },
+      "ok": true,
+      "bad": true
+    },
+    {
+      "screen": "2-dashboard",
+      "src": "dashboard/DashboardPage.tsx(표 caption 4)",
+      "path": "/dashboard",
+      "theme": "dark",
+      "width": 719,
+      "extra": {},
+      "docSW": 719,
+      "docCW": 719,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 719,
+      "mainCW": 719,
+      "mainPos": "relative",
+      "mainRect": [
+        0,
+        96,
+        719,
+        844
+      ],
+      "srCount": 3,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 279,
+          "left": 23,
+          "text": "단계별 건수·금액"
+        },
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 841,
+          "left": 23,
+          "text": "담당자별 성공 건수·금액과 진행 중 기회"
+        },
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 1142,
+          "left": 23,
+          "text": "견적 상태별 건수"
+        }
+      ],
+      "dataTheme": "dark",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 741,
+        "topbarTop": 47
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "2-dashboard",
+      "src": "dashboard/DashboardPage.tsx(표 caption 4)",
+      "path": "/dashboard",
+      "theme": "dark",
+      "width": 1440,
+      "extra": {},
+      "docSW": 1440,
+      "docCW": 1440,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1280,
+      "mainCW": 1280,
+      "mainPos": "relative",
+      "mainRect": [
+        160,
+        56,
+        1440,
+        900
+      ],
+      "srCount": 3,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 243,
+          "left": 187,
+          "text": "단계별 건수·금액"
+        },
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 517,
+          "left": 821,
+          "text": "담당자별 성공 건수·금액과 진행 중 기회"
+        },
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 818,
+          "left": 187,
+          "text": "견적 상태별 건수"
+        }
+      ],
+      "dataTheme": "dark",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 365,
+        "topbarTop": 0
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "3-account-detail",
+      "src": "detail/actions.tsx(비활성 행위 사유)",
+      "path": "/accounts/01a2747c-b9dd-72a2-8bab-e24203f963f8",
+      "theme": "light",
+      "width": 390,
+      "extra": {
+        "menu": {
+          "menu": {
+            "l": 8,
+            "t": 221,
+            "r": 188,
+            "b": 295,
+            "vw": 390,
+            "vh": 844,
+            "pos": "fixed"
+          },
+          "btn": {
+            "l": 79,
+            "t": 185,
+            "r": 111,
+            "b": 217
+          },
+          "inView": true,
+          "nearButton": true
+        }
+      },
+      "docSW": 390,
+      "docCW": 390,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 390,
+      "mainCW": 390,
+      "mainPos": "relative",
+      "mainRect": [
+        0,
+        96,
+        390,
+        844
+      ],
+      "srCount": 0,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [],
+      "dataTheme": "light",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 96,
+        "topbarTop": 47
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "3-account-detail",
+      "src": "detail/actions.tsx(비활성 행위 사유)",
+      "path": "/accounts/01a2747c-b9dd-72a2-8bab-e24203f963f8",
+      "theme": "light",
+      "width": 719,
+      "extra": {
+        "menu": {
+          "menu": {
+            "l": 8,
+            "t": 221,
+            "r": 188,
+            "b": 295,
+            "vw": 719,
+            "vh": 844,
+            "pos": "fixed"
+          },
+          "btn": {
+            "l": 79,
+            "t": 185,
+            "r": 111,
+            "b": 217
+          },
+          "inView": true,
+          "nearButton": true
+        }
+      },
+      "docSW": 719,
+      "docCW": 719,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 719,
+      "mainCW": 719,
+      "mainPos": "relative",
+      "mainRect": [
+        0,
+        96,
+        719,
+        844
+      ],
+      "srCount": 0,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [],
+      "dataTheme": "light",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 48,
+        "topbarTop": 47
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "3-account-detail",
+      "src": "detail/actions.tsx(비활성 행위 사유)",
+      "path": "/accounts/01a2747c-b9dd-72a2-8bab-e24203f963f8",
+      "theme": "light",
+      "width": 1440,
+      "extra": {
+        "menu": {
+          "menu": {
+            "l": 1231,
+            "t": 152,
+            "r": 1411,
+            "b": 226,
+            "vw": 1440,
+            "vh": 900,
+            "pos": "fixed"
+          },
+          "btn": {
+            "l": 1379,
+            "t": 116,
+            "r": 1411,
+            "b": 148
+          },
+          "inView": true,
+          "nearButton": true
+        }
+      },
+      "docSW": 1440,
+      "docCW": 1440,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1280,
+      "mainCW": 1280,
+      "mainPos": "relative",
+      "mainRect": [
+        160,
+        56,
+        1440,
+        900
+      ],
+      "srCount": 0,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [],
+      "dataTheme": "light",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 0,
+        "topbarTop": 0
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "3-account-detail",
+      "src": "detail/actions.tsx(비활성 행위 사유)",
+      "path": "/accounts/01a2747c-b9dd-72a2-8bab-e24203f963f8",
+      "theme": "dark",
+      "width": 390,
+      "extra": {
+        "menu": {
+          "menu": {
+            "l": 8,
+            "t": 221,
+            "r": 188,
+            "b": 295,
+            "vw": 390,
+            "vh": 844,
+            "pos": "fixed"
+          },
+          "btn": {
+            "l": 79,
+            "t": 185,
+            "r": 111,
+            "b": 217
+          },
+          "inView": true,
+          "nearButton": true
+        }
+      },
+      "docSW": 390,
+      "docCW": 390,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 390,
+      "mainCW": 390,
+      "mainPos": "relative",
+      "mainRect": [
+        0,
+        96,
+        390,
+        844
+      ],
+      "srCount": 0,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [],
+      "dataTheme": "dark",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 96,
+        "topbarTop": 47
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "3-account-detail",
+      "src": "detail/actions.tsx(비활성 행위 사유)",
+      "path": "/accounts/01a2747c-b9dd-72a2-8bab-e24203f963f8",
+      "theme": "dark",
+      "width": 719,
+      "extra": {
+        "menu": {
+          "menu": {
+            "l": 8,
+            "t": 221,
+            "r": 188,
+            "b": 295,
+            "vw": 719,
+            "vh": 844,
+            "pos": "fixed"
+          },
+          "btn": {
+            "l": 79,
+            "t": 185,
+            "r": 111,
+            "b": 217
+          },
+          "inView": true,
+          "nearButton": true
+        }
+      },
+      "docSW": 719,
+      "docCW": 719,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 719,
+      "mainCW": 719,
+      "mainPos": "relative",
+      "mainRect": [
+        0,
+        96,
+        719,
+        844
+      ],
+      "srCount": 0,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [],
+      "dataTheme": "dark",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 48,
+        "topbarTop": 47
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "3-account-detail",
+      "src": "detail/actions.tsx(비활성 행위 사유)",
+      "path": "/accounts/01a2747c-b9dd-72a2-8bab-e24203f963f8",
+      "theme": "dark",
+      "width": 1440,
+      "extra": {
+        "menu": {
+          "menu": {
+            "l": 1231,
+            "t": 152,
+            "r": 1411,
+            "b": 226,
+            "vw": 1440,
+            "vh": 900,
+            "pos": "fixed"
+          },
+          "btn": {
+            "l": 1379,
+            "t": 116,
+            "r": 1411,
+            "b": 148
+          },
+          "inView": true,
+          "nearButton": true
+        }
+      },
+      "docSW": 1440,
+      "docCW": 1440,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1280,
+      "mainCW": 1280,
+      "mainPos": "relative",
+      "mainRect": [
+        160,
+        56,
+        1440,
+        900
+      ],
+      "srCount": 0,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [],
+      "dataTheme": "dark",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 0,
+        "topbarTop": 0
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "4-contact-create-combobox",
+      "src": "forms/Combobox.tsx(검색 결과 알림)",
+      "path": "/contacts",
+      "theme": "light",
+      "width": 390,
+      "extra": {
+        "combo": {
+          "list": {
+            "l": 36,
+            "t": 244,
+            "r": 354,
+            "b": 464,
+            "vw": 390,
+            "vh": 844,
+            "pos": "absolute"
+          },
+          "inputBottom": 240,
+          "belowInput": true,
+          "inView": true,
+          "status": [
+            "1x1 \"후보 9건\""
+          ]
+        }
+      },
+      "docSW": 390,
+      "docCW": 390,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 390,
+      "mainCW": 390,
+      "mainPos": "relative",
+      "mainRect": [
+        0,
+        96,
+        390,
+        844
+      ],
+      "srCount": 1,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 105,
+          "left": 9,
+          "text": "담당자 9건 중 1–9"
+        }
+      ],
+      "dataTheme": "light",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 0,
+        "topbarTop": 47
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "4-contact-create-combobox",
+      "src": "forms/Combobox.tsx(검색 결과 알림)",
+      "path": "/contacts",
+      "theme": "light",
+      "width": 719,
+      "extra": {
+        "combo": {
+          "list": {
+            "l": 120,
+            "t": 257,
+            "r": 600,
+            "b": 477,
+            "vw": 719,
+            "vh": 844,
+            "pos": "absolute"
+          },
+          "inputBottom": 253,
+          "belowInput": true,
+          "inView": true,
+          "status": [
+            "1x1 \"후보 9건\""
+          ]
+        }
+      },
+      "docSW": 719,
+      "docCW": 719,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 719,
+      "mainCW": 719,
+      "mainPos": "relative",
+      "mainRect": [
+        0,
+        96,
+        719,
+        844
+      ],
+      "srCount": 1,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 105,
+          "left": 9,
+          "text": "담당자 9건 중 1–9"
+        }
+      ],
+      "dataTheme": "light",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 0,
+        "topbarTop": 47
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "4-contact-create-combobox",
+      "src": "forms/Combobox.tsx(검색 결과 알림)",
+      "path": "/contacts",
+      "theme": "light",
+      "width": 1440,
+      "extra": {
+        "combo": {
+          "list": {
+            "l": 480,
+            "t": 285,
+            "r": 960,
+            "b": 505,
+            "vw": 1440,
+            "vh": 900,
+            "pos": "absolute"
+          },
+          "inputBottom": 281,
+          "belowInput": true,
+          "inView": true,
+          "status": [
+            "1x1 \"후보 9건\""
+          ]
+        }
+      },
+      "docSW": 1440,
+      "docCW": 1440,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1280,
+      "mainCW": 1280,
+      "mainPos": "relative",
+      "mainRect": [
+        160,
+        56,
+        1440,
+        900
+      ],
+      "srCount": 1,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 69,
+          "left": 173,
+          "text": "담당자 9건 중 1–9"
+        }
+      ],
+      "dataTheme": "light",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 0,
+        "topbarTop": 0
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "4-contact-create-combobox",
+      "src": "forms/Combobox.tsx(검색 결과 알림)",
+      "path": "/contacts",
+      "theme": "dark",
+      "width": 390,
+      "extra": {
+        "combo": {
+          "list": {
+            "l": 36,
+            "t": 244,
+            "r": 354,
+            "b": 464,
+            "vw": 390,
+            "vh": 844,
+            "pos": "absolute"
+          },
+          "inputBottom": 240,
+          "belowInput": true,
+          "inView": true,
+          "status": [
+            "1x1 \"후보 9건\""
+          ]
+        }
+      },
+      "docSW": 390,
+      "docCW": 390,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 390,
+      "mainCW": 390,
+      "mainPos": "relative",
+      "mainRect": [
+        0,
+        96,
+        390,
+        844
+      ],
+      "srCount": 1,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 105,
+          "left": 9,
+          "text": "담당자 9건 중 1–9"
+        }
+      ],
+      "dataTheme": "dark",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 0,
+        "topbarTop": 47
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "4-contact-create-combobox",
+      "src": "forms/Combobox.tsx(검색 결과 알림)",
+      "path": "/contacts",
+      "theme": "dark",
+      "width": 719,
+      "extra": {
+        "combo": {
+          "list": {
+            "l": 120,
+            "t": 257,
+            "r": 600,
+            "b": 477,
+            "vw": 719,
+            "vh": 844,
+            "pos": "absolute"
+          },
+          "inputBottom": 253,
+          "belowInput": true,
+          "inView": true,
+          "status": [
+            "1x1 \"후보 9건\""
+          ]
+        }
+      },
+      "docSW": 719,
+      "docCW": 719,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 719,
+      "mainCW": 719,
+      "mainPos": "relative",
+      "mainRect": [
+        0,
+        96,
+        719,
+        844
+      ],
+      "srCount": 1,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 105,
+          "left": 9,
+          "text": "담당자 9건 중 1–9"
+        }
+      ],
+      "dataTheme": "dark",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 0,
+        "topbarTop": 47
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "4-contact-create-combobox",
+      "src": "forms/Combobox.tsx(검색 결과 알림)",
+      "path": "/contacts",
+      "theme": "dark",
+      "width": 1440,
+      "extra": {
+        "combo": {
+          "list": {
+            "l": 480,
+            "t": 285,
+            "r": 960,
+            "b": 505,
+            "vw": 1440,
+            "vh": 900,
+            "pos": "absolute"
+          },
+          "inputBottom": 281,
+          "belowInput": true,
+          "inView": true,
+          "status": [
+            "1x1 \"후보 9건\""
+          ]
+        }
+      },
+      "docSW": 1440,
+      "docCW": 1440,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1280,
+      "mainCW": 1280,
+      "mainPos": "relative",
+      "mainRect": [
+        160,
+        56,
+        1440,
+        900
+      ],
+      "srCount": 1,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 69,
+          "left": 173,
+          "text": "담당자 9건 중 1–9"
+        }
+      ],
+      "dataTheme": "dark",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 0,
+        "topbarTop": 0
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "5-quotes-list",
+      "src": "list/DataGrid.tsx(빠른 행위 열 이름)",
+      "path": "/quotes",
+      "theme": "light",
+      "width": 390,
+      "extra": {},
+      "docSW": 390,
+      "docCW": 390,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 390,
+      "mainCW": 390,
+      "mainPos": "relative",
+      "mainRect": [
+        0,
+        96,
+        390,
+        844
+      ],
+      "srCount": 1,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 105,
+          "left": 9,
+          "text": "견적 6건 중 1–6"
+        }
+      ],
+      "dataTheme": "light",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 0,
+        "topbarTop": 47
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "5-quotes-list",
+      "src": "list/DataGrid.tsx(빠른 행위 열 이름)",
+      "path": "/quotes",
+      "theme": "light",
+      "width": 719,
+      "extra": {},
+      "docSW": 719,
+      "docCW": 719,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 719,
+      "mainCW": 719,
+      "mainPos": "relative",
+      "mainRect": [
+        0,
+        96,
+        719,
+        844
+      ],
+      "srCount": 1,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 105,
+          "left": 9,
+          "text": "견적 6건 중 1–6"
+        }
+      ],
+      "dataTheme": "light",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 0,
+        "topbarTop": 47
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "5-quotes-list",
+      "src": "list/DataGrid.tsx(빠른 행위 열 이름)",
+      "path": "/quotes",
+      "theme": "light",
+      "width": 1440,
+      "extra": {},
+      "docSW": 1440,
+      "docCW": 1440,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1280,
+      "mainCW": 1280,
+      "mainPos": "relative",
+      "mainRect": [
+        160,
+        56,
+        1440,
+        900
+      ],
+      "srCount": 1,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 69,
+          "left": 173,
+          "text": "견적 6건 중 1–6"
+        }
+      ],
+      "dataTheme": "light",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 0,
+        "topbarTop": 0
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "5-quotes-list",
+      "src": "list/DataGrid.tsx(빠른 행위 열 이름)",
+      "path": "/quotes",
+      "theme": "dark",
+      "width": 390,
+      "extra": {},
+      "docSW": 390,
+      "docCW": 390,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 390,
+      "mainCW": 390,
+      "mainPos": "relative",
+      "mainRect": [
+        0,
+        96,
+        390,
+        844
+      ],
+      "srCount": 1,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 105,
+          "left": 9,
+          "text": "견적 6건 중 1–6"
+        }
+      ],
+      "dataTheme": "dark",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 0,
+        "topbarTop": 47
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "5-quotes-list",
+      "src": "list/DataGrid.tsx(빠른 행위 열 이름)",
+      "path": "/quotes",
+      "theme": "dark",
+      "width": 719,
+      "extra": {},
+      "docSW": 719,
+      "docCW": 719,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 719,
+      "mainCW": 719,
+      "mainPos": "relative",
+      "mainRect": [
+        0,
+        96,
+        719,
+        844
+      ],
+      "srCount": 1,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 105,
+          "left": 9,
+          "text": "견적 6건 중 1–6"
+        }
+      ],
+      "dataTheme": "dark",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 0,
+        "topbarTop": 47
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "5-quotes-list",
+      "src": "list/DataGrid.tsx(빠른 행위 열 이름)",
+      "path": "/quotes",
+      "theme": "dark",
+      "width": 1440,
+      "extra": {},
+      "docSW": 1440,
+      "docCW": 1440,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1280,
+      "mainCW": 1280,
+      "mainPos": "relative",
+      "mainRect": [
+        160,
+        56,
+        1440,
+        900
+      ],
+      "srCount": 1,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 69,
+          "left": 173,
+          "text": "견적 6건 중 1–6"
+        }
+      ],
+      "dataTheme": "dark",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 0,
+        "topbarTop": 0
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "6-quote-draft",
+      "src": "quotation/LineEditor.tsx(저장 사유·caption)",
+      "path": "/quotes/01a2747f-dc2c-7422-b16f-00a015f44ffe",
+      "theme": "light",
+      "width": 390,
+      "extra": {},
+      "docSW": 390,
+      "docCW": 390,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 390,
+      "mainCW": 390,
+      "mainPos": "relative",
+      "mainRect": [
+        0,
+        96,
+        390,
+        844
+      ],
+      "srCount": 3,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 206,
+          "left": 21,
+          "text": "품목을 1개 이상 추가해주세요."
+        },
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 674,
+          "left": 40,
+          "text": "견적 품목(읽기 전용)"
+        },
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 657,
+          "left": 44,
+          "text": "종류"
+        }
+      ],
+      "dataTheme": "light",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 48,
+        "topbarTop": 47
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "6-quote-draft",
+      "src": "quotation/LineEditor.tsx(저장 사유·caption)",
+      "path": "/quotes/01a2747f-dc2c-7422-b16f-00a015f44ffe",
+      "theme": "light",
+      "width": 719,
+      "extra": {},
+      "docSW": 719,
+      "docCW": 719,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 719,
+      "mainCW": 719,
+      "mainPos": "relative",
+      "mainRect": [
+        0,
+        96,
+        719,
+        844
+      ],
+      "srCount": 3,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 206,
+          "left": 21,
+          "text": "품목을 1개 이상 추가해주세요."
+        },
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 650,
+          "left": 40,
+          "text": "견적 품목(읽기 전용)"
+        },
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 633,
+          "left": 44,
+          "text": "종류"
+        }
+      ],
+      "dataTheme": "light",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 24,
+        "topbarTop": 47
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "6-quote-draft",
+      "src": "quotation/LineEditor.tsx(저장 사유·caption)",
+      "path": "/quotes/01a2747f-dc2c-7422-b16f-00a015f44ffe",
+      "theme": "light",
+      "width": 1440,
+      "extra": {
+        "qpop": {
+          "pop": {
+            "l": 212,
+            "t": 496,
+            "r": 812,
+            "b": 647,
+            "vw": 1440,
+            "vh": 900,
+            "pos": "absolute"
+          },
+          "inputBottom": 492,
+          "belowInput": true
+        }
+      },
+      "docSW": 1440,
+      "docCW": 1440,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1280,
+      "mainCW": 1280,
+      "mainPos": "relative",
+      "mainRect": [
+        160,
+        56,
+        1440,
+        900
+      ],
+      "srCount": 5,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 132,
+          "left": 1410,
+          "text": "품목을 1개 이상 추가해주세요."
+        },
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 460,
+          "left": 212,
+          "text": "변경한 내용이 없습니다."
+        },
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 531,
+          "left": 208,
+          "text": "견적 품목 편집"
+        },
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 514,
+          "left": 212,
+          "text": "종류"
+        }
+      ],
+      "dataTheme": "light",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 0,
+        "topbarTop": 0
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "6-quote-draft",
+      "src": "quotation/LineEditor.tsx(저장 사유·caption)",
+      "path": "/quotes/01a2747f-dc2c-7422-b16f-00a015f44ffe",
+      "theme": "dark",
+      "width": 390,
+      "extra": {},
+      "docSW": 390,
+      "docCW": 390,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 390,
+      "mainCW": 390,
+      "mainPos": "relative",
+      "mainRect": [
+        0,
+        96,
+        390,
+        844
+      ],
+      "srCount": 3,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 206,
+          "left": 21,
+          "text": "품목을 1개 이상 추가해주세요."
+        },
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 674,
+          "left": 40,
+          "text": "견적 품목(읽기 전용)"
+        },
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 657,
+          "left": 44,
+          "text": "종류"
+        }
+      ],
+      "dataTheme": "dark",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 48,
+        "topbarTop": 47
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "6-quote-draft",
+      "src": "quotation/LineEditor.tsx(저장 사유·caption)",
+      "path": "/quotes/01a2747f-dc2c-7422-b16f-00a015f44ffe",
+      "theme": "dark",
+      "width": 719,
+      "extra": {},
+      "docSW": 719,
+      "docCW": 719,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 719,
+      "mainCW": 719,
+      "mainPos": "relative",
+      "mainRect": [
+        0,
+        96,
+        719,
+        844
+      ],
+      "srCount": 3,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 206,
+          "left": 21,
+          "text": "품목을 1개 이상 추가해주세요."
+        },
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 650,
+          "left": 40,
+          "text": "견적 품목(읽기 전용)"
+        },
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 633,
+          "left": 44,
+          "text": "종류"
+        }
+      ],
+      "dataTheme": "dark",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 24,
+        "topbarTop": 47
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "6-quote-draft",
+      "src": "quotation/LineEditor.tsx(저장 사유·caption)",
+      "path": "/quotes/01a2747f-dc2c-7422-b16f-00a015f44ffe",
+      "theme": "dark",
+      "width": 1440,
+      "extra": {
+        "qpop": {
+          "pop": {
+            "l": 212,
+            "t": 496,
+            "r": 812,
+            "b": 647,
+            "vw": 1440,
+            "vh": 900,
+            "pos": "absolute"
+          },
+          "inputBottom": 492,
+          "belowInput": true
+        }
+      },
+      "docSW": 1440,
+      "docCW": 1440,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1280,
+      "mainCW": 1280,
+      "mainPos": "relative",
+      "mainRect": [
+        160,
+        56,
+        1440,
+        900
+      ],
+      "srCount": 5,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 132,
+          "left": 1410,
+          "text": "품목을 1개 이상 추가해주세요."
+        },
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 460,
+          "left": 212,
+          "text": "변경한 내용이 없습니다."
+        },
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 531,
+          "left": 208,
+          "text": "견적 품목 편집"
+        },
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 514,
+          "left": 212,
+          "text": "종류"
+        }
+      ],
+      "dataTheme": "dark",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 0,
+        "topbarTop": 0
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "7-quote-readonly",
+      "src": "quotation/LineTable.tsx(열 이름·caption)",
+      "path": "/quotes/01a2747f-7c0d-773b-8c0d-6e36659d316a",
+      "theme": "light",
+      "width": 390,
+      "extra": {
+        "sticky": {
+          "titleTop": -81,
+          "mainTop": 96,
+          "stuck": false
+        }
+      },
+      "docSW": 390,
+      "docCW": 390,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 390,
+      "mainCW": 390,
+      "mainPos": "relative",
+      "mainRect": [
+        0,
+        96,
+        390,
+        844
+      ],
+      "srCount": 2,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 627,
+          "left": 40,
+          "text": "견적 품목(읽기 전용)"
+        },
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 610,
+          "left": 44,
+          "text": "종류"
+        }
+      ],
+      "dataTheme": "light",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 225,
+        "topbarTop": 47
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "7-quote-readonly",
+      "src": "quotation/LineTable.tsx(열 이름·caption)",
+      "path": "/quotes/01a2747f-7c0d-773b-8c0d-6e36659d316a",
+      "theme": "light",
+      "width": 719,
+      "extra": {
+        "sticky": {
+          "titleTop": -30,
+          "mainTop": 96,
+          "stuck": false
+        }
+      },
+      "docSW": 719,
+      "docCW": 719,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 719,
+      "mainCW": 719,
+      "mainPos": "relative",
+      "mainRect": [
+        0,
+        96,
+        719,
+        844
+      ],
+      "srCount": 2,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 576,
+          "left": 40,
+          "text": "견적 품목(읽기 전용)"
+        },
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 559,
+          "left": 44,
+          "text": "종류"
+        }
+      ],
+      "dataTheme": "light",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 174,
+        "topbarTop": 47
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "7-quote-readonly",
+      "src": "quotation/LineTable.tsx(열 이름·caption)",
+      "path": "/quotes/01a2747f-7c0d-773b-8c0d-6e36659d316a",
+      "theme": "light",
+      "width": 1440,
+      "extra": {
+        "sticky": {
+          "titleTop": 93,
+          "mainTop": 56,
+          "stuck": false
+        }
+      },
+      "docSW": 1440,
+      "docCW": 1440,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1280,
+      "mainCW": 1280,
+      "mainPos": "relative",
+      "mainRect": [
+        160,
+        56,
+        1440,
+        900
+      ],
+      "srCount": 2,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 465,
+          "left": 208,
+          "text": "견적 품목(읽기 전용)"
+        },
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 448,
+          "left": 212,
+          "text": "종류"
+        }
+      ],
+      "dataTheme": "light",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 15,
+        "topbarTop": 0
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "7-quote-readonly",
+      "src": "quotation/LineTable.tsx(열 이름·caption)",
+      "path": "/quotes/01a2747f-7c0d-773b-8c0d-6e36659d316a",
+      "theme": "dark",
+      "width": 390,
+      "extra": {
+        "sticky": {
+          "titleTop": -81,
+          "mainTop": 96,
+          "stuck": false
+        }
+      },
+      "docSW": 390,
+      "docCW": 390,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 390,
+      "mainCW": 390,
+      "mainPos": "relative",
+      "mainRect": [
+        0,
+        96,
+        390,
+        844
+      ],
+      "srCount": 2,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 627,
+          "left": 40,
+          "text": "견적 품목(읽기 전용)"
+        },
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 610,
+          "left": 44,
+          "text": "종류"
+        }
+      ],
+      "dataTheme": "dark",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 225,
+        "topbarTop": 47
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "7-quote-readonly",
+      "src": "quotation/LineTable.tsx(열 이름·caption)",
+      "path": "/quotes/01a2747f-7c0d-773b-8c0d-6e36659d316a",
+      "theme": "dark",
+      "width": 719,
+      "extra": {
+        "sticky": {
+          "titleTop": -30,
+          "mainTop": 96,
+          "stuck": false
+        }
+      },
+      "docSW": 719,
+      "docCW": 719,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 719,
+      "mainCW": 719,
+      "mainPos": "relative",
+      "mainRect": [
+        0,
+        96,
+        719,
+        844
+      ],
+      "srCount": 2,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 576,
+          "left": 40,
+          "text": "견적 품목(읽기 전용)"
+        },
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 559,
+          "left": 44,
+          "text": "종류"
+        }
+      ],
+      "dataTheme": "dark",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 174,
+        "topbarTop": 47
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "7-quote-readonly",
+      "src": "quotation/LineTable.tsx(열 이름·caption)",
+      "path": "/quotes/01a2747f-7c0d-773b-8c0d-6e36659d316a",
+      "theme": "dark",
+      "width": 1440,
+      "extra": {
+        "sticky": {
+          "titleTop": 93,
+          "mainTop": 56,
+          "stuck": false
+        }
+      },
+      "docSW": 1440,
+      "docCW": 1440,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1280,
+      "mainCW": 1280,
+      "mainPos": "relative",
+      "mainRect": [
+        160,
+        56,
+        1440,
+        900
+      ],
+      "srCount": 2,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 465,
+          "left": 208,
+          "text": "견적 품목(읽기 전용)"
+        },
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 448,
+          "left": 212,
+          "text": "종류"
+        }
+      ],
+      "dataTheme": "dark",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 15,
+        "topbarTop": 0
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "8-opportunity-detail",
+      "src": "quotation/OpportunityQuotations.tsx(caption)",
+      "path": "/opportunities/01a2747f-dbdf-77a8-844e-4605bf4f7bcc",
+      "theme": "light",
+      "width": 390,
+      "extra": {
+        "menu": {
+          "menu": {
+            "l": 8,
+            "t": 221,
+            "r": 390,
+            "b": 263,
+            "vw": 390,
+            "vh": 844,
+            "pos": "fixed"
+          },
+          "btn": {
+            "l": 192,
+            "t": 185,
+            "r": 224,
+            "b": 217
+          },
+          "inView": true,
+          "nearButton": true
+        }
+      },
+      "docSW": 390,
+      "docCW": 390,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 390,
+      "mainCW": 390,
+      "mainPos": "relative",
+      "mainRect": [
+        0,
+        96,
+        390,
+        844
+      ],
+      "srCount": 1,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 201,
+          "left": 21,
+          "text": "다른 변경으로 상태가 바뀌어 이 작업을 할 "
+        }
+      ],
+      "dataTheme": "light",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 429,
+        "topbarTop": 47
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "8-opportunity-detail",
+      "src": "quotation/OpportunityQuotations.tsx(caption)",
+      "path": "/opportunities/01a2747f-dbdf-77a8-844e-4605bf4f7bcc",
+      "theme": "light",
+      "width": 719,
+      "extra": {
+        "menu": {
+          "menu": {
+            "l": 8,
+            "t": 221,
+            "r": 457,
+            "b": 263,
+            "vw": 719,
+            "vh": 844,
+            "pos": "fixed"
+          },
+          "btn": {
+            "l": 192,
+            "t": 185,
+            "r": 224,
+            "b": 217
+          },
+          "inView": true,
+          "nearButton": true
+        }
+      },
+      "docSW": 719,
+      "docCW": 719,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 719,
+      "mainCW": 719,
+      "mainPos": "relative",
+      "mainRect": [
+        0,
+        96,
+        719,
+        844
+      ],
+      "srCount": 1,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 201,
+          "left": 21,
+          "text": "다른 변경으로 상태가 바뀌어 이 작업을 할 "
+        }
+      ],
+      "dataTheme": "light",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 382,
+        "topbarTop": 47
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "8-opportunity-detail",
+      "src": "quotation/OpportunityQuotations.tsx(caption)",
+      "path": "/opportunities/01a2747f-dbdf-77a8-844e-4605bf4f7bcc",
+      "theme": "light",
+      "width": 1440,
+      "extra": {
+        "menu": {
+          "menu": {
+            "l": 962,
+            "t": 152,
+            "r": 1411,
+            "b": 194,
+            "vw": 1440,
+            "vh": 900,
+            "pos": "fixed"
+          },
+          "btn": {
+            "l": 1379,
+            "t": 116,
+            "r": 1411,
+            "b": 148
+          },
+          "inView": true,
+          "nearButton": true
+        }
+      },
+      "docSW": 1440,
+      "docCW": 1440,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1280,
+      "mainCW": 1280,
+      "mainPos": "relative",
+      "mainRect": [
+        160,
+        56,
+        1440,
+        900
+      ],
+      "srCount": 1,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 132,
+          "left": 1410,
+          "text": "다른 변경으로 상태가 바뀌어 이 작업을 할 "
+        }
+      ],
+      "dataTheme": "light",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 0,
+        "topbarTop": 0
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "8-opportunity-detail",
+      "src": "quotation/OpportunityQuotations.tsx(caption)",
+      "path": "/opportunities/01a2747f-dbdf-77a8-844e-4605bf4f7bcc",
+      "theme": "dark",
+      "width": 390,
+      "extra": {
+        "menu": {
+          "menu": {
+            "l": 8,
+            "t": 221,
+            "r": 390,
+            "b": 263,
+            "vw": 390,
+            "vh": 844,
+            "pos": "fixed"
+          },
+          "btn": {
+            "l": 192,
+            "t": 185,
+            "r": 224,
+            "b": 217
+          },
+          "inView": true,
+          "nearButton": true
+        }
+      },
+      "docSW": 390,
+      "docCW": 390,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 390,
+      "mainCW": 390,
+      "mainPos": "relative",
+      "mainRect": [
+        0,
+        96,
+        390,
+        844
+      ],
+      "srCount": 1,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 201,
+          "left": 21,
+          "text": "다른 변경으로 상태가 바뀌어 이 작업을 할 "
+        }
+      ],
+      "dataTheme": "dark",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 429,
+        "topbarTop": 47
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "8-opportunity-detail",
+      "src": "quotation/OpportunityQuotations.tsx(caption)",
+      "path": "/opportunities/01a2747f-dbdf-77a8-844e-4605bf4f7bcc",
+      "theme": "dark",
+      "width": 719,
+      "extra": {
+        "menu": {
+          "menu": {
+            "l": 8,
+            "t": 221,
+            "r": 457,
+            "b": 263,
+            "vw": 719,
+            "vh": 844,
+            "pos": "fixed"
+          },
+          "btn": {
+            "l": 192,
+            "t": 185,
+            "r": 224,
+            "b": 217
+          },
+          "inView": true,
+          "nearButton": true
+        }
+      },
+      "docSW": 719,
+      "docCW": 719,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 719,
+      "mainCW": 719,
+      "mainPos": "relative",
+      "mainRect": [
+        0,
+        96,
+        719,
+        844
+      ],
+      "srCount": 1,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 201,
+          "left": 21,
+          "text": "다른 변경으로 상태가 바뀌어 이 작업을 할 "
+        }
+      ],
+      "dataTheme": "dark",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 382,
+        "topbarTop": 47
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "8-opportunity-detail",
+      "src": "quotation/OpportunityQuotations.tsx(caption)",
+      "path": "/opportunities/01a2747f-dbdf-77a8-844e-4605bf4f7bcc",
+      "theme": "dark",
+      "width": 1440,
+      "extra": {
+        "menu": {
+          "menu": {
+            "l": 962,
+            "t": 152,
+            "r": 1411,
+            "b": 194,
+            "vw": 1440,
+            "vh": 900,
+            "pos": "fixed"
+          },
+          "btn": {
+            "l": 1379,
+            "t": 116,
+            "r": 1411,
+            "b": 148
+          },
+          "inView": true,
+          "nearButton": true
+        }
+      },
+      "docSW": 1440,
+      "docCW": 1440,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1280,
+      "mainCW": 1280,
+      "mainPos": "relative",
+      "mainRect": [
+        160,
+        56,
+        1440,
+        900
+      ],
+      "srCount": 1,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 132,
+          "left": 1410,
+          "text": "다른 변경으로 상태가 바뀌어 이 작업을 할 "
+        }
+      ],
+      "dataTheme": "dark",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 0,
+        "topbarTop": 0
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "9-accounts-announcer",
+      "src": "ui/states.tsx(목록 알림 영역)",
+      "path": "/accounts",
+      "theme": "light",
+      "width": 390,
+      "extra": {
+        "modal": {
+          "dialog": {
+            "l": 0,
+            "t": 0,
+            "r": 0,
+            "b": 0,
+            "vw": 390,
+            "vh": 844,
+            "pos": "fixed"
+          },
+          "inView": true,
+          "docSH": 844,
+          "docCH": 844
+        },
+        "modalHint": {
+          "text": "필수 항목(표시명)을 입력해주세요.",
+          "w": 318,
+          "h": 17,
+          "lines": 1
+        }
+      },
+      "docSW": 390,
+      "docCW": 390,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 390,
+      "mainCW": 390,
+      "mainPos": "relative",
+      "mainRect": [
+        0,
+        96,
+        390,
+        844
+      ],
+      "srCount": 1,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 105,
+          "left": 9,
+          "text": "고객사 12건 중 1–12"
+        }
+      ],
+      "dataTheme": "light",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 0,
+        "topbarTop": 47
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "9-accounts-announcer",
+      "src": "ui/states.tsx(목록 알림 영역)",
+      "path": "/accounts",
+      "theme": "light",
+      "width": 719,
+      "extra": {
+        "modal": {
+          "dialog": {
+            "l": 0,
+            "t": 0,
+            "r": 0,
+            "b": 0,
+            "vw": 719,
+            "vh": 844,
+            "pos": "fixed"
+          },
+          "inView": true,
+          "docSH": 844,
+          "docCH": 844
+        },
+        "modalHint": {
+          "text": "필수 항목(표시명)을 입력해주세요.",
+          "w": 158,
+          "h": 17,
+          "lines": 1
+        }
+      },
+      "docSW": 719,
+      "docCW": 719,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 719,
+      "mainCW": 719,
+      "mainPos": "relative",
+      "mainRect": [
+        0,
+        96,
+        719,
+        844
+      ],
+      "srCount": 1,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 105,
+          "left": 9,
+          "text": "고객사 12건 중 1–12"
+        }
+      ],
+      "dataTheme": "light",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 0,
+        "topbarTop": 47
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "9-accounts-announcer",
+      "src": "ui/states.tsx(목록 알림 영역)",
+      "path": "/accounts",
+      "theme": "light",
+      "width": 1440,
+      "extra": {
+        "modal": {
+          "dialog": {
+            "l": 0,
+            "t": 0,
+            "r": 0,
+            "b": 0,
+            "vw": 1440,
+            "vh": 900,
+            "pos": "fixed"
+          },
+          "inView": true,
+          "docSH": 900,
+          "docCH": 900
+        },
+        "modalHint": {
+          "text": "필수 항목(표시명)을 입력해주세요.",
+          "w": 158,
+          "h": 17,
+          "lines": 1
+        }
+      },
+      "docSW": 1440,
+      "docCW": 1440,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1280,
+      "mainCW": 1280,
+      "mainPos": "relative",
+      "mainRect": [
+        160,
+        56,
+        1440,
+        900
+      ],
+      "srCount": 1,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 69,
+          "left": 173,
+          "text": "고객사 12건 중 1–12"
+        }
+      ],
+      "dataTheme": "light",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 0,
+        "topbarTop": 0
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "9-accounts-announcer",
+      "src": "ui/states.tsx(목록 알림 영역)",
+      "path": "/accounts",
+      "theme": "dark",
+      "width": 390,
+      "extra": {
+        "modal": {
+          "dialog": {
+            "l": 0,
+            "t": 0,
+            "r": 0,
+            "b": 0,
+            "vw": 390,
+            "vh": 844,
+            "pos": "fixed"
+          },
+          "inView": true,
+          "docSH": 844,
+          "docCH": 844
+        },
+        "modalHint": {
+          "text": "필수 항목(표시명)을 입력해주세요.",
+          "w": 318,
+          "h": 17,
+          "lines": 1
+        }
+      },
+      "docSW": 390,
+      "docCW": 390,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 390,
+      "mainCW": 390,
+      "mainPos": "relative",
+      "mainRect": [
+        0,
+        96,
+        390,
+        844
+      ],
+      "srCount": 1,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 105,
+          "left": 9,
+          "text": "고객사 12건 중 1–12"
+        }
+      ],
+      "dataTheme": "dark",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 0,
+        "topbarTop": 47
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "9-accounts-announcer",
+      "src": "ui/states.tsx(목록 알림 영역)",
+      "path": "/accounts",
+      "theme": "dark",
+      "width": 719,
+      "extra": {
+        "modal": {
+          "dialog": {
+            "l": 0,
+            "t": 0,
+            "r": 0,
+            "b": 0,
+            "vw": 719,
+            "vh": 844,
+            "pos": "fixed"
+          },
+          "inView": true,
+          "docSH": 844,
+          "docCH": 844
+        },
+        "modalHint": {
+          "text": "필수 항목(표시명)을 입력해주세요.",
+          "w": 158,
+          "h": 17,
+          "lines": 1
+        }
+      },
+      "docSW": 719,
+      "docCW": 719,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 719,
+      "mainCW": 719,
+      "mainPos": "relative",
+      "mainRect": [
+        0,
+        96,
+        719,
+        844
+      ],
+      "srCount": 1,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 105,
+          "left": 9,
+          "text": "고객사 12건 중 1–12"
+        }
+      ],
+      "dataTheme": "dark",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 0,
+        "topbarTop": 47
+      },
+      "ok": true,
+      "bad": false
+    },
+    {
+      "screen": "9-accounts-announcer",
+      "src": "ui/states.tsx(목록 알림 영역)",
+      "path": "/accounts",
+      "theme": "dark",
+      "width": 1440,
+      "extra": {
+        "modal": {
+          "dialog": {
+            "l": 0,
+            "t": 0,
+            "r": 0,
+            "b": 0,
+            "vw": 1440,
+            "vh": 900,
+            "pos": "fixed"
+          },
+          "inView": true,
+          "docSH": 900,
+          "docCH": 900
+        },
+        "modalHint": {
+          "text": "필수 항목(표시명)을 입력해주세요.",
+          "w": 158,
+          "h": 17,
+          "lines": 1
+        }
+      },
+      "docSW": 1440,
+      "docCW": 1440,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1280,
+      "mainCW": 1280,
+      "mainPos": "relative",
+      "mainRect": [
+        160,
+        56,
+        1440,
+        900
+      ],
+      "srCount": 1,
+      "srVisible": 0,
+      "srInMainNotAnchored": 0,
+      "srSamples": [
+        {
+          "w": 1,
+          "h": 1,
+          "clip": "rect(0px, 0px, 0px, 0px)",
+          "pos": "absolute",
+          "inMain": true,
+          "parentIsMainOrInside": true,
+          "top": 69,
+          "left": 173,
+          "text": "고객사 12건 중 1–12"
+        }
+      ],
+      "dataTheme": "dark",
+      "afterScroll": {
+        "winY": 0,
+        "mainTop": 0,
+        "topbarTop": 0
+      },
+      "ok": true,
+      "bad": false
+    }
+  ]
+}
