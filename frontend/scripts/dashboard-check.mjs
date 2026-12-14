@@ -134,16 +134,14 @@ async function hscroll(page, label) {
   return h;
 }
 
-/** P5-03: 문서 자체가 세로로 늘어나면 안 된다(내용은 main.p-body 안에서만 스크롤) — 본문 가로 넘침도 함께 본다 */
+/** P5-03: 문서 자체가 세로로 늘어나면 안 된다(내용은 main.p-body 안에서만 스크롤). 가로 넘침은 hscroll(overflow-in-page 도우미)이 본다 */
 async function overflow(page, label) {
   const o = await page.evaluate(() => {
     const d = document.documentElement;
-    const b = document.querySelector('main.p-body');
-    return { docV: d.scrollHeight > d.clientHeight, bodyH: b ? b.scrollWidth > b.clientWidth : false, sh: d.scrollHeight, ch: d.clientHeight };
+    return { docV: d.scrollHeight > d.clientHeight, sh: d.scrollHeight, ch: d.clientHeight };
   });
   if (o.docV) fail(`문서 세로 넘침 ${label}: scrollHeight ${o.sh} > clientHeight ${o.ch}`);
-  if (o.bodyH) fail(`본문 가로 넘침 ${label}`);
-  return o.docV || o.bodyH;
+  return o.docV;
 }
 
 async function settled(page, want) {
