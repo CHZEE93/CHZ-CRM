@@ -128,3 +128,22 @@ describe('crm-base.css — 브라우저 기본 여백 정리(FE-03a)', () => {
     expect(base.trim()).toMatch(/^:where\(/);
   });
 });
+
+describe('crm-ext.css — P5 접근성 보정', () => {
+  it('P5-04: 견적 품목 빈 안내(.p-placeholder-err)는 오류 안내문 글자색(--c-text-error) + 빨강 ⚠ — 스킬의 --p-danger 글자(3.91:1)를 쓰지 않는다', () => {
+    expect(block('.p-app .p-placeholder-err')).toContain('color: var(--c-text-error)');
+    expect(block('.p-app .p-placeholder-err::before')).toContain('content: "⚠"');
+    expect(block('.p-app .p-placeholder-err::before')).toContain('color: var(--p-danger)');
+  });
+
+  it('P5-03: 본문(.p-body)이 .c-sr(absolute)의 위치 기준 — 숨김 요소가 문서를 세로로 늘리지 않는다', () => {
+    expect(block('.p-app .p-body')).toContain('position: relative');
+    expect(block('.c-sr')).toContain('position: absolute');
+  });
+
+  it('P5-06: 본문 바로가기는 평소 화면 밖, 초점을 받으면 나타난다(색은 토큰만)', () => {
+    expect(block('.c-skip')).toContain('transform: translateY(-200%)');
+    expect(block('.c-skip:focus')).toContain('transform: none');
+    expect(block('.c-skip')).toContain('color: var(--c-text-link)');
+  });
+});
