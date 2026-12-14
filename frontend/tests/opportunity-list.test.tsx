@@ -208,6 +208,20 @@ describe('Kanban', () => {
     expect(cardLink('op-0412')).toBeTruthy();
   });
 
+  it('P5-05: 빈 열의 목록은 list 역할을 지키고(ul에 status 역할 없음), 안내는 항목(li) 안의 status로 둔다 — 상태 속성은 그대로', async () => {
+    renderOpportunity('/opportunities?view=kanban&q=%EB%9D%BC%EC%9D%B8&scope=mine');
+    await boardLoaded();
+    const ul = colOf('s-qual').querySelector<HTMLElement>('ul.c-kcol-b')!;
+    expect(ul.getAttribute('role')).toBeNull();
+    expect(ul.getAttribute('data-state')).toBe('empty');
+    expect(ul.getAttribute('data-state-region')).toBe('kanban-column');
+    expect(screen.getByRole('list', { name: '자격 확인 영업기회' })).toBe(ul);
+    const li = ul.querySelector<HTMLElement>(':scope > li.c-kempty')!;
+    expect(li.getAttribute('role')).toBeNull(); // li는 listitem 그대로
+    expect(within(li).getByRole('status').textContent).toBe('이 단계의 영업기회가 없습니다.');
+    expect(ul.children).toHaveLength(1);
+  });
+
   it('전체 0건 = `등록된 영업기회가 없습니다.` / 조건 때문에 0건 = `조건에 맞는 영업기회가 없습니다.` + 필터 초기화(열은 유지)', async () => {
     const u = user();
     const empty = createFakeOpportunityServer();
