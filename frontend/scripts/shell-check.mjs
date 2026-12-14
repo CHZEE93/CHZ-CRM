@@ -154,6 +154,19 @@ async function checkFocusReturn(page, base, theme) {
   await page.waitForURL(/\/contacts$/);
   await page.waitForTimeout(50);
   add('내비 하위 메뉴(고객)', '항목 선택(담당자, Enter)', await active(), '담당자');
+
+  // P5-06 본문 바로가기: 새로 연 화면의 첫 Tab 대상이고 화면 안에 보이며, Enter로 본문(main)에 초점이 간다
+  await page.goto(new URL(PAGE, base).href, { waitUntil: 'networkidle' });
+  await page.evaluate(() => document.activeElement && document.activeElement.blur());
+  await page.keyboard.press('Tab');
+  const skipBox = await page.evaluate(() => {
+    const a = document.activeElement;
+    const r = a && a.getBoundingClientRect();
+    return { text: a ? a.textContent.trim() : null, onScreen: !!r && r.top >= 0 && r.left >= 0 && r.width > 1 && r.height > 1 && r.bottom <= window.innerHeight };
+  });
+  add('본문 바로가기', '첫 Tab(보임)', skipBox.text, '본문 바로가기', skipBox.onScreen);
+  await page.keyboard.press('Enter');
+  add('본문 바로가기', 'Enter → 본문(main)', await page.evaluate(() => document.activeElement && document.activeElement.id), 'main', new URL(page.url()).hash === '');
   return out;
 }
 
@@ -275,6 +288,7 @@ async function main() {
           // 키보드: 처음부터 Tab으로 내비 항목을 지나고, 포커스 링이 보이는지, Enter로 이동하는지
           await page.goto(new URL('/', base).href, { waitUntil: 'networkidle' });
           const seen = [];
+          await page.keyboard.press('Tab'); // 첫 Tab 대상은 본문 바로가기(P5-06) — 내비 항목은 그 다음부터
           for (let i = 0; i < 6; i++) {
             await page.keyboard.press('Tab');
             seen.push(

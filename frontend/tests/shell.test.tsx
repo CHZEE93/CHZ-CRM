@@ -129,6 +129,18 @@ describe('라우트 등록 (ui-sitemap §4)', () => {
     }
   });
 
+  it('P5-06: 본문 바로가기 — 첫 Tab 대상이고, 누르면 본문(main)으로 초점이 가며 주소는 그대로', async () => {
+    const u = userEvent.setup();
+    const { router } = renderAt('/accounts');
+    await u.tab();
+    const skip = screen.getByRole('link', { name: '본문 바로가기' });
+    expect(document.activeElement).toBe(skip);
+    expect(document.querySelector('main#main')?.hasAttribute('tabindex')).toBe(false); // 평소엔 클릭 초점을 받지 않는다
+    await u.keyboard('{Enter}');
+    expect(document.activeElement).toBe(document.getElementById('main'));
+    expect(router.state.location.hash).toBe('');
+  });
+
   it('상단바: 화면별 아웃라인 버튼 자리가 없다(FE-03d — 목록 머리 주 버튼과 겹쳤다), 통합 검색·알림은 그대로', () => {
     renderAt('/accounts');
     // 고객사 목록(V1-FE)은 실제 화면이라 목록 머리 주 버튼 `＋ 신규 고객사`가 있다 — 상단바에는 없어야 한다
@@ -303,6 +315,8 @@ describe('내비 활성 표시·키보드', () => {
   it('키보드: Tab으로 내비 항목을 차례로 지나고, Enter로 하위 메뉴를 펼친다', async () => {
     const user = userEvent.setup();
     renderAt('/');
+    await user.tab();
+    expect(document.activeElement?.textContent).toBe('본문 바로가기'); // P5-06: 첫 Tab은 바로가기
     await user.tab();
     expect(document.activeElement?.getAttribute('aria-label')).toBe('홈');
     await user.tab();
