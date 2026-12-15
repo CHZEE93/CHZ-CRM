@@ -14,7 +14,7 @@ function block(selector: string): string {
   return re.exec(body.replace(/\r\n/g, '\n'))?.[1] ?? '';
 }
 
-// design-system-mapping §11.2: 글자색 변수는 모두 7개
+// design-system-mapping §11.2: 글자색 변수는 모두 8개(P5-09 chip-gray 추가)
 const TEXT_VARS = [
   '--c-text-link',
   '--c-text-selected',
@@ -23,6 +23,7 @@ const TEXT_VARS = [
   '--c-text-danger-action',
   '--c-text-accent',
   '--c-text-tint',
+  '--c-text-chip-gray',
 ];
 
 describe('crm-ext.css — c- 확장 구조', () => {
@@ -35,7 +36,7 @@ describe('crm-ext.css — c- 확장 구조', () => {
     expect(withoutDefs).not.toMatch(/#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb)\(/i);
   });
 
-  it('§11.2 글자색 변수 7개를 라이트(:root)·다크 두 벌로 정의하고, 값은 var(--p-*)만 가리킨다', () => {
+  it('§11.2 글자색 변수 8개를 라이트(:root)·다크 두 벌로 정의하고, 값은 var(--p-*)만 가리킨다', () => {
     const light = block(':root');
     const dark = block(':root[data-theme="dark"]');
     expect(light).not.toBe('');
@@ -80,7 +81,7 @@ describe('crm-ext.css — c- 확장 구조', () => {
     expect(body).toMatch(/\.p-app \.p-btn\.danger\s*\{\s*color:\s*var\(--c-text-danger-action\)/);
     expect(body).toMatch(/\.c-err-line\s*\{[^}]*color:\s*var\(--c-text-error\)/);
     const used = [...body.matchAll(/color:\s*var\((--c-text-[\w-]+)\)/g)].map((m) => m[1]!);
-    expect([...new Set(used)].sort()).toEqual(['--c-text-danger-action', '--c-text-error', '--c-text-link', '--c-text-outline', '--c-text-selected']);
+    expect([...new Set(used)].sort()).toEqual(['--c-text-chip-gray', '--c-text-danger-action', '--c-text-error', '--c-text-link', '--c-text-outline', '--c-text-selected']);
   });
 
   it('셸의 읽는 글자 대비 보정: 내비 하단 문구·빈 상태 보조 글·세그먼트 글자, 아바타 이니셜(라이트만)', () => {
@@ -134,6 +135,16 @@ describe('crm-ext.css — P5 접근성 보정', () => {
     expect(block('.p-app .p-placeholder-err')).toContain('color: var(--c-text-error)');
     expect(block('.p-app .p-placeholder-err::before')).toContain('content: "⚠"');
     expect(block('.p-app .p-placeholder-err::before')).toContain('color: var(--p-danger)');
+  });
+
+  it('P5-09: 회색 칩 글자는 --c-text-chip-gray(라이트 --p-text 4.5↑, 다크 원본 --p-text-2) — 배경은 건드리지 않는다', () => {
+    expect(block('.p-app .p-chip.gray').trim()).toBe('color: var(--c-text-chip-gray);');
+    expect(block(':root')).toContain('--c-text-chip-gray: var(--p-text);');
+    expect(block(':root[data-theme="dark"]')).toContain('--c-text-chip-gray: var(--p-text-2);');
+  });
+
+  it('P5-09: 빨강 아웃라인 칩(.p-chip.request, 반려됨 등) 글자는 --c-text-error — 테두리는 벤더 그대로', () => {
+    expect(block('.p-app .p-chip.request').trim()).toBe('color: var(--c-text-error);');
   });
 
   it('P5-03: 본문(.p-body)이 .c-sr(absolute)의 위치 기준 — 숨김 요소가 문서를 세로로 늘리지 않는다', () => {
