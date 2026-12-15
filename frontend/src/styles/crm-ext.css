@@ -113,6 +113,8 @@
 }
 
 .p-app .p-input:focus, .p-app .p-select:focus { border-color: var(--c-focus-ring); box-shadow: 0 0 0 2px var(--c-focus-glow); }
+/* P5-10: 날짜·시간 입력의 달력 버튼(shadow DOM)에 초점이 가면 입력 자체는 :focus가 아니라 :focus-within만 남는다 — 같은 링을 유지 */
+.p-app .p-input:is([type="date"], [type="datetime-local"], [type="month"], [type="week"], [type="time"]):focus-within { border-color: var(--c-focus-ring); box-shadow: 0 0 0 2px var(--c-focus-glow); }
 .p-app .p-qty:focus { border-bottom-color: var(--c-focus-ring); }
 .p-app .p-seg button[aria-pressed="true"] { box-shadow: 0 1px 2px var(--c-seg-shadow); }
 :root[data-theme="dark"] .p-app .p-seg button[aria-pressed="true"] { box-shadow: 0 0 0 1px var(--c-seg-shadow); }
