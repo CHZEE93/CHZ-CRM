@@ -158,3 +158,40 @@ describe('crm-ext.css — P5 접근성 보정', () => {
     expect(block('.c-skip')).toContain('color: var(--c-text-link)');
   });
 });
+
+describe('crm-ext.css — P5-08 글자 크기 체계(design-system-mapping §2.3: 18/14/13/12/11/20/28)', () => {
+  it('화면 제목(.c-listhead h1·h2)은 좁은 폭에서도 18/700 — 16px 좁은 폭 재정의 없음', () => {
+    expect(block('.c-listhead h1, .c-listhead h2')).toContain('font-size: 18px');
+    expect(block('.c-listhead h1, .c-listhead h2')).toContain('font-weight: 700');
+    expect(body).not.toMatch(/\.c-listhead h1, \.c-listhead h2 \{ font-size: 16px/);
+  });
+
+  it('서랍 제목은 18/700', () => {
+    expect(block('.c-drawer-h h2')).toContain('font-size: 18px');
+    expect(block('.c-drawer-h h2')).toContain('font-weight: 700');
+  });
+
+  it('섹션·카드 제목(.c-sec-h, .c-dash-head h2, .c-dash-sub)은 14/600', () => {
+    for (const sel of ['.p-app .c-sec-h', '.p-app .c-dash-head h2', '.p-app .c-dash-sub']) {
+      expect(block(sel), sel).toContain('font-size: 14px');
+      expect(block(sel), sel).toContain('font-weight: 600');
+    }
+  });
+
+  it('확장 CSS의 font-size는 체계 값(11·12·13·14·18·20·28)만 쓴다', () => {
+    const sizes = new Set([...body.matchAll(/font-size:\s*(\d+)px/g)].map((m) => Number(m[1])));
+    expect([...sizes].filter((s) => ![11, 12, 13, 14, 18, 20, 28].includes(s))).toEqual([]);
+  });
+});
+
+describe('crm-ext.css — 대시보드 표 행 머리', () => {
+  it('긴 단계·상태 이름도 줄을 바꾼다(좁은 폭 본문 넘침 방지)', () => {
+    expect(block('.p-app .c-dash-table tbody th')).toContain('overflow-wrap: anywhere');
+  });
+});
+
+describe('crm-ext.css — 대시보드 표 셀', () => {
+  it('셀 줄바꿈 허용(white-space: normal) — 벤더 .p-table의 nowrap이 큰 금액에서 390px 본문을 넘치게 하던 것을 막는다', () => {
+    expect(block('.p-app .c-dash-table th, .p-app .c-dash-table td')).toContain('white-space: normal');
+  });
+});
