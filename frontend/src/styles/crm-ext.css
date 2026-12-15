@@ -26,6 +26,7 @@
   --c-text-danger-action: var(--p-text);    /* 위험 행위 글자 — 빨강 테두리 또는 앞 아이콘과 함께 */
   --c-text-accent: var(--p-focus);          /* 강조 금액(합계 박스 .p-dl .amt.accent) — 박스 위 3.74 미달 보정 */
   --c-text-tint: var(--p-text);             /* tint 버튼(.p-btn.tint, 배경 --p-info-bg) 글자 — --p-focus도 4.22로 미달 */
+  --c-text-chip-gray: var(--p-text);        /* 회색 칩(.p-chip.gray) 글자 — 라이트 --p-text-2는 칩 배경 위 4.28이라 본문 색으로(P5-09) */
   --c-clear: transparent;                    /* 투명 테두리(탭 밑줄 자리) — `border: … transparent`는 빌드가 #0000으로 바꿔 색 값 검사에 걸리므로 변수로 둔다(FE-03d) */
 }
 
@@ -37,6 +38,7 @@
   --c-text-danger-action: var(--p-danger);
   --c-text-accent: var(--p-primary-strong);
   --c-text-tint: var(--p-primary-strong);
+  --c-text-chip-gray: var(--p-text-2);      /* 다크는 원본 그대로(6.40) */
 }
 
 /* ---------- 다크 보충 (FE-05) — 스킬 pallet.css의 라이트 정의에 고정 색으로 적혀 다크 묶음이 덮지 않는 곳, 다크 묶음에 없는 색 ----------
@@ -111,6 +113,8 @@
 }
 
 .p-app .p-input:focus, .p-app .p-select:focus { border-color: var(--c-focus-ring); box-shadow: 0 0 0 2px var(--c-focus-glow); }
+/* P5-10: 날짜·시간 입력의 달력 버튼(shadow DOM)에 초점이 가면 입력 자체는 :focus가 아니라 :focus-within만 남는다 — 같은 링을 유지 */
+.p-app .p-input:is([type="date"], [type="datetime-local"], [type="month"], [type="week"], [type="time"]):focus-within { border-color: var(--c-focus-ring); box-shadow: 0 0 0 2px var(--c-focus-glow); }
 .p-app .p-qty:focus { border-bottom-color: var(--c-focus-ring); }
 .p-app .p-seg button[aria-pressed="true"] { box-shadow: 0 1px 2px var(--c-seg-shadow); }
 :root[data-theme="dark"] .p-app .p-seg button[aria-pressed="true"] { box-shadow: 0 0 0 1px var(--c-seg-shadow); }
@@ -324,6 +328,8 @@ a.p-btn { text-decoration: none; }
 .p-app .p-pop .p-menu-item.danger { color: var(--c-text-danger-action); }                          /* 위험 항목: 본문 색 + 앞 빨강 ⚠ */
 .p-app .p-pop .p-menu-item.danger::before { content: "⚠" / ""; color: var(--p-danger); margin-right: 6px; }
 .p-app .p-btn.outline { color: var(--c-text-outline); }
+.p-app .p-chip.gray { color: var(--c-text-chip-gray); }                                           /* 회색 칩 글자 4.5 보정(P5-09) — 배경·테두리·크기는 원본 */
+.p-app .p-chip.request { color: var(--c-text-error); }                                              /* 반려됨 등 빨강 아웃라인 칩 글자 4.5 보정(P5-09) — 테두리는 --p-danger 그대로 */
 
 @media (max-width: 1099px) {
   /* 720–1099: 카드 안 가로 스크롤 + 첫 열 고정(screen-spec §11) */
@@ -335,7 +341,6 @@ a.p-btn { text-decoration: none; }
   /* 720 미만: 우선순위 낮은 열 숨김 + 카드 안 가로 스크롤(페이지 가로 스크롤 없음) — 목업과 같음 */
   .c-hide-sm { display: none !important; }
   .c-filters .c-search { width: 100%; }
-  .c-listhead h1, .c-listhead h2 { font-size: 16px; }
   .c-rh { padding: 0 12px; }
 }
 
@@ -447,7 +452,7 @@ a.p-btn { text-decoration: none; }
 .c-drawer { width: min(480px, 100%); height: 100%; background: var(--p-surface); box-shadow: var(--p-shadow-modal); border-radius: var(--p-r-modal) 0 0 var(--p-r-modal); display: flex; flex-direction: column; min-height: 0; }
 .c-layer:focus-visible { outline: none; }
 .c-drawer-h { display: flex; align-items: center; gap: 8px; padding: 14px 14px 10px 20px; border-bottom: 1px solid var(--p-line); }
-.c-drawer-h h2 { font-size: 16px; font-weight: 700; margin: 0; flex: 1; min-width: 0; }
+.c-drawer-h h2 { font-size: 18px; font-weight: 700; margin: 0; flex: 1; min-width: 0; }
 .c-drawer-b { padding: 12px 20px 16px; overflow-y: auto; display: grid; gap: 12px; align-content: start; flex: 1; min-height: 0; }
 .c-drawer-f { display: flex; align-items: center; gap: 8px; padding: 12px 20px 16px; border-top: 1px solid var(--p-line); }
 
@@ -702,7 +707,7 @@ a.p-btn { text-decoration: none; }
 .p-app .c-due { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .p-app .c-link-item { overflow-wrap: anywhere; }
 .p-app .c-task-chips { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-.p-app .c-sec-h { font-size: 13px; font-weight: 700; margin: 0 0 4px; }
+.p-app .c-sec-h { font-size: 14px; font-weight: 600; margin: 0 0 4px; }
 .p-app .c-memo { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .p-app .c-combo-opt[aria-disabled="true"] { color: var(--p-text-2); cursor: not-allowed; }
 .p-app .c-check-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
@@ -826,20 +831,20 @@ a.p-btn { text-decoration: none; }
 .p-app .c-dash-invalid { flex-basis: 100%; margin: 0; color: var(--c-text-error); }
 .p-app .c-dash-card { padding: 0; min-width: 0; }
 .p-app .c-dash-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 12px 14px 8px; }
-.p-app .c-dash-head h2 { font-size: 16px; font-weight: 700; margin: 0; }
+.p-app .c-dash-head h2 { font-size: 14px; font-weight: 600; margin: 0; }
 .p-app .c-dash-note, .p-app .c-dash-asof, .p-app .c-dash-k { color: var(--p-text-2); font-size: 12px; }
 .p-app .c-dash-body { padding: 0 14px 12px; min-width: 0; }
 .p-app .c-dash-def { margin: 0; padding: 8px 14px 12px; color: var(--p-text-2); font-size: 12px; border-top: 1px solid var(--p-line); }
 .p-app .c-dash-msg { margin: 0; }
 .p-app .c-dash-total { margin: 0 0 8px; }
-.p-app .c-dash-sub { font-size: 13px; font-weight: 700; margin: 14px 0 6px; }
+.p-app .c-dash-sub { font-size: 14px; font-weight: 600; margin: 14px 0 6px; }
 .c-dash-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
 .p-app .c-dash-stat { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--p-line); border-radius: var(--p-r-ctl); min-width: 0; overflow-wrap: anywhere; }
 .p-app .c-dash-big { font-size: 20px; line-height: 1.2; }
 .p-app .c-dash-table { width: 100%; border-collapse: collapse; table-layout: auto; }
-.p-app .c-dash-table th, .p-app .c-dash-table td { text-align: left; padding: 6px 8px; vertical-align: middle; font-weight: 400; }
+.p-app .c-dash-table th, .p-app .c-dash-table td { text-align: left; padding: 6px 8px; vertical-align: middle; font-weight: 400; white-space: normal; }
 .p-app .c-dash-table thead th { font-weight: 600; color: var(--p-text-2); font-size: 12px; }
-.p-app .c-dash-table tbody th { font-weight: 600; }
+.p-app .c-dash-table tbody th { font-weight: 600; overflow-wrap: anywhere; }
 .p-app .c-dash-table td { min-width: 0; }
 .p-app .c-dash-bar { display: block; height: 8px; border-radius: 4px; background: var(--p-line); overflow: hidden; margin-bottom: 3px; min-width: 60px; }
 .p-app .c-dash-bar > i { display: block; height: 100%; background: var(--c-chart-1); border-radius: 4px; }

@@ -14,7 +14,7 @@ function block(selector: string): string {
   return re.exec(body.replace(/\r\n/g, '\n'))?.[1] ?? '';
 }
 
-// design-system-mapping §11.2: 글자색 변수는 모두 7개
+// design-system-mapping §11.2: 글자색 변수는 모두 8개(P5-09 chip-gray 추가)
 const TEXT_VARS = [
   '--c-text-link',
   '--c-text-selected',
@@ -23,6 +23,7 @@ const TEXT_VARS = [
   '--c-text-danger-action',
   '--c-text-accent',
   '--c-text-tint',
+  '--c-text-chip-gray',
 ];
 
 describe('crm-ext.css — c- 확장 구조', () => {
@@ -35,7 +36,7 @@ describe('crm-ext.css — c- 확장 구조', () => {
     expect(withoutDefs).not.toMatch(/#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb)\(/i);
   });
 
-  it('§11.2 글자색 변수 7개를 라이트(:root)·다크 두 벌로 정의하고, 값은 var(--p-*)만 가리킨다', () => {
+  it('§11.2 글자색 변수 8개를 라이트(:root)·다크 두 벌로 정의하고, 값은 var(--p-*)만 가리킨다', () => {
     const light = block(':root');
     const dark = block(':root[data-theme="dark"]');
     expect(light).not.toBe('');
@@ -80,7 +81,7 @@ describe('crm-ext.css — c- 확장 구조', () => {
     expect(body).toMatch(/\.p-app \.p-btn\.danger\s*\{\s*color:\s*var\(--c-text-danger-action\)/);
     expect(body).toMatch(/\.c-err-line\s*\{[^}]*color:\s*var\(--c-text-error\)/);
     const used = [...body.matchAll(/color:\s*var\((--c-text-[\w-]+)\)/g)].map((m) => m[1]!);
-    expect([...new Set(used)].sort()).toEqual(['--c-text-danger-action', '--c-text-error', '--c-text-link', '--c-text-outline', '--c-text-selected']);
+    expect([...new Set(used)].sort()).toEqual(['--c-text-chip-gray', '--c-text-danger-action', '--c-text-error', '--c-text-link', '--c-text-outline', '--c-text-selected']);
   });
 
   it('셸의 읽는 글자 대비 보정: 내비 하단 문구·빈 상태 보조 글·세그먼트 글자, 아바타 이니셜(라이트만)', () => {
@@ -136,6 +137,16 @@ describe('crm-ext.css — P5 접근성 보정', () => {
     expect(block('.p-app .p-placeholder-err::before')).toContain('color: var(--p-danger)');
   });
 
+  it('P5-09: 회색 칩 글자는 --c-text-chip-gray(라이트 --p-text 4.5↑, 다크 원본 --p-text-2) — 배경은 건드리지 않는다', () => {
+    expect(block('.p-app .p-chip.gray').trim()).toBe('color: var(--c-text-chip-gray);');
+    expect(block(':root')).toContain('--c-text-chip-gray: var(--p-text);');
+    expect(block(':root[data-theme="dark"]')).toContain('--c-text-chip-gray: var(--p-text-2);');
+  });
+
+  it('P5-09: 빨강 아웃라인 칩(.p-chip.request, 반려됨 등) 글자는 --c-text-error — 테두리는 벤더 그대로', () => {
+    expect(block('.p-app .p-chip.request').trim()).toBe('color: var(--c-text-error);');
+  });
+
   it('P5-03: 본문(.p-body)이 .c-sr(absolute)의 위치 기준 — 숨김 요소가 문서를 세로로 늘리지 않는다', () => {
     expect(block('.p-app .p-body')).toContain('position: relative');
     expect(block('.c-sr')).toContain('position: absolute');
@@ -145,5 +156,42 @@ describe('crm-ext.css — P5 접근성 보정', () => {
     expect(block('.c-skip')).toContain('transform: translateY(-200%)');
     expect(block('.c-skip:focus')).toContain('transform: none');
     expect(block('.c-skip')).toContain('color: var(--c-text-link)');
+  });
+});
+
+describe('crm-ext.css — P5-08 글자 크기 체계(design-system-mapping §2.3: 18/14/13/12/11/20/28)', () => {
+  it('화면 제목(.c-listhead h1·h2)은 좁은 폭에서도 18/700 — 16px 좁은 폭 재정의 없음', () => {
+    expect(block('.c-listhead h1, .c-listhead h2')).toContain('font-size: 18px');
+    expect(block('.c-listhead h1, .c-listhead h2')).toContain('font-weight: 700');
+    expect(body).not.toMatch(/\.c-listhead h1, \.c-listhead h2 \{ font-size: 16px/);
+  });
+
+  it('서랍 제목은 18/700', () => {
+    expect(block('.c-drawer-h h2')).toContain('font-size: 18px');
+    expect(block('.c-drawer-h h2')).toContain('font-weight: 700');
+  });
+
+  it('섹션·카드 제목(.c-sec-h, .c-dash-head h2, .c-dash-sub)은 14/600', () => {
+    for (const sel of ['.p-app .c-sec-h', '.p-app .c-dash-head h2', '.p-app .c-dash-sub']) {
+      expect(block(sel), sel).toContain('font-size: 14px');
+      expect(block(sel), sel).toContain('font-weight: 600');
+    }
+  });
+
+  it('확장 CSS의 font-size는 체계 값(11·12·13·14·18·20·28)만 쓴다', () => {
+    const sizes = new Set([...body.matchAll(/font-size:\s*(\d+)px/g)].map((m) => Number(m[1])));
+    expect([...sizes].filter((s) => ![11, 12, 13, 14, 18, 20, 28].includes(s))).toEqual([]);
+  });
+});
+
+describe('crm-ext.css — 대시보드 표 행 머리', () => {
+  it('긴 단계·상태 이름도 줄을 바꾼다(좁은 폭 본문 넘침 방지)', () => {
+    expect(block('.p-app .c-dash-table tbody th')).toContain('overflow-wrap: anywhere');
+  });
+});
+
+describe('crm-ext.css — 대시보드 표 셀', () => {
+  it('셀 줄바꿈 허용(white-space: normal) — 벤더 .p-table의 nowrap이 큰 금액에서 390px 본문을 넘치게 하던 것을 막는다', () => {
+    expect(block('.p-app .c-dash-table th, .p-app .c-dash-table td')).toContain('white-space: normal');
   });
 });
