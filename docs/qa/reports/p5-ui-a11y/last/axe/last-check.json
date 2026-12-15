@@ -1,0 +1,756 @@
+{
+  "chromium": "159.0.8154.6",
+  "p503": [],
+  "p510": [
+    {
+      "theme": "light",
+      "opp": "01a279cc-7f2b-73eb-9287-49d554d5f249",
+      "stops": [
+        {
+          "tag": "input",
+          "type": "date",
+          "name": "유효 기한",
+          "fv": true,
+          "fw": true,
+          "outline": "none 3px rgb(43, 47, 54)",
+          "shadow": "rgba(90, 157, 252, 0.25) 0px 0px 0px 2px",
+          "border": "rgb(37, 107, 203)",
+          "ring": true,
+          "step": 1,
+          "shot": "shots/p5-10__light__stop1.png"
+        },
+        {
+          "tag": "input",
+          "type": "date",
+          "name": "유효 기한",
+          "fv": true,
+          "fw": true,
+          "outline": "none 3px rgb(43, 47, 54)",
+          "shadow": "rgba(90, 157, 252, 0.25) 0px 0px 0px 2px",
+          "border": "rgb(37, 107, 203)",
+          "ring": true,
+          "step": 2,
+          "shot": "shots/p5-10__light__stop2.png"
+        },
+        {
+          "tag": "input",
+          "type": "date",
+          "name": "유효 기한",
+          "fv": true,
+          "fw": true,
+          "outline": "none 3px rgb(43, 47, 54)",
+          "shadow": "rgba(90, 157, 252, 0.25) 0px 0px 0px 2px",
+          "border": "rgb(37, 107, 203)",
+          "ring": true,
+          "step": 3,
+          "shot": "shots/p5-10__light__stop3.png"
+        },
+        {
+          "tag": "input",
+          "type": "date",
+          "name": "유효 기한",
+          "fv": false,
+          "fw": true,
+          "outline": "none 3px rgb(43, 47, 54)",
+          "shadow": "rgba(90, 157, 252, 0.25) 0px 0px 0px 2px",
+          "border": "rgb(37, 107, 203)",
+          "ring": true,
+          "step": 4,
+          "shot": "shots/p5-10__light__stop4.png"
+        },
+        {
+          "tag": "textarea",
+          "type": "",
+          "name": "조건 문구",
+          "fv": true,
+          "fw": true,
+          "outline": "none 3px rgb(43, 47, 54)",
+          "shadow": "rgba(90, 157, 252, 0.25) 0px 0px 0px 2px",
+          "border": "rgb(37, 107, 203)",
+          "ring": true,
+          "step": 5
+        },
+        {
+          "tag": "button",
+          "type": "button",
+          "name": "취소",
+          "fv": true,
+          "fw": true,
+          "outline": "solid 2px rgb(37, 107, 203)",
+          "shadow": "none",
+          "border": "rgba(0, 0, 0, 0)",
+          "ring": true,
+          "step": 6
+        },
+        {
+          "tag": "button",
+          "type": "button",
+          "name": "닫기",
+          "fv": true,
+          "fw": true,
+          "outline": "solid 2px rgb(37, 107, 203)",
+          "shadow": "none",
+          "border": "rgba(0, 0, 0, 0)",
+          "ring": true,
+          "step": 7
+        },
+        {
+          "tag": "input",
+          "type": "date",
+          "name": "유효 기한",
+          "fv": true,
+          "fw": true,
+          "outline": "none 3px rgb(43, 47, 54)",
+          "shadow": "rgba(90, 157, 252, 0.25) 0px 0px 0px 2px",
+          "border": "rgb(37, 107, 203)",
+          "ring": true,
+          "step": 8,
+          "shot": "shots/p5-10__light__stop8.png"
+        }
+      ],
+      "others": [
+        {
+          "tag": "input",
+          "type": "text",
+          "name": "표시명",
+          "fv": true,
+          "fw": true,
+          "outline": "none 3px rgb(43, 47, 54)",
+          "shadow": "rgba(90, 157, 252, 0.25) 0px 0px 0px 2px",
+          "border": "rgb(37, 107, 203)",
+          "ring": true,
+          "where": "account-modal"
+        },
+        {
+          "tag": "select",
+          "type": "",
+          "name": "소유자",
+          "fv": true,
+          "fw": true,
+          "outline": "none 3px rgb(43, 47, 54)",
+          "shadow": "rgba(90, 157, 252, 0.25) 0px 0px 0px 2px",
+          "border": "rgb(37, 107, 203)",
+          "ring": true,
+          "where": "account-modal"
+        },
+        {
+          "tag": "select",
+          "type": "",
+          "name": "분류",
+          "fv": true,
+          "fw": true,
+          "outline": "none 3px rgb(43, 47, 54)",
+          "shadow": "rgba(90, 157, 252, 0.25) 0px 0px 0px 2px",
+          "border": "rgb(37, 107, 203)",
+          "ring": true,
+          "where": "account-modal"
+        },
+        {
+          "tag": "select",
+          "type": "",
+          "name": "관할",
+          "fv": true,
+          "fw": true,
+          "outline": "none 3px rgb(43, 47, 54)",
+          "shadow": "rgba(90, 157, 252, 0.25) 0px 0px 0px 2px",
+          "border": "rgb(37, 107, 203)",
+          "ring": true,
+          "where": "account-modal"
+        },
+        {
+          "tag": "select",
+          "type": "",
+          "name": "식별자 유형",
+          "fv": true,
+          "fw": true,
+          "outline": "none 3px rgb(43, 47, 54)",
+          "shadow": "rgba(90, 157, 252, 0.25) 0px 0px 0px 2px",
+          "border": "rgb(37, 107, 203)",
+          "ring": true,
+          "where": "account-modal"
+        },
+        {
+          "tag": "input",
+          "type": "text",
+          "name": "등록번호",
+          "fv": true,
+          "fw": true,
+          "outline": "none 3px rgb(43, 47, 54)",
+          "shadow": "rgba(90, 157, 252, 0.25) 0px 0px 0px 2px",
+          "border": "rgb(37, 107, 203)",
+          "ring": true,
+          "where": "account-modal"
+        },
+        {
+          "tag": "input",
+          "type": "text",
+          "name": "웹 도메인",
+          "fv": true,
+          "fw": true,
+          "outline": "none 3px rgb(43, 47, 54)",
+          "shadow": "rgba(90, 157, 252, 0.25) 0px 0px 0px 2px",
+          "border": "rgb(37, 107, 203)",
+          "ring": true,
+          "where": "account-modal"
+        },
+        {
+          "tag": "input",
+          "type": "text",
+          "name": "전화",
+          "fv": true,
+          "fw": true,
+          "outline": "none 3px rgb(43, 47, 54)",
+          "shadow": "rgba(90, 157, 252, 0.25) 0px 0px 0px 2px",
+          "border": "rgb(37, 107, 203)",
+          "ring": true,
+          "where": "account-modal"
+        },
+        {
+          "tag": "button",
+          "type": "button",
+          "name": "＋ 주소 추가",
+          "fv": true,
+          "fw": true,
+          "outline": "solid 2px rgb(37, 107, 203)",
+          "shadow": "none",
+          "border": "rgb(90, 157, 252)",
+          "ring": true,
+          "where": "account-modal"
+        },
+        {
+          "tag": "button",
+          "type": "button",
+          "name": "취소",
+          "fv": true,
+          "fw": true,
+          "outline": "solid 2px rgb(37, 107, 203)",
+          "shadow": "none",
+          "border": "rgba(0, 0, 0, 0)",
+          "ring": true,
+          "where": "account-modal"
+        },
+        {
+          "tag": "button",
+          "type": "button",
+          "name": "닫기",
+          "fv": true,
+          "fw": true,
+          "outline": "solid 2px rgb(37, 107, 203)",
+          "shadow": "none",
+          "border": "rgba(0, 0, 0, 0)",
+          "ring": true,
+          "where": "account-modal"
+        },
+        {
+          "tag": "input",
+          "type": "text",
+          "name": "표시명",
+          "fv": true,
+          "fw": true,
+          "outline": "none 3px rgb(43, 47, 54)",
+          "shadow": "rgba(90, 157, 252, 0.25) 0px 0px 0px 2px",
+          "border": "rgb(37, 107, 203)",
+          "ring": true,
+          "where": "account-modal"
+        },
+        {
+          "tag": "select",
+          "type": "",
+          "name": "소유자",
+          "fv": true,
+          "fw": true,
+          "outline": "none 3px rgb(43, 47, 54)",
+          "shadow": "rgba(90, 157, 252, 0.25) 0px 0px 0px 2px",
+          "border": "rgb(37, 107, 203)",
+          "ring": true,
+          "where": "account-modal"
+        },
+        {
+          "tag": "select",
+          "type": "",
+          "name": "분류",
+          "fv": true,
+          "fw": true,
+          "outline": "none 3px rgb(43, 47, 54)",
+          "shadow": "rgba(90, 157, 252, 0.25) 0px 0px 0px 2px",
+          "border": "rgb(37, 107, 203)",
+          "ring": true,
+          "where": "account-modal"
+        },
+        {
+          "tag": "input",
+          "type": "text",
+          "name": "고객사",
+          "fv": true,
+          "fw": true,
+          "outline": "none 3px rgb(43, 47, 54)",
+          "shadow": "rgba(90, 157, 252, 0.25) 0px 0px 0px 2px",
+          "border": "rgb(37, 107, 203)",
+          "ring": true,
+          "where": "contact-combobox"
+        }
+      ]
+    },
+    {
+      "theme": "dark",
+      "opp": "01a279cc-7f2b-73eb-9287-49d554d5f249",
+      "stops": [
+        {
+          "tag": "input",
+          "type": "date",
+          "name": "유효 기한",
+          "fv": true,
+          "fw": true,
+          "outline": "none 3px rgb(233, 240, 247)",
+          "shadow": "rgba(141, 190, 255, 0.3) 0px 0px 0px 2px",
+          "border": "rgb(141, 190, 255)",
+          "ring": true,
+          "step": 1,
+          "shot": "shots/p5-10__dark__stop1.png"
+        },
+        {
+          "tag": "input",
+          "type": "date",
+          "name": "유효 기한",
+          "fv": true,
+          "fw": true,
+          "outline": "none 3px rgb(233, 240, 247)",
+          "shadow": "rgba(141, 190, 255, 0.3) 0px 0px 0px 2px",
+          "border": "rgb(141, 190, 255)",
+          "ring": true,
+          "step": 2,
+          "shot": "shots/p5-10__dark__stop2.png"
+        },
+        {
+          "tag": "input",
+          "type": "date",
+          "name": "유효 기한",
+          "fv": true,
+          "fw": true,
+          "outline": "none 3px rgb(233, 240, 247)",
+          "shadow": "rgba(141, 190, 255, 0.3) 0px 0px 0px 2px",
+          "border": "rgb(141, 190, 255)",
+          "ring": true,
+          "step": 3,
+          "shot": "shots/p5-10__dark__stop3.png"
+        },
+        {
+          "tag": "input",
+          "type": "date",
+          "name": "유효 기한",
+          "fv": false,
+          "fw": true,
+          "outline": "none 3px rgb(233, 240, 247)",
+          "shadow": "rgba(141, 190, 255, 0.3) 0px 0px 0px 2px",
+          "border": "rgb(141, 190, 255)",
+          "ring": true,
+          "step": 4,
+          "shot": "shots/p5-10__dark__stop4.png"
+        },
+        {
+          "tag": "textarea",
+          "type": "",
+          "name": "조건 문구",
+          "fv": true,
+          "fw": true,
+          "outline": "none 3px rgb(233, 240, 247)",
+          "shadow": "rgba(141, 190, 255, 0.3) 0px 0px 0px 2px",
+          "border": "rgb(141, 190, 255)",
+          "ring": true,
+          "step": 5
+        },
+        {
+          "tag": "button",
+          "type": "button",
+          "name": "취소",
+          "fv": true,
+          "fw": true,
+          "outline": "solid 2px rgb(166, 205, 255)",
+          "shadow": "none",
+          "border": "rgba(0, 0, 0, 0)",
+          "ring": true,
+          "step": 6
+        },
+        {
+          "tag": "button",
+          "type": "button",
+          "name": "닫기",
+          "fv": true,
+          "fw": true,
+          "outline": "solid 2px rgb(166, 205, 255)",
+          "shadow": "none",
+          "border": "rgba(0, 0, 0, 0)",
+          "ring": true,
+          "step": 7
+        },
+        {
+          "tag": "input",
+          "type": "date",
+          "name": "유효 기한",
+          "fv": true,
+          "fw": true,
+          "outline": "none 3px rgb(233, 240, 247)",
+          "shadow": "rgba(141, 190, 255, 0.3) 0px 0px 0px 2px",
+          "border": "rgb(141, 190, 255)",
+          "ring": true,
+          "step": 8,
+          "shot": "shots/p5-10__dark__stop8.png"
+        }
+      ],
+      "others": [
+        {
+          "tag": "input",
+          "type": "text",
+          "name": "표시명",
+          "fv": true,
+          "fw": true,
+          "outline": "none 3px rgb(233, 240, 247)",
+          "shadow": "rgba(141, 190, 255, 0.3) 0px 0px 0px 2px",
+          "border": "rgb(141, 190, 255)",
+          "ring": true,
+          "where": "account-modal"
+        },
+        {
+          "tag": "select",
+          "type": "",
+          "name": "소유자",
+          "fv": true,
+          "fw": true,
+          "outline": "none 3px rgb(233, 240, 247)",
+          "shadow": "rgba(141, 190, 255, 0.3) 0px 0px 0px 2px",
+          "border": "rgb(141, 190, 255)",
+          "ring": true,
+          "where": "account-modal"
+        },
+        {
+          "tag": "select",
+          "type": "",
+          "name": "분류",
+          "fv": true,
+          "fw": true,
+          "outline": "none 3px rgb(233, 240, 247)",
+          "shadow": "rgba(141, 190, 255, 0.3) 0px 0px 0px 2px",
+          "border": "rgb(141, 190, 255)",
+          "ring": true,
+          "where": "account-modal"
+        },
+        {
+          "tag": "select",
+          "type": "",
+          "name": "관할",
+          "fv": true,
+          "fw": true,
+          "outline": "none 3px rgb(233, 240, 247)",
+          "shadow": "rgba(141, 190, 255, 0.3) 0px 0px 0px 2px",
+          "border": "rgb(141, 190, 255)",
+          "ring": true,
+          "where": "account-modal"
+        },
+        {
+          "tag": "select",
+          "type": "",
+          "name": "식별자 유형",
+          "fv": true,
+          "fw": true,
+          "outline": "none 3px rgb(233, 240, 247)",
+          "shadow": "rgba(141, 190, 255, 0.3) 0px 0px 0px 2px",
+          "border": "rgb(141, 190, 255)",
+          "ring": true,
+          "where": "account-modal"
+        },
+        {
+          "tag": "input",
+          "type": "text",
+          "name": "등록번호",
+          "fv": true,
+          "fw": true,
+          "outline": "none 3px rgb(233, 240, 247)",
+          "shadow": "rgba(141, 190, 255, 0.3) 0px 0px 0px 2px",
+          "border": "rgb(141, 190, 255)",
+          "ring": true,
+          "where": "account-modal"
+        },
+        {
+          "tag": "input",
+          "type": "text",
+          "name": "웹 도메인",
+          "fv": true,
+          "fw": true,
+          "outline": "none 3px rgb(233, 240, 247)",
+          "shadow": "rgba(141, 190, 255, 0.3) 0px 0px 0px 2px",
+          "border": "rgb(141, 190, 255)",
+          "ring": true,
+          "where": "account-modal"
+        },
+        {
+          "tag": "input",
+          "type": "text",
+          "name": "전화",
+          "fv": true,
+          "fw": true,
+          "outline": "none 3px rgb(233, 240, 247)",
+          "shadow": "rgba(141, 190, 255, 0.3) 0px 0px 0px 2px",
+          "border": "rgb(141, 190, 255)",
+          "ring": true,
+          "where": "account-modal"
+        },
+        {
+          "tag": "button",
+          "type": "button",
+          "name": "＋ 주소 추가",
+          "fv": true,
+          "fw": true,
+          "outline": "solid 2px rgb(166, 205, 255)",
+          "shadow": "none",
+          "border": "rgb(141, 190, 255)",
+          "ring": true,
+          "where": "account-modal"
+        },
+        {
+          "tag": "button",
+          "type": "button",
+          "name": "취소",
+          "fv": true,
+          "fw": true,
+          "outline": "solid 2px rgb(166, 205, 255)",
+          "shadow": "none",
+          "border": "rgba(0, 0, 0, 0)",
+          "ring": true,
+          "where": "account-modal"
+        },
+        {
+          "tag": "button",
+          "type": "button",
+          "name": "닫기",
+          "fv": true,
+          "fw": true,
+          "outline": "solid 2px rgb(166, 205, 255)",
+          "shadow": "none",
+          "border": "rgba(0, 0, 0, 0)",
+          "ring": true,
+          "where": "account-modal"
+        },
+        {
+          "tag": "input",
+          "type": "text",
+          "name": "표시명",
+          "fv": true,
+          "fw": true,
+          "outline": "none 3px rgb(233, 240, 247)",
+          "shadow": "rgba(141, 190, 255, 0.3) 0px 0px 0px 2px",
+          "border": "rgb(141, 190, 255)",
+          "ring": true,
+          "where": "account-modal"
+        },
+        {
+          "tag": "select",
+          "type": "",
+          "name": "소유자",
+          "fv": true,
+          "fw": true,
+          "outline": "none 3px rgb(233, 240, 247)",
+          "shadow": "rgba(141, 190, 255, 0.3) 0px 0px 0px 2px",
+          "border": "rgb(141, 190, 255)",
+          "ring": true,
+          "where": "account-modal"
+        },
+        {
+          "tag": "select",
+          "type": "",
+          "name": "분류",
+          "fv": true,
+          "fw": true,
+          "outline": "none 3px rgb(233, 240, 247)",
+          "shadow": "rgba(141, 190, 255, 0.3) 0px 0px 0px 2px",
+          "border": "rgb(141, 190, 255)",
+          "ring": true,
+          "where": "account-modal"
+        },
+        {
+          "tag": "input",
+          "type": "text",
+          "name": "고객사",
+          "fv": true,
+          "fw": true,
+          "outline": "none 3px rgb(233, 240, 247)",
+          "shadow": "rgba(141, 190, 255, 0.3) 0px 0px 0px 2px",
+          "border": "rgb(141, 190, 255)",
+          "ring": true,
+          "where": "contact-combobox"
+        }
+      ]
+    },
+    {
+      "theme": "light",
+      "where": "user-form-checkbox",
+      "tag": "input",
+      "type": "checkbox",
+      "name": "운영 관리자",
+      "fv": true,
+      "fw": true,
+      "outline": "solid 2px rgb(37, 107, 203)",
+      "shadow": "none",
+      "border": "rgb(43, 47, 54)",
+      "ring": true
+    },
+    {
+      "theme": "dark",
+      "where": "user-form-checkbox",
+      "tag": "input",
+      "type": "checkbox",
+      "name": "운영 관리자",
+      "fv": true,
+      "fw": true,
+      "outline": "solid 2px rgb(166, 205, 255)",
+      "shadow": "none",
+      "border": "rgb(233, 240, 247)",
+      "ring": true
+    }
+  ],
+  "p509": [
+    {
+      "path": "ACCOUNT",
+      "theme": "light",
+      "chips": []
+    },
+    {
+      "path": "ACCOUNT",
+      "theme": "dark",
+      "chips": []
+    }
+  ],
+  "p508": [
+    {
+      "width": 1440,
+      "path": "/accounts",
+      "r": [
+        {
+          "label": "목록 머리",
+          "sel": ".c-listhead h1, .c-listhead h2",
+          "text": "고객사",
+          "size": "18px",
+          "weight": "700"
+        }
+      ]
+    },
+    {
+      "width": 1440,
+      "path": "/dashboard",
+      "r": [
+        {
+          "label": "대시보드 카드 제목",
+          "sel": ".c-dash-head h2",
+          "text": "파이프라인 현황",
+          "size": "14px",
+          "weight": "600"
+        },
+        {
+          "label": "대시보드 소제목",
+          "sel": ".c-dash-sub",
+          "text": "실패 사유",
+          "size": "14px",
+          "weight": "600"
+        }
+      ]
+    },
+    {
+      "width": 1440,
+      "path": "QUOTE",
+      "r": [
+        {
+          "label": "카드 제목(견적 조건)",
+          "sel": ".p-card-h h2",
+          "text": "견적 조건",
+          "size": "14px",
+          "weight": "600"
+        }
+      ]
+    },
+    {
+      "width": 1440,
+      "path": "DRAWER",
+      "r": [
+        {
+          "label": "서랍 제목",
+          "sel": ".c-drawer-h h2",
+          "text": "연동 요청 Q-2026-000001 ",
+          "size": "18px",
+          "weight": "700"
+        },
+        {
+          "label": "섹션 제목",
+          "sel": ".c-sec-h",
+          "text": "시도 이력",
+          "size": "14px",
+          "weight": "600"
+        }
+      ]
+    },
+    {
+      "width": 390,
+      "path": "/accounts",
+      "r": [
+        {
+          "label": "목록 머리",
+          "sel": ".c-listhead h1, .c-listhead h2",
+          "text": "고객사",
+          "size": "18px",
+          "weight": "700"
+        }
+      ]
+    },
+    {
+      "width": 390,
+      "path": "/dashboard",
+      "r": [
+        {
+          "label": "대시보드 카드 제목",
+          "sel": ".c-dash-head h2",
+          "text": "파이프라인 현황",
+          "size": "14px",
+          "weight": "600"
+        },
+        {
+          "label": "대시보드 소제목",
+          "sel": ".c-dash-sub",
+          "text": "실패 사유",
+          "size": "14px",
+          "weight": "600"
+        }
+      ]
+    },
+    {
+      "width": 390,
+      "path": "QUOTE",
+      "r": [
+        {
+          "label": "카드 제목(견적 조건)",
+          "sel": ".p-card-h h2",
+          "text": "견적 조건",
+          "size": "14px",
+          "weight": "600"
+        }
+      ]
+    },
+    {
+      "width": 390,
+      "path": "DRAWER",
+      "r": [
+        {
+          "label": "서랍 제목",
+          "sel": ".c-drawer-h h2",
+          "text": "연동 요청 Q-2026-000001 ",
+          "size": "18px",
+          "weight": "700"
+        },
+        {
+          "label": "섹션 제목",
+          "sel": ".c-sec-h",
+          "text": "시도 이력",
+          "size": "14px",
+          "weight": "600"
+        }
+      ]
+    }
+  ]
+}

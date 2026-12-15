@@ -1,0 +1,1129 @@
+{
+  "base": "http://127.0.0.1:5623",
+  "theme": "light",
+  "ids": {
+    "admin": {
+      "account": "01a279c6-94a1-72cc-bdd1-051b6b6fe4e0",
+      "contact": "01a279c6-ccba-7571-a810-ed4e2592dbf5",
+      "product": "01a279c6-c7da-7407-988c-a9a5635af6ae"
+    },
+    "mgr": {
+      "account": "01a279c6-94a1-72cc-bdd1-051b6b6fe4e0",
+      "contact": "01a279c6-ccba-7571-a810-ed4e2592dbf5",
+      "opportunity": "01a279c7-b29e-77f5-a6da-212dba39395b",
+      "product": "01a279c6-c7da-7407-988c-a9a5635af6ae",
+      "quoteAny": "01a279c7-b802-7418-a5e9-8569210ff539",
+      "quoteDraft": "01a279c7-b802-7418-a5e9-8569210ff539"
+    }
+  },
+  "results": [
+    {
+      "screen": "dashboard",
+      "path": "/dashboard",
+      "theme": "light",
+      "width": 1440,
+      "note": "",
+      "finalPath": "/dashboard",
+      "dataTheme": "light",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "hOverflow": false,
+      "bodyScrollWidth": 1440,
+      "offenders": [],
+      "offenderCount": 0,
+      "h1": "대시보드",
+      "alerts": [
+        "진행 중 기회 2건 · 예상 공급가액 5,000,000원단계별 건수·금액단계건수예상 공급가액자격 확인2건5,000,000원제안0건0원협상0건0원",
+        "성공1건3,000원실패0건성공률100.0%성공 1 / 종료 1실패 사유기록된 실패 사유가 없습니다.",
+        "담당자별 성공 건수·금액과 진행 중 기회담당자성공 건수성공 금액진행 중영업 담당자(개발용 · sales-rep)1건3,000원2건대시보드흐름 담",
+        "견적 4건견적 상태별 건수상태건수작성중2건승인대기0건승인됨0건반려됨1건발송됨0건수락됨1건거절됨0건철회됨0건만료됨0건"
+      ],
+      "shot": "shots/dashboard__light__1440.png",
+      "axe": [],
+      "consoleErr": [],
+      "ok": true
+    },
+    {
+      "screen": "dashboard",
+      "path": "/dashboard",
+      "theme": "light",
+      "width": 390,
+      "note": "",
+      "finalPath": "/dashboard",
+      "dataTheme": "light",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "hOverflow": false,
+      "bodyScrollWidth": 390,
+      "offenders": [],
+      "offenderCount": 0,
+      "h1": "대시보드",
+      "alerts": [
+        "진행 중 기회 2건 · 예상 공급가액 5,000,000원단계별 건수·금액단계건수예상 공급가액자격 확인2건5,000,000원제안0건0원협상0건0원",
+        "성공1건3,000원실패0건성공률100.0%성공 1 / 종료 1실패 사유기록된 실패 사유가 없습니다.",
+        "담당자별 성공 건수·금액과 진행 중 기회담당자성공 건수성공 금액진행 중영업 담당자(개발용 · sales-rep)1건3,000원2건대시보드흐름 담",
+        "견적 4건견적 상태별 건수상태건수작성중2건승인대기0건승인됨0건반려됨1건발송됨0건수락됨1건거절됨0건철회됨0건만료됨0건"
+      ],
+      "shot": "shots/dashboard__light__390.png",
+      "axe": [],
+      "consoleErr": [],
+      "ok": true
+    },
+    {
+      "screen": "leads",
+      "path": "/leads",
+      "theme": "light",
+      "width": 1440,
+      "note": "",
+      "finalPath": "/leads",
+      "dataTheme": "light",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "hOverflow": false,
+      "bodyScrollWidth": 1440,
+      "offenders": [],
+      "offenderCount": 0,
+      "h1": "Lead",
+      "alerts": [
+        "등록된 Lead가 없습니다.상단의 신규 Lead 버튼으로 등록해보세요.",
+        "등록된 Lead가 없습니다."
+      ],
+      "shot": "shots/leads__light__1440.png",
+      "axe": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 1,
+          "nodes": [
+            {
+              "target": ".primary",
+              "summary": "Fix any of the following:\n  Element has insufficient color contrast of 2.74 (foreground color: #ffffff, background color: #5a9dfc, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "html": "<button class=\"p-btn primary\" type=\"button\" data-action=\"new-lead\" data-focus-key=\"new-lead\">＋ 신규 Lead</button>"
+            }
+          ]
+        }
+      ],
+      "consoleErr": [],
+      "ok": true
+    },
+    {
+      "screen": "leads",
+      "path": "/leads",
+      "theme": "light",
+      "width": 390,
+      "note": "",
+      "finalPath": "/leads",
+      "dataTheme": "light",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "hOverflow": false,
+      "bodyScrollWidth": 390,
+      "offenders": [],
+      "offenderCount": 0,
+      "h1": "Lead",
+      "alerts": [
+        "등록된 Lead가 없습니다.상단의 신규 Lead 버튼으로 등록해보세요.",
+        "등록된 Lead가 없습니다."
+      ],
+      "shot": "shots/leads__light__390.png",
+      "axe": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 1,
+          "nodes": [
+            {
+              "target": ".primary",
+              "summary": "Fix any of the following:\n  Element has insufficient color contrast of 2.74 (foreground color: #ffffff, background color: #5a9dfc, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "html": "<button class=\"p-btn primary\" type=\"button\" data-action=\"new-lead\" data-focus-key=\"new-lead\">＋ 신규 Lead</button>"
+            }
+          ]
+        }
+      ],
+      "consoleErr": [],
+      "ok": true
+    },
+    {
+      "screen": "accounts",
+      "path": "/accounts",
+      "theme": "light",
+      "width": 1440,
+      "note": "",
+      "finalPath": "/accounts",
+      "dataTheme": "light",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "hOverflow": false,
+      "bodyScrollWidth": 1440,
+      "offenders": [],
+      "offenderCount": 0,
+      "h1": "고객사",
+      "alerts": [
+        "고객사 4건 중 1–4"
+      ],
+      "shot": "shots/accounts__light__1440.png",
+      "axe": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 1,
+          "nodes": [
+            {
+              "target": ".primary",
+              "summary": "Fix any of the following:\n  Element has insufficient color contrast of 2.74 (foreground color: #ffffff, background color: #5a9dfc, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "html": "<button class=\"p-btn primary\" type=\"button\" data-action=\"new-account\" data-focus-key=\"new-account\">＋ 신규 고객사</button>"
+            }
+          ]
+        }
+      ],
+      "consoleErr": [],
+      "ok": true
+    },
+    {
+      "screen": "accounts",
+      "path": "/accounts",
+      "theme": "light",
+      "width": 390,
+      "note": "",
+      "finalPath": "/accounts",
+      "dataTheme": "light",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "hOverflow": false,
+      "bodyScrollWidth": 390,
+      "offenders": [],
+      "offenderCount": 0,
+      "h1": "고객사",
+      "alerts": [
+        "고객사 4건 중 1–4"
+      ],
+      "shot": "shots/accounts__light__390.png",
+      "axe": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 1,
+          "nodes": [
+            {
+              "target": ".primary",
+              "summary": "Fix any of the following:\n  Element has insufficient color contrast of 2.74 (foreground color: #ffffff, background color: #5a9dfc, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "html": "<button class=\"p-btn primary\" type=\"button\" data-action=\"new-account\" data-focus-key=\"new-account\">＋ 신규 고객사</button>"
+            }
+          ]
+        }
+      ],
+      "consoleErr": [],
+      "ok": true
+    },
+    {
+      "screen": "contacts",
+      "path": "/contacts",
+      "theme": "light",
+      "width": 1440,
+      "note": "",
+      "finalPath": "/contacts",
+      "dataTheme": "light",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "hOverflow": false,
+      "bodyScrollWidth": 1440,
+      "offenders": [],
+      "offenderCount": 0,
+      "h1": "담당자",
+      "alerts": [
+        "담당자 2건 중 1–2"
+      ],
+      "shot": "shots/contacts__light__1440.png",
+      "axe": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 1,
+          "nodes": [
+            {
+              "target": ".primary",
+              "summary": "Fix any of the following:\n  Element has insufficient color contrast of 2.74 (foreground color: #ffffff, background color: #5a9dfc, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "html": "<button class=\"p-btn primary\" type=\"button\" data-action=\"new-contact\" data-focus-key=\"new-contact\">＋ 신규 담당자</button>"
+            }
+          ]
+        }
+      ],
+      "consoleErr": [],
+      "ok": true
+    },
+    {
+      "screen": "contacts",
+      "path": "/contacts",
+      "theme": "light",
+      "width": 390,
+      "note": "",
+      "finalPath": "/contacts",
+      "dataTheme": "light",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "hOverflow": false,
+      "bodyScrollWidth": 390,
+      "offenders": [],
+      "offenderCount": 0,
+      "h1": "담당자",
+      "alerts": [
+        "담당자 2건 중 1–2"
+      ],
+      "shot": "shots/contacts__light__390.png",
+      "axe": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 1,
+          "nodes": [
+            {
+              "target": ".primary",
+              "summary": "Fix any of the following:\n  Element has insufficient color contrast of 2.74 (foreground color: #ffffff, background color: #5a9dfc, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "html": "<button class=\"p-btn primary\" type=\"button\" data-action=\"new-contact\" data-focus-key=\"new-contact\">＋ 신규 담당자</button>"
+            }
+          ]
+        }
+      ],
+      "consoleErr": [],
+      "ok": true
+    },
+    {
+      "screen": "tasks",
+      "path": "/tasks",
+      "theme": "light",
+      "width": 1440,
+      "note": "",
+      "finalPath": "/tasks",
+      "dataTheme": "light",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "hOverflow": false,
+      "bodyScrollWidth": 1440,
+      "offenders": [],
+      "offenderCount": 0,
+      "h1": "Task",
+      "alerts": [
+        "등록된 Task가 없습니다.상단의 신규 Task 버튼이나 영업기회에서 후속 Task를 추가해보세요.",
+        "등록된 Task가 없습니다."
+      ],
+      "shot": "shots/tasks__light__1440.png",
+      "axe": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 1,
+          "nodes": [
+            {
+              "target": ".primary",
+              "summary": "Fix any of the following:\n  Element has insufficient color contrast of 2.74 (foreground color: #ffffff, background color: #5a9dfc, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "html": "<button class=\"p-btn primary\" type=\"button\" data-action=\"new-task\" data-focus-key=\"new-task\">＋ 신규 Task</button>"
+            }
+          ]
+        }
+      ],
+      "consoleErr": [],
+      "ok": true
+    },
+    {
+      "screen": "tasks",
+      "path": "/tasks",
+      "theme": "light",
+      "width": 390,
+      "note": "",
+      "finalPath": "/tasks",
+      "dataTheme": "light",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "hOverflow": false,
+      "bodyScrollWidth": 390,
+      "offenders": [],
+      "offenderCount": 0,
+      "h1": "Task",
+      "alerts": [
+        "등록된 Task가 없습니다.상단의 신규 Task 버튼이나 영업기회에서 후속 Task를 추가해보세요.",
+        "등록된 Task가 없습니다."
+      ],
+      "shot": "shots/tasks__light__390.png",
+      "axe": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 1,
+          "nodes": [
+            {
+              "target": ".primary",
+              "summary": "Fix any of the following:\n  Element has insufficient color contrast of 2.74 (foreground color: #ffffff, background color: #5a9dfc, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "html": "<button class=\"p-btn primary\" type=\"button\" data-action=\"new-task\" data-focus-key=\"new-task\">＋ 신규 Task</button>"
+            }
+          ]
+        }
+      ],
+      "consoleErr": [],
+      "ok": true
+    },
+    {
+      "screen": "quotes",
+      "path": "/quotes",
+      "theme": "light",
+      "width": 1440,
+      "note": "",
+      "finalPath": "/quotes",
+      "dataTheme": "light",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "hOverflow": false,
+      "bodyScrollWidth": 1440,
+      "offenders": [],
+      "offenderCount": 0,
+      "h1": "견적",
+      "alerts": [
+        "견적 4건 중 1–4"
+      ],
+      "shot": "shots/quotes__light__1440.png",
+      "axe": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 1,
+          "nodes": [
+            {
+              "target": ".success",
+              "summary": "Fix any of the following:\n  Element has insufficient color contrast of 2.81 (foreground color: #1f9d8c, background color: #d8f0ec, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "html": "<span class=\"p-chip success\" data-chip=\"status\" data-status=\"ACCEPTED\">수락됨</span>"
+            }
+          ]
+        }
+      ],
+      "consoleErr": [],
+      "ok": true
+    },
+    {
+      "screen": "quotes",
+      "path": "/quotes",
+      "theme": "light",
+      "width": 390,
+      "note": "",
+      "finalPath": "/quotes",
+      "dataTheme": "light",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "hOverflow": false,
+      "bodyScrollWidth": 390,
+      "offenders": [],
+      "offenderCount": 0,
+      "h1": "견적",
+      "alerts": [
+        "견적 4건 중 1–4"
+      ],
+      "shot": "shots/quotes__light__390.png",
+      "axe": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 1,
+          "nodes": [
+            {
+              "target": ".success",
+              "summary": "Fix any of the following:\n  Element has insufficient color contrast of 2.81 (foreground color: #1f9d8c, background color: #d8f0ec, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "html": "<span class=\"p-chip success\" data-chip=\"status\" data-status=\"ACCEPTED\">수락됨</span>"
+            }
+          ]
+        }
+      ],
+      "consoleErr": [],
+      "ok": true
+    },
+    {
+      "screen": "admin-users",
+      "path": "/admin/users",
+      "theme": "light",
+      "width": 1440,
+      "note": "",
+      "finalPath": "/admin/users",
+      "dataTheme": "light",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "hOverflow": false,
+      "bodyScrollWidth": 1440,
+      "offenders": [],
+      "offenderCount": 0,
+      "h1": "사용자",
+      "alerts": [
+        "사용자 5건 중 1–5"
+      ],
+      "shot": "shots/admin-users__light__1440.png",
+      "axe": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 6,
+          "nodes": [
+            {
+              "target": ".primary",
+              "summary": "Fix any of the following:\n  Element has insufficient color contrast of 2.74 (foreground color: #ffffff, background color: #5a9dfc, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "html": "<button class=\"p-btn primary\" type=\"button\" data-action=\"new-user\" data-focus-key=\"new-user\">＋ 사용자 등록</button>"
+            },
+            {
+              "target": "tr:nth-child(1) > td:nth-child(4) > .p-chip.success",
+              "summary": "Fix any of the following:\n  Element has insufficient color contrast of 2.81 (foreground color: #1f9d8c, background color: #d8f0ec, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "html": "<span class=\"p-chip success\">활성</span>"
+            },
+            {
+              "target": "tr:nth-child(2) > td:nth-child(4) > .p-chip.success",
+              "summary": "Fix any of the following:\n  Element has insufficient color contrast of 2.81 (foreground color: #1f9d8c, background color: #d8f0ec, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "html": "<span class=\"p-chip success\">활성</span>"
+            }
+          ]
+        }
+      ],
+      "consoleErr": [],
+      "ok": true
+    },
+    {
+      "screen": "admin-users",
+      "path": "/admin/users",
+      "theme": "light",
+      "width": 390,
+      "note": "",
+      "finalPath": "/admin/users",
+      "dataTheme": "light",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "hOverflow": false,
+      "bodyScrollWidth": 390,
+      "offenders": [],
+      "offenderCount": 0,
+      "h1": "사용자",
+      "alerts": [
+        "사용자 5건 중 1–5"
+      ],
+      "shot": "shots/admin-users__light__390.png",
+      "axe": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 6,
+          "nodes": [
+            {
+              "target": ".primary",
+              "summary": "Fix any of the following:\n  Element has insufficient color contrast of 2.74 (foreground color: #ffffff, background color: #5a9dfc, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "html": "<button class=\"p-btn primary\" type=\"button\" data-action=\"new-user\" data-focus-key=\"new-user\">＋ 사용자 등록</button>"
+            },
+            {
+              "target": "tr:nth-child(1) > td:nth-child(4) > .p-chip.success",
+              "summary": "Fix any of the following:\n  Element has insufficient color contrast of 2.81 (foreground color: #1f9d8c, background color: #d8f0ec, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "html": "<span class=\"p-chip success\">활성</span>"
+            },
+            {
+              "target": "tr:nth-child(2) > td:nth-child(4) > .p-chip.success",
+              "summary": "Fix any of the following:\n  Element has insufficient color contrast of 2.81 (foreground color: #1f9d8c, background color: #d8f0ec, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "html": "<span class=\"p-chip success\">활성</span>"
+            }
+          ]
+        }
+      ],
+      "consoleErr": [],
+      "ok": true
+    },
+    {
+      "screen": "admin-codes",
+      "path": "/admin/codes",
+      "theme": "light",
+      "width": 1440,
+      "note": "",
+      "finalPath": "/admin/codes",
+      "dataTheme": "light",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "hOverflow": false,
+      "bodyScrollWidth": 1440,
+      "offenders": [],
+      "offenderCount": 0,
+      "h1": "공통 코드",
+      "alerts": [],
+      "shot": "shots/admin-codes__light__1440.png",
+      "axe": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 5,
+          "nodes": [
+            {
+              "target": ".primary",
+              "summary": "Fix any of the following:\n  Element has insufficient color contrast of 2.74 (foreground color: #ffffff, background color: #5a9dfc, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "html": "<button class=\"p-btn primary\" type=\"button\" data-action=\"new-code\" data-focus-key=\"new-code\">＋ 코드 추가</button>"
+            },
+            {
+              "target": "tr:nth-child(1) > td:nth-child(5) > .p-chip.success",
+              "summary": "Fix any of the following:\n  Element has insufficient color contrast of 2.81 (foreground color: #1f9d8c, background color: #d8f0ec, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "html": "<span class=\"p-chip success\">사용</span>"
+            },
+            {
+              "target": "tr:nth-child(2) > td:nth-child(5) > .p-chip.success",
+              "summary": "Fix any of the following:\n  Element has insufficient color contrast of 2.81 (foreground color: #1f9d8c, background color: #d8f0ec, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "html": "<span class=\"p-chip success\">사용</span>"
+            }
+          ]
+        }
+      ],
+      "consoleErr": [],
+      "ok": true
+    },
+    {
+      "screen": "admin-codes",
+      "path": "/admin/codes",
+      "theme": "light",
+      "width": 390,
+      "note": "",
+      "finalPath": "/admin/codes",
+      "dataTheme": "light",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "hOverflow": false,
+      "bodyScrollWidth": 390,
+      "offenders": [],
+      "offenderCount": 0,
+      "h1": "공통 코드",
+      "alerts": [],
+      "shot": "shots/admin-codes__light__390.png",
+      "axe": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 5,
+          "nodes": [
+            {
+              "target": ".primary",
+              "summary": "Fix any of the following:\n  Element has insufficient color contrast of 2.74 (foreground color: #ffffff, background color: #5a9dfc, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "html": "<button class=\"p-btn primary\" type=\"button\" data-action=\"new-code\" data-focus-key=\"new-code\">＋ 코드 추가</button>"
+            },
+            {
+              "target": "tr:nth-child(1) > td:nth-child(5) > .p-chip.success",
+              "summary": "Fix any of the following:\n  Element has insufficient color contrast of 2.81 (foreground color: #1f9d8c, background color: #d8f0ec, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "html": "<span class=\"p-chip success\">사용</span>"
+            },
+            {
+              "target": "tr:nth-child(2) > td:nth-child(5) > .p-chip.success",
+              "summary": "Fix any of the following:\n  Element has insufficient color contrast of 2.81 (foreground color: #1f9d8c, background color: #d8f0ec, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "html": "<span class=\"p-chip success\">사용</span>"
+            }
+          ]
+        }
+      ],
+      "consoleErr": [],
+      "ok": true
+    },
+    {
+      "screen": "admin-integrations",
+      "path": "/admin/integrations",
+      "theme": "light",
+      "width": 1440,
+      "note": "",
+      "finalPath": "/admin/integrations",
+      "dataTheme": "light",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "hOverflow": false,
+      "bodyScrollWidth": 1440,
+      "offenders": [],
+      "offenderCount": 0,
+      "h1": "ERP 연동 요청",
+      "alerts": [],
+      "shot": "shots/admin-integrations__light__1440.png",
+      "axe": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 1,
+          "nodes": [
+            {
+              "target": ".p-chip",
+              "summary": "Fix any of the following:\n  Element has insufficient color contrast of 4.46 (foreground color: #c2410c, background color: #fdebdf, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "html": "<span class=\"p-chip check\" data-chip=\"erp\" data-erp-status=\"ACTION_REQUIRED\"><span aria-hidden=\"true\">⚠ </span>ERP 조치 필요</span>"
+            }
+          ]
+        }
+      ],
+      "consoleErr": [],
+      "ok": true
+    },
+    {
+      "screen": "admin-integrations",
+      "path": "/admin/integrations",
+      "theme": "light",
+      "width": 390,
+      "note": "",
+      "finalPath": "/admin/integrations",
+      "dataTheme": "light",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "hOverflow": false,
+      "bodyScrollWidth": 390,
+      "offenders": [],
+      "offenderCount": 0,
+      "h1": "ERP 연동 요청",
+      "alerts": [],
+      "shot": "shots/admin-integrations__light__390.png",
+      "axe": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 1,
+          "nodes": [
+            {
+              "target": ".p-chip",
+              "summary": "Fix any of the following:\n  Element has insufficient color contrast of 4.46 (foreground color: #c2410c, background color: #fdebdf, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "html": "<span class=\"p-chip check\" data-chip=\"erp\" data-erp-status=\"ACTION_REQUIRED\"><span aria-hidden=\"true\">⚠ </span>ERP 조치 필요</span>"
+            }
+          ]
+        }
+      ],
+      "consoleErr": [],
+      "ok": true
+    },
+    {
+      "screen": "account-detail",
+      "path": "/accounts/01a279c6-94a1-72cc-bdd1-051b6b6fe4e0",
+      "theme": "light",
+      "width": 1440,
+      "note": "",
+      "finalPath": "/accounts/01a279c6-94a1-72cc-bdd1-051b6b6fe4e0",
+      "dataTheme": "light",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "hOverflow": false,
+      "bodyScrollWidth": 1440,
+      "offenders": [],
+      "offenderCount": 0,
+      "h1": "고객사",
+      "alerts": [
+        "등록된 주소가 없습니다.수정에서 주소를 추가할 수 있습니다."
+      ],
+      "shot": "shots/account-detail__light__1440.png",
+      "axe": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 1,
+          "nodes": [
+            {
+              "target": ".p-st",
+              "summary": "Fix any of the following:\n  Element has insufficient color contrast of 3.66 (foreground color: #347deb, background color: #eef7fe, font size: 8.3pt (11px), font weight: bold). Expected contrast ratio of 4.5:1",
+              "html": "<span class=\"p-st doing\">활성</span>"
+            }
+          ]
+        }
+      ],
+      "consoleErr": [],
+      "ok": true
+    },
+    {
+      "screen": "account-detail",
+      "path": "/accounts/01a279c6-94a1-72cc-bdd1-051b6b6fe4e0",
+      "theme": "light",
+      "width": 390,
+      "note": "",
+      "finalPath": "/accounts/01a279c6-94a1-72cc-bdd1-051b6b6fe4e0",
+      "dataTheme": "light",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "hOverflow": false,
+      "bodyScrollWidth": 390,
+      "offenders": [],
+      "offenderCount": 0,
+      "h1": "고객사",
+      "alerts": [
+        "등록된 주소가 없습니다.수정에서 주소를 추가할 수 있습니다."
+      ],
+      "shot": "shots/account-detail__light__390.png",
+      "axe": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 1,
+          "nodes": [
+            {
+              "target": ".p-st",
+              "summary": "Fix any of the following:\n  Element has insufficient color contrast of 3.66 (foreground color: #347deb, background color: #eef7fe, font size: 8.3pt (11px), font weight: bold). Expected contrast ratio of 4.5:1",
+              "html": "<span class=\"p-st doing\">활성</span>"
+            }
+          ]
+        }
+      ],
+      "consoleErr": [],
+      "ok": true
+    },
+    {
+      "screen": "contact-detail",
+      "path": "/contacts/01a279c6-ccba-7571-a810-ed4e2592dbf5",
+      "theme": "light",
+      "width": 1440,
+      "note": "",
+      "finalPath": "/contacts/01a279c6-ccba-7571-a810-ed4e2592dbf5",
+      "dataTheme": "light",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "hOverflow": false,
+      "bodyScrollWidth": 1440,
+      "offenders": [],
+      "offenderCount": 0,
+      "h1": "담당자",
+      "alerts": [],
+      "shot": "shots/contact-detail__light__1440.png",
+      "axe": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 1,
+          "nodes": [
+            {
+              "target": ".p-st",
+              "summary": "Fix any of the following:\n  Element has insufficient color contrast of 3.66 (foreground color: #347deb, background color: #eef7fe, font size: 8.3pt (11px), font weight: bold). Expected contrast ratio of 4.5:1",
+              "html": "<span class=\"p-st doing\">활성</span>"
+            }
+          ]
+        }
+      ],
+      "consoleErr": [],
+      "ok": true
+    },
+    {
+      "screen": "contact-detail",
+      "path": "/contacts/01a279c6-ccba-7571-a810-ed4e2592dbf5",
+      "theme": "light",
+      "width": 390,
+      "note": "",
+      "finalPath": "/contacts/01a279c6-ccba-7571-a810-ed4e2592dbf5",
+      "dataTheme": "light",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "hOverflow": false,
+      "bodyScrollWidth": 390,
+      "offenders": [],
+      "offenderCount": 0,
+      "h1": "담당자",
+      "alerts": [],
+      "shot": "shots/contact-detail__light__390.png",
+      "axe": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 1,
+          "nodes": [
+            {
+              "target": ".p-st",
+              "summary": "Fix any of the following:\n  Element has insufficient color contrast of 3.66 (foreground color: #347deb, background color: #eef7fe, font size: 8.3pt (11px), font weight: bold). Expected contrast ratio of 4.5:1",
+              "html": "<span class=\"p-st doing\">활성</span>"
+            }
+          ]
+        }
+      ],
+      "consoleErr": [],
+      "ok": true
+    },
+    {
+      "screen": "opportunity-detail",
+      "path": "/opportunities/01a279c7-b29e-77f5-a6da-212dba39395b",
+      "theme": "light",
+      "width": 1440,
+      "note": "",
+      "finalPath": "/opportunities/01a279c7-b29e-77f5-a6da-212dba39395b",
+      "dataTheme": "light",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "hOverflow": false,
+      "bodyScrollWidth": 1440,
+      "offenders": [],
+      "offenderCount": 0,
+      "h1": "영업기회",
+      "alerts": [
+        "예정된 Task가 없습니다.전체 보기"
+      ],
+      "shot": "shots/opportunity-detail__light__1440.png",
+      "axe": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 1,
+          "nodes": [
+            {
+              "target": ".p-st",
+              "summary": "Fix any of the following:\n  Element has insufficient color contrast of 3.66 (foreground color: #347deb, background color: #eef7fe, font size: 8.3pt (11px), font weight: bold). Expected contrast ratio of 4.5:1",
+              "html": "<span class=\"p-st doing\">자격 확인</span>"
+            }
+          ]
+        }
+      ],
+      "consoleErr": [],
+      "ok": true
+    },
+    {
+      "screen": "opportunity-detail",
+      "path": "/opportunities/01a279c7-b29e-77f5-a6da-212dba39395b",
+      "theme": "light",
+      "width": 390,
+      "note": "",
+      "finalPath": "/opportunities/01a279c7-b29e-77f5-a6da-212dba39395b",
+      "dataTheme": "light",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "hOverflow": false,
+      "bodyScrollWidth": 390,
+      "offenders": [],
+      "offenderCount": 0,
+      "h1": "영업기회",
+      "alerts": [
+        "예정된 Task가 없습니다.전체 보기"
+      ],
+      "shot": "shots/opportunity-detail__light__390.png",
+      "axe": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 1,
+          "nodes": [
+            {
+              "target": ".p-st",
+              "summary": "Fix any of the following:\n  Element has insufficient color contrast of 3.66 (foreground color: #347deb, background color: #eef7fe, font size: 8.3pt (11px), font weight: bold). Expected contrast ratio of 4.5:1",
+              "html": "<span class=\"p-st doing\">자격 확인</span>"
+            }
+          ]
+        }
+      ],
+      "consoleErr": [],
+      "ok": true
+    },
+    {
+      "screen": "product-detail",
+      "path": "/products/01a279c6-c7da-7407-988c-a9a5635af6ae",
+      "theme": "light",
+      "width": 1440,
+      "note": "",
+      "finalPath": "/products/01a279c6-c7da-7407-988c-a9a5635af6ae",
+      "dataTheme": "light",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "hOverflow": false,
+      "bodyScrollWidth": 1440,
+      "offenders": [],
+      "offenderCount": 0,
+      "h1": "상품",
+      "alerts": [],
+      "shot": "shots/product-detail__light__1440.png",
+      "axe": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 1,
+          "nodes": [
+            {
+              "target": ".p-chip",
+              "summary": "Fix any of the following:\n  Element has insufficient color contrast of 2.81 (foreground color: #1f9d8c, background color: #d8f0ec, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "html": "<span class=\"p-chip success\">활성</span>"
+            }
+          ]
+        }
+      ],
+      "consoleErr": [],
+      "ok": true
+    },
+    {
+      "screen": "product-detail",
+      "path": "/products/01a279c6-c7da-7407-988c-a9a5635af6ae",
+      "theme": "light",
+      "width": 390,
+      "note": "",
+      "finalPath": "/products/01a279c6-c7da-7407-988c-a9a5635af6ae",
+      "dataTheme": "light",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "hOverflow": false,
+      "bodyScrollWidth": 390,
+      "offenders": [],
+      "offenderCount": 0,
+      "h1": "상품",
+      "alerts": [],
+      "shot": "shots/product-detail__light__390.png",
+      "axe": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 1,
+          "nodes": [
+            {
+              "target": ".p-chip",
+              "summary": "Fix any of the following:\n  Element has insufficient color contrast of 2.81 (foreground color: #1f9d8c, background color: #d8f0ec, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "html": "<span class=\"p-chip success\">활성</span>"
+            }
+          ]
+        }
+      ],
+      "consoleErr": [],
+      "ok": true
+    },
+    {
+      "screen": "quote-detail",
+      "path": "/quotes/01a279c7-b802-7418-a5e9-8569210ff539",
+      "theme": "light",
+      "width": 1440,
+      "note": "",
+      "finalPath": "/quotes/01a279c7-b802-7418-a5e9-8569210ff539",
+      "dataTheme": "light",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "hOverflow": false,
+      "bodyScrollWidth": 1440,
+      "offenders": [],
+      "offenderCount": 0,
+      "h1": "견적",
+      "alerts": [],
+      "shot": "shots/quote-detail__light__1440.png",
+      "axe": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 1,
+          "nodes": [
+            {
+              "target": ".check",
+              "summary": "Fix any of the following:\n  Element has insufficient color contrast of 4.46 (foreground color: #c2410c, background color: #fdebdf, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "html": "<span class=\"p-chip check\" data-slot=\"error-chip\">검증 오류 1</span>"
+            }
+          ]
+        }
+      ],
+      "consoleErr": [],
+      "ok": true
+    },
+    {
+      "screen": "quote-detail",
+      "path": "/quotes/01a279c7-b802-7418-a5e9-8569210ff539",
+      "theme": "light",
+      "width": 390,
+      "note": "",
+      "finalPath": "/quotes/01a279c7-b802-7418-a5e9-8569210ff539",
+      "dataTheme": "light",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "hOverflow": false,
+      "bodyScrollWidth": 390,
+      "offenders": [],
+      "offenderCount": 0,
+      "h1": "견적",
+      "alerts": [],
+      "shot": "shots/quote-detail__light__390.png",
+      "axe": [
+        {
+          "id": "scrollable-region-focusable",
+          "impact": "serious",
+          "help": "Scrollable region must have keyboard access",
+          "count": 1,
+          "nodes": [
+            {
+              "target": ".c-itemswrap",
+              "summary": "Fix any of the following:\n  Element should have focusable content\n  Element should be focusable",
+              "html": "<div class=\"c-itemswrap\">"
+            }
+          ]
+        }
+      ],
+      "consoleErr": [],
+      "ok": true
+    },
+    {
+      "screen": "quote-detail-draft",
+      "path": "/quotes/01a279c7-b802-7418-a5e9-8569210ff539",
+      "theme": "light",
+      "width": 1440,
+      "note": "작성중 견적(편집 표)",
+      "finalPath": "/quotes/01a279c7-b802-7418-a5e9-8569210ff539",
+      "dataTheme": "light",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "hOverflow": false,
+      "bodyScrollWidth": 1440,
+      "offenders": [],
+      "offenderCount": 0,
+      "h1": "견적",
+      "alerts": [],
+      "shot": "shots/quote-detail-draft__light__1440.png",
+      "axe": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 1,
+          "nodes": [
+            {
+              "target": ".check",
+              "summary": "Fix any of the following:\n  Element has insufficient color contrast of 4.46 (foreground color: #c2410c, background color: #fdebdf, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1",
+              "html": "<span class=\"p-chip check\" data-slot=\"error-chip\">검증 오류 1</span>"
+            }
+          ]
+        }
+      ],
+      "consoleErr": [],
+      "ok": true
+    },
+    {
+      "screen": "quote-detail-draft",
+      "path": "/quotes/01a279c7-b802-7418-a5e9-8569210ff539",
+      "theme": "light",
+      "width": 390,
+      "note": "작성중 견적(편집 표)",
+      "finalPath": "/quotes/01a279c7-b802-7418-a5e9-8569210ff539",
+      "dataTheme": "light",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "hOverflow": false,
+      "bodyScrollWidth": 390,
+      "offenders": [],
+      "offenderCount": 0,
+      "h1": "견적",
+      "alerts": [],
+      "shot": "shots/quote-detail-draft__light__390.png",
+      "axe": [
+        {
+          "id": "scrollable-region-focusable",
+          "impact": "serious",
+          "help": "Scrollable region must have keyboard access",
+          "count": 1,
+          "nodes": [
+            {
+              "target": ".c-itemswrap",
+              "summary": "Fix any of the following:\n  Element should have focusable content\n  Element should be focusable",
+              "html": "<div class=\"c-itemswrap\">"
+            }
+          ]
+        }
+      ],
+      "consoleErr": [],
+      "ok": true
+    }
+  ]
+}
