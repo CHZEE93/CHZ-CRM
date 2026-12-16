@@ -436,6 +436,21 @@ describe('품목 표 — 임시 저장(헤더)', () => {
     expect((callsOf(s, 'PUT', /\/revisions\/1\/lines$/)[1]!.body as { lines: { id?: string }[] }).lines[2]!.id).toBeTruthy();
   });
 
+  it('P5-02: 키보드로 임시 저장한 뒤 초점이 body로 사라지지 않는다 — 저장 버튼이 비활성이 되므로 헤더의 다음 행위로 옮긴다', async () => {
+    const s = createQuotationServer([{ revisionNo: 1, status: 'DRAFT', lines: [makeLine(1), makeLine(2)], version: 6 }]);
+    const { user } = await open(s);
+    await setField(user, '1행 수량', '20');
+    save().focus();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByText('견적을 저장했습니다.')).toBeTruthy();
+    await waitFor(() => expect(save().disabled).toBe(true));
+    const active = document.activeElement as HTMLElement;
+    expect(active).not.toBe(document.body);
+    expect(active).not.toBe(save());
+    expect((active as HTMLButtonElement).disabled).toBeFalsy();
+    expect(active.closest('[data-slot="record-actions"]') ?? active.id === 'rec-name').toBeTruthy();
+  });
+
   it('필수 칸(수량)이 비면 임시 저장 비활성 + 사유 한 줄', async () => {
     const s = createQuotationServer();
     const { user } = await open(s);

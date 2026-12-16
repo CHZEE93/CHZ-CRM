@@ -1,4 +1,4 @@
-/* global document */
+/* global document, getComputedStyle */
 // V6-FE-a 견적 브라우저 확인 — 운영 빌드를 따로 빌드해 실제 브라우저(Playwright Chromium)로 연다.
 // 백엔드는 없다: `/auth/me`는 mock-auth(영업 담당자), `/api/v1/quotations`·`/products`·`/contacts`·`/opportunities`는 이 스크립트의 가짜 응답(Playwright route, 계약 64158ac 기준).
 // 금액 계산은 가짜 서버가 한다(화면은 하지 않는다). 날짜는 먼 미래 고정값이라 현재 날짜에 의존하지 않는다. **실서버 대조는 하지 않는다**(Backend 최종 HEAD 뒤 별도 단위).
@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { build, preview } from 'vite';
 import { contrastInPage } from './contrast-in-page.mjs';
 import { mockAuth } from './mock-auth.mjs';
+import { overflowInPage } from './overflow-in-page.mjs';
 
 const FRONTEND_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SHOTS = path.join(FRONTEND_DIR, 'docs/screenshots');
@@ -23,7 +24,9 @@ const OUT = path.join(FRONTEND_DIR, 'docs/quotation-check');
 mkdirSync(SHOTS, { recursive: true });
 mkdirSync(OUT, { recursive: true });
 
-const WIDTHS = [1440, 1100, 1024, 390];
+const WIDTHS = [1440, 1100, 1024, 719, 390];
+// 문서 화면 상태별 넘침 확인(P5-01): 작성 중은 위 편집 화면, 나머지는 읽기 전용 화면
+const DOC_STATUSES = ['PENDING_APPROVAL', 'APPROVED', 'SENT', 'ACCEPTED', 'REJECTED', 'WITHDRAWN', 'DECLINED', 'EXPIRED'];
 const THEMES = ['light', 'dark'];
 const failures = [];
 const fail = (m) => failures.push(m);
@@ -332,9 +335,11 @@ async function scan(page, label) {
   return rs.length;
 }
 
+// 문서 전체와 본문(main.p-body) 둘 다 본다 — 본문이 자기 안에서 가로로 넘치면 문서 scrollWidth는 그대로라 놓친다(P5-01)
 async function hscroll(page, label) {
-  const h = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
-  if (h) fail(`가로 스크롤 ${label}`);
+  const o = await page.evaluate(overflowInPage);
+  const h = o.doc > 0 || o.body > 0;
+  if (h) fail(`가로 스크롤 ${label}: 문서 +${o.doc}px, 본문 +${o.body}px${o.offenders.length ? ` — ${o.offenders.join(', ')}` : ''}`);
   return h;
 }
 
@@ -401,6 +406,19 @@ async function main() {
         const h4 = await hscroll(page, `${label} 문서(읽기 전용)`);
         const n4 = await scan(page, `${label} 문서(읽기 전용)`);
         if (width === 1440 || width === 390) await page.screenshot({ path: path.join(SHOTS, `quotation-document-readonly-${theme}-${width}.png`), fullPage: true });
+        // 상태별 문서 화면 — 본문 가로 넘침 0
+        for (const st of DOC_STATUSES) {
+          const sx = createState();
+          sx.revisions[0].status = st;
+          await ctx.unroute('**/api/v1/**');
+          await ctx.route('**/api/v1/**', fakeApi(sx));
+          await page.goto(`${base}/quotes/${QID}`, { waitUntil: 'networkidle' });
+          await page.waitForSelector('[data-slot="lines-readonly"]');
+          await page.mouse.move(2, 2);
+          await hscroll(page, `${label} 문서(${st})`);
+        }
+        await ctx.unroute('**/api/v1/**');
+        await ctx.route('**/api/v1/**', fakeApi(s2));
         await page.goto(`${base}/quotes/${QID}?tab=history`, { waitUntil: 'networkidle' });
         await page.waitForSelector('[data-slot="revision-history"]');
         const h5 = await hscroll(page, `${label} 개정 이력`);
@@ -489,6 +507,10 @@ async function main() {
       await page.waitForSelector('[data-slot="unsaved-note"]', { state: 'detached' });
       steps.push(`저장 후 변경 표시 없음, 3행 id: ${await page.locator('[data-slot="lines-edit"] tbody tr').nth(2).getAttribute('data-line-id')}`);
       if (!(await page.locator('.p-toast', { hasText: '견적을 저장했습니다.' }).count())) fail('키보드: 저장 토스트 없음');
+      // P5-02: 저장하면 `임시 저장`이 비활성이 된다 — 초점이 body로 사라지거나 비활성 버튼에 남지 않는다
+      const afterSave = await active(page);
+      steps.push(`저장 뒤 초점: ${afterSave}`);
+      if (afterSave === 'none' || afterSave.startsWith('body:') || afterSave.includes('임시 저장')) fail(`키보드: 임시 저장 뒤 초점을 잃음(${afterSave})`);
       // 5) 행 삭제 → 되돌리기(토스트 버튼)
       await page.getByRole('button', { name: '4행 삭제' }).focus();
       await page.keyboard.press('Enter');
@@ -518,6 +540,57 @@ async function main() {
       await page.waitForSelector('[data-slot="lines-edit"]');
       steps.push('새 개정(작성중)은 다시 편집 표');
       await page.screenshot({ path: path.join(SHOTS, 'quotation-revised-light-1440.png'), fullPage: true });
+      await ctx.close();
+    }
+
+    // ---------------------------------------------------------------- 날짜 입력의 달력 버튼 초점 (P5-10, 1440 × 두 테마)
+    // 견적 작성 모달의 '유효 기한'은 월·일·연 칸 뒤에 브라우저 기본 달력 버튼(shadow DOM)이 Tab 정지로 하나 더 있다.
+    // 초점이 그 안에 있어도 입력 둘레의 앱 초점 링(box-shadow)이 유지되어야 한다. activeElement는 입력 그대로이므로 정지 횟수로 센다.
+    for (const theme of THEMES) {
+      const state = createState();
+      state.oppHasQuote = false;
+      const { ctx, page } = await newPage(browser, theme, 1440, msgs, `${theme}/1440 달력 버튼 초점`, state);
+      await page.goto(`${base}/opportunities/${OPP}`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('[data-slot="record-actions"]');
+      await page.getByRole('button', { name: '더보기' }).click();
+      await page.getByRole('menuitem', { name: '＋ 견적 작성' }).click();
+      await page.waitForSelector('[role="dialog"]:not([hidden]) [data-state-region="contact-select"][data-state="ready"]');
+      await page.waitForTimeout(300);
+      const probe = () =>
+        page.evaluate(() => {
+          const el = document.activeElement;
+          const cs = el && getComputedStyle(el);
+          return { isDate: !!el && el.tagName === 'INPUT' && el.type === 'date', focusVisible: !!el && el.matches(':focus-visible'), shadow: cs ? cs.boxShadow : '', outline: cs ? `${cs.outlineStyle} ${cs.outlineWidth}` : '' };
+        });
+      const stops = [];
+      // 모달이 열리면 초점은 유효 기한 첫 칸(월)에 있다. 날짜 입력에서 벗어날 때까지 Tab으로 정지를 센다
+      for (let i = 0; i < 6; i++) {
+        const p = await probe();
+        if (!p.isDate) break;
+        stops.push(p);
+        await page.screenshot({ path: path.join(SHOTS, `quotation-date-focus-${theme}-${stops.length}.png`), clip: { x: 0, y: 0, width: 1440, height: 900 } });
+        await page.keyboard.press('Tab');
+      }
+      steps.push(`${theme} 날짜 입력 Tab 정지 ${stops.length}회: ${stops.map((s) => `[focus-visible ${s.focusVisible}, box-shadow ${s.shadow === 'none' ? 'none' : 'ring'}]`).join(' ')}`);
+      if (stops.length < 4) fail(`${theme}/1440 날짜 입력 Tab 정지가 ${stops.length}회(월·일·연·달력 버튼 4회 기대)`);
+      stops.forEach((s, i) => {
+        if (s.shadow === 'none') fail(`${theme}/1440 날짜 입력 ${i + 1}번째 Tab 정지에서 앱 초점 링이 없음(box-shadow none, outline ${s.outline})`);
+      });
+      await ctx.close();
+    }
+
+    // ---------------------------------------------------------------- 품목 없는 작성중 견적의 빈 안내 대비 (P5-04, 1440 × 두 테마)
+    for (const theme of THEMES) {
+      const state = createState();
+      state.revisions[0].lines = [];
+      const { ctx, page } = await newPage(browser, theme, 1440, msgs, `${theme}/1440 빈 품목`, state);
+      await page.goto(`${base}/quotes/${QID}`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('[data-slot="lines-empty"]');
+      await page.mouse.move(2, 2);
+      const n = await scan(page, `${theme}/1440 빈 품목 안내`); // 예외 아닌 글자는 4.5:1 미만이면 실패 — 안내 문구가 대상
+      const hit = (await page.evaluate(contrastInPage)).find((r) => r.text.startsWith('품목을 1개 이상'));
+      if (!hit) fail(`${theme}/1440 빈 품목 안내 문구를 대비 검사가 보지 못함`);
+      steps.push(`${theme} 빈 품목 안내 대비: ${hit?.ratio ?? '-'} (검사 ${n}건)`);
       await ctx.close();
     }
 

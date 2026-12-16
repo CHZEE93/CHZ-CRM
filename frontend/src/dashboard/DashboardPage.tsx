@@ -262,30 +262,32 @@ function CloseBody({ data }: { data: CloseSummary }) {
 function OwnersBody({ data }: { data: OwnerSummary }) {
   const max = Math.max(0, ...data.owners.map((o) => o.wonCount));
   return (
-    <table className="p-table c-dash-table" data-slot="owners">
-      <caption className="c-sr">담당자별 성공 건수·금액과 진행 중 기회</caption>
-      <thead>
-        <tr>
-          <th scope="col">담당자</th>
-          <th scope="col">성공 건수</th>
-          <th scope="col">성공 금액</th>
-          <th scope="col">진행 중</th>
-        </tr>
-      </thead>
-      <tbody>
-        {data.owners.map((o) => (
-          <tr key={o.user.id}>
-            <th scope="row">{o.user.name}</th>
-            <td>
-              <Bar pct={ratio(o.wonCount, max)} />
-              <span className="c-dash-val">{formatCount(o.wonCount)}건</span>
-            </td>
-            <td>{moneyText(o.wonAmounts)}</td>
-            <td>{formatCount(o.openCount)}건</td>
+    <div className="c-tablewrap">
+      <table className="p-table c-dash-table" data-slot="owners">
+        <caption className="c-sr">담당자별 성공 건수·금액과 진행 중 기회</caption>
+        <thead>
+          <tr>
+            <th scope="col">담당자</th>
+            <th scope="col">성공 건수</th>
+            <th scope="col">성공 금액</th>
+            <th scope="col">진행 중</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {data.owners.map((o) => (
+            <tr key={o.user.id}>
+              <th scope="row">{o.user.name}</th>
+              <td>
+                <Bar pct={ratio(o.wonCount, max)} />
+                <span className="c-dash-val">{formatCount(o.wonCount)}건</span>
+              </td>
+              <td>{moneyText(o.wonAmounts)}</td>
+              <td>{formatCount(o.openCount)}건</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

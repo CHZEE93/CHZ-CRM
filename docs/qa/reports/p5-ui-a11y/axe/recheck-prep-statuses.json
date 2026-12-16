@@ -1,0 +1,58 @@
+{
+  "tag": "mxn7d1ab",
+  "statuses": {
+    "DRAFT": {
+      "id": "01a2745c-0e5d-72ef-bcdc-4b30c576ad06",
+      "oppId": "01a2745c-0d63-7412-81b7-3dfc2338289c",
+      "apiStatus": "DRAFT"
+    },
+    "PENDING_APPROVAL": {
+      "id": "01a2745c-1068-71d2-9d77-964079b5f349",
+      "oppId": "01a2745c-0f7a-779f-b687-b97832311d8d",
+      "apiStatus": "PENDING_APPROVAL"
+    },
+    "APPROVED": {
+      "id": "01a2745c-12d0-724e-83db-bc5653ac5649",
+      "oppId": "01a2745c-11f9-745c-8059-b7079ecfa728",
+      "apiStatus": "APPROVED"
+    },
+    "REJECTED": {
+      "id": "01a2745c-1630-77b5-9c71-8d55208a1561",
+      "oppId": "01a2745c-1537-7740-930f-ae9ca1526a0d",
+      "apiStatus": "REJECTED"
+    },
+    "SENT": {
+      "id": "01a2745c-18de-7096-88a7-2812a915204f",
+      "oppId": "01a2745c-1824-70ab-bad1-910993042128",
+      "apiStatus": "SENT"
+    },
+    "ACCEPTED": {
+      "id": "01a2745c-1c11-722b-ac5d-163cf3c42829",
+      "oppId": "01a2745c-1b22-74b1-876b-1e91f117ccac",
+      "apiStatus": "ACCEPTED"
+    },
+    "DECLINED": {
+      "id": "01a2745c-201c-7293-ac22-e5a4fedc4e06",
+      "oppId": "01a2745c-1f2c-71a1-8b4f-c826155069d3",
+      "apiStatus": "DECLINED"
+    },
+    "WITHDRAWN": {
+      "id": "01a2745c-2381-7141-adb5-23b0d9d408d1",
+      "oppId": "01a2745c-22a3-70e2-9c91-35c4c745754e",
+      "apiStatus": "WITHDRAWN"
+    },
+    "EXPIRED": {
+      "id": "01a2745c-2644-7384-b06d-35c78970a99d",
+      "oppId": "01a2745c-256c-7584-9cc0-5f147dadb4ac",
+      "apiStatus": "APPROVED"
+    }
+  },
+  "edge": {
+    "edge-draft": {
+      "error": "Error: lines 경계 초장문고객명검증 주식회사 글로벌 해양 플랜트 엔지니어링 앤드 컨스트럭션 홀딩스 아시아 퍼시픽 지역 본부 부산 신항 물류 센터 mxn7d1ab → 422 {\"type\":\"https://chz-crm.invalid/problems/validation-error\",\"title\":\"Validation failed\",\"status\":422,\"code\":\"VALIDATION_ERROR\",\"detail\":\"2개 항목을 확인해 주세요.\",\"traceId\":\"a1bdc44489831649e3ea10cef0bf287f\",\"errors\":[{\"field\":\"lines[0].lineNet\",\"code\":\"AMOUNT_LIMIT_EXCEEDED\",\"message\":\"행 공급가 한도(999,999,999"
+    },
+    "edge-sent": {
+      "error": "Error: lines 경계 초장문고객명검증 주식회사 글로벌 해양 플랜트 엔지니어링 앤드 컨스트럭션 홀딩스 아시아 퍼시픽 지역 본부 부산 신항 물류 센터 mxn7d1ab → 422 {\"type\":\"https://chz-crm.invalid/problems/validation-error\",\"title\":\"Validation failed\",\"status\":422,\"code\":\"VALIDATION_ERROR\",\"detail\":\"2개 항목을 확인해 주세요.\",\"traceId\":\"d4dbfb45f2e833938f6c6df303e3a236\",\"errors\":[{\"field\":\"lines[0].lineNet\",\"code\":\"AMOUNT_LIMIT_EXCEEDED\",\"message\":\"행 공급가 한도(999,999,999"
+    }
+  }
+}

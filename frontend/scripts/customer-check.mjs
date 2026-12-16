@@ -19,6 +19,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build, preview } from 'vite';
 import { contrastInPage } from './contrast-in-page.mjs';
 import { mockAuth } from './mock-auth.mjs';
+import { hasOverflow } from './overflow-in-page.mjs';
 
 const FRONTEND_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SHOTS = path.join(FRONTEND_DIR, 'docs/screenshots');
@@ -26,7 +27,7 @@ const OUT = path.join(FRONTEND_DIR, 'docs/customer-check');
 mkdirSync(SHOTS, { recursive: true });
 mkdirSync(OUT, { recursive: true });
 
-const WIDTHS = [1440, 1100, 1024, 390];
+const WIDTHS = [1440, 1100, 1024, 719, 390];
 const THEMES = ['light', 'dark'];
 const failures = [];
 const fail = (m) => failures.push(m);
@@ -81,7 +82,7 @@ async function open(page, base, url, ready) {
   await page.mouse.move(2, 2);
 }
 
-const hScroll = (page) => page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+const hScroll = (page) => hasOverflow(page);
 async function scan(page, theme, screen, contrast) {
   const rs = await page.evaluate(contrastInPage);
   for (const r of rs) contrast.push({ theme, screen, ...r });
@@ -156,6 +157,11 @@ async function main() {
         await open(page, base, '/accounts', '.c-gridbody tr[data-row-id]');
         await page.getByRole('button', { name: '＋ 신규 고객사' }).click();
         const dlg = page.getByRole('dialog', { name: '고객사를 등록합니다.' });
+        {
+          // P5-07: 하단 안내문(필수 항목 사유)이 좁은 폭에서 버튼 옆 좁은 열로 찌그러지지 않는다 — 두 줄 이내로 읽히는 높이
+          const hint = await dlg.locator('[data-slot="submit-reason"]').evaluate((el) => ({ text: el.textContent, w: el.getBoundingClientRect().width, h: el.getBoundingClientRect().height }));
+          if (hint.text && hint.h > 40) fail(`${label} 등록 모달 하단 안내문이 찌그러짐: ${hint.w}x${hint.h} "${hint.text}"`);
+        }
         await dlg.getByLabel('표시명').fill('우진어패럴');
         await dlg.getByLabel('등록번호').fill('1234567890');
         await page.waitForSelector('[data-dup="weak"]', { timeout: 6000 });

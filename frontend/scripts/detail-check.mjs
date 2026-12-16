@@ -101,7 +101,7 @@ function measureLayout() {
   const title = document.querySelector('.c-rh-title');
   const actions = document.querySelector('.c-actions');
   return {
-    pageHScroll: de.scrollWidth > de.clientWidth,
+    pageHScroll: de.scrollWidth > de.clientWidth || (document.querySelector('main.p-body')?.scrollWidth ?? 0) > (document.querySelector('main.p-body')?.clientWidth ?? 0), // 문서 전체와 본문(main.p-body) 둘 다(P5-01)
     main,
     panel,
     panelRight: !!(main && panel && panel.x >= main.r - 1 && Math.abs(panel.y - main.y) <= 2),

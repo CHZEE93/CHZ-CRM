@@ -18,6 +18,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build, preview } from 'vite';
 import { contrastInPage } from './contrast-in-page.mjs';
 import { mockAuth } from './mock-auth.mjs';
+import { hasOverflow } from './overflow-in-page.mjs';
 
 const FRONTEND_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SHOTS = path.join(FRONTEND_DIR, 'docs/screenshots');
@@ -25,7 +26,7 @@ const OUT = path.join(FRONTEND_DIR, 'docs/lead-check');
 mkdirSync(SHOTS, { recursive: true });
 mkdirSync(OUT, { recursive: true });
 
-const WIDTHS = [1440, 1100, 1024, 390];
+const WIDTHS = [1440, 1100, 1024, 719, 390];
 const THEMES = ['light', 'dark'];
 const failures = [];
 const fail = (m) => failures.push(m);
@@ -74,7 +75,7 @@ async function open(page, base, url, ready) {
   await page.mouse.move(2, 2);
 }
 
-const hScroll = (page) => page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+const hScroll = (page) => hasOverflow(page);
 async function scan(page, theme, screen, contrast) {
   const rs = await page.evaluate(contrastInPage);
   for (const r of rs) contrast.push({ theme, screen, ...r });

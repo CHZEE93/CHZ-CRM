@@ -1,0 +1,3660 @@
+{
+  "base": "http://127.0.0.1:5623",
+  "apiStatus": {
+    "DRAFT": {
+      "http": 200,
+      "status": "DRAFT",
+      "lines": null
+    },
+    "PENDING_APPROVAL": {
+      "http": 200,
+      "status": "PENDING_APPROVAL",
+      "lines": null
+    },
+    "APPROVED": {
+      "http": 200,
+      "status": "APPROVED",
+      "lines": null
+    },
+    "REJECTED": {
+      "http": 200,
+      "status": "REJECTED",
+      "lines": null
+    },
+    "SENT": {
+      "http": 200,
+      "status": "SENT",
+      "lines": null
+    },
+    "ACCEPTED": {
+      "http": 200,
+      "status": "ACCEPTED",
+      "lines": null
+    },
+    "DECLINED": {
+      "http": 200,
+      "status": "DECLINED",
+      "lines": null
+    },
+    "WITHDRAWN": {
+      "http": 200,
+      "status": "WITHDRAWN",
+      "lines": null
+    },
+    "EXPIRED": {
+      "http": 200,
+      "status": "APPROVED",
+      "lines": null
+    },
+    "edge-draft": {
+      "http": 200,
+      "status": "DRAFT",
+      "lines": null
+    },
+    "edge-sent": {
+      "http": 200,
+      "status": "SENT",
+      "lines": null
+    }
+  },
+  "targets": [
+    {
+      "name": "DRAFT",
+      "id": "01a2745c-0e5d-72ef-bcdc-4b30c576ad06"
+    },
+    {
+      "name": "PENDING_APPROVAL",
+      "id": "01a2745c-1068-71d2-9d77-964079b5f349"
+    },
+    {
+      "name": "APPROVED",
+      "id": "01a2745c-12d0-724e-83db-bc5653ac5649"
+    },
+    {
+      "name": "REJECTED",
+      "id": "01a2745c-1630-77b5-9c71-8d55208a1561"
+    },
+    {
+      "name": "SENT",
+      "id": "01a2745c-18de-7096-88a7-2812a915204f"
+    },
+    {
+      "name": "ACCEPTED",
+      "id": "01a2745c-1c11-722b-ac5d-163cf3c42829"
+    },
+    {
+      "name": "DECLINED",
+      "id": "01a2745c-201c-7293-ac22-e5a4fedc4e06"
+    },
+    {
+      "name": "WITHDRAWN",
+      "id": "01a2745c-2381-7141-adb5-23b0d9d408d1"
+    },
+    {
+      "name": "EXPIRED",
+      "id": "01a2745c-2644-7384-b06d-35c78970a99d"
+    },
+    {
+      "name": "edge-draft",
+      "id": "01a2745c-a23e-76ad-9436-1a4fbb0b2a24"
+    },
+    {
+      "name": "edge-sent",
+      "id": "01a2745c-a4c9-70b7-9a8f-b495cf40644b"
+    }
+  ],
+  "rows": [
+    {
+      "quote": "DRAFT",
+      "theme": "light",
+      "width": 390,
+      "docSW": 390,
+      "docCW": 390,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 390,
+      "mainCW": 390,
+      "dataTheme": "light",
+      "chip": "작성중",
+      "narrowNote": "품목 편집은 더 넓은 화면에서 할 수 있습니다.",
+      "readonlyReason": null,
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 330,
+          "ox": "auto",
+          "right": 360
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/DRAFT__light__390.png",
+      "tableScrolled": {
+        "tableLeft": 450,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 390,
+        "docCW": 390,
+        "mainSW": 390,
+        "mainCW": 390
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "DRAFT",
+      "theme": "light",
+      "width": 719,
+      "docSW": 719,
+      "docCW": 719,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 719,
+      "mainCW": 719,
+      "dataTheme": "light",
+      "chip": "작성중",
+      "narrowNote": "품목 편집은 더 넓은 화면에서 할 수 있습니다.",
+      "readonlyReason": null,
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 659,
+          "ox": "auto",
+          "right": 689
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/DRAFT__light__719.png",
+      "tableScrolled": {
+        "tableLeft": 121,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 719,
+        "docCW": 719,
+        "mainSW": 719,
+        "mainCW": 719
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "DRAFT",
+      "theme": "light",
+      "width": 1099,
+      "docSW": 1099,
+      "docCW": 1099,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1043,
+      "mainCW": 1043,
+      "dataTheme": "light",
+      "chip": "작성중",
+      "narrowNote": "품목 편집은 더 넓은 화면에서 할 수 있습니다.",
+      "readonlyReason": null,
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 975,
+          "cw": 975,
+          "ox": "auto",
+          "right": 1065
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/DRAFT__light__1099.png",
+      "historyTab": {
+        "docSW": 1099,
+        "docCW": 1099,
+        "mainSW": 1043,
+        "mainCW": 1043
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "DRAFT",
+      "theme": "light",
+      "width": 1440,
+      "docSW": 1440,
+      "docCW": 1440,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1280,
+      "mainCW": 1280,
+      "dataTheme": "light",
+      "chip": "작성중",
+      "narrowNote": null,
+      "readonlyReason": null,
+      "editorInputs": 6,
+      "tables": [
+        {
+          "sw": 1204,
+          "cw": 1204,
+          "ox": "auto",
+          "right": 1402
+        }
+      ],
+      "offenders": [],
+      "clipped": [
+        "p.c-sr \"변경한 내용이 없습니다.\" 131/1"
+      ],
+      "shot": "shots-recheck/DRAFT__light__1440.png",
+      "historyTab": {
+        "docSW": 1440,
+        "docCW": 1440,
+        "mainSW": 1280,
+        "mainCW": 1280
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "DRAFT",
+      "theme": "dark",
+      "width": 390,
+      "docSW": 390,
+      "docCW": 390,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 390,
+      "mainCW": 390,
+      "dataTheme": "dark",
+      "chip": "작성중",
+      "narrowNote": "품목 편집은 더 넓은 화면에서 할 수 있습니다.",
+      "readonlyReason": null,
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 330,
+          "ox": "auto",
+          "right": 360
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/DRAFT__dark__390.png",
+      "tableScrolled": {
+        "tableLeft": 450,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 390,
+        "docCW": 390,
+        "mainSW": 390,
+        "mainCW": 390
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "DRAFT",
+      "theme": "dark",
+      "width": 719,
+      "docSW": 719,
+      "docCW": 719,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 719,
+      "mainCW": 719,
+      "dataTheme": "dark",
+      "chip": "작성중",
+      "narrowNote": "품목 편집은 더 넓은 화면에서 할 수 있습니다.",
+      "readonlyReason": null,
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 659,
+          "ox": "auto",
+          "right": 689
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/DRAFT__dark__719.png",
+      "tableScrolled": {
+        "tableLeft": 121,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 719,
+        "docCW": 719,
+        "mainSW": 719,
+        "mainCW": 719
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "DRAFT",
+      "theme": "dark",
+      "width": 1099,
+      "docSW": 1099,
+      "docCW": 1099,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1043,
+      "mainCW": 1043,
+      "dataTheme": "dark",
+      "chip": "작성중",
+      "narrowNote": "품목 편집은 더 넓은 화면에서 할 수 있습니다.",
+      "readonlyReason": null,
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 975,
+          "cw": 975,
+          "ox": "auto",
+          "right": 1065
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/DRAFT__dark__1099.png",
+      "historyTab": {
+        "docSW": 1099,
+        "docCW": 1099,
+        "mainSW": 1043,
+        "mainCW": 1043
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "DRAFT",
+      "theme": "dark",
+      "width": 1440,
+      "docSW": 1440,
+      "docCW": 1440,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1280,
+      "mainCW": 1280,
+      "dataTheme": "dark",
+      "chip": "작성중",
+      "narrowNote": null,
+      "readonlyReason": null,
+      "editorInputs": 6,
+      "tables": [
+        {
+          "sw": 1204,
+          "cw": 1204,
+          "ox": "auto",
+          "right": 1402
+        }
+      ],
+      "offenders": [],
+      "clipped": [
+        "p.c-sr \"변경한 내용이 없습니다.\" 131/1"
+      ],
+      "shot": "shots-recheck/DRAFT__dark__1440.png",
+      "historyTab": {
+        "docSW": 1440,
+        "docCW": 1440,
+        "mainSW": 1280,
+        "mainCW": 1280
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "PENDING_APPROVAL",
+      "theme": "light",
+      "width": 390,
+      "docSW": 390,
+      "docCW": 390,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 390,
+      "mainCW": 390,
+      "dataTheme": "light",
+      "chip": "승인대기",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다.",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 330,
+          "ox": "auto",
+          "right": 360
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/PENDING_APPROVAL__light__390.png",
+      "tableScrolled": {
+        "tableLeft": 450,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 390,
+        "docCW": 390,
+        "mainSW": 390,
+        "mainCW": 390
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "PENDING_APPROVAL",
+      "theme": "light",
+      "width": 719,
+      "docSW": 719,
+      "docCW": 719,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 719,
+      "mainCW": 719,
+      "dataTheme": "light",
+      "chip": "승인대기",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다.",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 659,
+          "ox": "auto",
+          "right": 689
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/PENDING_APPROVAL__light__719.png",
+      "tableScrolled": {
+        "tableLeft": 121,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 719,
+        "docCW": 719,
+        "mainSW": 719,
+        "mainCW": 719
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "PENDING_APPROVAL",
+      "theme": "light",
+      "width": 1099,
+      "docSW": 1099,
+      "docCW": 1099,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1043,
+      "mainCW": 1043,
+      "dataTheme": "light",
+      "chip": "승인대기",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다.",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 975,
+          "cw": 975,
+          "ox": "auto",
+          "right": 1065
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/PENDING_APPROVAL__light__1099.png",
+      "historyTab": {
+        "docSW": 1099,
+        "docCW": 1099,
+        "mainSW": 1043,
+        "mainCW": 1043
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "PENDING_APPROVAL",
+      "theme": "light",
+      "width": 1440,
+      "docSW": 1440,
+      "docCW": 1440,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1280,
+      "mainCW": 1280,
+      "dataTheme": "light",
+      "chip": "승인대기",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다.",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 1204,
+          "cw": 1204,
+          "ox": "auto",
+          "right": 1402
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/PENDING_APPROVAL__light__1440.png",
+      "historyTab": {
+        "docSW": 1440,
+        "docCW": 1440,
+        "mainSW": 1280,
+        "mainCW": 1280
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "PENDING_APPROVAL",
+      "theme": "dark",
+      "width": 390,
+      "docSW": 390,
+      "docCW": 390,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 390,
+      "mainCW": 390,
+      "dataTheme": "dark",
+      "chip": "승인대기",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다.",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 330,
+          "ox": "auto",
+          "right": 360
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/PENDING_APPROVAL__dark__390.png",
+      "tableScrolled": {
+        "tableLeft": 450,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 390,
+        "docCW": 390,
+        "mainSW": 390,
+        "mainCW": 390
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "PENDING_APPROVAL",
+      "theme": "dark",
+      "width": 719,
+      "docSW": 719,
+      "docCW": 719,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 719,
+      "mainCW": 719,
+      "dataTheme": "dark",
+      "chip": "승인대기",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다.",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 659,
+          "ox": "auto",
+          "right": 689
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/PENDING_APPROVAL__dark__719.png",
+      "tableScrolled": {
+        "tableLeft": 121,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 719,
+        "docCW": 719,
+        "mainSW": 719,
+        "mainCW": 719
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "PENDING_APPROVAL",
+      "theme": "dark",
+      "width": 1099,
+      "docSW": 1099,
+      "docCW": 1099,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1043,
+      "mainCW": 1043,
+      "dataTheme": "dark",
+      "chip": "승인대기",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다.",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 975,
+          "cw": 975,
+          "ox": "auto",
+          "right": 1065
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/PENDING_APPROVAL__dark__1099.png",
+      "historyTab": {
+        "docSW": 1099,
+        "docCW": 1099,
+        "mainSW": 1043,
+        "mainCW": 1043
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "PENDING_APPROVAL",
+      "theme": "dark",
+      "width": 1440,
+      "docSW": 1440,
+      "docCW": 1440,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1280,
+      "mainCW": 1280,
+      "dataTheme": "dark",
+      "chip": "승인대기",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다.",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 1204,
+          "cw": 1204,
+          "ox": "auto",
+          "right": 1402
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/PENDING_APPROVAL__dark__1440.png",
+      "historyTab": {
+        "docSW": 1440,
+        "docCW": 1440,
+        "mainSW": 1280,
+        "mainCW": 1280
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "APPROVED",
+      "theme": "light",
+      "width": 390,
+      "docSW": 390,
+      "docCW": 390,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 390,
+      "mainCW": 390,
+      "dataTheme": "light",
+      "chip": "승인됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다.",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 330,
+          "ox": "auto",
+          "right": 360
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/APPROVED__light__390.png",
+      "tableScrolled": {
+        "tableLeft": 450,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 390,
+        "docCW": 390,
+        "mainSW": 390,
+        "mainCW": 390
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "APPROVED",
+      "theme": "light",
+      "width": 719,
+      "docSW": 719,
+      "docCW": 719,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 719,
+      "mainCW": 719,
+      "dataTheme": "light",
+      "chip": "승인됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다.",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 659,
+          "ox": "auto",
+          "right": 689
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/APPROVED__light__719.png",
+      "tableScrolled": {
+        "tableLeft": 121,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 719,
+        "docCW": 719,
+        "mainSW": 719,
+        "mainCW": 719
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "APPROVED",
+      "theme": "light",
+      "width": 1099,
+      "docSW": 1099,
+      "docCW": 1099,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1043,
+      "mainCW": 1043,
+      "dataTheme": "light",
+      "chip": "승인됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다.",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 975,
+          "cw": 975,
+          "ox": "auto",
+          "right": 1065
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/APPROVED__light__1099.png",
+      "historyTab": {
+        "docSW": 1099,
+        "docCW": 1099,
+        "mainSW": 1043,
+        "mainCW": 1043
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "APPROVED",
+      "theme": "light",
+      "width": 1440,
+      "docSW": 1440,
+      "docCW": 1440,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1280,
+      "mainCW": 1280,
+      "dataTheme": "light",
+      "chip": "승인됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다.",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 1204,
+          "cw": 1204,
+          "ox": "auto",
+          "right": 1402
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/APPROVED__light__1440.png",
+      "historyTab": {
+        "docSW": 1440,
+        "docCW": 1440,
+        "mainSW": 1280,
+        "mainCW": 1280
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "APPROVED",
+      "theme": "dark",
+      "width": 390,
+      "docSW": 390,
+      "docCW": 390,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 390,
+      "mainCW": 390,
+      "dataTheme": "dark",
+      "chip": "승인됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다.",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 330,
+          "ox": "auto",
+          "right": 360
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/APPROVED__dark__390.png",
+      "tableScrolled": {
+        "tableLeft": 450,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 390,
+        "docCW": 390,
+        "mainSW": 390,
+        "mainCW": 390
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "APPROVED",
+      "theme": "dark",
+      "width": 719,
+      "docSW": 719,
+      "docCW": 719,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 719,
+      "mainCW": 719,
+      "dataTheme": "dark",
+      "chip": "승인됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다.",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 659,
+          "ox": "auto",
+          "right": 689
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/APPROVED__dark__719.png",
+      "tableScrolled": {
+        "tableLeft": 121,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 719,
+        "docCW": 719,
+        "mainSW": 719,
+        "mainCW": 719
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "APPROVED",
+      "theme": "dark",
+      "width": 1099,
+      "docSW": 1099,
+      "docCW": 1099,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1043,
+      "mainCW": 1043,
+      "dataTheme": "dark",
+      "chip": "승인됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다.",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 975,
+          "cw": 975,
+          "ox": "auto",
+          "right": 1065
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/APPROVED__dark__1099.png",
+      "historyTab": {
+        "docSW": 1099,
+        "docCW": 1099,
+        "mainSW": 1043,
+        "mainCW": 1043
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "APPROVED",
+      "theme": "dark",
+      "width": 1440,
+      "docSW": 1440,
+      "docCW": 1440,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1280,
+      "mainCW": 1280,
+      "dataTheme": "dark",
+      "chip": "승인됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다.",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 1204,
+          "cw": 1204,
+          "ox": "auto",
+          "right": 1402
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/APPROVED__dark__1440.png",
+      "historyTab": {
+        "docSW": 1440,
+        "docCW": 1440,
+        "mainSW": 1280,
+        "mainCW": 1280
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "REJECTED",
+      "theme": "light",
+      "width": 390,
+      "docSW": 390,
+      "docCW": 390,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 390,
+      "mainCW": 390,
+      "dataTheme": "light",
+      "chip": "반려됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 330,
+          "ox": "auto",
+          "right": 360
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/REJECTED__light__390.png",
+      "tableScrolled": {
+        "tableLeft": 450,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 390,
+        "docCW": 390,
+        "mainSW": 390,
+        "mainCW": 390
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "REJECTED",
+      "theme": "light",
+      "width": 719,
+      "docSW": 719,
+      "docCW": 719,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 719,
+      "mainCW": 719,
+      "dataTheme": "light",
+      "chip": "반려됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 659,
+          "ox": "auto",
+          "right": 689
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/REJECTED__light__719.png",
+      "tableScrolled": {
+        "tableLeft": 121,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 719,
+        "docCW": 719,
+        "mainSW": 719,
+        "mainCW": 719
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "REJECTED",
+      "theme": "light",
+      "width": 1099,
+      "docSW": 1099,
+      "docCW": 1099,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1043,
+      "mainCW": 1043,
+      "dataTheme": "light",
+      "chip": "반려됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 975,
+          "cw": 975,
+          "ox": "auto",
+          "right": 1065
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/REJECTED__light__1099.png",
+      "historyTab": {
+        "docSW": 1099,
+        "docCW": 1099,
+        "mainSW": 1043,
+        "mainCW": 1043
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "REJECTED",
+      "theme": "light",
+      "width": 1440,
+      "docSW": 1440,
+      "docCW": 1440,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1280,
+      "mainCW": 1280,
+      "dataTheme": "light",
+      "chip": "반려됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 1204,
+          "cw": 1204,
+          "ox": "auto",
+          "right": 1402
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/REJECTED__light__1440.png",
+      "historyTab": {
+        "docSW": 1440,
+        "docCW": 1440,
+        "mainSW": 1280,
+        "mainCW": 1280
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "REJECTED",
+      "theme": "dark",
+      "width": 390,
+      "docSW": 390,
+      "docCW": 390,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 390,
+      "mainCW": 390,
+      "dataTheme": "dark",
+      "chip": "반려됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 330,
+          "ox": "auto",
+          "right": 360
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/REJECTED__dark__390.png",
+      "tableScrolled": {
+        "tableLeft": 450,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 390,
+        "docCW": 390,
+        "mainSW": 390,
+        "mainCW": 390
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "REJECTED",
+      "theme": "dark",
+      "width": 719,
+      "docSW": 719,
+      "docCW": 719,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 719,
+      "mainCW": 719,
+      "dataTheme": "dark",
+      "chip": "반려됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 659,
+          "ox": "auto",
+          "right": 689
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/REJECTED__dark__719.png",
+      "tableScrolled": {
+        "tableLeft": 121,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 719,
+        "docCW": 719,
+        "mainSW": 719,
+        "mainCW": 719
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "REJECTED",
+      "theme": "dark",
+      "width": 1099,
+      "docSW": 1099,
+      "docCW": 1099,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1043,
+      "mainCW": 1043,
+      "dataTheme": "dark",
+      "chip": "반려됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 975,
+          "cw": 975,
+          "ox": "auto",
+          "right": 1065
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/REJECTED__dark__1099.png",
+      "historyTab": {
+        "docSW": 1099,
+        "docCW": 1099,
+        "mainSW": 1043,
+        "mainCW": 1043
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "REJECTED",
+      "theme": "dark",
+      "width": 1440,
+      "docSW": 1440,
+      "docCW": 1440,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1280,
+      "mainCW": 1280,
+      "dataTheme": "dark",
+      "chip": "반려됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 1204,
+          "cw": 1204,
+          "ox": "auto",
+          "right": 1402
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/REJECTED__dark__1440.png",
+      "historyTab": {
+        "docSW": 1440,
+        "docCW": 1440,
+        "mainSW": 1280,
+        "mainCW": 1280
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "SENT",
+      "theme": "light",
+      "width": 390,
+      "docSW": 390,
+      "docCW": 390,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 390,
+      "mainCW": 390,
+      "dataTheme": "light",
+      "chip": "발송됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 330,
+          "ox": "auto",
+          "right": 360
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/SENT__light__390.png",
+      "tableScrolled": {
+        "tableLeft": 450,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 390,
+        "docCW": 390,
+        "mainSW": 390,
+        "mainCW": 390
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "SENT",
+      "theme": "light",
+      "width": 719,
+      "docSW": 719,
+      "docCW": 719,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 719,
+      "mainCW": 719,
+      "dataTheme": "light",
+      "chip": "발송됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 659,
+          "ox": "auto",
+          "right": 689
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/SENT__light__719.png",
+      "tableScrolled": {
+        "tableLeft": 121,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 719,
+        "docCW": 719,
+        "mainSW": 719,
+        "mainCW": 719
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "SENT",
+      "theme": "light",
+      "width": 1099,
+      "docSW": 1099,
+      "docCW": 1099,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1043,
+      "mainCW": 1043,
+      "dataTheme": "light",
+      "chip": "발송됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 975,
+          "cw": 975,
+          "ox": "auto",
+          "right": 1065
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/SENT__light__1099.png",
+      "historyTab": {
+        "docSW": 1099,
+        "docCW": 1099,
+        "mainSW": 1043,
+        "mainCW": 1043
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "SENT",
+      "theme": "light",
+      "width": 1440,
+      "docSW": 1440,
+      "docCW": 1440,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1280,
+      "mainCW": 1280,
+      "dataTheme": "light",
+      "chip": "발송됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 1204,
+          "cw": 1204,
+          "ox": "auto",
+          "right": 1402
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/SENT__light__1440.png",
+      "historyTab": {
+        "docSW": 1440,
+        "docCW": 1440,
+        "mainSW": 1280,
+        "mainCW": 1280
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "SENT",
+      "theme": "dark",
+      "width": 390,
+      "docSW": 390,
+      "docCW": 390,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 390,
+      "mainCW": 390,
+      "dataTheme": "dark",
+      "chip": "발송됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 330,
+          "ox": "auto",
+          "right": 360
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/SENT__dark__390.png",
+      "tableScrolled": {
+        "tableLeft": 450,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 390,
+        "docCW": 390,
+        "mainSW": 390,
+        "mainCW": 390
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "SENT",
+      "theme": "dark",
+      "width": 719,
+      "docSW": 719,
+      "docCW": 719,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 719,
+      "mainCW": 719,
+      "dataTheme": "dark",
+      "chip": "발송됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 659,
+          "ox": "auto",
+          "right": 689
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/SENT__dark__719.png",
+      "tableScrolled": {
+        "tableLeft": 121,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 719,
+        "docCW": 719,
+        "mainSW": 719,
+        "mainCW": 719
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "SENT",
+      "theme": "dark",
+      "width": 1099,
+      "docSW": 1099,
+      "docCW": 1099,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1043,
+      "mainCW": 1043,
+      "dataTheme": "dark",
+      "chip": "발송됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 975,
+          "cw": 975,
+          "ox": "auto",
+          "right": 1065
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/SENT__dark__1099.png",
+      "historyTab": {
+        "docSW": 1099,
+        "docCW": 1099,
+        "mainSW": 1043,
+        "mainCW": 1043
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "SENT",
+      "theme": "dark",
+      "width": 1440,
+      "docSW": 1440,
+      "docCW": 1440,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1280,
+      "mainCW": 1280,
+      "dataTheme": "dark",
+      "chip": "발송됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 1204,
+          "cw": 1204,
+          "ox": "auto",
+          "right": 1402
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/SENT__dark__1440.png",
+      "historyTab": {
+        "docSW": 1440,
+        "docCW": 1440,
+        "mainSW": 1280,
+        "mainCW": 1280
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "ACCEPTED",
+      "theme": "light",
+      "width": 390,
+      "docSW": 390,
+      "docCW": 390,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 390,
+      "mainCW": 390,
+      "dataTheme": "light",
+      "chip": "수락됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다.",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 330,
+          "ox": "auto",
+          "right": 360
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/ACCEPTED__light__390.png",
+      "tableScrolled": {
+        "tableLeft": 450,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 390,
+        "docCW": 390,
+        "mainSW": 390,
+        "mainCW": 390
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "ACCEPTED",
+      "theme": "light",
+      "width": 719,
+      "docSW": 719,
+      "docCW": 719,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 719,
+      "mainCW": 719,
+      "dataTheme": "light",
+      "chip": "수락됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다.",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 659,
+          "ox": "auto",
+          "right": 689
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/ACCEPTED__light__719.png",
+      "tableScrolled": {
+        "tableLeft": 121,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 719,
+        "docCW": 719,
+        "mainSW": 719,
+        "mainCW": 719
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "ACCEPTED",
+      "theme": "light",
+      "width": 1099,
+      "docSW": 1099,
+      "docCW": 1099,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1043,
+      "mainCW": 1043,
+      "dataTheme": "light",
+      "chip": "수락됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다.",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 975,
+          "cw": 975,
+          "ox": "auto",
+          "right": 1065
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/ACCEPTED__light__1099.png",
+      "historyTab": {
+        "docSW": 1099,
+        "docCW": 1099,
+        "mainSW": 1043,
+        "mainCW": 1043
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "ACCEPTED",
+      "theme": "light",
+      "width": 1440,
+      "docSW": 1440,
+      "docCW": 1440,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1280,
+      "mainCW": 1280,
+      "dataTheme": "light",
+      "chip": "수락됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다.",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 1204,
+          "cw": 1204,
+          "ox": "auto",
+          "right": 1402
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/ACCEPTED__light__1440.png",
+      "historyTab": {
+        "docSW": 1440,
+        "docCW": 1440,
+        "mainSW": 1280,
+        "mainCW": 1280
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "ACCEPTED",
+      "theme": "dark",
+      "width": 390,
+      "docSW": 390,
+      "docCW": 390,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 390,
+      "mainCW": 390,
+      "dataTheme": "dark",
+      "chip": "수락됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다.",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 330,
+          "ox": "auto",
+          "right": 360
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/ACCEPTED__dark__390.png",
+      "tableScrolled": {
+        "tableLeft": 450,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 390,
+        "docCW": 390,
+        "mainSW": 390,
+        "mainCW": 390
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "ACCEPTED",
+      "theme": "dark",
+      "width": 719,
+      "docSW": 719,
+      "docCW": 719,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 719,
+      "mainCW": 719,
+      "dataTheme": "dark",
+      "chip": "수락됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다.",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 659,
+          "ox": "auto",
+          "right": 689
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/ACCEPTED__dark__719.png",
+      "tableScrolled": {
+        "tableLeft": 121,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 719,
+        "docCW": 719,
+        "mainSW": 719,
+        "mainCW": 719
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "ACCEPTED",
+      "theme": "dark",
+      "width": 1099,
+      "docSW": 1099,
+      "docCW": 1099,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1043,
+      "mainCW": 1043,
+      "dataTheme": "dark",
+      "chip": "수락됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다.",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 975,
+          "cw": 975,
+          "ox": "auto",
+          "right": 1065
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/ACCEPTED__dark__1099.png",
+      "historyTab": {
+        "docSW": 1099,
+        "docCW": 1099,
+        "mainSW": 1043,
+        "mainCW": 1043
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "ACCEPTED",
+      "theme": "dark",
+      "width": 1440,
+      "docSW": 1440,
+      "docCW": 1440,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1280,
+      "mainCW": 1280,
+      "dataTheme": "dark",
+      "chip": "수락됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다.",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 1204,
+          "cw": 1204,
+          "ox": "auto",
+          "right": 1402
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/ACCEPTED__dark__1440.png",
+      "historyTab": {
+        "docSW": 1440,
+        "docCW": 1440,
+        "mainSW": 1280,
+        "mainCW": 1280
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "DECLINED",
+      "theme": "light",
+      "width": 390,
+      "docSW": 390,
+      "docCW": 390,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 390,
+      "mainCW": 390,
+      "dataTheme": "light",
+      "chip": "거절됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 330,
+          "ox": "auto",
+          "right": 360
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/DECLINED__light__390.png",
+      "tableScrolled": {
+        "tableLeft": 450,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 390,
+        "docCW": 390,
+        "mainSW": 390,
+        "mainCW": 390
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "DECLINED",
+      "theme": "light",
+      "width": 719,
+      "docSW": 719,
+      "docCW": 719,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 719,
+      "mainCW": 719,
+      "dataTheme": "light",
+      "chip": "거절됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 659,
+          "ox": "auto",
+          "right": 689
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/DECLINED__light__719.png",
+      "tableScrolled": {
+        "tableLeft": 121,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 719,
+        "docCW": 719,
+        "mainSW": 719,
+        "mainCW": 719
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "DECLINED",
+      "theme": "light",
+      "width": 1099,
+      "docSW": 1099,
+      "docCW": 1099,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1043,
+      "mainCW": 1043,
+      "dataTheme": "light",
+      "chip": "거절됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 975,
+          "cw": 975,
+          "ox": "auto",
+          "right": 1065
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/DECLINED__light__1099.png",
+      "historyTab": {
+        "docSW": 1099,
+        "docCW": 1099,
+        "mainSW": 1043,
+        "mainCW": 1043
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "DECLINED",
+      "theme": "light",
+      "width": 1440,
+      "docSW": 1440,
+      "docCW": 1440,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1280,
+      "mainCW": 1280,
+      "dataTheme": "light",
+      "chip": "거절됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 1204,
+          "cw": 1204,
+          "ox": "auto",
+          "right": 1402
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/DECLINED__light__1440.png",
+      "historyTab": {
+        "docSW": 1440,
+        "docCW": 1440,
+        "mainSW": 1280,
+        "mainCW": 1280
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "DECLINED",
+      "theme": "dark",
+      "width": 390,
+      "docSW": 390,
+      "docCW": 390,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 390,
+      "mainCW": 390,
+      "dataTheme": "dark",
+      "chip": "거절됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 330,
+          "ox": "auto",
+          "right": 360
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/DECLINED__dark__390.png",
+      "tableScrolled": {
+        "tableLeft": 450,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 390,
+        "docCW": 390,
+        "mainSW": 390,
+        "mainCW": 390
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "DECLINED",
+      "theme": "dark",
+      "width": 719,
+      "docSW": 719,
+      "docCW": 719,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 719,
+      "mainCW": 719,
+      "dataTheme": "dark",
+      "chip": "거절됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 659,
+          "ox": "auto",
+          "right": 689
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/DECLINED__dark__719.png",
+      "tableScrolled": {
+        "tableLeft": 121,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 719,
+        "docCW": 719,
+        "mainSW": 719,
+        "mainCW": 719
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "DECLINED",
+      "theme": "dark",
+      "width": 1099,
+      "docSW": 1099,
+      "docCW": 1099,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1043,
+      "mainCW": 1043,
+      "dataTheme": "dark",
+      "chip": "거절됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 975,
+          "cw": 975,
+          "ox": "auto",
+          "right": 1065
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/DECLINED__dark__1099.png",
+      "historyTab": {
+        "docSW": 1099,
+        "docCW": 1099,
+        "mainSW": 1043,
+        "mainCW": 1043
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "DECLINED",
+      "theme": "dark",
+      "width": 1440,
+      "docSW": 1440,
+      "docCW": 1440,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1280,
+      "mainCW": 1280,
+      "dataTheme": "dark",
+      "chip": "거절됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 1204,
+          "cw": 1204,
+          "ox": "auto",
+          "right": 1402
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/DECLINED__dark__1440.png",
+      "historyTab": {
+        "docSW": 1440,
+        "docCW": 1440,
+        "mainSW": 1280,
+        "mainCW": 1280
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "WITHDRAWN",
+      "theme": "light",
+      "width": 390,
+      "docSW": 390,
+      "docCW": 390,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 390,
+      "mainCW": 390,
+      "dataTheme": "light",
+      "chip": "철회됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 330,
+          "ox": "auto",
+          "right": 360
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/WITHDRAWN__light__390.png",
+      "tableScrolled": {
+        "tableLeft": 450,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 390,
+        "docCW": 390,
+        "mainSW": 390,
+        "mainCW": 390
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "WITHDRAWN",
+      "theme": "light",
+      "width": 719,
+      "docSW": 719,
+      "docCW": 719,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 719,
+      "mainCW": 719,
+      "dataTheme": "light",
+      "chip": "철회됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 659,
+          "ox": "auto",
+          "right": 689
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/WITHDRAWN__light__719.png",
+      "tableScrolled": {
+        "tableLeft": 121,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 719,
+        "docCW": 719,
+        "mainSW": 719,
+        "mainCW": 719
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "WITHDRAWN",
+      "theme": "light",
+      "width": 1099,
+      "docSW": 1099,
+      "docCW": 1099,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1043,
+      "mainCW": 1043,
+      "dataTheme": "light",
+      "chip": "철회됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 975,
+          "cw": 975,
+          "ox": "auto",
+          "right": 1065
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/WITHDRAWN__light__1099.png",
+      "historyTab": {
+        "docSW": 1099,
+        "docCW": 1099,
+        "mainSW": 1043,
+        "mainCW": 1043
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "WITHDRAWN",
+      "theme": "light",
+      "width": 1440,
+      "docSW": 1440,
+      "docCW": 1440,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1280,
+      "mainCW": 1280,
+      "dataTheme": "light",
+      "chip": "철회됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 1204,
+          "cw": 1204,
+          "ox": "auto",
+          "right": 1402
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/WITHDRAWN__light__1440.png",
+      "historyTab": {
+        "docSW": 1440,
+        "docCW": 1440,
+        "mainSW": 1280,
+        "mainCW": 1280
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "WITHDRAWN",
+      "theme": "dark",
+      "width": 390,
+      "docSW": 390,
+      "docCW": 390,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 390,
+      "mainCW": 390,
+      "dataTheme": "dark",
+      "chip": "철회됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 330,
+          "ox": "auto",
+          "right": 360
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/WITHDRAWN__dark__390.png",
+      "tableScrolled": {
+        "tableLeft": 450,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 390,
+        "docCW": 390,
+        "mainSW": 390,
+        "mainCW": 390
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "WITHDRAWN",
+      "theme": "dark",
+      "width": 719,
+      "docSW": 719,
+      "docCW": 719,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 719,
+      "mainCW": 719,
+      "dataTheme": "dark",
+      "chip": "철회됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 659,
+          "ox": "auto",
+          "right": 689
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/WITHDRAWN__dark__719.png",
+      "tableScrolled": {
+        "tableLeft": 121,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 719,
+        "docCW": 719,
+        "mainSW": 719,
+        "mainCW": 719
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "WITHDRAWN",
+      "theme": "dark",
+      "width": 1099,
+      "docSW": 1099,
+      "docCW": 1099,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1043,
+      "mainCW": 1043,
+      "dataTheme": "dark",
+      "chip": "철회됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 975,
+          "cw": 975,
+          "ox": "auto",
+          "right": 1065
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/WITHDRAWN__dark__1099.png",
+      "historyTab": {
+        "docSW": 1099,
+        "docCW": 1099,
+        "mainSW": 1043,
+        "mainCW": 1043
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "WITHDRAWN",
+      "theme": "dark",
+      "width": 1440,
+      "docSW": 1440,
+      "docCW": 1440,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1280,
+      "mainCW": 1280,
+      "dataTheme": "dark",
+      "chip": "철회됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 1204,
+          "cw": 1204,
+          "ox": "auto",
+          "right": 1402
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/WITHDRAWN__dark__1440.png",
+      "historyTab": {
+        "docSW": 1440,
+        "docCW": 1440,
+        "mainSW": 1280,
+        "mainCW": 1280
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "EXPIRED",
+      "theme": "light",
+      "width": 390,
+      "docSW": 390,
+      "docCW": 390,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 390,
+      "mainCW": 390,
+      "dataTheme": "light",
+      "chip": "만료됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 330,
+          "ox": "auto",
+          "right": 360
+        }
+      ],
+      "offenders": [],
+      "clipped": [
+        "span.c-sr \"유효기한이 지난 견적입니다. 개정을 작성해주세요.\" 273/1",
+        "span.c-sr \"유효기한이 지난 견적입니다. 개정을 작성해주세요.\" 273/1"
+      ],
+      "shot": "shots-recheck/EXPIRED__light__390.png",
+      "tableScrolled": {
+        "tableLeft": 450,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 390,
+        "docCW": 390,
+        "mainSW": 390,
+        "mainCW": 390
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "EXPIRED",
+      "theme": "light",
+      "width": 719,
+      "docSW": 719,
+      "docCW": 719,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 719,
+      "mainCW": 719,
+      "dataTheme": "light",
+      "chip": "만료됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 659,
+          "ox": "auto",
+          "right": 689
+        }
+      ],
+      "offenders": [],
+      "clipped": [
+        "span.c-sr \"유효기한이 지난 견적입니다. 개정을 작성해주세요.\" 273/1",
+        "span.c-sr \"유효기한이 지난 견적입니다. 개정을 작성해주세요.\" 273/1"
+      ],
+      "shot": "shots-recheck/EXPIRED__light__719.png",
+      "tableScrolled": {
+        "tableLeft": 121,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 719,
+        "docCW": 719,
+        "mainSW": 719,
+        "mainCW": 719
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "EXPIRED",
+      "theme": "light",
+      "width": 1099,
+      "docSW": 1099,
+      "docCW": 1099,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1043,
+      "mainCW": 1043,
+      "dataTheme": "light",
+      "chip": "만료됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 975,
+          "cw": 975,
+          "ox": "auto",
+          "right": 1065
+        }
+      ],
+      "offenders": [],
+      "clipped": [
+        "span.c-sr \"유효기한이 지난 견적입니다. 개정을 작성해주세요.\" 273/1",
+        "span.c-sr \"유효기한이 지난 견적입니다. 개정을 작성해주세요.\" 273/1"
+      ],
+      "shot": "shots-recheck/EXPIRED__light__1099.png",
+      "historyTab": {
+        "docSW": 1099,
+        "docCW": 1099,
+        "mainSW": 1043,
+        "mainCW": 1043
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "EXPIRED",
+      "theme": "light",
+      "width": 1440,
+      "docSW": 1440,
+      "docCW": 1440,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1280,
+      "mainCW": 1280,
+      "dataTheme": "light",
+      "chip": "만료됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 1204,
+          "cw": 1204,
+          "ox": "auto",
+          "right": 1402
+        }
+      ],
+      "offenders": [],
+      "clipped": [
+        "span.c-sr \"유효기한이 지난 견적입니다. 개정을 작성해주세요.\" 273/1",
+        "span.c-sr \"유효기한이 지난 견적입니다. 개정을 작성해주세요.\" 273/1"
+      ],
+      "shot": "shots-recheck/EXPIRED__light__1440.png",
+      "historyTab": {
+        "docSW": 1440,
+        "docCW": 1440,
+        "mainSW": 1280,
+        "mainCW": 1280
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "EXPIRED",
+      "theme": "dark",
+      "width": 390,
+      "docSW": 390,
+      "docCW": 390,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 390,
+      "mainCW": 390,
+      "dataTheme": "dark",
+      "chip": "만료됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 330,
+          "ox": "auto",
+          "right": 360
+        }
+      ],
+      "offenders": [],
+      "clipped": [
+        "span.c-sr \"유효기한이 지난 견적입니다. 개정을 작성해주세요.\" 273/1",
+        "span.c-sr \"유효기한이 지난 견적입니다. 개정을 작성해주세요.\" 273/1"
+      ],
+      "shot": "shots-recheck/EXPIRED__dark__390.png",
+      "tableScrolled": {
+        "tableLeft": 450,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 390,
+        "docCW": 390,
+        "mainSW": 390,
+        "mainCW": 390
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "EXPIRED",
+      "theme": "dark",
+      "width": 719,
+      "docSW": 719,
+      "docCW": 719,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 719,
+      "mainCW": 719,
+      "dataTheme": "dark",
+      "chip": "만료됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 659,
+          "ox": "auto",
+          "right": 689
+        }
+      ],
+      "offenders": [],
+      "clipped": [
+        "span.c-sr \"유효기한이 지난 견적입니다. 개정을 작성해주세요.\" 273/1",
+        "span.c-sr \"유효기한이 지난 견적입니다. 개정을 작성해주세요.\" 273/1"
+      ],
+      "shot": "shots-recheck/EXPIRED__dark__719.png",
+      "tableScrolled": {
+        "tableLeft": 121,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 719,
+        "docCW": 719,
+        "mainSW": 719,
+        "mainCW": 719
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "EXPIRED",
+      "theme": "dark",
+      "width": 1099,
+      "docSW": 1099,
+      "docCW": 1099,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1043,
+      "mainCW": 1043,
+      "dataTheme": "dark",
+      "chip": "만료됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 975,
+          "cw": 975,
+          "ox": "auto",
+          "right": 1065
+        }
+      ],
+      "offenders": [],
+      "clipped": [
+        "span.c-sr \"유효기한이 지난 견적입니다. 개정을 작성해주세요.\" 273/1",
+        "span.c-sr \"유효기한이 지난 견적입니다. 개정을 작성해주세요.\" 273/1"
+      ],
+      "shot": "shots-recheck/EXPIRED__dark__1099.png",
+      "historyTab": {
+        "docSW": 1099,
+        "docCW": 1099,
+        "mainSW": 1043,
+        "mainCW": 1043
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "EXPIRED",
+      "theme": "dark",
+      "width": 1440,
+      "docSW": 1440,
+      "docCW": 1440,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1280,
+      "mainCW": 1280,
+      "dataTheme": "dark",
+      "chip": "만료됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 1204,
+          "cw": 1204,
+          "ox": "auto",
+          "right": 1402
+        }
+      ],
+      "offenders": [],
+      "clipped": [
+        "span.c-sr \"유효기한이 지난 견적입니다. 개정을 작성해주세요.\" 273/1",
+        "span.c-sr \"유효기한이 지난 견적입니다. 개정을 작성해주세요.\" 273/1"
+      ],
+      "shot": "shots-recheck/EXPIRED__dark__1440.png",
+      "historyTab": {
+        "docSW": 1440,
+        "docCW": 1440,
+        "mainSW": 1280,
+        "mainCW": 1280
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "edge-draft",
+      "theme": "light",
+      "width": 390,
+      "docSW": 390,
+      "docCW": 390,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 390,
+      "mainCW": 390,
+      "dataTheme": "light",
+      "chip": "작성중",
+      "narrowNote": "품목 편집은 더 넓은 화면에서 할 수 있습니다.",
+      "readonlyReason": null,
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 330,
+          "ox": "auto",
+          "right": 360
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/edge-draft__light__390.png",
+      "tableScrolled": {
+        "tableLeft": 450,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 390,
+        "docCW": 390,
+        "mainSW": 390,
+        "mainCW": 390
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "edge-draft",
+      "theme": "light",
+      "width": 719,
+      "docSW": 719,
+      "docCW": 719,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 719,
+      "mainCW": 719,
+      "dataTheme": "light",
+      "chip": "작성중",
+      "narrowNote": "품목 편집은 더 넓은 화면에서 할 수 있습니다.",
+      "readonlyReason": null,
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 659,
+          "ox": "auto",
+          "right": 689
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/edge-draft__light__719.png",
+      "tableScrolled": {
+        "tableLeft": 121,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 719,
+        "docCW": 719,
+        "mainSW": 719,
+        "mainCW": 719
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "edge-draft",
+      "theme": "light",
+      "width": 1099,
+      "docSW": 1099,
+      "docCW": 1099,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1043,
+      "mainCW": 1043,
+      "dataTheme": "light",
+      "chip": "작성중",
+      "narrowNote": "품목 편집은 더 넓은 화면에서 할 수 있습니다.",
+      "readonlyReason": null,
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 975,
+          "cw": 975,
+          "ox": "auto",
+          "right": 1065
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/edge-draft__light__1099.png",
+      "historyTab": {
+        "docSW": 1099,
+        "docCW": 1099,
+        "mainSW": 1043,
+        "mainCW": 1043
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "edge-draft",
+      "theme": "light",
+      "width": 1440,
+      "docSW": 1440,
+      "docCW": 1440,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1280,
+      "mainCW": 1280,
+      "dataTheme": "light",
+      "chip": "작성중",
+      "narrowNote": null,
+      "readonlyReason": null,
+      "editorInputs": 90,
+      "tables": [
+        {
+          "sw": 1455,
+          "cw": 1204,
+          "ox": "auto",
+          "right": 1402
+        }
+      ],
+      "offenders": [],
+      "clipped": [
+        "p.c-sr \"변경한 내용이 없습니다.\" 131/1"
+      ],
+      "shot": "shots-recheck/edge-draft__light__1440.png",
+      "historyTab": {
+        "docSW": 1440,
+        "docCW": 1440,
+        "mainSW": 1280,
+        "mainCW": 1280
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "edge-draft",
+      "theme": "dark",
+      "width": 390,
+      "docSW": 390,
+      "docCW": 390,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 390,
+      "mainCW": 390,
+      "dataTheme": "dark",
+      "chip": "작성중",
+      "narrowNote": "품목 편집은 더 넓은 화면에서 할 수 있습니다.",
+      "readonlyReason": null,
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 330,
+          "ox": "auto",
+          "right": 360
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/edge-draft__dark__390.png",
+      "tableScrolled": {
+        "tableLeft": 450,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 390,
+        "docCW": 390,
+        "mainSW": 390,
+        "mainCW": 390
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "edge-draft",
+      "theme": "dark",
+      "width": 719,
+      "docSW": 719,
+      "docCW": 719,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 719,
+      "mainCW": 719,
+      "dataTheme": "dark",
+      "chip": "작성중",
+      "narrowNote": "품목 편집은 더 넓은 화면에서 할 수 있습니다.",
+      "readonlyReason": null,
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 659,
+          "ox": "auto",
+          "right": 689
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/edge-draft__dark__719.png",
+      "tableScrolled": {
+        "tableLeft": 121,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 719,
+        "docCW": 719,
+        "mainSW": 719,
+        "mainCW": 719
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "edge-draft",
+      "theme": "dark",
+      "width": 1099,
+      "docSW": 1099,
+      "docCW": 1099,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1043,
+      "mainCW": 1043,
+      "dataTheme": "dark",
+      "chip": "작성중",
+      "narrowNote": "품목 편집은 더 넓은 화면에서 할 수 있습니다.",
+      "readonlyReason": null,
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 975,
+          "cw": 975,
+          "ox": "auto",
+          "right": 1065
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/edge-draft__dark__1099.png",
+      "historyTab": {
+        "docSW": 1099,
+        "docCW": 1099,
+        "mainSW": 1043,
+        "mainCW": 1043
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "edge-draft",
+      "theme": "dark",
+      "width": 1440,
+      "docSW": 1440,
+      "docCW": 1440,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1280,
+      "mainCW": 1280,
+      "dataTheme": "dark",
+      "chip": "작성중",
+      "narrowNote": null,
+      "readonlyReason": null,
+      "editorInputs": 90,
+      "tables": [
+        {
+          "sw": 1455,
+          "cw": 1204,
+          "ox": "auto",
+          "right": 1402
+        }
+      ],
+      "offenders": [],
+      "clipped": [
+        "p.c-sr \"변경한 내용이 없습니다.\" 131/1"
+      ],
+      "shot": "shots-recheck/edge-draft__dark__1440.png",
+      "historyTab": {
+        "docSW": 1440,
+        "docCW": 1440,
+        "mainSW": 1280,
+        "mainCW": 1280
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "edge-sent",
+      "theme": "light",
+      "width": 390,
+      "docSW": 390,
+      "docCW": 390,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 390,
+      "mainCW": 390,
+      "dataTheme": "light",
+      "chip": "발송됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 330,
+          "ox": "auto",
+          "right": 360
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/edge-sent__light__390.png",
+      "tableScrolled": {
+        "tableLeft": 450,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 390,
+        "docCW": 390,
+        "mainSW": 390,
+        "mainCW": 390
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "edge-sent",
+      "theme": "light",
+      "width": 719,
+      "docSW": 719,
+      "docCW": 719,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 719,
+      "mainCW": 719,
+      "dataTheme": "light",
+      "chip": "발송됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 659,
+          "ox": "auto",
+          "right": 689
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/edge-sent__light__719.png",
+      "tableScrolled": {
+        "tableLeft": 121,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 719,
+        "docCW": 719,
+        "mainSW": 719,
+        "mainCW": 719
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "edge-sent",
+      "theme": "light",
+      "width": 1099,
+      "docSW": 1099,
+      "docCW": 1099,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1043,
+      "mainCW": 1043,
+      "dataTheme": "light",
+      "chip": "발송됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 975,
+          "cw": 975,
+          "ox": "auto",
+          "right": 1065
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/edge-sent__light__1099.png",
+      "historyTab": {
+        "docSW": 1099,
+        "docCW": 1099,
+        "mainSW": 1043,
+        "mainCW": 1043
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "edge-sent",
+      "theme": "light",
+      "width": 1440,
+      "docSW": 1440,
+      "docCW": 1440,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1280,
+      "mainCW": 1280,
+      "dataTheme": "light",
+      "chip": "발송됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 1204,
+          "cw": 1204,
+          "ox": "auto",
+          "right": 1402
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/edge-sent__light__1440.png",
+      "historyTab": {
+        "docSW": 1440,
+        "docCW": 1440,
+        "mainSW": 1280,
+        "mainCW": 1280
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "edge-sent",
+      "theme": "dark",
+      "width": 390,
+      "docSW": 390,
+      "docCW": 390,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 390,
+      "mainCW": 390,
+      "dataTheme": "dark",
+      "chip": "발송됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 330,
+          "ox": "auto",
+          "right": 360
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/edge-sent__dark__390.png",
+      "tableScrolled": {
+        "tableLeft": 450,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 390,
+        "docCW": 390,
+        "mainSW": 390,
+        "mainCW": 390
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "edge-sent",
+      "theme": "dark",
+      "width": 719,
+      "docSW": 719,
+      "docCW": 719,
+      "docSH": 844,
+      "docCH": 844,
+      "mainSW": 719,
+      "mainCW": 719,
+      "dataTheme": "dark",
+      "chip": "발송됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 780,
+          "cw": 659,
+          "ox": "auto",
+          "right": 689
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/edge-sent__dark__719.png",
+      "tableScrolled": {
+        "tableLeft": 121,
+        "mainLeft": 0
+      },
+      "historyTab": {
+        "docSW": 719,
+        "docCW": 719,
+        "mainSW": 719,
+        "mainCW": 719
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "edge-sent",
+      "theme": "dark",
+      "width": 1099,
+      "docSW": 1099,
+      "docCW": 1099,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1043,
+      "mainCW": 1043,
+      "dataTheme": "dark",
+      "chip": "발송됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 975,
+          "cw": 975,
+          "ox": "auto",
+          "right": 1065
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/edge-sent__dark__1099.png",
+      "historyTab": {
+        "docSW": 1099,
+        "docCW": 1099,
+        "mainSW": 1043,
+        "mainCW": 1043
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    },
+    {
+      "quote": "edge-sent",
+      "theme": "dark",
+      "width": 1440,
+      "docSW": 1440,
+      "docCW": 1440,
+      "docSH": 900,
+      "docCH": 900,
+      "mainSW": 1280,
+      "mainCW": 1280,
+      "dataTheme": "dark",
+      "chip": "발송됨",
+      "narrowNote": null,
+      "readonlyReason": "작성중 상태에서만 수정할 수 있습니다. 개정 작성",
+      "editorInputs": 0,
+      "tables": [
+        {
+          "sw": 1204,
+          "cw": 1204,
+          "ox": "auto",
+          "right": 1402
+        }
+      ],
+      "offenders": [],
+      "clipped": [],
+      "shot": "shots-recheck/edge-sent__dark__1440.png",
+      "historyTab": {
+        "docSW": 1440,
+        "docCW": 1440,
+        "mainSW": 1280,
+        "mainCW": 1280
+      },
+      "consoleErr": [],
+      "bodyOverflow": false,
+      "vOverflowDoc": false,
+      "historyOverflow": false,
+      "ok": true
+    }
+  ]
+}

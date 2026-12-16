@@ -1,0 +1,316 @@
+[
+  {
+    "name": "opportunity-kanban",
+    "theme": "light",
+    "w": 1440,
+    "docOverflow": false,
+    "scrollers": [],
+    "dialog": {
+      "left": 0,
+      "right": 0,
+      "top": 0,
+      "bottom": 0,
+      "vw": 1440,
+      "vh": 900,
+      "sw": 0,
+      "cw": 0
+    },
+    "shot": "shots/extra-opportunity-kanban__light__1440.png",
+    "axe": [
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "count": 1,
+        "ex": [
+          ".primary :: Fix any of the following:   Element has insufficient color contrast of 2.74 (foreground color: #ffffff, background color: #5a9dfc, font size: 9.8pt (13px), font weight: normal). Expected contrast rati"
+        ]
+      }
+    ],
+    "ok": true
+  },
+  {
+    "name": "account-create-modal",
+    "theme": "light",
+    "w": 1440,
+    "docOverflow": false,
+    "scrollers": [],
+    "dialog": {
+      "left": 0,
+      "right": 0,
+      "top": 0,
+      "bottom": 0,
+      "vw": 1440,
+      "vh": 900,
+      "sw": 0,
+      "cw": 0
+    },
+    "shot": "shots/extra-account-create-modal__light__1440.png",
+    "axe": [
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "count": 2,
+        "ex": [
+          ".primary :: Fix any of the following:   Element has insufficient color contrast of 2.74 (foreground color: #ffffff, background color: #5a9dfc, font size: 9.8pt (13px), font weight: normal). Expected contrast rati",
+          ".p-chip :: Fix any of the following:   Element has insufficient color contrast of 4.27 (foreground color: #6b7280, background color: #eff1f5, font size: 8.3pt (11px), font weight: normal). Expected contrast rati"
+        ]
+      }
+    ],
+    "ok": true
+  },
+  {
+    "name": "account-create-modal-errors",
+    "theme": "light",
+    "w": 1440,
+    "docOverflow": false,
+    "scrollers": [],
+    "dialog": {
+      "left": 0,
+      "right": 0,
+      "top": 0,
+      "bottom": 0,
+      "vw": 1440,
+      "vh": 900,
+      "sw": 0,
+      "cw": 0
+    },
+    "shot": "shots/extra-account-create-modal-errors__light__1440.png",
+    "axe": [
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "count": 2,
+        "ex": [
+          ".primary :: Fix any of the following:   Element has insufficient color contrast of 2.74 (foreground color: #ffffff, background color: #5a9dfc, font size: 9.8pt (13px), font weight: normal). Expected contrast rati",
+          ".p-chip :: Fix any of the following:   Element has insufficient color contrast of 4.27 (foreground color: #6b7280, background color: #eff1f5, font size: 8.3pt (11px), font weight: normal). Expected contrast rati"
+        ]
+      }
+    ],
+    "ok": true
+  },
+  {
+    "name": "opportunity-kanban",
+    "theme": "light",
+    "w": 390,
+    "docOverflow": false,
+    "scrollers": [
+      "nav.p-nav 889/390"
+    ],
+    "dialog": {
+      "left": 0,
+      "right": 0,
+      "top": 0,
+      "bottom": 0,
+      "vw": 390,
+      "vh": 844,
+      "sw": 0,
+      "cw": 0
+    },
+    "shot": "shots/extra-opportunity-kanban__light__390.png",
+    "axe": [
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "count": 1,
+        "ex": [
+          ".primary :: Fix any of the following:   Element has insufficient color contrast of 2.74 (foreground color: #ffffff, background color: #5a9dfc, font size: 9.8pt (13px), font weight: normal). Expected contrast rati"
+        ]
+      }
+    ],
+    "ok": true
+  },
+  {
+    "name": "account-create-modal",
+    "theme": "light",
+    "w": 390,
+    "docOverflow": false,
+    "scrollers": [
+      "nav.p-nav 1081/390",
+      "div.c-gridbody 418/372"
+    ],
+    "dialog": {
+      "left": 0,
+      "right": 0,
+      "top": 0,
+      "bottom": 0,
+      "vw": 390,
+      "vh": 844,
+      "sw": 0,
+      "cw": 0
+    },
+    "shot": "shots/extra-account-create-modal__light__390.png",
+    "axe": [
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "count": 2,
+        "ex": [
+          ".primary :: Fix any of the following:   Element has insufficient color contrast of 2.74 (foreground color: #ffffff, background color: #5a9dfc, font size: 9.8pt (13px), font weight: normal). Expected contrast rati",
+          ".p-chip :: Fix any of the following:   Element has insufficient color contrast of 4.27 (foreground color: #6b7280, background color: #eff1f5, font size: 8.3pt (11px), font weight: normal). Expected contrast rati"
+        ]
+      }
+    ],
+    "ok": true
+  },
+  {
+    "name": "account-create-modal-errors",
+    "theme": "light",
+    "w": 390,
+    "docOverflow": false,
+    "scrollers": [
+      "nav.p-nav 1081/390",
+      "div.c-gridbody 418/372"
+    ],
+    "dialog": {
+      "left": 0,
+      "right": 0,
+      "top": 0,
+      "bottom": 0,
+      "vw": 390,
+      "vh": 844,
+      "sw": 0,
+      "cw": 0
+    },
+    "shot": "shots/extra-account-create-modal-errors__light__390.png",
+    "axe": [
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "count": 2,
+        "ex": [
+          ".primary :: Fix any of the following:   Element has insufficient color contrast of 2.74 (foreground color: #ffffff, background color: #5a9dfc, font size: 9.8pt (13px), font weight: normal). Expected contrast rati",
+          ".p-chip :: Fix any of the following:   Element has insufficient color contrast of 4.27 (foreground color: #6b7280, background color: #eff1f5, font size: 8.3pt (11px), font weight: normal). Expected contrast rati"
+        ]
+      }
+    ],
+    "ok": true
+  },
+  {
+    "name": "opportunity-kanban",
+    "theme": "dark",
+    "w": 1440,
+    "docOverflow": false,
+    "scrollers": [],
+    "dialog": {
+      "left": 0,
+      "right": 0,
+      "top": 0,
+      "bottom": 0,
+      "vw": 1440,
+      "vh": 900,
+      "sw": 0,
+      "cw": 0
+    },
+    "shot": "shots/extra-opportunity-kanban__dark__1440.png",
+    "axe": [],
+    "ok": true
+  },
+  {
+    "name": "account-create-modal",
+    "theme": "dark",
+    "w": 1440,
+    "docOverflow": false,
+    "scrollers": [],
+    "dialog": {
+      "left": 0,
+      "right": 0,
+      "top": 0,
+      "bottom": 0,
+      "vw": 1440,
+      "vh": 900,
+      "sw": 0,
+      "cw": 0
+    },
+    "shot": "shots/extra-account-create-modal__dark__1440.png",
+    "axe": [],
+    "ok": true
+  },
+  {
+    "name": "account-create-modal-errors",
+    "theme": "dark",
+    "w": 1440,
+    "docOverflow": false,
+    "scrollers": [],
+    "dialog": {
+      "left": 0,
+      "right": 0,
+      "top": 0,
+      "bottom": 0,
+      "vw": 1440,
+      "vh": 900,
+      "sw": 0,
+      "cw": 0
+    },
+    "shot": "shots/extra-account-create-modal-errors__dark__1440.png",
+    "axe": [],
+    "ok": true
+  },
+  {
+    "name": "opportunity-kanban",
+    "theme": "dark",
+    "w": 390,
+    "docOverflow": false,
+    "scrollers": [
+      "nav.p-nav 889/390"
+    ],
+    "dialog": {
+      "left": 0,
+      "right": 0,
+      "top": 0,
+      "bottom": 0,
+      "vw": 390,
+      "vh": 844,
+      "sw": 0,
+      "cw": 0
+    },
+    "shot": "shots/extra-opportunity-kanban__dark__390.png",
+    "axe": [],
+    "ok": true
+  },
+  {
+    "name": "account-create-modal",
+    "theme": "dark",
+    "w": 390,
+    "docOverflow": false,
+    "scrollers": [
+      "nav.p-nav 1081/390",
+      "div.c-gridbody 418/372"
+    ],
+    "dialog": {
+      "left": 0,
+      "right": 0,
+      "top": 0,
+      "bottom": 0,
+      "vw": 390,
+      "vh": 844,
+      "sw": 0,
+      "cw": 0
+    },
+    "shot": "shots/extra-account-create-modal__dark__390.png",
+    "axe": [],
+    "ok": true
+  },
+  {
+    "name": "account-create-modal-errors",
+    "theme": "dark",
+    "w": 390,
+    "docOverflow": false,
+    "scrollers": [
+      "nav.p-nav 1081/390",
+      "div.c-gridbody 418/372"
+    ],
+    "dialog": {
+      "left": 0,
+      "right": 0,
+      "top": 0,
+      "bottom": 0,
+      "vw": 390,
+      "vh": 844,
+      "sw": 0,
+      "cw": 0
+    },
+    "shot": "shots/extra-account-create-modal-errors__dark__390.png",
+    "axe": [],
+    "ok": true
+  }
+]

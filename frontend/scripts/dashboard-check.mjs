@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { build, preview } from 'vite';
 import { contrastInPage } from './contrast-in-page.mjs';
 import { mockAuth } from './mock-auth.mjs';
+import { hasOverflow } from './overflow-in-page.mjs';
 
 const FRONTEND_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SHOTS = path.join(FRONTEND_DIR, 'docs/screenshots');
@@ -23,7 +24,7 @@ const OUT = path.join(FRONTEND_DIR, 'docs/dashboard-check');
 mkdirSync(SHOTS, { recursive: true });
 mkdirSync(OUT, { recursive: true });
 
-const WIDTHS = [1440, 1100, 1024, 390];
+const WIDTHS = [1440, 1100, 1024, 719, 390];
 const THEMES = ['light', 'dark'];
 const failures = [];
 const fail = (m) => failures.push(m);
@@ -64,6 +65,8 @@ const OWNERS = {
   owners: [
     { user: { id: 'u-1', name: '지은솔' }, wonCount: 3, wonAmounts: [{ currency: 'KRW', amount: '900000' }], openCount: 2 },
     { user: { id: 'u-2', name: '한민재' }, wonCount: 1, wonAmounts: [{ currency: 'KRW', amount: '100000' }], openCount: 0 },
+    // P5-03 잔여: 실데이터 길이(긴 이름·큰 건수·큰 금액·통화 여러 개)에서도 본문이 넘치지 않아야 한다
+    { user: { id: 'u-3', name: 'Alexandra Konstantinopoulos-Hernandez' }, wonCount: 12345, wonAmounts: [{ currency: 'KRW', amount: '123456789012' }, { currency: 'USD', amount: '9876543.21' }], openCount: 4321 },
   ],
 };
 const QUOTES = {
@@ -128,9 +131,19 @@ async function scan(page, label) {
 }
 
 async function hscroll(page, label) {
-  const h = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+  const h = await hasOverflow(page);
   if (h) fail(`가로 스크롤 ${label}`);
   return h;
+}
+
+/** P5-03: 문서 자체가 세로로 늘어나면 안 된다(내용은 main.p-body 안에서만 스크롤). 가로 넘침은 hscroll(overflow-in-page 도우미)이 본다 */
+async function overflow(page, label) {
+  const o = await page.evaluate(() => {
+    const d = document.documentElement;
+    return { docV: d.scrollHeight > d.clientHeight, sh: d.scrollHeight, ch: d.clientHeight };
+  });
+  if (o.docV) fail(`문서 세로 넘침 ${label}: scrollHeight ${o.sh} > clientHeight ${o.ch}`);
+  return o.docV;
 }
 
 async function settled(page, want) {
@@ -166,7 +179,7 @@ async function main() {
         await page.goto(`${base}/dashboard`, { waitUntil: 'networkidle' });
         await settled(page, ALL_OK);
         await page.mouse.move(2, 2);
-        const h1 = await hscroll(page, `${label} 정상`);
+        const h1 = (await hscroll(page, `${label} 정상`)) || (await overflow(page, `${label} 정상`));
         const n1 = await scan(page, `${label} 정상`);
         await page.screenshot({ path: path.join(SHOTS, `dashboard-${theme}-${width}.png`), fullPage: true });
         // 영역별 상태: 오류·0건이 섞여도 견적 현황은 그려진다
@@ -175,7 +188,7 @@ async function main() {
         await m.page.goto(`${base}/dashboard`, { waitUntil: 'networkidle' });
         await settled(m.page, { 'dashboard-pipeline': 'error', 'dashboard-close': 'success', 'dashboard-owners': 'error', 'dashboard-quotations': 'success' });
         await m.page.mouse.move(2, 2);
-        const h2 = await hscroll(m.page, `${label} 영역별 상태`);
+        const h2 = (await hscroll(m.page, `${label} 영역별 상태`)) || (await overflow(m.page, `${label} 영역별 상태`));
         const n2 = await scan(m.page, `${label} 영역별 상태`);
         if (width === 1440 || width === 390) await m.page.screenshot({ path: path.join(SHOTS, `dashboard-states-${theme}-${width}.png`), fullPage: true });
         await m.ctx.close();
