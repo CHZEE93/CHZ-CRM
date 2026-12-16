@@ -501,7 +501,7 @@ a.p-btn { text-decoration: none; }
 .p-modal-b > .p-field, .p-modal-b .c-form-row { min-width: 0; }
 .c-form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .c-form-sub { display: grid; gap: 12px; padding-top: 4px; border-top: 1px solid var(--p-line); }
-.c-form-sub-h { font-size: 12px; font-weight: 700; margin: 6px 0 0; }
+.c-form-sub-h { font-size: 14px; font-weight: 600; margin: 6px 0 0; }
 .c-f-hint { flex: 0 1 auto; min-width: 0; }
 .p-app .p-modal.confirm .p-modal-f { flex-wrap: wrap; }
 .p-app .p-modal.confirm .c-f-hint { flex-basis: 100%; }
@@ -679,7 +679,7 @@ a.p-btn { text-decoration: none; }
 .c-act-bar .p-seg { max-width: 100%; flex-wrap: wrap; }
 .c-act-body { min-width: 0; }
 .c-act-day + .c-act-day { margin-top: 4px; }
-.c-act-dayh { display: flex; align-items: baseline; gap: 8px; margin: 0; padding: 8px 14px 2px; font-size: 12px; font-weight: 700; color: var(--p-text-2); }
+.c-act-dayh { display: flex; align-items: baseline; gap: 8px; margin: 0; padding: 8px 14px 2px; font-size: 12px; font-weight: 500; color: var(--p-text-2); }
 .c-act-dayh small { font-weight: 500; font-size: 12px; }
 .c-act-list { padding-top: 0; }
 .c-act-list li { grid-template-columns: 48px minmax(0, 1fr); }
