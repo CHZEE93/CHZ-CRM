@@ -3,3 +3,4 @@ backend/** text=auto eol=lf
 compose.yaml text eol=lf
 .env.example text eol=lf
 scripts/** text eol=lf
+*.bat text eol=crlf
