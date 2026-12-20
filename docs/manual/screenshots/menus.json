@@ -1,0 +1,231 @@
+{
+  "admin": [
+    {
+      "label": "고객",
+      "group": true
+    },
+    {
+      "label": "고객사",
+      "group": false,
+      "child": false
+    },
+    {
+      "label": "담당자",
+      "group": false,
+      "child": false
+    },
+    {
+      "label": "상품",
+      "group": false,
+      "child": false
+    },
+    {
+      "label": "관리",
+      "group": true
+    },
+    {
+      "label": "사용자",
+      "group": false,
+      "child": false
+    },
+    {
+      "label": "역할·권한",
+      "group": false,
+      "child": false
+    },
+    {
+      "label": "기업 설정",
+      "group": false,
+      "child": false
+    },
+    {
+      "label": "공통 코드",
+      "group": false,
+      "child": false
+    },
+    {
+      "label": "파이프라인 단계",
+      "group": false,
+      "child": false
+    },
+    {
+      "label": "Audit Log",
+      "group": false,
+      "child": false
+    },
+    {
+      "label": "환경설정",
+      "group": false,
+      "child": false
+    }
+  ],
+  "rep": [
+    {
+      "label": "홈",
+      "group": false,
+      "child": false
+    },
+    {
+      "label": "대시보드",
+      "group": false,
+      "child": false
+    },
+    {
+      "label": "Lead",
+      "group": false,
+      "child": false
+    },
+    {
+      "label": "영업기회",
+      "group": false,
+      "child": false
+    },
+    {
+      "label": "고객",
+      "group": true
+    },
+    {
+      "label": "고객사",
+      "group": false,
+      "child": false
+    },
+    {
+      "label": "담당자",
+      "group": false,
+      "child": false
+    },
+    {
+      "label": "활동",
+      "group": true
+    },
+    {
+      "label": "Task",
+      "group": false,
+      "child": false
+    },
+    {
+      "label": "활동 기록",
+      "group": false,
+      "child": false
+    },
+    {
+      "label": "견적",
+      "group": true
+    },
+    {
+      "label": "견적 목록",
+      "group": false,
+      "child": false
+    },
+    {
+      "label": "상품",
+      "group": false,
+      "child": false
+    },
+    {
+      "label": "환경설정",
+      "group": false,
+      "child": false
+    }
+  ],
+  "manager": [
+    {
+      "label": "홈",
+      "group": false,
+      "child": false
+    },
+    {
+      "label": "대시보드",
+      "group": false,
+      "child": false
+    },
+    {
+      "label": "Lead",
+      "group": false,
+      "child": false
+    },
+    {
+      "label": "영업기회",
+      "group": false,
+      "child": false
+    },
+    {
+      "label": "고객",
+      "group": true
+    },
+    {
+      "label": "고객사",
+      "group": false,
+      "child": false
+    },
+    {
+      "label": "담당자",
+      "group": false,
+      "child": false
+    },
+    {
+      "label": "활동",
+      "group": true
+    },
+    {
+      "label": "Task",
+      "group": false,
+      "child": false
+    },
+    {
+      "label": "활동 기록",
+      "group": false,
+      "child": false
+    },
+    {
+      "label": "견적",
+      "group": true
+    },
+    {
+      "label": "견적 목록",
+      "group": false,
+      "child": false
+    },
+    {
+      "label": "승인함",
+      "group": false,
+      "child": false
+    },
+    {
+      "label": "상품",
+      "group": false,
+      "child": false
+    },
+    {
+      "label": "환경설정",
+      "group": false,
+      "child": false
+    }
+  ],
+  "operator": [
+    {
+      "label": "상품",
+      "group": false,
+      "child": false
+    },
+    {
+      "label": "관리",
+      "group": true
+    },
+    {
+      "label": "ERP 연동 요청",
+      "group": false,
+      "child": false
+    },
+    {
+      "label": "ERP 매핑 점검",
+      "group": false,
+      "child": false
+    },
+    {
+      "label": "환경설정",
+      "group": false,
+      "child": false
+    }
+  ]
+}

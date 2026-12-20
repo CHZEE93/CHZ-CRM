@@ -51,7 +51,9 @@
     "live-catalog-flow": "node scripts/live-catalog-flow.mjs",
     "live-quotation-flow": "node scripts/live-quotation-flow.mjs",
     "live-quotation-transition-flow": "node scripts/live-quotation-transition-flow.mjs",
-    "live-dashboard-flow": "node scripts/live-dashboard-flow.mjs"
+    "live-dashboard-flow": "node scripts/live-dashboard-flow.mjs",
+    "manual:screenshots": "node scripts/manual-screenshots.mjs",
+    "manual:build": "node ../scripts/build-manual.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "5.108.4",
@@ -77,10 +79,12 @@
     "eslint-plugin-react-hooks": "7.1.1",
     "globals": "17.14.0",
     "jsdom": "29.1.1",
+    "pptxgenjs": "4.0.1",
     "tailwindcss": "4.3.5",
     "typescript": "6.0.3",
     "typescript-eslint": "8.74.0",
     "vite": "8.4.0",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "yaml": "2.9.1"
   }
 }
