@@ -178,6 +178,13 @@ describe('crm-ext.css — P5-08 글자 크기 체계(design-system-mapping §2.3
     }
   });
 
+  it('폼 안 소제목(.c-form-sub-h)은 섹션 제목 14/600, 활동 날짜 머리(.c-act-dayh)는 라벨·메타 12/500', () => {
+    expect(block('.c-form-sub-h')).toContain('font-size: 14px');
+    expect(block('.c-form-sub-h')).toContain('font-weight: 600');
+    expect(block('.c-act-dayh')).toContain('font-size: 12px');
+    expect(block('.c-act-dayh')).toContain('font-weight: 500');
+  });
+
   it('확장 CSS의 font-size는 체계 값(11·12·13·14·18·20·28)만 쓴다', () => {
     const sizes = new Set([...body.matchAll(/font-size:\s*(\d+)px/g)].map((m) => Number(m[1])));
     expect([...sizes].filter((s) => ![11, 12, 13, 14, 18, 20, 28].includes(s))).toEqual([]);
