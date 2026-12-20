@@ -938,7 +938,7 @@ chapters:
         title: 대시보드 기간 고르기
         roles: [영업 담당자, 영업 관리자]
         screenshot: 8-dashboard-month
-        crop: { x: 160, y: 56, w: 1280, h: 560 }
+        crop: { x: 150, y: 56, w: 1290, h: 560 }
         textFrom: [8-dashboard]
         marks:
           - { key: period, step: 2 }
