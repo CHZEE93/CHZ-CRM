@@ -1,69 +1,69 @@
-# CHZ CRM ???먯씠?꾪듃 怨듯넻 ?댁쁺 洹쒖튃
+# CHZ CRM — 에이전트 공통 운영 규칙
 
-???뚯씪? ????μ냼?먯꽌 ?쇳븯??紐⑤뱺 Bot쨌Worker(Claude, Codex)媛 ?먮룞?쇰줈 ?쎈뒗 怨듯넻 吏移⑥씠?? 吏㏐쾶 ?좎??쒕떎.
+이 파일은 이 저장소에서 일하는 모든 Bot·Worker(Claude, Codex)가 자동으로 읽는 공통 지침이다. 짧게 유지한다.
 
-## 1. 臾몄꽌 吏??(?뺣낯, ??臾몄꽌瑜?留뚮뱾湲??꾩뿉 ?ш린??李얜뒗??
+## 1. 문서 지도 (정본, 새 문서를 만들기 전에 여기서 찾는다)
 
-| ?뺣낫 | ?뺣낯 | ?뚯쑀 |
+| 정보 | 정본 | 소유 |
 |---|---|---|
-| 紐⑺몴쨌踰붿쐞쨌怨꾪쉷 | docs/project/integrated-plan.md, docs/project/phase2-execution-plan.md | PM |
-| ?붽뎄?ы빆쨌?낅Т 洹쒖튃 | docs/requirements/functional-requirements.md, mvp-scope.md | Domain Expert |
-| ?꾪궎?띿쿂쨌?뺤젙 寃곗젙 | docs/architecture/architecture.md, adr/, owner-decisions.md | Architect |
-| ?몃옖??뀡쨌RLS쨌?좉툑 洹쒖튃 | docs/architecture/transaction-and-consistency-rules.md | Architect |
-| DB ?ㅺ퀎 | docs/architecture/data-model.md | Architect |
-| API 怨꾩빟 | docs/architecture/api-conventions.md, backend/openapi/openapi.json | Architect / Backend |
-| ?붾㈃ | docs/ux/ (crm-layout-principles.md ?곗꽑) | Frontend |
-| ?뚯뒪?맞룰?利?湲곗? | docs/qa/test-plan.md, test-scenarios.md | QA |
-| Task 紐낆꽭 | docs/architecture/phase2-foundation-tasks.md ?대떦 ??(?놁쑝硫?docs/project/tasks/<TASK-ID>.md) | PM |
-| Task ?곹깭쨌寃곗젙 湲곕줉 | Orca Item (臾몄꽌??吏꾪뻾 ?곹깭瑜??곗? ?딅뒗?? | PM |
+| 목표·범위·계획 | docs/project/integrated-plan.md, docs/project/phase2-execution-plan.md | PM |
+| 요구사항·업무 규칙 | docs/requirements/functional-requirements.md, mvp-scope.md | Domain Expert |
+| 아키텍처·확정 결정 | docs/architecture/architecture.md, adr/, owner-decisions.md | Architect |
+| 트랜잭션·RLS·잠금 규칙 | docs/architecture/transaction-and-consistency-rules.md | Architect |
+| DB 설계 | docs/architecture/data-model.md | Architect |
+| API 계약 | docs/architecture/api-conventions.md, backend/openapi/openapi.json | Architect / Backend |
+| 화면 | docs/ux/ (crm-layout-principles.md 우선) | Frontend |
+| 테스트·검증 기준 | docs/qa/test-plan.md, test-scenarios.md | QA |
+| Task 명세 | docs/architecture/phase2-foundation-tasks.md 해당 행 (없으면 docs/project/tasks/<TASK-ID>.md) | PM |
+| Task 상태·결정 기록 | Orca Item (문서에 진행 상태를 쓰지 않는다) | PM |
 
-- ?묒뾽怨?吏곸젒 愿?⑤맂 ?뚯씪쨌?덈쭔 ?쎈뒗?? 臾몄꽌 ?꾩껜쨌??μ냼 ?꾩껜 ?먯깋 湲덉?.
-- ?뺤젙???댁슜???ㅻⅨ 臾몄꽌??蹂듭궗?섏? ?딅뒗?? 寃쎈줈? ??踰덊샇濡?李몄“?쒕떎.
+- 작업과 직접 관련된 파일·절만 읽는다. 문서 전체·저장소 전체 탐색 금지.
+- 확정된 내용을 다른 문서에 복사하지 않는다. 경로와 절 번호로 참조한다.
 
-## 2. ?몄텧 議곌굔 (?꾩슂???먯씠?꾪듃留? ?꾩슂???쒖젏??
+## 2. 호출 조건 (필요한 에이전트만, 필요한 시점에)
 
-- **Domain Expert**: ?좉퇋 湲곕뒫 ?뺤쓽, 鍮꾩쫰?덉뒪 洹쒖튃 蹂寃승룰났諛깆씪 ?뚮쭔.
-- **Architect**: 珥덇린 ?ㅺ퀎, 援ъ“ 蹂寃? 蹂댁븞쨌?곗씠??臾닿껐?굿룰퀎?쎌뿉 ?곹뼢??二쇰뒗 ?ㅺ퀎 ?댄깉???뚮쭔. ?ㅺ퀎 ?댄깉???녿뒗 ?쇰컲 援ы쁽? 寃?섑븯吏 ?딅뒗??
-- **Backend / Frontend**: ?뱀씤??Task 紐낆꽭濡?援ы쁽. 李⑤떒 ?댁뒋媛 ?놁쑝硫??ㅻⅨ ?먯씠?꾪듃瑜?遺瑜댁? ?딅뒗?? 怨듭쑀 ?명꽣?섏씠?ㅻ뒗 OpenAPI쨌api-conventions 湲곗?.
-- **QA**: 援ы쁽 ?꾨즺 ??寃利? ?먮룞 ?뚯뒪???곗꽑. 寃고븿? ?대떦?먯뿉寃???踰덉뿉 臾띠뼱 ?꾨떖.
-- **PM**: 遺꾨같쨌?섏〈?굿룸퀝?㈑룹삤??蹂닿퀬. ?곗텧臾??ъ옉?굿룰뎄??湲덉?. ?꾩썝 ?쇨큵 ?몄텧 湲덉?.
+- **Domain Expert**: 신규 기능 정의, 비즈니스 규칙 변경·공백일 때만.
+- **Architect**: 초기 설계, 구조 변경, 보안·데이터 무결성·계약에 영향을 주는 설계 이탈일 때만. 설계 이탈이 없는 일반 구현은 검수하지 않는다.
+- **Backend / Frontend**: 승인된 Task 명세로 구현. 차단 이슈가 없으면 다른 에이전트를 부르지 않는다. 공유 인터페이스는 OpenAPI·api-conventions 기준.
+- **QA**: 구현 완료 후 검증, 자동 테스트 우선. 결함은 담당자에게 한 번에 묶어 전달.
+- **PM**: 분배·의존성·병합·오너 보고. 산출물 재작성·구현 금지. 전원 일괄 호출 금지.
 
-## 3. 硫붿떆吏 洹쒖튃
+## 3. 메시지 규칙
 
-- ?몄궗쨌媛먯궗쨌?⑥닚 ?뺤씤쨌吏???ъ슂??湲덉?. 湲곗〈 ?붽뎄?ы빆쨌?ㅺ퀎 諛섎났 ?꾨떖 湲덉?.
-- ?뚯뒪肄붾뱶쨌濡쒓렇 ?꾨Ц??硫붿떆吏???ｌ? ?딅뒗?? ?뚯씪 寃쎈줈쨌而ㅻ컠쨌??踰덊샇濡??꾨떖?쒕떎.
-- ?쇰컲 硫붿떆吏??150?좏겙 ?대궡 紐⑺몴. 湲?遺꾩꽍? 臾몄꽌???곌퀬 寃쎈줈留?蹂대궦??
-- ?꾩껜 ????댁뿭???ㅻⅨ ?먯씠?꾪듃???섍린吏 ?딅뒗??
-- 媛숈? 二쇱젣??寃?졖룹닔???뺣났? 2?뚭퉴吏. 洹??ㅼ뿉?????由щ㈃ PM???먯뒪而щ젅?댁뀡.
-- ?꾨즺 議곌굔??異⑹”?섎㈃ 利됱떆 醫낅즺?쒕떎. 吏꾪뻾 以?以묎컙 蹂닿퀬??李⑤떒쨌寃곗젙 ?꾩슂 ?쒖뿉留?
-- **?앸왂 湲덉?**: ?꾩닔 ?뚯뒪?? 蹂댁븞 寃利? ?곗씠??臾닿껐??寃利? "?ㅽ뻾/誘몄떎?? 援щ텇.
+- 인사·감사·단순 확인·지시 재요약 금지. 기존 요구사항·설계 반복 전달 금지.
+- 소스코드·로그 전문을 메시지에 넣지 않는다. 파일 경로·커밋·절 번호로 전달한다. <!-- PM 확인 필요: '절 번호'는 추정(원문 1글자 소실, 절/행/줄 구분 불가) -->
+- 일반 메시지는 150토큰 이내 목표. 긴 분석은 문서에 쓰고 경로만 보낸다.
+- 전체 대화 내역을 다른 에이전트에 넘기지 않는다.
+- 같은 주제의 검토·수정 왕복은 2회까지. 그 뒤에도 안 풀리면 PM에 에스컬레이션.
+- 완료 조건을 충족하면 즉시 종료한다. 진행 중 중간 보고는 차단·결정 필요 시에만.
+- **생략 금지**: 필수 테스트, 보안 검증, 데이터 무결성 검증, "실행/미실행" 구분.
 
-?묒뾽 吏??
+작업 지시:
 ```yaml
 task: F-06b
 to: Backend
 action: IMPLEMENT        # IMPLEMENT | REVIEW | VERIFY | DOC
 spec: docs/project/tasks/F-06b.md
-refs: [docs/architecture/data-model.md 짠3.x]
-acceptance: 紐낆꽭???몄닔 議곌굔 / ??以??붿빟
+refs: [docs/architecture/data-model.md §3.x]
+acceptance: 명세의 인수 조건 / 한 줄 요약
 ```
 
-?꾨즺 蹂닿퀬:
+완료 보고:
 ```yaml
 task: F-06b
 status: DONE             # DONE | BLOCKED | FAILED | NEEDS_DECISION
 changes: task/F-06b-... @ <commit>
-tests: ci.sh 醫낅즺 肄붾뱶 0 (吏곸젒 ?ㅽ뻾) / 誘몄떎????ぉ
+tests: ci.sh 종료 코드 0 (직접 실행) / 미실행 항목
 blockers: NONE
-next: 蹂묓빀 ?붿껌
+next: 병합 요청
 ```
 
-## 4. 媛쒕컻쨌寃??洹쒖튃
+## 4. 개발·검수 규칙
 
-- ?묒뾽? ?먭린 worktree?먯꽌 `develop` 湲곗? `task/<ID>-<?대쫫>` ?먮뒗 `docs/<二쇱젣>` 釉뚮옖移섎줈 ?쒕떎. `main`쨌`develop` 吏곸젒 而ㅻ컠 湲덉?. `main` 蹂묓빀? ?ㅻ꼫 ?뱀씤 ??PM留?
-- ?꾨즺 ??`CRM_CI_PROJECT=<怨좎쑀 ?대쫫> bash scripts/ci.sh` 醫낅즺 肄붾뱶 0. OpenAPI瑜?諛붽씀硫?frontend ?앹꽦 ???`npm run gen:api` 異쒕젰臾???媛숈? 釉뚮옖移섏뿉??媛깆떊?쒕떎.
-- ?ㅺ퀎 ?댄깉? 而ㅻ컠 硫붿떆吏? ?꾨즺 蹂닿퀬??"?ㅺ퀎 ?댄깉"濡??쒖떆?쒕떎. ?댄깉???덉쓣 ?뚮쭔 Architect 寃?섎? 諛쏅뒗??
-- 寃??寃곌낵??臾몄꽌 諛섏쁺? Architect媛 ?ㅼ쓬 臾몄꽌 臾띠쓬??紐⑥븘???쒕떎(寃?섎쭏??臾몄꽌 釉뚮옖移섎? 留뚮뱾吏 ?딅뒗??.
+- 작업은 자기 worktree에서 `develop` 기준 `task/<ID>-<이름>` 또는 `docs/<주제>` 브랜치로 한다. `main`·`develop` 직접 커밋 금지. `main` 병합은 오너 승인 후 PM만.
+- 완료 시 `CRM_CI_PROJECT=<고유 이름> bash scripts/ci.sh` 종료 코드 0. OpenAPI를 바꾸면 frontend 생성 타입(`npm run gen:api` 출력물)도 같은 브랜치에서 갱신한다.
+- 설계 이탈은 커밋 메시지와 완료 보고에 "설계 이탈"로 표시한다. 이탈이 있을 때만 Architect 검수를 받는다.
+- 검수 결과의 문서 반영은 Architect가 다음 문서 묶음에 모아서 한다(검수마다 문서 브랜치를 만들지 않는다).
 - 여러 Bot·Worker가 같은 PC와 Docker 엔진을 공유한다. 프로세스는 자기 PID로만 종료한다(이름으로 일괄 종료 금지: taskkill /IM, pkill node 등). Compose는 고유 프로젝트 이름(CRM_CI_PROJECT)을 쓰고 남의 프로젝트를 down하지 않는다.
 - Phase 종료 시: 사용자 매뉴얼 갱신(docs/manual) — 변경 화면 재캡처·버전 이력
 
@@ -76,9 +76,9 @@ next: 蹂묓빀 ?붿껌
 - **계약 먼저, 상대에게 직접**: 공유 인터페이스는 OpenAPI 계약 커밋을 먼저 만들고 상대 Bot에 직접 알린다(PM 경유 금지). 계약과 그 문서(§3.2·§6 등)는 같은 브랜치로 병합한다.
 - **스펙 확인 항목**: 새 리소스 응답의 availableActions, 입력 폼 필수 참조 값마다 조회 경로, 새 권한·오류 코드의 문서 반영.
 
-## 5. 紐⑤뜽쨌異붾줎 ?섏? (Worker ?쒖옉 ??PM??吏??
+## 5. 모델·추론 수준 (Worker 시작 시 PM이 지정)
 
-- ??쓬(low): ?앹꽦 ?뚯씪 媛깆떊, 臾몄꽌 ?닿?쨌留곹겕 ?뺣━, rebase쨌踰덊샇 ?ъ뿰寃? ?⑥닚 ?섏젙.
-- 蹂댄넻(medium): ?쇰컲 援ы쁽쨌?붾㈃ 而댄룷?뚰듃쨌?뚯뒪??蹂닿컯.
-- ?믪쓬(high): RLS쨌?몄쬆쨌?몃옖??뀡쨌湲덉븸 怨꾩궛쨌?곕룞 怨꾩빟 ??蹂댁븞쨌臾닿껐?굿룻빑??濡쒖쭅, ?ㅺ퀎 ?먮떒.
-- ?몄뀡 而⑦뀓?ㅽ듃媛 湲몄뼱吏硫??꾩슂???ъ떎??臾몄꽌쨌Item???④린怨????몄뀡?쇰줈 ?섍릿??
+- 낮음(low): 생성 파일 갱신, 문서 이관·링크 정리, rebase·번호 재연결, 단순 수정.
+- 보통(medium): 일반 구현·화면 컴포넌트·테스트 보강.
+- 높음(high): RLS·인증·트랜잭션·금액 계산·연동 계약 등 보안·무결성·핵심 로직, 설계 판단.
+- 세션 컨텍스트가 길어지면 필요한 사실을 문서·Item에 남기고 새 세션으로 넘긴다.
