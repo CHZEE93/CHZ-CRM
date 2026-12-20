@@ -137,7 +137,9 @@ if not defined INIT (
     call npm ci
     if errorlevel 1 ( popd & echo [오류] npm ci 실패. Node 24 이상인지 확인하세요 & set "RC=1" & goto finish )
     popd
-    set "WSLENV=CRM_SEED_ADMIN_PASSWORD:CRM_SEED_DEV_PASSWORD:CRM_SEED_ADMIN_EMAIL;%WSLENV%"
+    set "WSLENV_OLD=!WSLENV!"
+    set "WSLENV=CRM_SEED_ADMIN_PASSWORD:CRM_SEED_DEV_PASSWORD:CRM_SEED_ADMIN_EMAIL"
+    if defined WSLENV_OLD set "WSLENV=!WSLENV!:!WSLENV_OLD!"
     wsl.exe -u root --cd "!ROOT!" --exec env DOCKER_HOST=!SOCK!!ENVX! bash scripts/dev-seed.sh !PROJECT!
     if errorlevel 1 (
       echo [오류] 시드 실패. 2 이면 비밀번호 변수 누락^(이름은 위 메시지^). 그 밖에는 위 로그를 확인하세요.
