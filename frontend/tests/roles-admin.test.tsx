@@ -17,6 +17,7 @@ import { AuthProvider } from '../src/auth/AuthProvider';
 import { FAKE_USERS } from '../src/auth/fakeUsers';
 import { PERMISSION_CATALOG } from '../src/auth/permissionCatalog';
 import { PERM, type CurrentUser } from '../src/auth/user';
+import { CASCADE_TIMING } from '../src/admin/RolesPage';
 import { lookupKeys } from '../src/lookups/queries';
 import { renderAppAt, setupDom, type Handler } from './helpers/appEnv';
 import { json, problem } from './helpers/fakeFetch';
@@ -251,15 +252,18 @@ describe('다른 행에 묶인 범위(scopeBoundBy·scopeBoundMode)', () => {
     expect(options('activity.create')).toEqual(['', 'OWN', 'COMPANY']);
   });
 
-  it('묶는 권한을 끄면 함께 빠지고 그 자리에서 알린다 — 다시 켜도 되살아나지 않고, 저장 본문에 없다', async () => {
+  const announce = () => document.querySelector<HTMLElement>('[data-slot="cascade-announce"]')!;
+  const notice = () => document.querySelector<HTMLElement>('[data-slot="cascade-notice"]');
+  const values = (...permissions: string[]) => permissions.map((p) => select(p).value);
+
+  it('묶는 권한을 끄면 함께 빠지고 알린다 — 다시 켜면 돌아오고, 저장 본문·요약은 계산 결과', async () => {
     const srv = fakeServer();
     const { user } = await openRole(srv);
-    const status = () => document.querySelector<HTMLElement>('[data-slot="cascade-notice"]')!;
-    expect(status().getAttribute('role')).toBe('status');
-    expect(status().textContent).toBe('');
+    expect(announce().getAttribute('role')).toBe('status');
+    expect(announce().textContent).toBe('');
     await user.selectOptions(select('lead.read'), '');
-    expect(status().textContent).toContain("'Lead 조회' 변경으로 다음 권한 1개를 함께 바꿨습니다.");
-    expect(status().textContent).toContain("Lead 수정: 빠짐 — 'Lead 조회' 때문");
+    expect(notice()!.textContent).toContain("Lead 수정: 빠짐 — 'Lead 조회' 때문");
+    await waitFor(() => expect(announce().textContent).toBe('함께 바뀐 권한: Lead 수정 빠짐.'));
     expect(select('lead.update').value).toBe('');
     expect(line('lead.update').getAttribute('data-cascaded')).toBe('removed');
     expect(line('lead.update').querySelector('[data-slot="cascaded"]')!.textContent).toContain('함께 빠짐');
@@ -267,30 +271,65 @@ describe('다른 행에 묶인 범위(scopeBoundBy·scopeBoundMode)', () => {
     expect(document.querySelector('[data-slot="cascade-removed"]')!.textContent).toBe("함께 빠지는 권한 1건Lead 수정: 제거 (본인) — 'Lead 조회' 때문");
 
     await user.selectOptions(select('lead.read'), 'OWN');
-    expect(select('lead.update').value).toBe('');
-    expect(status().textContent).toBe('');
-    expect(summaryLines()).toEqual(["Lead 수정: 제거 (본인) — 'Lead 조회' 때문"]);
+    expect(select('lead.update').value).toBe('OWN');
+    expect(notice()).toBeNull();
+    expect(document.querySelector('[data-cascaded]')).toBeNull();
+    expect(summaryLines()).toEqual([]);
+    expect(saveButton().disabled).toBe(true);
+    await waitFor(() => expect(announce().textContent).toBe('함께 바뀌었던 권한이 고른 값으로 돌아왔습니다.'));
+
+    await user.selectOptions(select('lead.read'), '');
     await user.click(saveButton());
     await screen.findByText("'지원 담당' 역할의 권한을 저장했습니다.");
-    expect(srv.sentPermissions()).toEqual(['lead.read:OWN', 'opportunity.read:OWN', 'catalog.read:COMPANY', 'report.read:OWN']);
+    expect(srv.sentPermissions()).toEqual(['opportunity.read:OWN', 'catalog.read:COMPANY', 'report.read:OWN']);
+    expect(notice()).toBeNull();
+    await waitFor(() => expect(announce().textContent).toBe(''));
   });
 
-  it('직접 고른 행은 함께 바뀐 표시에서 빠지고, 되돌리기는 서버 상태로', async () => {
+  it('방향키로 빈 값을 지나 다른 값에 닿아도 묶인 선택이 남는다. 지나가는 동안에는 읽지 않는다', async () => {
+    const srv = fakeServer();
+    const saved = CASCADE_TIMING.announceMs;
+    CASCADE_TIMING.announceMs = 60_000;
+    try {
+      const { user } = await openRole(srv);
+      // 닫힌 선택 칸의 방향키는 값마다 change를 낸다
+      for (const v of ['', 'OWN', 'COMPANY']) await user.selectOptions(select('lead.read'), v);
+      expect(announce().textContent).toBe('');
+      expect(values('lead.read', 'lead.update')).toEqual(['COMPANY', 'OWN']);
+      expect(document.querySelector('[data-cascaded]')).toBeNull();
+      expect(summaryLines()).toEqual(['Lead 조회: 범위 변경 (본인 → 기업 전체)']);
+    } finally {
+      CASCADE_TIMING.announceMs = saved;
+    }
+  });
+
+  it('묶인 권한을 직접 바꾼 뒤에는 그 값이 기준 — 직접 뺀 것은 돌아오지 않고, 직접 넓힌 값은 좁아졌다 돌아온다', async () => {
     const srv = fakeServer();
     const { user } = await openRole(srv);
+    await user.selectOptions(select('lead.update'), '');
     await user.selectOptions(select('lead.read'), '');
+    await user.selectOptions(select('lead.read'), 'COMPANY');
+    expect(select('lead.update').value).toBe('');
+
+    await user.selectOptions(select('lead.update'), 'COMPANY');
     await user.selectOptions(select('lead.read'), 'OWN');
-    await user.selectOptions(select('lead.update'), 'OWN');
-    expect(line('lead.update').getAttribute('data-cascaded')).toBeNull();
-    expect(saveButton().disabled).toBe(true);
-    await user.selectOptions(select('opportunity.read'), '');
+    expect(select('lead.update').value).toBe('OWN');
+    expect(line('lead.update').getAttribute('data-cascaded')).toBe('narrowed');
+    await user.selectOptions(select('lead.read'), 'COMPANY');
+    expect(select('lead.update').value).toBe('COMPANY');
+
+    // 좁아진 상태에서 직접 고르면 그 값이 새 기준
+    await user.selectOptions(select('lead.read'), 'OWN');
+    await user.selectOptions(select('lead.update'), '');
+    await user.selectOptions(select('lead.read'), 'COMPANY');
+    expect(select('lead.update').value).toBe('');
+
     await user.click(document.querySelector<HTMLElement>('[data-action="discard"]')!);
-    expect(select('report.read').value).toBe('OWN');
-    expect(document.querySelector('[data-cascaded]')).toBeNull();
-    expect(document.querySelector('[data-slot="cascade-notice"]')!.textContent).toBe('');
+    expect(values('lead.read', 'lead.update')).toEqual(['OWN', 'OWN']);
+    expect(notice()).toBeNull();
   });
 
-  it('여러 단계(가 → 나 → 다)와 좁아짐: 끝까지 따라가고 요약을 나눠 보인다', async () => {
+  it('여러 단계(가 → 나 → 다): 끝까지 따라가고, 돌려놓으면 모두 돌아온다. 순서와 무관하다', async () => {
     const srv = fakeServer();
     srv.role('r-custom').permissions = [
       row('lead.read', ['COMPANY']),
@@ -300,15 +339,34 @@ describe('다른 행에 묶인 범위(scopeBoundBy·scopeBoundMode)', () => {
     ];
     const { user } = await openRole(srv);
     await user.selectOptions(select('lead.read'), 'OWN');
-    expect([select('lead.update').value, select('lead.convert').value, select('lead.create').value]).toEqual(['OWN', 'OWN', 'OWN']);
+    expect(values('lead.update', 'lead.convert', 'lead.create')).toEqual(['OWN', 'OWN', 'OWN']);
     expect(document.querySelector('[data-slot="cascade-narrowed"] h4')!.textContent).toBe('함께 좁아지는 권한 2건');
-    expect(document.querySelector('[data-slot="cascade-removed"]')).toBeNull();
     await user.selectOptions(select('lead.read'), '');
-    expect([select('lead.update').value, select('lead.convert').value, select('lead.create').value]).toEqual(['', '', 'OWN']);
+    expect(values('lead.update', 'lead.convert', 'lead.create')).toEqual(['', '', 'OWN']);
     expect(document.querySelector('[data-slot="cascade-removed"] h4')!.textContent).toBe('함께 빠지는 권한 2건');
+    await user.selectOptions(select('lead.read'), 'COMPANY');
+    expect(values('lead.update', 'lead.convert', 'lead.create')).toEqual(['COMPANY', 'COMPANY', 'OWN']);
+    expect(summaryLines()).toEqual([]);
+
+    await user.selectOptions(select('lead.read'), '');
     await user.click(saveButton());
     await screen.findByText("'지원 담당' 역할의 권한을 저장했습니다.");
     expect(srv.sentPermissions()).toEqual(['lead.create:OWN']);
+  });
+
+  it('둘에 묶인 권한: 둘 다 충분해야 돌아온다', async () => {
+    const srv = fakeServer();
+    const bound = { scopeBoundBy: ['opportunity.read', 'lead.read'], scopeBoundMode: 'AT_MOST' };
+    srv.role('r-custom').permissions = [row('opportunity.read', ['COMPANY']), row('lead.read', ['COMPANY']), row('task.read', ['COMPANY'], bound)];
+    const { user } = await openRole(srv);
+    await user.selectOptions(select('opportunity.read'), '');
+    await user.selectOptions(select('lead.read'), 'OWN');
+    expect(select('task.read').value).toBe('');
+    await user.selectOptions(select('opportunity.read'), 'COMPANY');
+    expect(select('task.read').value).toBe('OWN');
+    await user.selectOptions(select('lead.read'), 'COMPANY');
+    expect(select('task.read').value).toBe('COMPANY');
+    expect(saveButton().disabled).toBe(true);
   });
 
   it.each([
@@ -329,6 +387,9 @@ describe('다른 행에 묶인 범위(scopeBoundBy·scopeBoundMode)', () => {
     expect(options('task.read')).toEqual(taskOptions);
     await user.selectOptions(select('opportunity.read'), '');
     expect([...document.querySelectorAll('tr[data-cascaded]')].map((e) => e.getAttribute('data-permission'))).toEqual(dropped);
+    await user.selectOptions(select('opportunity.read'), 'OWN');
+    expect(values('task.read', 'activity.read')).toEqual(['OWN', 'OWN']);
+    expect(document.querySelector('[data-cascaded]')).toBeNull();
   });
 
   it('둘에 묶인 권한은 하나만 없어도 줄 수 없고, 사유는 없는 쪽을 댄다. SAME이 여럿이면 같을 때만', async () => {

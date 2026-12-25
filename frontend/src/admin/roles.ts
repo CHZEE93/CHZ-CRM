@@ -131,45 +131,51 @@ export function boundOf(row: PermissionRow, rows: readonly PermissionRow[], chan
 
 // ---------------------------------------------------------------- 함께 빠지거나 좁아지는 권한
 
-/** 묶는 권한을 빼거나 좁혀서 화면이 같이 바꾼 행 */
+/** 묶는 권한 때문에 사용자가 고른(또는 서버의) 값과 다르게 보이는 행 */
 export interface Cascade {
   /** 원인이 된 묶는 권한 */
   by: readonly string[];
-  /** 바꾸기 직전 범위 */
+  /** 사용자가 고른 값(고르지 않았으면 서버 값) */
   from: string;
-  /** 바꾼 범위. `''` = 뺐다 */
+  /** 지금 상한에 맞춘 값. `''` = 빠짐 */
   to: string;
 }
 
+const valueOf = (row: PermissionRow, changes: Changes) => scopesOf(row, changes).at(-1) ?? '';
+
 /**
- * 사용자가 `source` 행을 고쳐(`before` → `after`) 그 때문에 허용 밖이 된 선택을 **줄이기만** 한다(빼거나 좁힘).
- * 이미 맞지 않던 행(서버 값)은 건드리지 않고, 넓혀야 맞는 경우(`SAME`)도 손대지 않는다. 여러 단계로 이어지면 끝까지 따라간다.
- * 선택은 줄어들기만 하므로 서로 묶여 있어도 끝난다.
+ * 사용자가 **직접 고른 값**(`picked`)에서 화면·저장의 값을 매번 계산한다 — 고른 순서와 상관없고, 묶는 권한이 다시 충분해지면
+ * 고른 값이 그대로 돌아온다. 지금 상한을 넘는 값은 줄여 보일 뿐(빼거나 좁힘) 넓히지는 않는다(`SAME`에서 넓혀야 맞으면
+ * 그대로 두고 행에 이유). 직접 고르지 않았고 서버 값부터 맞지 않던 행도 손대지 않는다.
  */
-export function cascadeOf(rows: readonly PermissionRow[], source: string, before: Changes, after: Changes): { changes: Changes; cascaded: Record<string, Cascade> } {
-  const next: Record<string, string> = { ...after };
+export function effectiveOf(rows: readonly PermissionRow[], picked: Changes): { changes: Changes; cascaded: Readonly<Record<string, Cascade>> } {
+  const changes: Record<string, string> = {};
+  for (const row of rows) if (row.editable && picked[row.permission] !== undefined) changes[row.permission] = picked[row.permission]!;
   const cascaded: Record<string, Cascade> = {};
-  for (let again = true; again; ) {
+  const untouchable = new Set(
+    rows.filter((r) => picked[r.permission] === undefined && boundOf(r, rows, {}) && !scopesOf(r, {}).every(boundOf(r, rows, {})!.allows)).map((r) => r.permission),
+  );
+  // 여러 단계 묶임은 되풀이해 따라간다. 횟수 상한은 서로 묶인 응답에서도 끝나게
+  for (let pass = 0, again = true; again && pass <= rows.length; pass++) {
     again = false;
     for (const row of rows) {
-      if (!row.editable || row.permission === source) continue;
-      const current = scopesOf(row, next);
-      const bound = boundOf(row, rows, next);
-      if (!bound || current.every(bound.allows)) continue;
-      const was = boundOf(row, rows, before);
-      if (was && !scopesOf(row, before).every(was.allows)) continue;
-      const from = current[current.length - 1]!;
-      let to: string;
-      if (bound.limit === null) to = '';
-      else if (RANK[from] !== undefined && RANK[bound.limit]! < RANK[from]!) to = row.allowedScopes.some((s) => s === bound.limit) ? bound.limit : '';
-      else continue;
-      if (sameAsServer(row, to)) delete next[row.permission];
-      else next[row.permission] = to;
-      cascaded[row.permission] = { by: bound.by, from: cascaded[row.permission]?.from ?? from, to };
+      const want = valueOf(row, picked);
+      if (!row.editable || !want || untouchable.has(row.permission)) continue;
+      const bound = boundOf(row, rows, changes);
+      let to = want;
+      if (bound && !bound.allows(want)) {
+        if (bound.limit === null) to = '';
+        else if (RANK[bound.limit]! < RANK[want]!) to = row.allowedScopes.some((s) => s === bound.limit) ? bound.limit : '';
+      }
+      if (to === want) delete cascaded[row.permission];
+      else cascaded[row.permission] = { by: bound!.by, from: want, to };
+      if (to === valueOf(row, changes)) continue;
+      if (sameAsServer(row, to)) delete changes[row.permission];
+      else changes[row.permission] = to;
       again = true;
     }
   }
-  return { changes: next, cascaded };
+  return { changes, cascaded };
 }
 
 // ---------------------------------------------------------------- 넓히는 변경
