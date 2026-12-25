@@ -32,7 +32,6 @@ export const MESSAGES_KO = {
   'error.contactNotInAccount': '선택한 고객의 담당자가 아닙니다.', // user-flows 흐름 1
   'error.quotationNotEditable': '작성중 상태에서만 수정할 수 있습니다.', // screen-spec §7.2, user-flows 흐름 3
   'error.selfDecision': '본인이 제출한 견적은 승인·반려할 수 없습니다.', // user-flows 흐름 3, screen-spec §9
-  'error.stageNotAllowed': '영업기회를 제안 또는 협상 단계로 옮겨주세요.', // screen-spec §7.2
   'error.inactiveAssignee': '비활성 사용자에게 배정할 수 없습니다.', // user-flows 흐름 4
   'error.lineCountExceeded': '한 견적에 품목은 200개까지 넣을 수 있습니다.', // screen-spec §7.1
   'error.inactiveProduct': '대체하거나 제거해주세요.', // screen-spec §7.1, user-flows 흐름 3
@@ -185,7 +184,7 @@ export const RESPONSE_CODES: Readonly<Record<string, CodeDef>> = {
   NOT_LATEST_REVISION: { status: 409, display: 'banner', messageKey: 'error.notLatestRevision' }, // 버튼: OPEN_LATEST → 최신 개정 열기
   SELF_DECISION_FORBIDDEN: { status: 409, display: 'banner', messageKey: 'error.selfDecision' },
   QUOTATION_INCOMPLETE: { status: 409, display: 'banner', messageKey: 'error.quotationIncomplete' }, // 승인 요청 비활성 사유 전용(실제 제출은 422 errors[])
-  STAGE_NOT_ALLOWED: { status: 409, display: 'banner', messageKey: 'error.stageNotAllowed' },
+  STAGE_NOT_ALLOWED: { status: 409, display: 'banner', messageKey: null }, // 서버 문구 — 단계 이름은 바뀔 수 있어 화면에 적지 않는다
   LEAD_STEP_SKIPPED: { status: 409, display: 'banner', messageKey: 'error.leadStepSkipped' },
   TASK_CLOSED: { status: 409, display: 'banner', messageKey: 'error.taskClosed' }, // 버튼: CREATE_FOLLOW_UP → 후속 Task 만들기
   TASK_TARGET_CLOSED: { status: 409, display: 'field', messageKey: 'error.taskTargetClosed' }, // 연결 칸. 버튼: CHOOSE_OPEN_TARGET → related[]의 진행 중 영업기회로 연결 바꾸기(Task 폼)

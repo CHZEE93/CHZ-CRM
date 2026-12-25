@@ -445,7 +445,8 @@ export function createFakeQuotationServer({ role = 'rep', lineages = seedLineage
       if (code === 'VALID_UNTIL_PASSED') return validation([{ field: 'validUntil', code: 'VALID_UNTIL_PASSED' }]);
       if (code === 'INACTIVE_PRODUCT') return validation([{ field: 'lines[0].productId', code: 'INACTIVE_PRODUCT' }]);
       if (code === 'QUOTATION_INCOMPLETE') return validation([{ field: 'lines', code: 'REQUIRED' }]);
-      return problem(409, code, next[code] ? { nextAction: next[code] } : {});
+      const detail = code === 'STAGE_NOT_ALLOWED' ? '영업기회를 견적을 보낼 수 있는 단계로 옮긴 뒤 발송해 주세요.' : null;
+      return problem(409, code, { detail, ...(next[code] ? { nextAction: next[code] } : {}) });
     }
     const reason = String(body.reason ?? '').trim();
     switch (verb) {
