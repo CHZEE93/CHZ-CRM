@@ -110,6 +110,7 @@ export function MappingDialog({ detail, target, onClose, onDone, onReload, retur
       registered={customer ? !!detail.customerMapping.erpCustomerId : !!line?.mapping.erpItemId}
       current={{ erpId: current, erpUom: line?.mapping.erpUom ?? '' }}
       uomRequired
+      fromRequest
       intro={line && <p className="p-hint">계약 단위 {line.uomCode}</p>}
       prepare={(v) =>
         prepareMappings(api, detail, customer ? { customer: { erpCustomerId: v.erpId } } : { lines: [{ lineNo: line!.lineNo, erpItemId: v.erpId, erpUom: v.erpUom }] })

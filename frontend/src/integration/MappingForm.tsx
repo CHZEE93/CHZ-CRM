@@ -31,6 +31,8 @@ export interface MappingFormProps<T> {
   current: MappingInput;
   /** 동등 단위가 필수인가(요청 단위 정정). 아니면 선택 — 비우면 계약 단위를 그대로 쓴다 */
   uomRequired: boolean;
+  /** 연동 요청에서 연 창 — 요청의 값(키·상업 스냅샷·금액)은 그대로라는 안내를 둔다. 마스터 매핑 화면에는 요청이 없다 */
+  fromRequest?: boolean;
   intro?: ReactNode;
   /** 앞뒤 공백을 뺀 값을 받는다 */
   prepare: (v: MappingInput) => Submission<T>;
@@ -42,7 +44,7 @@ export interface MappingFormProps<T> {
   returnFocus?: FocusTarget | null;
 }
 
-export function MappingForm<T>({ customer, subject, registered, current, uomRequired, intro, prepare, mapField, onDone, onReload, onClose, returnFocus }: MappingFormProps<T>) {
+export function MappingForm<T>({ customer, subject, registered, current, uomRequired, fromRequest, intro, prepare, mapField, onDone, onReload, onClose, returnFocus }: MappingFormProps<T>) {
   const form = useAppForm<Values, T>({
     defaultValues: { erpCustomerId: current.erpId, erpItemId: current.erpId, erpUom: current.erpUom },
     prepare: (v) => prepare({ erpId: (customer ? v.erpCustomerId : v.erpItemId).trim(), erpUom: v.erpUom.trim() }),
@@ -70,7 +72,7 @@ export function MappingForm<T>({ customer, subject, registered, current, uomRequ
           <p className="p-hint" data-slot="mapping-note">
             {INTEGRATION_TEXT.mappingNote}
           </p>
-          <p className="p-hint">{INTEGRATION_TEXT.mappingKept}</p>
+          {fromRequest && <p className="p-hint">{INTEGRATION_TEXT.mappingKept}</p>}
           {intro}
           {registered && (
             <p className="p-hint" data-slot="mapping-current">
