@@ -34,7 +34,7 @@ interface Row {
   lockedMessage: string | null;
   scopeBoundBy: string[];
   scopeBoundMode: string | null;
-  defaultGrants?: Row['grants'] | null;
+  defaultGrants: Row['grants'] | null;
 }
 type Action = { action: string; enabled: boolean; reasonCode: string | null };
 interface Role {
@@ -59,6 +59,7 @@ const row = (permission: string, scopes: string[] = [], over: Partial<Row> = {})
   lockedMessage: null,
   scopeBoundBy: [],
   scopeBoundMode: null,
+  defaultGrants: null,
   ...over,
 });
 const locked = (permission: string, message: string, grants: Row['grants'] = []): Row => row(permission, [], { grants, editable: false, allowedScopes: [], lockedReason: 'PERMISSION_NOT_ASSIGNABLE', lockedMessage: message });
@@ -921,6 +922,18 @@ describe('비활성화·재활성화·기본값 복원', () => {
     await screen.findByText("'영업 담당자' 역할은 이미 기본값입니다.");
     expect(screen.queryByRole('dialog')).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(button('restore-defaults')));
+  });
+
+  it('빈 배열은 기본값에 없는 권한 — 복원하면 빠지는 것으로 보인다. 계약 예: 영업기회 조회 [OWN FULL]', async () => {
+    const srv = fakeServer();
+    srv.role('r-rep').availableActions = toggles('SYSTEM_ROLE_PROTECTED', 'SYSTEM_ROLE_PROTECTED', null);
+    srv.role('r-rep').permissions = [row('opportunity.read', ['COMPANY'], { defaultGrants: [full('OWN')] }), row('task.read', ['OWN'], { defaultGrants: [] })];
+    const { user } = await openRole(srv, 'r-rep');
+    await user.click(button('restore-defaults')!);
+    const d = await dialog();
+    expect([...d.querySelectorAll('[data-slot="restore-summary"] li')].map((e) => e.textContent)).toEqual(['영업기회 조회: 범위 변경 (기업 전체 → 본인)', 'Task 조회: 제거 (본인)']);
+    expect(d.querySelector('[data-slot="widened"]')).toBeNull();
+    expect(d.querySelector('[data-slot="restore-unknown"]')).toBeNull();
   });
 
   it('defaultGrants가 없는데 복원 항목이 오면 일반 안내', async () => {

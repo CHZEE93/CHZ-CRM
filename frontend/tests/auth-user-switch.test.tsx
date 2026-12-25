@@ -92,7 +92,7 @@ function server({ role = 'SALES_REP', otherRole, otherMustChange = false }: Opts
     }
     if (p === '/admin/roles') return reply({ items: [{ id: 'r-1', code: 'CUSTOM_1', name: '지원', isSystem: false, isActive: true, assignedCount: 1, version: 1 }] });
     if (p === '/admin/roles/r-1') {
-      const permission = { permission: 'lead.read', grants: [], allowedScopes: ['OWN'], editable: true, lockedReason: null, lockedMessage: null, scopeBoundBy: [], scopeBoundMode: null };
+      const permission = { permission: 'lead.read', grants: [], allowedScopes: ['OWN'], editable: true, lockedReason: null, lockedMessage: null, scopeBoundBy: [], scopeBoundMode: null, defaultGrants: null };
       return reply({ id: 'r-1', code: 'CUSTOM_1', name: '지원', isSystem: false, isActive: true, assignedCount: 1, version: 1, permissions: [permission], availableActions: [{ action: 'update-permissions', enabled: true, reasonCode: null }] });
     }
     if (p.startsWith('/integration/')) {

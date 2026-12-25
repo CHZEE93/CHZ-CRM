@@ -33,19 +33,11 @@ export type RoleAction = 'deactivate' | 'reactivate' | 'restore-defaults';
 
 export const prepareRoleAction = (api: ApiClient, target: { id: string; version: number }, action: RoleAction) => api.prepareAction<RoleDetail>(`${rolePath(target.id)}/actions/${action}`, target);
 
-/**
- * 이 행의 기본값. 계약 병합 뒤 지울 자리: `defaultGrants`는 아직 생성 타입에 없어 선택 필드로 좁혀 읽는다
- * (`null` = 되돌릴 기본값이 없는 역할).
- */
-export function defaultGrantsOf(row: PermissionRow): PermissionRow['grants'] | null {
-  return (row as PermissionRow & { defaultGrants?: PermissionRow['grants'] | null }).defaultGrants ?? null;
-}
-
-/** 복원이 바꾸는 것(저장 전 변경과 같은 모양). 기본값을 알 수 없는 행이 하나라도 있으면 null */
+/** 복원이 바꾸는 것(저장 전 변경과 같은 모양). 빈 배열 = 기본값에는 없는 권한, `null` = 되돌릴 기본값이 없어 비교하지 않는다 */
 export function restoreChanges(rows: readonly PermissionRow[]): Changes | null {
   const out: Record<string, string> = {};
   for (const row of rows) {
-    const next = defaultGrantsOf(row);
+    const next = row.defaultGrants;
     if (next === null) return null;
     const scope = next[0]?.scope ?? '';
     if (row.editable && !sameAsServer(row, scope)) out[row.permission] = scope;

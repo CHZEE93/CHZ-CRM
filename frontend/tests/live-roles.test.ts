@@ -1,5 +1,5 @@
 /**
- * 실제 백엔드 — 역할·권한 (P6 FE-A2, 계약 8d6b10f). **순차 그룹에서만 돌린다**(ci.sh의 LIVE_SERIAL_TEST_FILE):
+ * 실제 백엔드 — 역할·권한 (P6 FE-A2, 계약 4d0415b). **순차 그룹에서만 돌린다**(ci.sh의 LIVE_SERIAL_TEST_FILE):
  * 새 역할은 지울 수 없어, `tests/live-admin.test.ts`의 '역할 4종' 대조가 끝난 뒤에 만들어야 한다. 빈 볼륨에서 시작하는 것이 전제다.
  * 바꾸는 것은 **자기가 복사해 만든 역할과 자기가 만든 사용자뿐**이다. 시스템 역할은 읽기·복사 원본으로만 쓴다(권한 교체를 보내지 않는다).
  * 시스템 역할의 기본값 복원은 **거부되는 경우만** 보낸다 — 실제 복원은 다른 live 파일 사용자의 권한을 바꿀 수 있어 넣지 않았다.
@@ -64,9 +64,16 @@ describe.skipIf(!base || !adminEmail || !adminPassword)('실제 백엔드 — �
     for (const p of res.data.permissions) {
       expect(Object.keys(p)).toEqual(expect.arrayContaining(['allowedScopes', 'editable', 'grants', 'lockedReason', 'lockedMessage', 'permission', 'scopeBoundBy', 'scopeBoundMode']));
       expect(Array.isArray(p.scopeBoundBy)).toBe(true);
+      expect(Array.isArray(p.defaultGrants)).toBe(true); // 복원 대상 시스템 역할
       expect(p.editable ? p.lockedMessage : typeof p.lockedMessage).toBe(p.editable ? null : 'string');
     }
     expect(res.version).toBe(res.data.version);
+  });
+
+  it('defaultGrants: 복원 대상 3종은 배열, 운영 관리자는 모든 행 null. 영업기회 조회의 영업 담당자 기본값', async () => {
+    const rep = await detail(byCode('SALES_REP').id);
+    expect(rep.permissions.find((p) => p.permission === 'opportunity.read')!.defaultGrants).toEqual([{ scope: 'OWN', accessLevel: 'FULL' }]);
+    expect((await detail(byCode('ADMIN').id)).permissions.every((p) => p.defaultGrants === null)).toBe(true);
   });
 
   it('시스템 역할의 행위: 운영 관리자는 셋 다 잠김, 영업 담당자는 이름만 잠김', async () => {
@@ -75,15 +82,16 @@ describe.skipIf(!base || !adminEmail || !adminPassword)('실제 백엔드 — �
     expect(actions(await detail(byCode('SALES_REP').id))).toMatchObject({ update: 'SYSTEM_ROLE_PROTECTED', 'update-permissions': null, copy: null });
   });
 
-  it('복사: 201·새 코드·원본과 같은 권한·배정 0, 같은 이름 422 name, 운영 관리자 원본 422 sourceRoleId', async () => {
+  it('복사: 201·새 코드·원본과 같은 권한·배정 0, 같은 이름(대소문자 무시) 422 name, 운영 관리자 원본 422 sourceRoleId', async () => {
     const source = await detail(byCode('SALES_REP').id);
-    const res = await prepareCopyRole(admin.api, { name: `대조역할 ${t}`, sourceRoleId: source.id }).send();
+    const res = await prepareCopyRole(admin.api, { name: `대조역할 Case ${t}`, sourceRoleId: source.id }).send();
     expect(res.status).toBe(201);
+    expect(res.data.permissions.every((p) => p.defaultGrants === null)).toBe(true);
     mine = res.data;
-    expect(mine).toMatchObject({ name: `대조역할 ${t}`, isSystem: false, isActive: true, assignedCount: 0 });
+    expect(mine).toMatchObject({ name: `대조역할 Case ${t}`, isSystem: false, isActive: true, assignedCount: 0 });
     expect(mine.code).toMatch(/^CUSTOM_\d+$/);
     expect(mine.permissions.map((p) => p.grants)).toEqual(source.permissions.map((p) => p.grants));
-    expect(fieldsOf(await failure(prepareCopyRole(admin.api, { name: ` 대조역할 ${t} `, sourceRoleId: source.id }).send()))).toEqual(['name:INVALID_VALUE']);
+    expect(fieldsOf(await failure(prepareCopyRole(admin.api, { name: ` 대조역할 CASE ${t} `, sourceRoleId: source.id }).send()))).toEqual(['name:INVALID_VALUE']);
     expect(fieldsOf(await failure(prepareCopyRole(admin.api, { name: `대조불가 ${t}`, sourceRoleId: byCode('ADMIN').id }).send()))).toEqual(['sourceRoleId:INVALID_CHOICE']);
   });
 

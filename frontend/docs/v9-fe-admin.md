@@ -58,7 +58,7 @@
 ### 결합 단계 확인 절차 (작성만, 미실행)
 
 1. Backend 최종 HEAD 병합 뒤 typecheck(지금 기준은 계약 커밋 182c9dc).
-2. `scripts/ci.sh`: `tests/live-roles.test.ts`를 `LIVE_SERIAL_TEST_FILE`에 더하고 `LIVE_MIN_PASSED`를 10 올린다. 순차 그룹에 파일이 둘 이상이면 `--no-file-parallelism`으로 겹치지 않게 한다. 역할은 지울 수 없어 빈 볼륨이 전제다.
+2. `scripts/ci.sh`: `tests/live-roles.test.ts`를 `LIVE_SERIAL_TEST_FILE`에 더하고 `LIVE_MIN_PASSED`를 11 올린다. 순차 그룹에 파일이 둘 이상이면 `--no-file-parallelism`으로 겹치지 않게 한다. 역할은 지울 수 없어 빈 볼륨이 전제다.
 3. 빈 볼륨의 자기 compose 프로젝트에서 `npm run live-roles-flow`(복사 → 새 사용자 → 권한 빼기 → 다음 요청 403·메뉴 갱신 → 넓힘 확인).
 4. `npm run admin-check`(역할 화면 5장면 + 키보드 흐름), 그 뒤 `ci.sh` 전체 1회.
 
@@ -92,10 +92,10 @@
 ## P6 FE-A3 화면 (비활성화·재활성화·기본값 복원, 2026-12-25)
 
 - `admin/RoleActionDialog.tsx`. 세 행위는 저장 안 한 편집이 있어도 누를 수 있고 먼저 알린다. 취소하면 편집이 남고, 성공하면 버린다.
-- 복원 뒤 권한은 `defaultGrants`(아직 생성 타입에 없음 — `roles.ts` `defaultGrantsOf`가 선택 필드로 읽는다, 병합 뒤 지운다).
+- 복원 뒤 권한은 생성 타입의 `defaultGrants`(계약 4d0415b). 빈 배열 = 빠지는 권한, `null` = 비교 없음.
 - 화면 안내는 묶는 권한의 **표시 이름**, 서버 422 문구는 권한 **코드**를 그대로 적는다(표기가 다르다). 서버 문구는 고치지 않고 보인다.
 - live: 복사해 만든 역할만 끄고 켠다. 시스템 역할의 기본값 복원은 거부되는 경우(ADMIN·새 역할)만 보내고 실제 복원은 넣지 않았다.
-- 결합 때: 최종 HEAD 병합 → `defaultGrantsOf` 정리 → `ci.sh` LIVE에 `tests/live-roles.test.ts`(순차, 10건) 추가.
+- 결합 때: 최종 HEAD 병합 → `ci.sh` LIVE에 `tests/live-roles.test.ts`(순차, 11건) 추가.
 
 ## P6 FE-A2 완료 보고 (2026-12-25)
 
