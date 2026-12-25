@@ -314,3 +314,20 @@ def _deactivated(ctx: ScenarioContext) -> UUID:
     product_id = _catalog_product(ctx, code=f"TA-{_next()}")
     _catalog_set_active(ctx, product_id, active=False)
     return product_id
+
+
+#: P6 파이프라인 단계 사용 여부 전이(상태 필드 `is_active`)
+TRANSITION_CASES.update(
+    transitions(
+        *(
+            TransitionCase(
+                action,
+                prepare=prepare,
+                command=command,
+                expected=expected,  # type: ignore[arg-type]
+                state_field="is_active",
+            )
+            for action, prepare, command, expected in sales_audit.STAGE_TRANSITIONS
+        )
+    )
+)

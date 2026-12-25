@@ -100,3 +100,27 @@ def seed(world: World, owners: list[tuple[UUID, UUID]]) -> None:
             world.records.append(insert_user(world, company_id, owner, status))
             world.records.append(insert_code_value(world, company_id, owner, status))
         world.records.append(insert_code_set(world, company_id, owner, "ACTIVE"))
+
+
+# ---------------------------------------------------------------- P6 파이프라인 단계 (`admin.pipeline.manage`)
+# 레코드 = 기업의 기존 PROPOSAL 단계(provisioning 시드). 스위트의 단계 명령은 항상 낡은 If-Match로 보내므로
+# 공용 파이프라인을 바꾸지 않는다(412) — 생성기는 새 행을 만들지 않고 그 단계를 돌려준다.
+
+ADMIN_PIPELINE_STAGE = "admin_pipeline_stage"
+
+
+def pipeline_stage(world: World, company_id: UUID, owner_user_id: UUID, status: str) -> Record:
+    from chz_crm.modules.sales.infrastructure.models import PipelineStage
+
+    stage_id: UUID = world.run_as(
+        TenantContext(company_id=company_id, user_id=owner_user_id),
+        lambda s: s.scalar(select(PipelineStage.id).where(PipelineStage.stage_key == "PROPOSAL")),
+    )
+    assert stage_id is not None
+    return Record(ADMIN_PIPELINE_STAGE, stage_id, company_id, owner_user_id, status)
+
+
+def seed_pipeline_stages(world: World, owners: list[tuple[UUID, UUID]]) -> None:
+    world.makers[ADMIN_PIPELINE_STAGE] = pipeline_stage
+    for company_id, owner in owners:
+        world.records.append(pipeline_stage(world, company_id, owner, "ACTIVE"))

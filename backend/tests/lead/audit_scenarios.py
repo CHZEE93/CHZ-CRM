@@ -115,30 +115,10 @@ def disqualified(ctx: ScenarioContext) -> UUID:
 
 
 def _ensure_pipeline(ctx: ScenarioContext) -> None:
-    """감사 틀의 기업은 기준 정보 시드가 없다 — 기회 생성에 필요한 기본 파이프라인·단계를 만든다."""
-    from chz_crm.modules.sales.domain.pipeline_data import DEFAULT_PIPELINE_NAME, STAGES
-    from chz_crm.modules.sales.infrastructure.models import Pipeline, PipelineStage
+    """감사 틀의 기업은 기준 정보 시드가 없다 — 기회 생성에 필요한 기본 파이프라인·단계를 시드 경로로 만든다(멱등)."""
+    from tests.sales.audit_scenarios import seed_pipeline
 
-    def fn(s: Any) -> None:
-        if s.scalar(select(Pipeline.id).where(Pipeline.is_default.is_(True))) is not None:
-            return
-        pipeline = Pipeline(name=DEFAULT_PIPELINE_NAME, is_default=True, is_active=True)
-        s.add(pipeline)
-        s.flush()
-        for stage in STAGES:
-            s.add(
-                PipelineStage(
-                    pipeline_id=pipeline.id,
-                    stage_key=stage.stage_key,
-                    label=stage.label,
-                    sort_order=stage.sort_order,
-                    category=stage.category,
-                    allows_quote_send=stage.allows_quote_send,
-                )
-            )
-        s.flush()
-
-    ctx.uow().run(fn)
+    seed_pipeline(ctx)
 
 
 def convert(ctx: ScenarioContext, lead_id: UUID) -> None:
