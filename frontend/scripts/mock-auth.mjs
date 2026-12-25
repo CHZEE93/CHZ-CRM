@@ -72,6 +72,13 @@ export async function mockAuth(ctx, { role = 'SALES_REP' } = {}) {
   );
   await ctx.route(/\/api\/v1\/integration\/requests(\?|$)/, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], nextCursor: null }) }));
 
+  // 홈(P6-FE-b)도 — 셸·로그인 확인이 `/`를 열면 요약을 조회한다. 영역이 모두 빈 응답(화면 확인은 scripts/home-mapping-check.mjs가 이 응답을 덮어쓴다).
+  await ctx.route(/\/api\/v1\/home\/summary(\?|$)/, (route) => {
+    const area = { available: true, count: 0, items: [] };
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ asOf: '2026-12-25T03:00:00.000Z', asOfDate: '2026-12-25', timezone: 'Asia/Seoul', limit: 5, today: area, overdue: area, pendingApproval: area, actionRequired: area }) });
+  });
+  await ctx.route(/\/api\/v1\/integration\/mappings(\?|$)/, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], page: 1, pageSize: 50, total: 0 }) }));
+
   // 시스템 관리(V9-FE)도 — 셸 확인이 메뉴 경로를 모두 열 때 관리 조회를 부른다. 빈 응답(기업 설정만 가상 한 건)으로 답한다(화면 확인은 scripts/admin-check.mjs가 이 응답을 덮어쓴다).
   await ctx.route(/\/api\/v1\/(admin\/(users|roles|company|code-sets)|audit-logs)(\?|$)/, (route) => {
     const p = new URL(route.request().url()).pathname;

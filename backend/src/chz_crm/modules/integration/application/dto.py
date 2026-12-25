@@ -17,6 +17,7 @@ from chz_crm.shared.api_model import (
     ApiRequest,
     AvailableAction,
     IntegrationRequestStatus,
+    UserRef,
     VersionedModel,
     raw_text,
 )
@@ -247,3 +248,49 @@ class IntegrationRequestSummaryOut(ApiModel):
 
     total: int
     by_status: list[StatusCountOut]
+
+
+# ---------------------------------------------------------------- 마스터 단위 ERP 매핑 (P6)
+
+MappingTargetType = Literal["CUSTOMER", "PRODUCT"]
+MappingState = Literal["MAPPED", "UNMAPPED"]
+
+
+class MappingItem(VersionedModel):
+    """고객·품목 마스터 한 건의 ERP 매핑 상태(목록 항목·단건 공용). 매핑이 없으면 `erpId` 등은 null, `version` 0.
+
+    `version`은 `external_ref` 행에 버전 컬럼이 없어 마지막 변경 시각(`mappingUpdatedAt`)에서 만든 값이다
+    (매핑 없음 = 0). `PUT`의 `If-Match`에 그대로 쓴다."""
+
+    target_type: MappingTargetType
+    id: UUID
+    #: 고객 번호 / 품목 코드
+    number: str
+    name: str
+    #: 고객 `ACTIVE|ARCHIVED`, 품목 `ACTIVE|INACTIVE`
+    status: str
+    mapping_status: MappingState
+    erp_id: str | None
+    #: 품목만. 고객은 항상 null
+    erp_uom: str | None
+    mapping_updated_at: datetime | None
+    mapping_updated_by: UserRef | None
+
+
+class MappingDetail(MappingItem):
+    """`PUT` 응답: 목록 항목 + `availableActions`(`update-mapping`)."""
+
+    available_actions: list[AvailableAction]
+
+
+class MappingUpdateIn(ApiRequest):
+    """마스터 단위 매핑 등록·정정. 고객은 `erpId`만, 품목은 `erpId` + 선택 `erpUom`(없으면 계약 단위 그대로)."""
+
+    @classmethod
+    def semantic_errors(cls, data: Mapping[str, Any]) -> list[tuple[str, str, str]]:
+        if _blank(data, "erpId"):
+            return [("erpId", "REQUIRED", "ERP ID를 입력해 주세요.")]
+        return []
+
+    erp_id: str = Field(min_length=1, max_length=100)
+    erp_uom: str | None = Field(default=None, min_length=1, max_length=32)
