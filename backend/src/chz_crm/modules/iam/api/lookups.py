@@ -36,6 +36,9 @@ class AssignableMemberOut(ApiModel):
     user_id: UUID
     display_name: str
     roles: list[RoleRefOut]
+    #: 비활성화 일괄 이관을 받을 수 있는가: 활성 역할로 `lead.read`·`opportunity.read` FULL 보유(서버 이관 검사와
+    #: 같은 판정). 목록에서 빼지는 않는다 — 단건 이관·담당자 지정은 역할을 보지 않는다
+    transfer_eligible: bool
 
 
 class AssignableMemberList(ApiModel):
@@ -103,6 +106,7 @@ def list_assignable_members(
                     user_id=m.user_id,
                     display_name=m.display_name,
                     roles=[RoleRefOut(code=code, name=role_name) for code, role_name in m.roles],
+                    transfer_eligible=m.transfer_eligible,
                 )
                 for m in members
             ]

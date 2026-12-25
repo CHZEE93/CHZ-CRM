@@ -1062,6 +1062,10 @@ export type AssignableMemberOut = {
      */
     roles: Array<RoleRefOut>;
     /**
+     * Transfereligible
+     */
+    transferEligible: boolean;
+    /**
      * Userid
      */
     userId: string;

@@ -545,3 +545,115 @@ def test_two_connections_creating_the_same_role_name_one_wins(env: Env, app_engi
     for t in threads:
         t.join(60)
     assert sorted(outcomes) == ["conflict", "ok"], outcomes
+
+
+# ---------------------------------------------------------------- assignable-members `transferEligible`
+
+
+def _eligible(viewer: User) -> dict[str, bool]:
+    res = viewer.get(ASSIGNABLE)
+    assert res.status_code == 200, res.text
+    items = res.json()["items"]
+    assert all(isinstance(i["transferEligible"], bool) for i in items)
+    return {i["userId"]: i["transferEligible"] for i in items}
+
+
+def test_transfer_eligible_for_the_four_default_roles_matches_the_old_role_code_rule(
+    env: Env,
+) -> None:
+    viewer = env.user("A", "rep")
+    got = _eligible(viewer)
+    # 설계 A-2 "기본 4종의 결과는 지금과 같다": 영업 담당자·영업 관리자만 true
+    assert got[str(env.user("A", "rep").user_id)] is True
+    assert got[str(env.user("A", "manager").user_id)] is True
+    assert got[str(env.user("A", "integration").user_id)] is False
+    assert got[str(env.user("A", "admin").user_id)] is False
+
+
+def test_transfer_eligible_agrees_with_the_bulk_transfer_target_check(env: Env) -> None:
+    """true인 사람은 실제 일괄 이관 대상 검증을 통과하고 false인 사람은 422다(권한을 뺀 역할·꺼진 역할 포함)."""
+    admin = env.user("A", "admin")
+    manager = env.user("A", "manager")
+    company = admin.company_id
+    sales_copy = make_role(env, company, copy_of="SALES_REP")
+    ops_copy = make_role(env, company, copy_of="INTEGRATION_OPERATOR")
+    stripped = make_role(env, company, copy_of="SALES_REP")
+    owner_exec(
+        env,
+        company,
+        "DELETE FROM role_permission WHERE permission = 'opportunity.read' AND role_id = "
+        "(SELECT id FROM role WHERE code = :c)",
+        c=stripped,
+    )
+    switched_off = make_role(env, company, copy_of="SALES_MANAGER")
+    people = {
+        "rep": create_user(admin, roles=("SALES_REP",)),
+        "manager": create_user(admin, roles=("SALES_MANAGER",)),
+        "integration": create_user(admin, roles=("INTEGRATION_OPERATOR",)),
+        "admin-only": create_user(admin, roles=("ADMIN",)),
+        "sales-copy": create_user(admin, roles=(sales_copy,)),
+        "ops-copy": create_user(admin, roles=(ops_copy,)),
+        "stripped": create_user(admin, roles=(stripped,)),
+        "switched-off": create_user(admin, roles=(switched_off,)),
+        # 두 역할의 합으로 두 권한을 모두 가진 사람도 true (이관 검사와 같은 합산)
+        "union": create_user(admin, roles=("INTEGRATION_OPERATOR", sales_copy)),
+    }
+    owner_exec(env, company, "UPDATE role SET is_active = false WHERE code = :c", c=switched_off)
+    expected = {
+        "rep": True,
+        "manager": True,
+        "integration": False,
+        "admin-only": False,
+        "sales-copy": True,
+        "ops-copy": False,
+        "stripped": False,
+        "switched-off": False,
+        "union": True,
+    }
+    got = _eligible(env.user("A", "rep"))
+    for name, person in people.items():
+        assert got[person["id"]] is expected[name], name
+        # 같은 판정이 실제 비활성화 일괄 이관의 대상 검증과 일치한다
+        target = create_user(admin)
+        create_lead(manager, ownerUserId=target["id"])
+        res = call(
+            admin,
+            "POST",
+            f"{USERS}/{target['id']}/actions/deactivate",
+            {"transferToUserId": person["id"]},
+            version=target["version"],
+        )
+        assert res.status_code == (200 if expected[name] else 422), (name, res.text)
+        if not expected[name]:
+            assert [(e["field"], e["code"]) for e in res.json()["errors"]] == [
+                ("transferToUserId", "INVALID_VALUE")
+            ]
+    # 목록에서 사람을 빼지 않는다
+    assert {p["id"] for p in people.values()} <= set(got)
+
+
+def test_assignable_members_query_count_does_not_grow_with_members(env: Env) -> None:
+    from sqlalchemy import event
+    from sqlalchemy.engine import Engine as SAEngine
+
+    admin = env.user("A", "admin")
+    viewer = env.user("A", "rep")
+    counter = {"n": 0}
+
+    def count(*_args: Any) -> None:
+        counter["n"] += 1
+
+    def measure() -> int:
+        counter["n"] = 0
+        event.listen(SAEngine, "before_cursor_execute", count)
+        try:
+            assert viewer.get(ASSIGNABLE).status_code == 200
+        finally:
+            event.remove(SAEngine, "before_cursor_execute", count)
+        return counter["n"]
+
+    measure()  # 예열
+    before = measure()
+    for _ in range(4):
+        create_user(admin)
+    assert measure() == before
