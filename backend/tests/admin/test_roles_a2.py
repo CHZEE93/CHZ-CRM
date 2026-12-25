@@ -338,6 +338,10 @@ def test_detail_has_full_permission_table_actions_and_etag(env: Env) -> None:
             {"scope": "OWN", "accessLevel": "FULL"},
             {"scope": "COMPANY", "accessLevel": "SUMMARY"},
         ],
+        "defaultGrants": [
+            {"scope": "OWN", "accessLevel": "FULL"},
+            {"scope": "COMPANY", "accessLevel": "SUMMARY"},
+        ],
         "allowedScopes": [],
         "editable": False,
         "lockedReason": "PERMISSION_NOT_ASSIGNABLE",

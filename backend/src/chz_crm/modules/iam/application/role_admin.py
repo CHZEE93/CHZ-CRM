@@ -1,18 +1,22 @@
-"""역할 조회·복사·이름 변경·권한 교체 (P6 BE-A2, docs/project/tasks/P6-roles-stages.md A-1~A-7·A-11·A-12).
+"""역할 조회·복사·이름 변경·권한 교체(P6 BE-A2)·비활성화·재활성화·기본값 복원(BE-A3)
+(docs/project/tasks/P6-roles-stages.md A-1~A-8·A-11·A-12).
 
 권한은 `admin.role.manage`(호출자 = 명령 실행기의 권한 단계). 규칙은 `domain.role_rules` 한 곳에 있다.
 
 **잠금 (A-11, rules §3.1 `company_membership → role → …`)** — 역할 행 잠금은 이 모듈의 `lock_roles` 한 곳에서 잡는다.
-- 권한 교체·이름 변경: 대상 `role FOR UPDATE`(`lock_for_change`) → 잠근 뒤 요청자 배정·권한 행을 새로 읽는다.
+- 권한 교체·이름 변경·비활성화·재활성화·복원: 대상 `role FOR UPDATE`(`lock_for_change`) → 잠근 뒤 요청자 배정·활성
+  구성원 배정 수·권한 행을 새로 읽는다.
 - 복사: 원본 `role FOR SHARE`(`lock_source`) → 잠근 뒤 원본 상태·권한 행을 새로 읽고 새 역할을 삽입한다. 원본을 바꾸는
   권한 교체(`FOR UPDATE`)와 직렬화된다 — 복사본은 커밋된 원본 값 한 벌을 가진다. T-1: 원본은 갱신하지 않는다.
 - 역할 명령은 `company_membership`을 잠그지 않는다(역순 잠금 없음). 역할을 사용자에게 배정하는 쪽은
-  `company_membership FOR UPDATE` 뒤 `lock_roles(…, LockMode.SHARE)`를 쓴다(BE-A3).
+  `company_membership FOR UPDATE` 뒤 `lock_roles(…, LockMode.SHARE)`를 쓰고 잠근 뒤 활성 여부를 다시 읽는다
+  (`rbac_admin.assign_roles` — 사용자 생성·역할 배정의 공통 경로).
 
 **검사 순서 (A-12)**: 권한(403) → 존재(404, 다른 기업 포함) → If-Match(428/412) → 시스템 역할 보호(409) → 자기 역할(409)
 → 입력 규칙(422, 모든 위반 한 번에). 바뀐 것이 없으면 version·감사는 그대로다.
 
-**감사 (A-7)**: `role.create`·`role.rename`·`role.update_permissions`. 권한은 `changes`의 **값**으로만 남긴다
+**감사 (A-7)**: `role.create`·`role.rename`·`role.update_permissions`·`role.deactivate`·`role.reactivate`·
+`role.restore_defaults`. 권한은 `changes`의 **값**으로만 남긴다
 (`{"permissions": [[뺀 것…], [더한 것…]]}`, 항목 `"quotation.send:OWN:FULL"`) — 권한 이름을 키로 쓰면 감사 조회가
 `evidence`가 든 키를 가린다. 권한 행은 일괄 교체라 ORM 자동 감지에 맡기지 않는다.
 
@@ -31,7 +35,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
 from chz_crm.modules.iam.domain import role_rules as rules
-from chz_crm.modules.iam.domain.rbac import ROLE_GRANTS, AccessLevel, Grant, RoleCode, Scope
+from chz_crm.modules.iam.domain.rbac import AccessLevel, Grant, Scope
 from chz_crm.modules.iam.infrastructure import identity_repository as repo
 from chz_crm.modules.iam.infrastructure.rbac_models import MembershipRole, Role, RolePermission
 from chz_crm.shared.audit import AuditContext, record_audit
@@ -39,7 +43,8 @@ from chz_crm.shared.errors import ApiError, FieldError
 from chz_crm.shared.locking import LockMode, lock_rows
 from chz_crm.shared.model import new_id
 
-_NAME_CONSTRAINT = "uq_role_company_id_name"
+#: 이름 유일 위반(같은 이름·대소문자만 다른 이름, 0023·0025) — 코드 충돌(`_CODE_CONSTRAINT`, 재시도)과 구분한다
+_NAME_CONSTRAINTS = frozenset({"uq_role_company_id_name", "uq_role_company_id_lower_name"})
 _CODE_CONSTRAINT = "uq_role_company_id_code"
 #: 새 역할 코드가 동시 생성과 겹칠 때 다시 매기는 횟수
 _CODE_RETRIES = 5
@@ -253,7 +258,7 @@ def create_copy(
                 session.flush()
         except IntegrityError as exc:
             constraint = _constraint_of(exc)
-            if constraint == _NAME_CONSTRAINT:  # 같은 이름의 동시 생성·이름 변경이 먼저 커밋됨
+            if constraint in _NAME_CONSTRAINTS:  # 같은 이름의 동시 생성·이름 변경이 먼저 커밋됨
                 raise _invalid([_NAME_TAKEN]) from None
             if constraint == _CODE_CONSTRAINT:  # 같은 번호를 먼저 커밋한 생성 — 새로 읽어 다음 번호
                 continue
@@ -313,7 +318,7 @@ def rename(session: Session, view: RoleView, name: str) -> bool:
         with session.begin_nested():
             session.flush()
     except IntegrityError as exc:
-        if _constraint_of(exc) == _NAME_CONSTRAINT:
+        if _constraint_of(exc) in _NAME_CONSTRAINTS:
             raise _invalid([_NAME_TAKEN]) from None
         raise
     record_audit(session, "role.rename", entity_id=view.role.id, changes={"name": (old, value)})
@@ -462,8 +467,9 @@ def restore_defaults(session: Session, view: RoleView) -> bool:
     block = rules.restore_defaults_block(view.facts)
     if block is not None:
         raise _state_conflict("restore", block)
-    defaults = list(ROLE_GRANTS[RoleCode(view.role.code)])
-    return _replace_rows(session, view, defaults, "role.restore_defaults")
+    defaults = rules.defaults_of(view.facts)
+    assert defaults is not None  # noqa: S101 - restore_defaults_block가 걸렀다
+    return _replace_rows(session, view, list(defaults), "role.restore_defaults")
 
 
 def _touch(role: Role) -> None:

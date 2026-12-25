@@ -92,6 +92,9 @@ class RolePermissionRowOut(ApiModel):
     #: `AT_MOST` = 묶는 조회들의 범위 중 가장 좁은 것 이하로만, `SAME` = 같은 범위로만(`report.read`).
     #: `scopeBoundBy`가 비었으면 null
     scope_bound_mode: BoundMode | None
+    #: 기본값 복원(`restore-defaults`)이 이 행에 저장할 값(시드 기본 권한표, `grants`와 같은 순서·형식, 기본값에 없으면
+    #: 빈 배열). 복원 대상이 아닌 역할(새 역할·운영 관리자)은 모든 행이 null — 복원 확인 창의 미리 보기용(v1.0.32)
+    default_grants: list[RoleGrantOut] | None
     #: `editable = false` 행의 화면 문구 — 그 권한을 보냈을 때 422 문구가 이 문장으로 시작한다. 편집할 수 있으면 null
     locked_message: str | None
 

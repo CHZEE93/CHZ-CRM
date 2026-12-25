@@ -2864,8 +2864,8 @@ export type MappingDetail = {
  *
  * 고객·품목 마스터 한 건의 ERP 매핑 상태(목록 항목·단건 공용). 매핑이 없으면 `erpId` 등은 null, `version` 0.
  *
- * `version`은 `external_ref` 행에 버전 컬럼이 없어 마지막 변경 시각(`mappingUpdatedAt`)에서 만든 값이다
- * (매핑 없음 = 0). `PUT`의 `If-Match`에 그대로 쓴다.
+ * `version`은 매핑 행(`external_ref`)의 버전이다(등록 1, 정정마다 +1, 매핑 없음 = 0). `PUT`의 `If-Match`에 그대로
+ * 쓴다.
  */
 export type MappingItem = {
     /**
@@ -4917,6 +4917,10 @@ export type RolePermissionRowOut = {
      * Allowedscopes
      */
     allowedScopes: Array<'OWN' | 'COMPANY'>;
+    /**
+     * Defaultgrants
+     */
+    defaultGrants: Array<RoleGrantOut> | null;
     /**
      * Editable
      */

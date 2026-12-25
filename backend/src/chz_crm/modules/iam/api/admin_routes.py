@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Annotated, Any, cast, get_args
 from uuid import UUID
 
@@ -54,7 +55,7 @@ from chz_crm.modules.iam.application import (
 from chz_crm.modules.iam.application.permissions import Permission, context_authorization
 from chz_crm.modules.iam.domain import role_rules
 from chz_crm.modules.iam.domain.owned_records import OwnedRecordKind
-from chz_crm.modules.iam.domain.rbac import PERMISSION_ORDER, Authorization
+from chz_crm.modules.iam.domain.rbac import PERMISSION_ORDER, Authorization, Grant
 from chz_crm.shared.api_model import AvailableAction
 from chz_crm.shared.command import (
     Command,
@@ -199,9 +200,28 @@ def company_out(
     )
 
 
+_SCOPE_ORDER = {"OWN": 0, "COMPANY": 1}
+
+
+def _grants_out(grants: Iterable[Grant], permission: str) -> list[RoleGrantOut]:
+    """한 권한의 값들(같은 권한 안에서는 OWN → COMPANY, `role_admin._grants_of`와 같은 순서)."""
+    own = sorted(
+        (g for g in grants if g.permission == permission),
+        key=lambda g: (_SCOPE_ORDER.get(g.scope.value, 9), g.access_level.value),
+    )
+    return [
+        RoleGrantOut(
+            scope=cast(GrantScope, g.scope.value),
+            access_level=cast(GrantAccessLevel, g.access_level.value),
+        )
+        for g in own
+    ]
+
+
 def role_out(view: role_admin.RoleView) -> AdminRoleDetailOut:
     """역할 단건(P6 A-12). 이 응답의 행위는 모두 `admin.role.manage`라 권한 여부로 빼는 항목은 없다."""
     role = view.role
+    defaults = role_rules.defaults_of(view.facts)  # 복원이 저장하는 표와 같은 원천
     rows = []
     for permission in PERMISSION_ORDER:
         editable = role_rules.is_editable(permission)
@@ -209,14 +229,10 @@ def role_out(view: role_admin.RoleView) -> AdminRoleDetailOut:
         rows.append(
             RolePermissionRowOut(
                 permission=permission,
-                grants=[
-                    RoleGrantOut(
-                        scope=cast(GrantScope, g.scope.value),
-                        access_level=cast(GrantAccessLevel, g.access_level.value),
-                    )
-                    for g in view.grants
-                    if g.permission == permission
-                ],
+                grants=_grants_out(view.grants, permission),
+                default_grants=(
+                    _grants_out(defaults, permission) if defaults is not None else None
+                ),
                 allowed_scopes=[
                     cast(GrantScope, s.value) for s in role_rules.allowed_scopes(permission)
                 ],
