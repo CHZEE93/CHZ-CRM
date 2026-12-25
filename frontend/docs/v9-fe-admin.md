@@ -80,3 +80,28 @@
 3. 감사 기록 `changes`의 필드 이름이 엔터티마다 다르다(`base_currency` 같은 snake_case, 사용자만 `displayName` camelCase). `entityId`는 사용자 id가 아니라 구성원(membership) id.
 4. 감사 기록의 `quotation_revision.acceptance_evidence_ref`·`acceptance_input_hash`는 서버가 가리지 않는다(키 이름 기준 마스킹은 email·phone·mobile·password 계열만). 값은 이 문서·로그에 적지 않는다.
 5. `lead.create` 기록에 `email`·`phone`이 있으나 `***`로 가려져 온다(정상). 가려지지 않은 연락처 값은 보지 못했다.
+
+## P6 FE-A2 완료 보고 (2026-12-25)
+
+- 브랜치 `task/P6-FE-A2`. 기준: FE-B1 `cb4063b`, Backend `d89e72d` 병합 뒤 `182c9dc` 병합. `git diff 182c9dc -- backend frontend/src/api/generated docs/architecture`는 비어 있음.
+- 설계 문서 FE-A2: 목록·편집표·전체 교체·복사·이름 변경·잠금 표시·조회 무효화·오류 코드·권한 없음 처리 구현. 비활성화·재활성·기본값 복원 버튼은 BE-A3 범위라 뺐다(모르는 행위는 그리지 않음).
+- 화면에 남은 규칙: ① `scopeBoundBy`·`scopeBoundMode` 해석(`roles.ts` `boundOf`: OWN < COMPANY, 묶는 행의 FULL 부여만) ② 범위 확대 판정(`widenedRows`: `allowedScopes`에 OWN이 있는 권한이 COMPANY로 넓어짐) ③ `reasonCode`별 사유 문구(`RolesPage.tsx` `REASONS`). 로직에 권한 이름은 없다(표시 이름 표에만).
+- 결정: 복사 원본은 고른 역할(copy 가능 여부가 단건 응답에만 있음) · 비활성 역할도 목록에 표시 · 묶인 범위가 안 맞게 되면 자동으로 좁히지 않고 행에 이유 표시 · 저장하지 않은 변경이 있으면 복사·이름 변경 차단 · 저장(PUT)에는 멱등 키 없음.
+- 있으면 편한 서버 정보(필수 아님): 목록 행의 `availableActions`, 범위 확대 여부.
+- 공통 파일: `api/errorCatalog.ts`(코드 2개), `styles/crm-ext.css`(`.c-perm` 계열 추가), `admin/PipelinePage.tsx`(이름 길이 검증을 `admin/names.ts`로), `admin/index.ts`, `tests/shell.test.tsx`(기존 실패인 `/admin/pipeline` 누락 보정 포함), `tests/auth-user-switch.test.tsx`, `package.json`(스크립트 1개), `scripts/admin-check.mjs`. `scripts/ci.sh`는 안 고침.
+- 미리 써 둔 live: `tests/live-roles.test.ts` 8건, `scripts/live-roles-flow.mjs`. 확인 절차는 위 '결합 단계 확인 절차'.
+
+### 실행과 실패 수
+
+| 실행 | 결과 |
+|---|---|
+| typecheck | 마지막 통과 |
+| lint | 마지막 오류 0, 기존 경고 1(`ui/Menu.tsx`) |
+| check:api | 일치 |
+| vitest roles-admin 첫 실행 | 26건 중 8 실패(시험의 가짜 응답 헤더 중복) → 수정 후 26 통과 |
+| vitest 14파일 | 298 통과, 2 실패(shell) → 수정 후 roles-admin·shell 65 통과 |
+| vitest 19파일(182c9dc 병합 뒤) | 404 통과, 0 실패, 8 건너뜀(live) |
+| vitest 6파일(마지막 수정 뒤) | 117 통과, 0 실패, 8 건너뜀(live) |
+| node --check(admin-check, live-roles-flow) | 통과 |
+
+- 미실행: 전체 vitest, `ci.sh`, compose, build, live 시험·흐름, 화면 점검(admin-check)과 모든 브라우저 확인. 스크린샷 없음.
