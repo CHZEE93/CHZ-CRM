@@ -3,11 +3,13 @@ import type { ComponentType } from 'react';
 import { AuditLogPage } from './AuditLogPage';
 import { CodesPage } from './CodesPage';
 import { CompanyPage } from './CompanyPage';
+import { PipelinePage } from './PipelinePage';
 import { UserListPage } from './UserListPage';
 
 export const ADMIN_SCREENS: Readonly<Record<string, ComponentType>> = {
   'admin/users': UserListPage,
   'admin/company': CompanyPage,
+  'admin/pipeline': PipelinePage,
   'admin/codes': CodesPage,
   'admin/audit-log': AuditLogPage,
 };

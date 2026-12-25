@@ -852,3 +852,6 @@ a.p-btn { text-decoration: none; }
 @media (max-width: 1100px) {
   .c-dash { grid-template-columns: minmax(0, 1fr); }
 }
+/* P6 FE-B1: 단계 순서를 끌어 옮길 때 놓을 행 — 기존 토큰만 */
+.p-app .p-table tbody tr[draggable="true"] { cursor: grab; }
+.p-app .p-table tbody tr[data-drop="over"] td { background: var(--p-tint); }
