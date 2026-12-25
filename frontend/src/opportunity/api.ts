@@ -97,14 +97,14 @@ export const STAGE_REJECTED_TEXT = '선택한 단계를 사용할 수 없게 바
 
 /** 다른 관리자가 끈 단계를 대상으로 삼아 거부됐는지(422 `stageId`·`targetStageId` = `INVALID_CHOICE`) */
 export function isStageRejected(e: unknown): boolean {
-  return isApiErrorOf(e, 'validation') && e.problem.errors.some((x) => (x.field === 'stageId' || x.field === 'targetStageId') && x.code === 'INVALID_CHOICE');
+  return isApiErrorOf(e, 'validation') && e.problem.errors.some((x) => ((x.field === 'stageId' || x.field === 'targetStageId') && x.code === 'INVALID_CHOICE') || (x.field === 'targetStageId' && x.code === 'REQUIRED'));
 }
 
 /** 폼 제출(`Submission`)이 단계 거부로 실패하면 단계 목록을 다시 읽는다. 오류는 그대로 폼에 넘긴다 */
-export function watchStageRejection<T>(qc: QueryClient, sub: Submission<T>): FormSubmission<T> {
+export function watchStageRejection<T>(qc: QueryClient, sub: Submission<T>, onRejected?: () => void): FormSubmission<T> {
   const watch = (run: () => Promise<ApiResponse<T>>) =>
     run().catch((e: unknown) => {
-      refreshIfStageRejected(qc, e);
+      if (refreshIfStageRejected(qc, e)) onRejected?.();
       throw e;
     });
   return {

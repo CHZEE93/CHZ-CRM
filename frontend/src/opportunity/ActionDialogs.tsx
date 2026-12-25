@@ -17,7 +17,7 @@ import { LookupSelect, useCodeValues } from '../lookups';
 import { mapWithdrawField, useAskWithdraw, withdrawBody, WithdrawReasonField } from '../quotation-flow/WithdrawOnLose';
 import type { FocusTarget } from '../ui/focus';
 import { useToast } from '../ui/toast';
-import { LOSS_REASON, openStages, prepareOpportunityAction, stageName, usePipelineStages, useApi, watchStageRejection, type OpportunityDetail } from './api';
+import { LOSS_REASON, openStages, prepareOpportunityAction, stageName, usePipelineStages, useApi, watchStageRejection, STAGE_REJECTED_TEXT, type OpportunityDetail } from './api';
 
 export const LOSE_TEXT = {
   title: (name: string) => `'${name}' 영업기회를 실패 처리합니다.`,
@@ -142,10 +142,12 @@ export function ReopenDialog({ opportunity, onClose, returnFocus, onDone }: Base
   const lastUsable = !!last && open.some((s) => s.id === last.id && s.isActive);
   const choices = open.filter((s) => s.isActive);
 
+  const [rejected, setRejected] = useState(false);
+
   const form = useAppForm<ReopenValues, OpportunityDetail>({
     defaultValues: { reason: '', targetStageId: '' },
     // 그사이 다른 관리자가 끈 단계로 거부되면 단계 목록을 다시 읽는다(선택지가 맞춰진다)
-    prepare: (v) => watchStageRejection(qc, prepareOpportunityAction(api, { id: opportunity.id, version }, 'reopen', { reason: v.reason.trim(), ...(!lastUsable && v.targetStageId ? { targetStageId: v.targetStageId } : {}) })),
+    prepare: (v) => watchStageRejection(qc, prepareOpportunityAction(api, { id: opportunity.id, version }, 'reopen', { reason: v.reason.trim(), ...(!lastUsable && v.targetStageId ? { targetStageId: v.targetStageId } : {}) }), () => setRejected(true)),
     onSuccess: async (res) => {
       await Promise.all([qc.invalidateQueries({ queryKey: ['opportunities'] }), qc.invalidateQueries({ queryKey: ['accounts'] })]);
       toast(REOPEN_TEXT.done(opportunity.name));
@@ -172,7 +174,12 @@ export function ReopenDialog({ opportunity, onClose, returnFocus, onDone }: Base
       blockedReason={stages.isPending || stages.isError ? REOPEN_TEXT.loading : null}
       onClose={onClose}
       returnFocus={returnFocus}
-      intro={lastUsable && last ? <p className="p-hint" data-slot="reopen-target">{REOPEN_TEXT.back(last.label)}</p> : undefined}
+      intro={
+        <>
+          {rejected && <p className="p-hint" role="status" data-slot="stage-changed">{STAGE_REJECTED_TEXT}</p>}
+          {lastUsable && last && <p className="p-hint" data-slot="reopen-target">{REOPEN_TEXT.back(last.label)}</p>}
+        </>
+      }
     >
       <TextAreaField name="reason" label={REOPEN_TEXT.reason} required maxLength={500} autoFocus hint="변경 이력에 남습니다." />
       {!lastUsable && !stages.isPending && !stages.isError && <SelectField name="targetStageId" label={REOPEN_TEXT.stage} required options={choices.map((s) => ({ value: s.id, label: s.label }))} placeholder="단계 선택" hint={lastNow ? REOPEN_TEXT.pick(stageName(lastNow)) : REOPEN_TEXT.pickNone} />}

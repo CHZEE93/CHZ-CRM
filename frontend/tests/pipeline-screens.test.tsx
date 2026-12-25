@@ -131,6 +131,27 @@ describe('다른 관리자가 끈 단계(화면은 아직 모른다)', () => {
     await waitFor(() => expect([...select.options].some((o) => o.value === 's-nego')).toBe(false));
     expect(select.value).toBe('');
   });
+  it('재개: 직전 단계가 그사이 꺼지면 422 targetStageId REQUIRED 뒤 단계를 고르는 칸이 열리고 알린 다음 다시 보낸다', async () => {
+    const server = createFakeOpportunityServer({ role: 'manager' });
+    const user = userEvent.setup({ delay: null });
+    renderOpportunity('/opportunities/op-0421', { server, role: 'manager' });
+    await user.click(await screen.findByRole('button', { name: '재개' }));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(dialog.querySelector('[data-slot="reopen-target"]')).toBeTruthy());
+    const submit = within(dialog).getByRole<HTMLButtonElement>('button', { name: '재개' });
+    await waitFor(() => expect(submit.getAttribute('aria-disabled')).not.toBe('true'));
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: '고객 재검토' } });
+    server.setStageActive('s-prop', false);
+    await user.click(submit);
+    const select = await within(dialog).findByRole<HTMLSelectElement>('combobox');
+    expect(dialog.querySelector('[data-slot="stage-changed"]')!.textContent).toContain('선택한 단계를 사용할 수 없게 바뀌었습니다.');
+    expect(dialog.querySelector('[data-slot="reopen-target"]')).toBeNull();
+    expect([...select.options].map((o) => o.value)).not.toContain('s-prop');
+    await user.selectOptions(select, 's-nego');
+    await user.click(within(dialog).getByRole('button', { name: '재개' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(posts(server, /reopen/)).toHaveLength(2);
+  });
 });
 
 describe('모르는 stageKey(서버가 만든 새 단계)', () => {
