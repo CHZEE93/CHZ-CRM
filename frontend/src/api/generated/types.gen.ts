@@ -3603,7 +3603,7 @@ export type Problem = {
     /**
      * Code
      */
-    code: 'ACCOUNT_ARCHIVED' | 'ACCOUNT_HAS_OPEN_WORK' | 'ACCOUNT_LOCKED' | 'ALREADY_ACCEPTED' | 'ALREADY_CONVERTED' | 'BAD_REQUEST' | 'BASE_CURRENCY_LOCKED' | 'CODE_IN_USE' | 'CONTACT_NOT_IN_ACCOUNT' | 'CSRF_FAILED' | 'DUPLICATE_ACCOUNT' | 'DUPLICATE_REQUIRES_ADMIN' | 'EMAIL_ALREADY_REGISTERED' | 'FORBIDDEN' | 'HTTP_ERROR' | 'IDEMPOTENCY_IN_PROGRESS' | 'IDEMPOTENCY_KEY_REQUIRED' | 'IDEMPOTENCY_KEY_REUSED' | 'INACTIVE_ASSIGNEE' | 'INTEGRATION_NOT_RETRYABLE' | 'INTERNAL_ERROR' | 'INVALID_FILTER' | 'INVALID_SORT' | 'INVALID_STATE_TRANSITION' | 'LAST_ADMIN_REQUIRED' | 'LEAD_STEP_SKIPPED' | 'METHOD_NOT_ALLOWED' | 'NOT_ACCEPTABLE' | 'NOT_FOUND' | 'NOT_LATEST_REVISION' | 'OPEN_QUOTATION_EXISTS' | 'OPEN_RECORDS_OWNED' | 'OPEN_STAGE_REQUIRED' | 'PAGE_SIZE_EXCEEDED' | 'PASSWORD_CHANGE_REQUIRED' | 'PAYLOAD_TOO_LARGE' | 'PRECONDITION_REQUIRED' | 'QUOTATION_EXPIRED' | 'QUOTATION_INCOMPLETE' | 'QUOTATION_NOT_EDITABLE' | 'QUOTE_SEND_STAGE_REQUIRED' | 'RATE_LIMITED' | 'SECOND_QUOTATION_LINEAGE' | 'SELF_CHANGE_FORBIDDEN' | 'SELF_DECISION_FORBIDDEN' | 'SERVICE_UNAVAILABLE' | 'SESSION_EXPIRED' | 'STAGE_IN_USE' | 'STAGE_NOT_ALLOWED' | 'STAGE_PROTECTED' | 'SYSTEM_CODE_PROTECTED' | 'SYSTEM_ROLE_PROTECTED' | 'TASK_CLOSED' | 'TASK_TARGET_CLOSED' | 'UNAUTHENTICATED' | 'UNSUPPORTED_MEDIA_TYPE' | 'VALIDATION_ERROR' | 'VERSION_CONFLICT';
+    code: 'ACCOUNT_ARCHIVED' | 'ACCOUNT_HAS_OPEN_WORK' | 'ACCOUNT_LOCKED' | 'ALREADY_ACCEPTED' | 'ALREADY_CONVERTED' | 'BAD_REQUEST' | 'BASE_CURRENCY_LOCKED' | 'CODE_IN_USE' | 'CONTACT_NOT_IN_ACCOUNT' | 'CSRF_FAILED' | 'DUPLICATE_ACCOUNT' | 'DUPLICATE_REQUIRES_ADMIN' | 'EMAIL_ALREADY_REGISTERED' | 'FORBIDDEN' | 'HTTP_ERROR' | 'IDEMPOTENCY_IN_PROGRESS' | 'IDEMPOTENCY_KEY_REQUIRED' | 'IDEMPOTENCY_KEY_REUSED' | 'INACTIVE_ASSIGNEE' | 'INTEGRATION_NOT_RETRYABLE' | 'INTERNAL_ERROR' | 'INVALID_FILTER' | 'INVALID_SORT' | 'INVALID_STATE_TRANSITION' | 'LAST_ADMIN_REQUIRED' | 'LEAD_STEP_SKIPPED' | 'METHOD_NOT_ALLOWED' | 'NOT_ACCEPTABLE' | 'NOT_FOUND' | 'NOT_LATEST_REVISION' | 'OPEN_QUOTATION_EXISTS' | 'OPEN_RECORDS_OWNED' | 'OPEN_STAGE_REQUIRED' | 'PAGE_SIZE_EXCEEDED' | 'PASSWORD_CHANGE_REQUIRED' | 'PAYLOAD_TOO_LARGE' | 'PRECONDITION_REQUIRED' | 'QUOTATION_EXPIRED' | 'QUOTATION_INCOMPLETE' | 'QUOTATION_NOT_EDITABLE' | 'QUOTE_SEND_STAGE_REQUIRED' | 'RATE_LIMITED' | 'ROLE_IN_USE' | 'SECOND_QUOTATION_LINEAGE' | 'SELF_CHANGE_FORBIDDEN' | 'SELF_DECISION_FORBIDDEN' | 'SERVICE_UNAVAILABLE' | 'SESSION_EXPIRED' | 'STAGE_IN_USE' | 'STAGE_NOT_ALLOWED' | 'STAGE_PROTECTED' | 'SYSTEM_CODE_PROTECTED' | 'SYSTEM_ROLE_PROTECTED' | 'TASK_CLOSED' | 'TASK_TARGET_CLOSED' | 'UNAUTHENTICATED' | 'UNSUPPORTED_MEDIA_TYPE' | 'VALIDATION_ERROR' | 'VERSION_CONFLICT';
     /**
      * Detail
      */
@@ -4874,6 +4874,13 @@ export type RoleGrantOut = {
     scope: 'OWN' | 'COMPANY';
 };
 
+export type RoleInUseProblem = Problem & {
+    /**
+     * ROLE_IN_USE일 때만 있다. 이 역할을 가진 활성 구성원 수(역할 잠근 뒤 센 값, 이름·이메일은 주지 않는다)
+     */
+    assignedCount?: number;
+};
+
 /**
  * RolePatchIn
  *
@@ -4933,7 +4940,7 @@ export type RolePermissionRowOut = {
     /**
      * Scopeboundby
      */
-    scopeBoundBy: string | null;
+    scopeBoundBy: Array<string>;
     /**
      * Scopeboundmode
      */
@@ -7784,6 +7791,222 @@ export type RenameRoleApiV1AdminRolesRoleIdPatchResponses = {
 };
 
 export type RenameRoleApiV1AdminRolesRoleIdPatchResponse = RenameRoleApiV1AdminRolesRoleIdPatchResponses[keyof RenameRoleApiV1AdminRolesRoleIdPatchResponses];
+
+export type DeactivateRoleApiV1AdminRolesRoleIdActionsDeactivatePostData = {
+    body?: never;
+    headers?: {
+        /**
+         * Idempotency-Key
+         *
+         * 전송 멱등 키(출력 가능한 ASCII 1~200자, 보통 UUID). 보내기마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송. 같은 키·같은 요청이면 첫 성공 응답을 재생, 같은 키·다른 요청이면 422 IDEMPOTENCY_KEY_REUSED, 앞 요청이 처리 중이면 409 IDEMPOTENCY_IN_PROGRESS.
+         */
+        'Idempotency-Key'?: string | null;
+        /**
+         * If-Match
+         *
+         * 낙관적 잠금 버전. 응답의 ETag 또는 본문 version을 `"3"` 형식으로 보낸다(`W/"3"`도 같은 버전으로 본다). 없으면 428, 버전이 다르면 412(currentVersion 포함), 형식 오류·`*`·여러 태그는 400.
+         */
+        'If-Match'?: string | null;
+    };
+    path: {
+        /**
+         * Role Id
+         */
+        role_id: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/roles/{role_id}/actions/deactivate';
+};
+
+export type DeactivateRoleApiV1AdminRolesRoleIdActionsDeactivatePostErrors = {
+    /**
+     * 형식 오류·허용되지 않은 필터/정렬·페이지 크기 초과 (INVALID_FILTER, INVALID_SORT, PAGE_SIZE_EXCEEDED, …)
+     */
+    400: Problem;
+    /**
+     * 인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)
+     */
+    401: Problem;
+    /**
+     * 권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)
+     */
+    403: Problem;
+    /**
+     * 없음 또는 범위 밖
+     */
+    404: Problem;
+    /**
+     * 업무 규칙 거부: ROLE_IN_USE(assignedCount 포함), SYSTEM_ROLE_PROTECTED, SELF_CHANGE_FORBIDDEN, INVALID_STATE_TRANSITION, IDEMPOTENCY_IN_PROGRESS, …
+     */
+    409: RoleInUseProblem;
+    /**
+     * If-Match 버전 불일치 (VERSION_CONFLICT, currentVersion 포함)
+     */
+    412: VersionConflictProblem;
+    /**
+     * 입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)
+     */
+    422: Problem;
+    /**
+     * If-Match 없음 (PRECONDITION_REQUIRED)
+     */
+    428: Problem;
+};
+
+export type DeactivateRoleApiV1AdminRolesRoleIdActionsDeactivatePostError = DeactivateRoleApiV1AdminRolesRoleIdActionsDeactivatePostErrors[keyof DeactivateRoleApiV1AdminRolesRoleIdActionsDeactivatePostErrors];
+
+export type DeactivateRoleApiV1AdminRolesRoleIdActionsDeactivatePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: AdminRoleDetailOut;
+};
+
+export type DeactivateRoleApiV1AdminRolesRoleIdActionsDeactivatePostResponse = DeactivateRoleApiV1AdminRolesRoleIdActionsDeactivatePostResponses[keyof DeactivateRoleApiV1AdminRolesRoleIdActionsDeactivatePostResponses];
+
+export type ReactivateRoleApiV1AdminRolesRoleIdActionsReactivatePostData = {
+    body?: never;
+    headers?: {
+        /**
+         * Idempotency-Key
+         *
+         * 전송 멱등 키(출력 가능한 ASCII 1~200자, 보통 UUID). 보내기마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송. 같은 키·같은 요청이면 첫 성공 응답을 재생, 같은 키·다른 요청이면 422 IDEMPOTENCY_KEY_REUSED, 앞 요청이 처리 중이면 409 IDEMPOTENCY_IN_PROGRESS.
+         */
+        'Idempotency-Key'?: string | null;
+        /**
+         * If-Match
+         *
+         * 낙관적 잠금 버전. 응답의 ETag 또는 본문 version을 `"3"` 형식으로 보낸다(`W/"3"`도 같은 버전으로 본다). 없으면 428, 버전이 다르면 412(currentVersion 포함), 형식 오류·`*`·여러 태그는 400.
+         */
+        'If-Match'?: string | null;
+    };
+    path: {
+        /**
+         * Role Id
+         */
+        role_id: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/roles/{role_id}/actions/reactivate';
+};
+
+export type ReactivateRoleApiV1AdminRolesRoleIdActionsReactivatePostErrors = {
+    /**
+     * 형식 오류·허용되지 않은 필터/정렬·페이지 크기 초과 (INVALID_FILTER, INVALID_SORT, PAGE_SIZE_EXCEEDED, …)
+     */
+    400: Problem;
+    /**
+     * 인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)
+     */
+    401: Problem;
+    /**
+     * 권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)
+     */
+    403: Problem;
+    /**
+     * 없음 또는 범위 밖
+     */
+    404: Problem;
+    /**
+     * 업무 규칙 거부·멱등 처리 중 (IDEMPOTENCY_IN_PROGRESS, …)
+     */
+    409: Problem;
+    /**
+     * If-Match 버전 불일치 (VERSION_CONFLICT, currentVersion 포함)
+     */
+    412: VersionConflictProblem;
+    /**
+     * 입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)
+     */
+    422: Problem;
+    /**
+     * If-Match 없음 (PRECONDITION_REQUIRED)
+     */
+    428: Problem;
+};
+
+export type ReactivateRoleApiV1AdminRolesRoleIdActionsReactivatePostError = ReactivateRoleApiV1AdminRolesRoleIdActionsReactivatePostErrors[keyof ReactivateRoleApiV1AdminRolesRoleIdActionsReactivatePostErrors];
+
+export type ReactivateRoleApiV1AdminRolesRoleIdActionsReactivatePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: AdminRoleDetailOut;
+};
+
+export type ReactivateRoleApiV1AdminRolesRoleIdActionsReactivatePostResponse = ReactivateRoleApiV1AdminRolesRoleIdActionsReactivatePostResponses[keyof ReactivateRoleApiV1AdminRolesRoleIdActionsReactivatePostResponses];
+
+export type RestoreRoleDefaultsApiV1AdminRolesRoleIdActionsRestoreDefaultsPostData = {
+    body?: never;
+    headers?: {
+        /**
+         * Idempotency-Key
+         *
+         * 전송 멱등 키(출력 가능한 ASCII 1~200자, 보통 UUID). 보내기마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송. 같은 키·같은 요청이면 첫 성공 응답을 재생, 같은 키·다른 요청이면 422 IDEMPOTENCY_KEY_REUSED, 앞 요청이 처리 중이면 409 IDEMPOTENCY_IN_PROGRESS.
+         */
+        'Idempotency-Key'?: string | null;
+        /**
+         * If-Match
+         *
+         * 낙관적 잠금 버전. 응답의 ETag 또는 본문 version을 `"3"` 형식으로 보낸다(`W/"3"`도 같은 버전으로 본다). 없으면 428, 버전이 다르면 412(currentVersion 포함), 형식 오류·`*`·여러 태그는 400.
+         */
+        'If-Match'?: string | null;
+    };
+    path: {
+        /**
+         * Role Id
+         */
+        role_id: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/roles/{role_id}/actions/restore-defaults';
+};
+
+export type RestoreRoleDefaultsApiV1AdminRolesRoleIdActionsRestoreDefaultsPostErrors = {
+    /**
+     * 형식 오류·허용되지 않은 필터/정렬·페이지 크기 초과 (INVALID_FILTER, INVALID_SORT, PAGE_SIZE_EXCEEDED, …)
+     */
+    400: Problem;
+    /**
+     * 인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)
+     */
+    401: Problem;
+    /**
+     * 권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)
+     */
+    403: Problem;
+    /**
+     * 없음 또는 범위 밖
+     */
+    404: Problem;
+    /**
+     * 업무 규칙 거부·멱등 처리 중 (IDEMPOTENCY_IN_PROGRESS, …)
+     */
+    409: Problem;
+    /**
+     * If-Match 버전 불일치 (VERSION_CONFLICT, currentVersion 포함)
+     */
+    412: VersionConflictProblem;
+    /**
+     * 입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)
+     */
+    422: Problem;
+    /**
+     * If-Match 없음 (PRECONDITION_REQUIRED)
+     */
+    428: Problem;
+};
+
+export type RestoreRoleDefaultsApiV1AdminRolesRoleIdActionsRestoreDefaultsPostError = RestoreRoleDefaultsApiV1AdminRolesRoleIdActionsRestoreDefaultsPostErrors[keyof RestoreRoleDefaultsApiV1AdminRolesRoleIdActionsRestoreDefaultsPostErrors];
+
+export type RestoreRoleDefaultsApiV1AdminRolesRoleIdActionsRestoreDefaultsPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: AdminRoleDetailOut;
+};
+
+export type RestoreRoleDefaultsApiV1AdminRolesRoleIdActionsRestoreDefaultsPostResponse = RestoreRoleDefaultsApiV1AdminRolesRoleIdActionsRestoreDefaultsPostResponses[keyof RestoreRoleDefaultsApiV1AdminRolesRoleIdActionsRestoreDefaultsPostResponses];
 
 export type ReplaceRolePermissionsApiV1AdminRolesRoleIdPermissionsPutData = {
     body: RolePermissionsIn;

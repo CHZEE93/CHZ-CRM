@@ -31,7 +31,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
 from chz_crm.modules.iam.domain import role_rules as rules
-from chz_crm.modules.iam.domain.rbac import AccessLevel, Grant, Scope
+from chz_crm.modules.iam.domain.rbac import ROLE_GRANTS, AccessLevel, Grant, RoleCode, Scope
 from chz_crm.modules.iam.infrastructure import identity_repository as repo
 from chz_crm.modules.iam.infrastructure.rbac_models import MembershipRole, Role, RolePermission
 from chz_crm.shared.audit import AuditContext, record_audit
@@ -340,10 +340,16 @@ def replace_permissions(
     replacement, violations = rules.check_replacement(requested, view.grants)
     if replacement is None:
         raise _invalid([(v.field, v.code, v.message) for v in violations])
-    wanted = set(replacement.grants)
+    return _replace_rows(session, view, list(replacement.grants), "role.update_permissions")
+
+
+def _replace_rows(session: Session, view: RoleView, target: list[Grant], action: str) -> bool:
+    """권한 행을 `target`으로 맞춘다(차이만 삭제·추가). 바뀌면 version을 올리고 감사 `action`
+    (`{"permissions": [[뺀 것…], [더한 것…]]}`)을 남긴다. 바뀐 것이 없으면 False."""
+    wanted = set(target)
     by_grant = dict(zip(view.grants, view.rows, strict=True))
     removed = [g for g in view.grants if g not in wanted]
-    added = [g for g in replacement.grants if g not in by_grant]
+    added = [g for g in target if g not in by_grant]
     if not removed and not added:
         return False
     if removed:
@@ -367,7 +373,7 @@ def replace_permissions(
     session.flush()
     record_audit(
         session,
-        "role.update_permissions",
+        action,
         entity_id=view.role.id,
         changes={
             "permissions": (
@@ -378,6 +384,86 @@ def replace_permissions(
     )
     view.rows, view.grants = _grants_of(session, view.role.id)
     return True
+
+
+# ---------------------------------------------------------------- 상태·기본값 복원 (P6 BE-A3, A-2·A-8)
+
+_STATE_DETAIL = {
+    ("deactivate", rules.SYSTEM_ROLE_PROTECTED): "운영 관리자 역할과 기본 역할은 끌 수 없습니다.",
+    ("deactivate", rules.INVALID_STATE_TRANSITION): "이미 사용하지 않는 역할입니다.",
+    (
+        "reactivate",
+        rules.SYSTEM_ROLE_PROTECTED,
+    ): "운영 관리자 역할과 기본 역할은 항상 사용 중입니다.",
+    ("reactivate", rules.INVALID_STATE_TRANSITION): "이미 사용 중인 역할입니다.",
+    ("restore", rules.SYSTEM_ROLE_PROTECTED): "운영 관리자 역할의 권한은 바꿀 수 없습니다.",
+    ("restore", rules.INVALID_STATE_TRANSITION): "새 역할에는 기본값이 없습니다.",
+}
+
+
+def _state_conflict(kind: str, code: str) -> ApiError:
+    if code == rules.SELF_CHANGE_FORBIDDEN:
+        return _conflict(code)
+    return ApiError(
+        409,
+        code,
+        "Conflict",
+        detail=_STATE_DETAIL[(kind, code)],
+        next_action="RELOAD" if code == rules.INVALID_STATE_TRANSITION else None,
+    )
+
+
+def role_in_use(assigned_count: int) -> ApiError:
+    """409 `ROLE_IN_USE` + 확장 멤버 `assignedCount`(활성 구성원 수 — 이름·이메일은 주지 않는다)."""
+    return ApiError(
+        409,
+        rules.ROLE_IN_USE,
+        "Conflict",
+        detail=(
+            f"이 역할을 쓰는 사용자가 {assigned_count}명 있습니다. "
+            "먼저 그 사용자들의 역할을 바꾼 뒤 다시 시도해 주세요."
+        ),
+        extensions={"assignedCount": assigned_count},
+    )
+
+
+def deactivate(session: Session, view: RoleView) -> None:
+    """새 역할 끄기(A-2). `view`는 `lock_for_change`(role `FOR UPDATE`) 뒤 값 — 배정 수도 잠근 뒤 새로 센 것이다.
+
+    역할 배정은 `company_membership FOR UPDATE` → `role FOR SHARE` 뒤 `is_active`를 다시 읽으므로, 이 잠금이 먼저면
+    배정이 기다렸다가 422로, 배정이 먼저면 이쪽이 기다렸다가(커밋된 배정을 세어) 409 `ROLE_IN_USE`로 끝난다."""
+    block = rules.deactivate_block(view.facts, view.assigned_count)
+    if block == rules.ROLE_IN_USE:
+        raise role_in_use(view.assigned_count)
+    if block is not None:
+        raise _state_conflict("deactivate", block)
+    view.role.is_active = False
+    session.flush()
+    record_audit(
+        session, "role.deactivate", entity_id=view.role.id, changes={"isActive": (True, False)}
+    )
+
+
+def reactivate(session: Session, view: RoleView) -> None:
+    """꺼진 새 역할 다시 켜기. 이름은 꺼진 역할 것도 유일(대소문자 무시)이라 이름 충돌은 생기지 않는다."""
+    block = rules.reactivate_block(view.facts)
+    if block is not None:
+        raise _state_conflict("reactivate", block)
+    view.role.is_active = True
+    session.flush()
+    record_audit(
+        session, "role.reactivate", entity_id=view.role.id, changes={"isActive": (False, True)}
+    )
+
+
+def restore_defaults(session: Session, view: RoleView) -> bool:
+    """시스템 역할 3종(ADMIN 제외)을 시드 기본 권한표(`ROLE_GRANTS`)로 되돌린다(A-8). 이미 기본값이면 False
+    (version·감사 그대로). 기본표는 A-3~A-5 규칙을 모두 만족한다(시험 `test_default_tables_…`)."""
+    block = rules.restore_defaults_block(view.facts)
+    if block is not None:
+        raise _state_conflict("restore", block)
+    defaults = list(ROLE_GRANTS[RoleCode(view.role.code)])
+    return _replace_rows(session, view, defaults, "role.restore_defaults")
 
 
 def _touch(role: Role) -> None:

@@ -86,11 +86,11 @@ class RolePermissionRowOut(ApiModel):
     #: `editable = false`의 사유: `PERMISSION_NOT_ASSIGNABLE`(`admin.*`·`audit.read` = 다른 역할에 줄 수 없음,
     #: `account.read`·`contact.read` = 바꿀 수 없는 고정 권한). 편집할 수 있으면 null
     locked_reason: LockedReason | None
-    #: 이 행의 범위를 묶는 조회 권한(A-5-4). 그 조회 권한이 이 역할에 FULL로 없으면 이 권한은 줄 수 없다.
-    #: 조회 권한 자신·편집할 수 없는 권한은 null
-    scope_bound_by: str | None
-    #: `AT_MOST` = 그 조회 권한의 FULL 범위 이하로만, `SAME` = 같은 범위로만(`report.read`).
-    #: `scopeBoundBy`가 null이면 null
+    #: 이 행의 범위를 묶는 조회 권한들(A-5-4). 하나라도 이 역할에 FULL로 없으면 이 권한은 줄 수 없다
+    #: (`task.read`·`activity.read` = `lead.read`·`opportunity.read` 둘). 묶이지 않은 행·편집할 수 없는 행은 빈 배열
+    scope_bound_by: list[str]
+    #: `AT_MOST` = 묶는 조회들의 범위 중 가장 좁은 것 이하로만, `SAME` = 같은 범위로만(`report.read`).
+    #: `scopeBoundBy`가 비었으면 null
     scope_bound_mode: BoundMode | None
     #: `editable = false` 행의 화면 문구 — 그 권한을 보냈을 때 422 문구가 이 문장으로 시작한다. 편집할 수 있으면 null
     locked_message: str | None

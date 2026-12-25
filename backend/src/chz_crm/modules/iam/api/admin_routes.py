@@ -108,6 +108,25 @@ _OPEN_RECORDS_409 = problem_extension(
 )
 
 
+_ROLE_IN_USE_409 = problem_extension(
+    409,
+    "RoleInUseProblem",
+    description=(
+        "업무 규칙 거부: ROLE_IN_USE(assignedCount 포함), SYSTEM_ROLE_PROTECTED, SELF_CHANGE_FORBIDDEN, "
+        "INVALID_STATE_TRANSITION, IDEMPOTENCY_IN_PROGRESS, …"
+    ),
+    properties={
+        "assignedCount": {
+            "type": "integer",
+            "minimum": 1,
+            "description": (
+                "ROLE_IN_USE일 때만 있다. 이 역할을 가진 활성 구성원 수(역할 잠근 뒤 센 값, 이름·이메일은 주지 않는다)"
+            ),
+        },
+    },
+)
+
+
 def _not_found() -> ApiError:
     return ApiError(404, "NOT_FOUND", "Not Found")
 
@@ -203,7 +222,7 @@ def role_out(view: role_admin.RoleView) -> AdminRoleDetailOut:
                 ],
                 editable=editable,
                 locked_reason=None if editable else role_rules.PERMISSION_NOT_ASSIGNABLE,
-                scope_bound_by=bound[0] if bound else None,
+                scope_bound_by=list(bound[0]) if bound else [],
                 scope_bound_mode=bound[1] if bound else None,
                 locked_message=role_rules.locked_message(permission),
             )
@@ -212,6 +231,20 @@ def role_out(view: role_admin.RoleView) -> AdminRoleDetailOut:
     rename_block = role_rules.rename_block(facts)
     permissions_block = role_rules.update_permissions_block(facts)
     copy_block = role_rules.copy_block(facts)
+    deactivate_block = role_rules.deactivate_block(facts, view.assigned_count)
+    reactivate_block = role_rules.reactivate_block(facts)
+    actions = [
+        _action("update", rename_block is None, rename_block),
+        _action("update-permissions", permissions_block is None, permissions_block),
+        _action("copy", copy_block is None, copy_block),
+        _action("deactivate", deactivate_block is None, deactivate_block),
+        _action("reactivate", reactivate_block is None, reactivate_block),
+    ]
+    if (
+        facts.is_system
+    ):  # 새 역할에는 기본값 복원 항목이 없다(A-8). ADMIN은 사유 SYSTEM_ROLE_PROTECTED
+        restore_block = role_rules.restore_defaults_block(facts)
+        actions.append(_action("restore-defaults", restore_block is None, restore_block))
     return AdminRoleDetailOut(
         id=role.id,
         code=role.code,
@@ -221,11 +254,7 @@ def role_out(view: role_admin.RoleView) -> AdminRoleDetailOut:
         assigned_count=view.assigned_count,
         version=role.version,
         permissions=rows,
-        available_actions=[
-            _action("update", rename_block is None, rename_block),
-            _action("update-permissions", permissions_block is None, permissions_block),
-            _action("copy", copy_block is None, copy_block),
-        ],
+        available_actions=actions,
     )
 
 
@@ -408,6 +437,47 @@ def build_router() -> APIRouter:
             role_id,
             runner,
             lambda ctx, view: role_admin.replace_permissions(ctx.session, view, requested),
+        )
+
+    @router.post(
+        f"{ROLES}/{{role_id}}/actions/deactivate",
+        response_model=AdminRoleDetailOut,
+        dependencies=[Depends(ROLE_MANAGE.declared)],
+        responses={**problem_responses(400, 401, 403, 404, 412, 428), **_ROLE_IN_USE_409},
+    )
+    def deactivate_role(role_id: UUID, runner: VersionedCommandRunnerDep) -> Response:
+        """새 역할 비활성화(`If-Match` 필수). 시스템 역할 4종 409 `SYSTEM_ROLE_PROTECTED`, 자신에게 배정된 역할 409
+        `SELF_CHANGE_FORBIDDEN`, 이미 꺼짐 409 `INVALID_STATE_TRANSITION`, 활성 구성원에게 배정됨 409 `ROLE_IN_USE`
+        (+ `assignedCount`, 먼저 그 사용자들의 역할을 바꾼다). 꺼진 역할은 배정할 수 없고 권한도 주지 않는다."""
+        return _role_command(
+            role_id, runner, lambda ctx, view: role_admin.deactivate(ctx.session, view)
+        )
+
+    @router.post(
+        f"{ROLES}/{{role_id}}/actions/reactivate",
+        response_model=AdminRoleDetailOut,
+        dependencies=[Depends(ROLE_MANAGE.declared)],
+        responses=problem_responses(400, 401, 403, 404, 409, 412, 428),
+    )
+    def reactivate_role(role_id: UUID, runner: VersionedCommandRunnerDep) -> Response:
+        """꺼진 새 역할 다시 켜기(`If-Match` 필수). 시스템 역할 4종 409 `SYSTEM_ROLE_PROTECTED`, 자신에게 배정된
+        역할 409 `SELF_CHANGE_FORBIDDEN`, 이미 사용 중 409 `INVALID_STATE_TRANSITION`."""
+        return _role_command(
+            role_id, runner, lambda ctx, view: role_admin.reactivate(ctx.session, view)
+        )
+
+    @router.post(
+        f"{ROLES}/{{role_id}}/actions/restore-defaults",
+        response_model=AdminRoleDetailOut,
+        dependencies=[Depends(ROLE_MANAGE.declared)],
+        responses=problem_responses(400, 401, 403, 404, 409, 412, 428),
+    )
+    def restore_role_defaults(role_id: UUID, runner: VersionedCommandRunnerDep) -> Response:
+        """시스템 역할(운영 관리자 제외)의 권한을 시드 기본값으로 되돌리기(`If-Match` 필수). 운영 관리자 409
+        `SYSTEM_ROLE_PROTECTED`, 자신에게 배정된 역할 409 `SELF_CHANGE_FORBIDDEN`, 새 역할 409
+        `INVALID_STATE_TRANSITION`(기본값 없음). 이미 기본값이면 200, version·감사 그대로."""
+        return _role_command(
+            role_id, runner, lambda ctx, view: role_admin.restore_defaults(ctx.session, view)
         )
 
     @router.get(

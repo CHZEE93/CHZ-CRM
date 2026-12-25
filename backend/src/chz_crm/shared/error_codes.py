@@ -152,6 +152,8 @@ USED_PROBLEM_CODES: set[str] = {
     "QUOTE_SEND_STAGE_REQUIRED",
     # P6 역할 권한 수정 (P6-roles-stages.md A-1): 운영 관리자 역할 수정·시스템 역할 이름 변경
     "SYSTEM_ROLE_PROTECTED",
+    # P6 BE-A3 (A-2): 활성 구성원에게 배정된 역할의 비활성화
+    "ROLE_IN_USE",
 }
 
 #: api-conventions §6.2에 문서화됐지만 **아직 구현되지 않아 쓰는 곳이 없는** 409 업무 코드(PHASE 3 등).
