@@ -237,9 +237,24 @@ describe('공통 코드', () => {
   it('코드 그룹과 값 표(순서·시스템·상태), 그룹 선택은 URL', async () => {
     const { user, router } = await open();
     expect([...region().querySelectorAll('tbody tr')].map((tr) => tr.querySelector('td')!.textContent)).toEqual(['C1 시스템', 'C2', 'C3']);
-    await user.click(screen.getByRole('button', { name: /업종/ }));
+    // 왼쪽 트리(코드 그룹)가 편집기보다 먼저, 현재 그룹만 aria-current
+    const tree = screen.getByRole('navigation', { name: '코드 그룹' });
+    expect(tree.compareDocumentPosition(region()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(tree).getAllByRole('link').map((l) => l.getAttribute('aria-current'))).toEqual(['page', null]);
+    await user.click(within(tree).getByRole('link', { name: /업종/ }));
     await waitFor(() => expect(router.state.location.search).toBe('?set=INDUSTRY'));
     await waitFor(() => expect(region().dataset.state).toBe('empty'));
+    expect(screen.getByRole('link', { name: /업종/ }).getAttribute('aria-current')).toBe('page');
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: /업종/ }));
+  });
+
+  it('기존 주소 ?set= 그대로 열리고, 모르는 값이면 첫 그룹', async () => {
+    renderAt('/admin/codes?set=INDUSTRY');
+    await waitFor(() => expect(region().dataset.state).toBe('empty'));
+    expect(screen.getByRole('link', { name: /업종/ }).getAttribute('aria-current')).toBe('page');
+    cleanup();
+    renderAt('/admin/codes?set=NOPE');
+    await waitFor(() => expect(region().querySelectorAll('tr[data-row-id]')).toHaveLength(3));
   });
 
   it('코드 추가: POST 본문·멱등 키, 순서는 숫자', async () => {
