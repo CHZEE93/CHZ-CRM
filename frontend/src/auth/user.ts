@@ -33,6 +33,8 @@ export interface CurrentUser {
   companyName: string;
   /** 서버 역할 키(`SALES_REP` …). 모르는 키도 그대로 둔다 */
   roles: readonly string[];
+  /** `/auth/me`·로그인 응답의 `roleRefs`(사용 중인 역할의 DB 이름). 개발 전용 가짜 사용자만 없다. 표시용 — 권한 판단에는 쓰지 않는다 */
+  roleRefs?: readonly { code: string; name: string }[];
   /**
    * 메뉴·화면을 여는 권한 문자열 — `accessLevel`이 FULL인 행만. 요약(SUMMARY)만 가진 권한(예: 연동 운영자의 고객 조회)은
    * 목록 메뉴·화면을 열지 않는다(ui-sitemap §2.3). 전체 행은 `grants`.
@@ -40,13 +42,6 @@ export interface CurrentUser {
   permissions: readonly Permission[];
   /** `/auth/me`의 권한 행 전체(범위·접근 수준). 가짜 사용자는 없다 */
   grants?: readonly PermissionGrant[];
-}
-
-/** 새 역할(`CUSTOM_n`)의 이름은 `/auth/me`에 없다(역할 조회는 운영 관리자 전용) — 코드 대신 일반 표현 */
-export const CUSTOM_ROLE_LABEL = '사용자 정의 역할';
-
-export function roleLabel(role: string): string {
-  return (ROLE_LABEL as Record<string, string>)[role] ?? CUSTOM_ROLE_LABEL;
 }
 
 /** 이 권한의 접근 수준: FULL이 하나라도 있으면 FULL, SUMMARY뿐이면 SUMMARY, 없으면 null */
@@ -109,8 +104,22 @@ export const PERM = {
   auditRead: 'audit.read',
 } as const;
 
+/**
+ * 홈에 볼 영역이 하나라도 있는가(api-conventions §10.1의 영역 권한). 로그인 뒤 첫 화면과 홈 메뉴 노출에만 쓴다 —
+ * 홈 화면의 영역 표시는 서버의 `available`을 따른다.
+ */
+export function hasHomeArea(user: Pick<CurrentUser, 'permissions'>): boolean {
+  const has = (p: Permission) => user.permissions.includes(p);
+  return has(PERM.taskRead) || (has(PERM.quotationApprove) && has(PERM.quotationRead)) || has(PERM.integrationRead);
+}
+
 /** required 중 하나라도 있으면 허용. required가 비어 있으면 로그인 사용자 누구나. */
 export function canAny(user: Pick<CurrentUser, 'permissions'>, required: readonly Permission[] | undefined): boolean {
   if (!required || required.length === 0) return true;
   return required.some((p) => user.permissions.includes(p));
+}
+
+/** 화면에 보일 역할 이름: 서버의 `roleRefs` 이름. 없는 것은 개발 전용 가짜 사용자(시스템 4종)뿐이다 */
+export function roleNamesOf(user: Pick<CurrentUser, 'roles' | 'roleRefs'>): string[] {
+  return user.roleRefs ? user.roleRefs.map((r) => r.name) : user.roles.map((r) => (ROLE_LABEL as Record<string, string>)[r] ?? r);
 }

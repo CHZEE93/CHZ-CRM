@@ -19,7 +19,9 @@ import { AuthProvider } from '../src/auth/AuthProvider';
 import { safeReturnPath } from '../src/auth/LoginPage';
 import { formatRemaining, loginNotice, LOGIN_TEXT } from '../src/auth/loginForm';
 import { initialsOf, sessionFromMe } from '../src/auth/me';
-import { accessLevelOf, type RoleKey } from '../src/auth/user';
+import { accessLevelOf, ROLE_LABEL, type RoleKey } from '../src/auth/user';
+import { HOME_LIMIT, HOME_RESOURCE } from '../src/home/api';
+import { PERMISSION_REFRESH_FAILED } from '../src/shell/AppShell';
 import { fakeFetch, json, problem, type Recorded } from './helpers/fakeFetch';
 import { ROLES, grantsFor } from './helpers/permissionTable';
 
@@ -33,6 +35,7 @@ function meFor(role: RoleKey, csrf = 'csrf-1', userId = `user-${role}`): MeOut {
     user: { id: userId, email: `${role.toLowerCase()}@example.invalid`, displayName: NAMES[role] },
     company: COMPANY,
     roles: [role],
+    roleRefs: [{ code: role, name: ROLE_LABEL[role] }],
     permissions: grantsFor(role),
     companySettings: { baseCurrency: 'KRW', currencyMinorUnit: 0, timezone: 'Asia/Seoul', locale: 'ko-KR' },
     stages: [
@@ -48,7 +51,7 @@ const LABELS: Record<RoleKey, string[]> = {
   SALES_REP: ['홈', '대시보드', 'Lead', '영업기회', '고객사', '담당자', 'Task', '활동 기록', '견적 목록', '상품'],
   SALES_MANAGER: ['홈', '대시보드', 'Lead', '영업기회', '고객사', '담당자', 'Task', '활동 기록', '견적 목록', '승인함', '상품'],
   ADMIN: ['고객사', '담당자', '상품', '사용자', '역할·권한', '기업 설정', '공통 코드', '파이프라인 단계', 'Audit Log'],
-  INTEGRATION_OPERATOR: ['상품', 'ERP 연동 요청', 'ERP 매핑 점검'],
+  INTEGRATION_OPERATOR: ['홈', '상품', 'ERP 연동 요청', 'ERP 매핑 점검'],
 };
 
 const LOCK_DETAIL = '로그인 시도가 많아 잠시 잠겼습니다.';
@@ -107,6 +110,8 @@ const navLabels = () => within(nav()).queryAllByRole('link', { hidden: true }).m
 const probeOutput = () => document.querySelector('output')!.textContent;
 
 beforeEach(() => {
+  // 탭의 주인(사용자 id)이 시험 사이에 남으면 다음 시험의 로그인이 "다른 사용자"가 된다
+  sessionStorage.clear();
   window.matchMedia = vi.fn().mockReturnValue({ matches: false, addEventListener() {}, removeEventListener() {} });
   setCsrfToken(null);
 });
@@ -275,9 +280,13 @@ describe('세션 부트스트랩', () => {
     await screen.findByText('이 화면을 볼 권한이 없습니다.');
   });
 
-  it('홈 권한이 없는 역할(운영 관리자)은 첫 허용 메뉴(고객사)로 간다', async () => {
-    const { router } = setup('/', () => json(meFor('ADMIN')));
-    await waitFor(() => expect(router.state.location.pathname).toBe('/accounts'));
+  it('볼 영역이 없는 사용자가 주소로 홈에 들어오면 튕기지 않고 빈 안내', async () => {
+    const none = { available: false, count: null, items: null };
+    const summary = { asOf: '2026-12-25T03:00:00Z', asOfDate: '2026-12-25', timezone: 'Asia/Seoul', limit: 5, today: none, overdue: none, pendingApproval: none, actionRequired: none };
+    const { router } = setup('/', (r) => json(path(r) === '/api/v1/auth/me' ? meFor('ADMIN') : summary));
+    await screen.findByText('홈에 표시할 업무가 없습니다.');
+    expect(router.state.location.pathname).toBe('/');
+    expect(navLabels()).not.toContain('홈');
   });
 
   it('연동 운영자: 상품 화면이 열린다(읽기 전용 메뉴), 고객사는 막힌다(요약 권한뿐)', async () => {
@@ -426,6 +435,45 @@ describe('로그인 화면', () => {
   });
 });
 
+// ---------------------------------------------------------------- 로그인 뒤 첫 화면(screen-spec §2) — 역할 이름이 아니라 영역 권한 조합
+
+describe('로그인 뒤 첫 화면: 볼 영역이 있으면 홈, 없으면 첫 메뉴', () => {
+  const grants = (perms: string[]) => perms.map((permission) => ({ permission, scope: 'COMPANY', accessLevel: 'FULL' }));
+  const none = { available: false, count: null, items: null };
+  const some = { available: true, count: 0, items: [] };
+  it.each<[string, string[], string, string[]]>([
+    ['전부', ['task.read', 'quotation.approve', 'quotation.read', 'integration.read', 'account.read'], '/', ['today', 'overdue', 'pendingApproval', 'actionRequired']],
+    ['조치 필요만', ['integration.read', 'account.read'], '/', ['actionRequired']],
+    ['승인 대기만', ['quotation.approve', 'quotation.read', 'account.read'], '/', ['pendingApproval']],
+    ['없음', ['account.read'], '/accounts', []],
+    ['승인 권한만 있고 견적 조회가 없으면 없음', ['quotation.approve', 'account.read'], '/accounts', []],
+  ])('%s', async (_name, perms, landing, areas) => {
+    const user = userEvent.setup({ delay: null });
+    const me = { ...meFor('SALES_REP'), permissions: grants(perms) } as MeOut;
+    const area = (k: string) => (areas.includes(k) ? some : none);
+    const summary = { asOf: '2026-12-25T03:00:00Z', asOfDate: '2026-12-25', timezone: 'Asia/Seoul', limit: 5, today: area('today'), overdue: area('overdue'), pendingApproval: area('pendingApproval'), actionRequired: area('actionRequired') };
+    let signedIn = false;
+    const { router } = setup('/login', (r) => {
+      const p = path(r);
+      if (p === '/api/v1/auth/me') return signedIn ? json(me) : unauth();
+      if (p === '/api/v1/auth/login') {
+        signedIn = true;
+        return json(me);
+      }
+      if (p === '/api/v1/home/summary') return json(summary);
+      return json({ items: [], page: 1, pageSize: 50, total: 0 });
+    });
+    await screen.findByRole('heading', { name: '로그인' });
+    await typeLogin(user, 'rep@example.invalid', 'pw-for-test-1');
+    await user.click(screen.getByRole('button', { name: '로그인' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(landing));
+    if (landing !== '/') return;
+    await waitFor(() => expect(document.querySelectorAll('[data-area]').length).toBe(areas.length));
+    expect([...document.querySelectorAll('[data-area]')].map((e) => e.getAttribute('data-area'))).toEqual(areas);
+    expect(navLabels()).toContain('홈');
+  });
+});
+
 // ---------------------------------------------------------------- 세션 만료
 
 describe('세션 만료 → 로그인 모달 → 입력 유지', () => {
@@ -529,9 +577,27 @@ describe('세션 만료 → 로그인 모달 → 입력 유지', () => {
 
   it('다른 사용자로 다시 로그인하면 이전 사용자의 캐시를 비우고 홈으로 보낸다', async () => {
     const user = userEvent.setup();
-    const { srv, memo, router } = await openProbe();
-    qc.setQueryData(['accounts', 'list', []], { data: 'A의 데이터' });
-    srv.expire();
+    const base = expiringServer();
+    // 홈 요약은 사용자마다 다른 내용: 남아 있는 응답이 누구 것인지 데이터로 가른다
+    let owner = '이전사용자';
+    const summary = (who: string) => {
+      const none = { available: false, count: null, items: null };
+      const task = { id: `t-${who}`, title: `${who}의 할 일`, dueAt: '2026-12-25T15:00:00Z', dueDate: '2026-12-25', dueDateOnly: true, target: null };
+      return { asOf: '2026-12-25T03:00:00Z', asOfDate: '2026-12-25', timezone: 'Asia/Seoul', limit: 5, today: { available: true, count: 1, items: [task] }, overdue: none, pendingApproval: none, actionRequired: none };
+    };
+    const handler = (r: Recorded) => {
+      if (path(r) === '/api/v1/home/summary') return json(summary(owner));
+      if (path(r) === '/api/v1/auth/login') owner = '새사용자';
+      return base.handler(r);
+    };
+    const { memo, router, calls } = await openProbe({ ...base, handler });
+    qc.setQueryData([HOME_RESOURCE, HOME_LIMIT], { data: summary('이전사용자') });
+    qc.setQueryData(['accounts', 'list', []], { data: '이전사용자의 목록' });
+    qc.setQueryData(['opportunities', 'detail', 'o-1'], { data: '이전사용자의 상세' });
+    const before = new Set(qc.getQueryCache().getAll());
+    const clear = vi.spyOn(qc, 'clear');
+
+    base.expire();
     await user.type(memo, '내용');
     await user.click(screen.getByRole('button', { name: '요청 보내기' }));
     const dialog = await screen.findByRole('dialog');
@@ -540,9 +606,19 @@ describe('세션 만료 → 로그인 모달 → 입력 유지', () => {
     await user.type(email, 'other@example.invalid');
     await user.type(within(dialog).getByLabelText(/비밀번호/), 'pw-for-test-1');
     await user.click(within(dialog).getByRole('button', { name: '로그인' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(qc.getQueryCache().getAll()).toHaveLength(0);
-    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    // 새 사용자의 홈이 새 응답을 그린 뒤에 본다
+    await screen.findByText('새사용자의 할 일');
+    expect(router.state.location.pathname).toBe('/');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(clear).toHaveBeenCalledTimes(1);
+
+    const left = qc.getQueryCache().getAll();
+    // (가) 이전 사용자 때의 응답 데이터가 캐시 어디에도 없다
+    expect(JSON.stringify(left.map((q) => q.state.data ?? null))).not.toContain('이전사용자');
+    // (나) 남은 조회는 모두 로그인 뒤에 새로 만들어 요청한 것
+    expect(left.filter((q) => before.has(q))).toEqual([]);
+    const login = calls.findIndex((c) => path(c) === '/api/v1/auth/login');
+    expect(calls.slice(login + 1).filter((c) => path(c) === '/api/v1/home/summary')).toHaveLength(1);
   });
 
   it('인증 전(부트스트랩) 401은 모달을 띄우지 않는다', async () => {
@@ -730,5 +806,116 @@ describe('403 FORBIDDEN 뒤 /auth/me 다시 읽기', () => {
     await waitFor(() => expect(navLabels()).not.toContain('사용자'));
     expect(utils.calls.filter((c) => path(c).endsWith('/auth/me'))).toHaveLength(2);
     expect(document.querySelector('[data-action="new-user"]')).toBeNull();
+  });
+});
+
+describe('403 뒤 다시 읽기의 결과별 동작', () => {
+  /** ADMIN(u-first)으로 시작. 첫 응답 뒤의 `/auth/me`는 `state.again`이 정한다. `/probe`는 403 FORBIDDEN */
+  function server(again: () => Response) {
+    const state = { again, first: true };
+    const utils = setup('/probe-screen', (req) => {
+      const p = path(req);
+      if (p.endsWith('/auth/me')) {
+        if (!state.first) return state.again();
+        state.first = false;
+        return json(meFor('ADMIN', 'csrf-1', 'u-first'));
+      }
+      if (p.endsWith('/probe')) return problem(403, 'FORBIDDEN');
+      return problem(404, 'NOT_FOUND');
+    });
+    const count = (tail: string) => utils.calls.filter((c) => path(c).endsWith(tail)).length;
+    return { state, count, ...utils };
+  }
+  async function start(utils: ReturnType<typeof server>) {
+    const user = userEvent.setup();
+    await user.type(await screen.findByRole('textbox', { name: '메모' }), '작성 중');
+    qc.setQueryData(['cached'], 1);
+    await user.click(screen.getByRole('button', { name: '요청 보내기' }));
+    return { user, ...utils };
+  }
+  const memo = () => screen.queryByRole('textbox', { name: '메모' }) as HTMLTextAreaElement | null;
+
+  it.each([
+    { role: 'SALES_REP' as const, landing: '/' },
+    { role: 'ADMIN' as const, landing: '/accounts' },
+  ])('다른 사용자($role): 이전 화면·캐시를 내리고 $landing 로 간다', async ({ role, landing }) => {
+    const { router } = await start(server(() => json(meFor(role, 'csrf-2', 'u-second'))));
+    await waitFor(() => expect(router.state.location.pathname).toBe(landing));
+    expect(memo()).toBeNull();
+    expect(qc.getQueryData(['cached'])).toBeUndefined();
+    expect(document.querySelector('[data-state-region="toast"]')?.textContent ?? '').toBe('');
+  });
+
+  it('다른 사용자이고 권한이 더 적어도 홈 조회는 한 번(캐시 정리가 겹치지 않는다)', async () => {
+    const { router, count } = await start(server(() => json(meFor('SALES_REP', 'csrf-2', 'u-second'))));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    await waitFor(() => expect(count('/home/summary')).toBe(1));
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(count('/home/summary')).toBe(1);
+  });
+
+  it('401: 화면을 내리고 로그인 화면으로', async () => {
+    const { router } = await start(server(() => unauth('SESSION_EXPIRED')));
+    expect(await screen.findByRole('heading', { name: '로그인' })).toBeTruthy();
+    expect(router.state.location.pathname).toBe('/login');
+    expect(memo()).toBeNull();
+    expect(document.querySelector('[data-slot="session-expired-form"]')).toBeNull();
+  });
+
+  it.each([
+    { name: '500', fail: () => problem(500, 'INTERNAL_ERROR') },
+    { name: '504 시간 초과', fail: () => problem(504, 'GATEWAY_TIMEOUT') },
+    {
+      name: '네트워크 오류',
+      fail: (): Response => {
+        throw new TypeError('Failed to fetch');
+      },
+    },
+  ])('$name: 화면·권한·캐시는 그대로 두고 알리며, 최소 간격 뒤의 403에서 다시 읽는다', async ({ fail }) => {
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    const utils = server(fail);
+    const { user, router, state, count } = await start(utils);
+    expect(await screen.findByText(PERMISSION_REFRESH_FAILED)).toBeTruthy();
+    expect(probeOutput()).toBe('실패 FORBIDDEN');
+    expect(router.state.location.pathname).toBe('/probe-screen');
+    expect(memo()!.value).toBe('작성 중');
+    expect(navLabels()).toContain('사용자');
+    expect(qc.getQueryData(['cached'])).toBe(1);
+
+    await user.click(screen.getByRole('button', { name: '요청 보내기' }));
+    expect(count('/auth/me')).toBe(2);
+
+    state.again = () => json({ ...meFor('ADMIN', 'csrf-1', 'u-first'), permissions: grantsFor('ADMIN').filter((g) => g.permission !== 'admin.user.manage') });
+    clock.mockReturnValue(1_000_000 + 10_000);
+    await user.click(screen.getByRole('button', { name: '요청 보내기' }));
+    await waitFor(() => expect(navLabels()).not.toContain('사용자'));
+    expect(count('/auth/me')).toBe(3);
+    expect(memo()!.value).toBe('작성 중');
+    clock.mockRestore();
+  });
+});
+
+// ---------------------------------------------------------------- P6: 헤더 사용자 메뉴의 역할 이름(roleRefs)
+
+describe('사용자 메뉴의 역할 이름', () => {
+  async function menuText(me: MeOut) {
+    const user = userEvent.setup();
+    setup('/probe-screen', (req) => (path(req).endsWith('/auth/me') ? json(me) : problem(404, 'NOT_FOUND')));
+    await user.click(await screen.findByRole('button', { name: /사용자 메뉴/ }));
+    return screen.getByRole('dialog', { name: '사용자 메뉴' }).querySelector('.c-who .p-hint')!.textContent;
+  }
+
+  it('새 역할과 이름이 바뀐 시스템 역할을 서버 이름으로', async () => {
+    const roleRefs = [
+      { code: 'SALES_REP', name: '국내 영업' },
+      { code: 'CUSTOM_1', name: '지역 영업' },
+    ];
+    expect(await menuText({ ...meFor('SALES_REP'), roles: ['SALES_REP', 'CUSTOM_1'], roleRefs })).toBe('국내 영업, 지역 영업 · 테스트 기업');
+  });
+
+  it('roleRefs·roles는 메뉴 권한에 영향이 없다', () => {
+    const base = sessionFromMe(meFor('SALES_REP'));
+    const renamed = sessionFromMe({ ...meFor('SALES_REP'), roles: ['ADMIN'], roleRefs: [{ code: 'ADMIN', name: '운영 관리자' }] });
+    expect(renamed.user.permissions).toEqual(base.user.permissions);
   });
 });

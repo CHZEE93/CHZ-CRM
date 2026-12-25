@@ -259,6 +259,9 @@ def test_transfer_target_is_judged_by_permissions_not_by_role_code(env: Env) -> 
     assert [(e["field"], e["code"]) for e in res.json()["errors"]] == [
         ("transferToUserId", "INVALID_VALUE")
     ]
+    assert [e["message"] for e in res.json()["errors"]] == [
+        "Lead와 영업기회를 볼 수 있는 사용자에게만 이관할 수 있습니다."
+    ]
     res = deactivate(heir["id"])  # 영업 담당자를 복사한 역할 → 이관 받는다
     assert res.status_code == 200, res.text
     # 기본 4종의 결과는 이전과 같다: 운영 관리자·연동 운영자는 받지 못한다
@@ -657,3 +660,50 @@ def test_assignable_members_query_count_does_not_grow_with_members(env: Env) -> 
     for _ in range(4):
         create_user(admin)
     assert measure() == before
+
+
+# ---------------------------------------------------------------- /auth/me · 로그인 `roleRefs`
+
+
+def test_role_refs_in_me_and_login_are_active_roles_of_this_company_only(env: Env) -> None:
+    admin = env.user("A", "admin")
+    custom = make_role(env, admin.company_id, name="내 새 역할")
+    off = make_role(env, admin.company_id, name="꺼질 역할")
+    created = create_user(admin, roles=("SALES_REP", custom, off))
+    user = login_as(env, admin, created)
+    # 다른 기업에 같은 사용자가 아닌 별개 역할이 있어도 섞이지 않는다
+    make_role(env, env.user("B", "admin").company_id, name="B 기업 역할")
+
+    me = user.get("/api/v1/auth/me").json()
+    assert me["roles"] == sorted([custom, off, "SALES_REP"])
+    assert {r["code"]: r["name"] for r in me["roleRefs"]} == {
+        custom: "내 새 역할",
+        off: "꺼질 역할",
+        "SALES_REP": "영업 담당자",
+    }
+    assert [r["code"] for r in me["roleRefs"]] == me["roles"]  # roles와 같은 집합·순서
+
+    owner_exec(env, admin.company_id, "UPDATE role SET is_active = false WHERE code = :c", c=off)
+    me = user.get("/api/v1/auth/me").json()
+    assert off not in me["roles"] and off not in [r["code"] for r in me["roleRefs"]]
+    assert [r["code"] for r in me["roleRefs"]] == me["roles"]
+
+    from tests.rbac.conftest import new_client
+
+    res = new_client(env.app).post(
+        "/api/v1/auth/login", json={"email": created["email"], "password": "settled-pw-123456"}
+    )
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert [r["code"] for r in body["roleRefs"]] == body["roles"] and off not in body["roles"]
+
+
+def test_default_roles_have_role_refs_with_seed_names(env: Env) -> None:
+    for key, code, name in (
+        ("admin", "ADMIN", "운영 관리자"),
+        ("rep", "SALES_REP", "영업 담당자"),
+        ("manager", "SALES_MANAGER", "영업 관리자"),
+        ("integration", "INTEGRATION_OPERATOR", "연동 운영자"),
+    ):
+        me = env.user("A", key).get("/api/v1/auth/me").json()
+        assert me["roleRefs"] == [{"code": code, "name": name}]

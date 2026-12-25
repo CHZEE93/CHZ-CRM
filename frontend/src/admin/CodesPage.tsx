@@ -1,19 +1,19 @@
 /**
  * 공통 코드 (V9-FE, screen-spec §9.6 `트리(코드 그룹) + 편집기`) — `/admin/codes`, 영역 이름 `code-values`(편집기) · `code-sets`(그룹).
- * 코드 그룹은 오른쪽 관련 패널 자리(기존 `c-rec-cols` 두 열 — 새 스타일을 만들지 않는다), 선택한 그룹은 URL `?set=<코드>`.
+ * 왼쪽 트리(코드 그룹, 300) + 오른쪽 편집기(720). 그룹은 계층이 없는 평면 목록이라 펼침·방향키 트리 없이 내비게이션 링크 목록 + `aria-current`다.
+ * 1099 이하에서는 그룹 목록이 위, 편집기가 아래로 쌓인다. 선택한 그룹은 URL `?set=<코드>`.
  * 편집기: 코드 · 표시명 · 순서 · 메모 필수 · 상태 표와 `＋ 코드 추가`. 행의 `편집`이 단건(availableActions 포함)을 열어
  * 수정 · 사용/사용 안 함 · 삭제(위험, 확인 창)를 서버 행위 목록대로 그린다. 시스템 코드값은 코드·메모 필수가 잠기고 삭제할 수 없다.
  * 사용 중인 코드는 삭제 대신 비활성(409 CODE_IN_USE 문구).
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import type { ApiClient } from '../api/client';
 import { describeError } from '../api/errorCatalog';
 import { isApiErrorOf } from '../api/problem';
 import { useApi } from '../customer/api';
-import { ActionButton, resolveActions, type ActionSpec } from '../detail/actions';
-import { RelatedPanel, RelatedSection } from '../detail/parts';
+import { ActionButton, resolveActions, withoutRedundantToggle, type ActionSpec } from '../detail/actions';
 import { CheckboxField, ConfirmDialog, ModalForm, TextField, useAppForm, useModalFlow } from '../forms';
 import { ForbiddenState } from '../pages/states';
 import type { FocusTarget } from '../ui/focus';
@@ -33,7 +33,7 @@ type Flow = 'create' | 'edit' | 'toggle' | 'delete';
 export function CodesPage() {
   const api = useApi();
   const sets = useQuery({ ...setsQuery(api) });
-  const [sp, setSp] = useSearchParams();
+  const [sp] = useSearchParams();
   const list = sets.data?.data.items;
   if (!list) {
     if (isApiErrorOf(sets.error, 'forbidden')) return <ForbiddenState traceId={describeError(sets.error).traceId ?? undefined} />;
@@ -46,10 +46,10 @@ export function CodesPage() {
     );
   }
   const current = list.find((s) => s.code === sp.get('set')) ?? list[0];
-  return <Editor api={api} sets={list} current={current} onPick={(code) => setSp({ set: code }, { replace: true })} />;
+  return <Editor api={api} sets={list} current={current} />;
 }
 
-function Editor({ api, sets, current, onPick }: { api: ApiClient; sets: CodeSet[]; current: CodeSet | undefined; onPick: (code: string) => void }) {
+function Editor({ api, sets, current }: { api: ApiClient; sets: CodeSet[]; current: CodeSet | undefined }) {
   const qc = useQueryClient();
   const toast = useToast();
   const flow = useModalFlow<Flow>();
@@ -93,7 +93,23 @@ function Editor({ api, sets, current, onPick }: { api: ApiClient; sets: CodeSet[
   const kind = values.isError ? 'error' : values.isPending ? 'loading' : rows.length === 0 ? 'empty' : undefined;
   return (
     <div className="c-page">
-      <div className="c-rec-cols" data-slot="code-body">
+      <div className="c-tree-cols" data-slot="code-body">
+        <nav className="p-card c-tree" aria-labelledby="code-groups">
+          <div className="p-card-h">
+            <h2 id="code-groups">코드 그룹</h2>
+            <span className="p-count">{sets.length}</span>
+          </div>
+          <ul data-state-region="code-sets">
+            {sets.map((s) => (
+              <li key={s.id}>
+                <Link to={{ search: `?set=${encodeURIComponent(s.code)}` }} replace aria-current={s.id === current?.id ? 'page' : undefined} data-set={s.code}>
+                  {s.name} ({s.valueCount})
+                  {s.isSystem ? ' · 시스템' : ''}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
         <section className="p-card c-rec-main" aria-labelledby="codes-title" {...stateAttrs(kind, 'code-values')}>
           <div className="p-card-h">
             <h2 id="codes-title">{current ? current.name : '공통 코드'}</h2>
@@ -162,20 +178,6 @@ function Editor({ api, sets, current, onPick }: { api: ApiClient; sets: CodeSet[
             </div>
           )}
         </section>
-        <RelatedPanel label="코드 그룹">
-          <RelatedSection id="code-groups" title="코드 그룹" count={sets.length}>
-            <ul className="c-dup-list" data-state-region="code-sets">
-              {sets.map((s) => (
-                <li key={s.id}>
-                  <button className={`p-btn ${s.id === current?.id ? 'strong' : 'ghost'}`} type="button" aria-current={s.id === current?.id ? 'true' : undefined} data-set={s.code} onClick={() => onPick(s.code)}>
-                    {s.name} ({s.valueCount})
-                    {s.isSystem ? ' · 시스템' : ''}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </RelatedSection>
-        </RelatedPanel>
       </div>
 
       {current && flow.key === 'create' && (
@@ -274,7 +276,7 @@ function CodeValueModal(props: ModalProps) {
   useLayoutEffect(() => {
     if (fresh && latest.current && fresh.version > latest.current.version) latest.current = fresh;
   });
-  const actions = resolveActions(ACTION_SPECS, fresh?.availableActions);
+  const actions = resolveActions(ACTION_SPECS, withoutRedundantToggle(fresh?.availableActions, ['activate', 'deactivate']));
   const canUpdate = !edit || !fresh || fresh.availableActions.some((a) => a.action === 'update' && a.enabled);
   const locked = !!value?.isSystem;
 

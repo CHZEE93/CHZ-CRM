@@ -26,6 +26,7 @@ from chz_crm.modules.customer import public as customer
 from chz_crm.modules.iam import public as iam
 from chz_crm.modules.integration import public as integration
 from chz_crm.modules.quotation import public as quotation
+from chz_crm.modules.reporting import public as reporting
 from chz_crm.modules.sales import public as sales
 from chz_crm.shared.config import Settings
 from chz_crm.shared.hooks import HookPoint, HookRegistry
@@ -57,6 +58,7 @@ HOOK_POINTS: tuple[HookPoint[Any], ...] = (
     sales.OPPORTUNITY_INTEGRATION_SUMMARY,
     quotation.QUOTATION_ACCEPTED_HANDLER,
     quotation.INTEGRATION_SUMMARY_PROVIDER,
+    reporting.HOME_ACTION_REQUIRED_PROVIDER,
 )
 
 
@@ -179,6 +181,12 @@ def register_hook_implementations(registry: HookRegistry, settings: Settings | N
     registry.register(
         customer.CUSTOMER_CHANGED_HANDLER,
         integration.customer_changed_handler(),
+        provider="integration",
+    )
+    # P6 홈 요약 "조치 필요"(필수): reporting이 선언한 훅을 연동이 구현한다(reporting → integration import 금지)
+    registry.register(
+        reporting.HOME_ACTION_REQUIRED_PROVIDER,
+        integration.home_action_required_provider(),
         provider="integration",
     )
 

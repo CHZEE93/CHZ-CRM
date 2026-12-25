@@ -93,7 +93,7 @@ describe('라우트 등록 (ui-sitemap §4)', () => {
   // 영업기회(V3-FE)·Lead(V2-FE)도 실제 화면 — tests/opportunity-*.test.tsx·lead-*.test.tsx가 다룬다
   // Task(V4-FE-b)도 실제 화면 — tests/task-*.test.tsx가 다룬다
   // 견적(V6-FE-a)의 목록·문서 화면과 승인함(V6-FE-b)도 실제 화면 — tests/quotation-*.test.tsx · approval-inbox.test.tsx
-  const REAL = new Set(['/quotes', '/quotes/Q-1?rev=2', '/quotes/approvals', '/tasks', '/accounts', '/accounts/A-1', '/contacts', '/contacts/C-1', '/opportunities?view=kanban', '/opportunities/O-1', '/leads', '/leads/L-1', '/activities', '/dashboard', '/admin/integrations', '/admin/users', '/admin/company', '/admin/codes', '/admin/audit-log']);
+  const REAL = new Set(['/quotes', '/quotes/Q-1?rev=2', '/quotes/approvals', '/tasks', '/accounts', '/accounts/A-1', '/contacts', '/contacts/C-1', '/opportunities?view=kanban', '/opportunities/O-1', '/leads', '/leads/L-1', '/activities', '/dashboard', '/admin/integrations', '/admin/users', '/admin/company', '/admin/codes', '/admin/audit-log', '/admin/erp-mapping', '/']);
   it.each(SITEMAP.filter(([p]) => p !== '/settings' && !REAL.has(p) && !p.startsWith('/products')))('%s → 셸 안에 제목 "%s" + 준비 중 자리 표시', (path, title) => {
     renderAt(path);
     expect(h1().textContent).toBe(title);
@@ -179,11 +179,11 @@ describe('역할별 메뉴 (ui-sitemap §2.3, 가짜 사용자)', () => {
     ]);
   });
   it('연동 운영자: 상품(읽기 전용, PM 결정) + ERP 연동 요청·매핑 점검만', () => {
-    expect(labels(FAKE_USERS.INTEGRATION_OPERATOR)).toEqual(['상품', 'ERP 연동 요청', 'ERP 매핑 점검']);
+    expect(labels(FAKE_USERS.INTEGRATION_OPERATOR)).toEqual(['홈', '상품', 'ERP 연동 요청', 'ERP 매핑 점검']);
   });
   it('보이는 하위 항목이 없는 묶음은 통째로 숨긴다', () => {
     const groups = visibleMenu(FAKE_USERS.INTEGRATION_OPERATOR).map((e) => e.label);
-    expect(groups).toEqual(['상품', '관리']);
+    expect(groups).toEqual(['홈', '상품', '관리']);
     // 고객 묶음(고객사·담당자)은 요약(SUMMARY) 권한뿐이라 목록 메뉴가 없다 → 묶음째 숨김
     expect(groups).not.toContain('고객');
   });
@@ -204,16 +204,17 @@ describe('역할별 메뉴 (ui-sitemap §2.3, 가짜 사용자)', () => {
     expect(nav()).toBeTruthy();
   });
 
-  it('홈 권한이 없으면 볼 수 있는 첫 메뉴로 보낸다(운영 관리자 → 고객사)', async () => {
+  it('홈은 주소로 들어오면 볼 영역이 없어도 튕기지 않는다(운영 관리자 — 메뉴에는 없다)', () => {
     const { router } = renderAt('/', FAKE_USERS.ADMIN);
-    await vi.waitFor(() => expect(router.state.location.pathname).toBe('/accounts'));
+    expect(router.state.location.pathname).toBe('/');
+    expect(within(nav()).queryByRole('link', { name: '홈' })).toBeNull();
   });
 
   it('개발용 가짜 사용자 전환(아바타 메뉴)으로 메뉴가 바뀐다', () => {
     renderAt('/settings', FAKE_USERS.SALES_REP);
     fireEvent.click(screen.getByRole('button', { name: /사용자 메뉴/ }));
     fireEvent.change(screen.getByLabelText('개발용 · 가짜 사용자'), { target: { value: 'INTEGRATION_OPERATOR' } });
-    expect(within(nav()).queryByRole('link', { name: '홈' })).toBeNull();
+    expect(within(nav()).getByRole('link', { name: '홈' })).toBeTruthy(); // 조치 필요 영역(integration.read)
     expect(within(nav()).getByRole('link', { name: '상품' })).toBeTruthy();
     expect(within(nav()).getByRole('button', { name: '관리' })).toBeTruthy();
   });

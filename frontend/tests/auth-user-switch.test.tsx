@@ -1,0 +1,387 @@
+// @vitest-environment jsdom
+/**
+ * 다른 사용자로 다시 로그인할 때 이전 사용자의 화면이 남지 않는다 (screen-spec §10 세션 만료).
+ *
+ * 이전 사용자(A)에게 주는 응답의 이름류 값에는 `ZZA`를 붙이고 새 사용자(B)의 응답에는 붙이지 않는다.
+ * 로그인 응답 뒤 **모든 DOM 변경**을 기록해, 로그인 창이 없는 화면에 `ZZA`(글자·입력값)가 한 번도 나타나지 않는지 본다.
+ * 네트워크는 fetch 대역(백엔드 없음).
+ */
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createBrowserRouter, createMemoryRouter } from 'react-router';
+import { RouterProvider } from 'react-router/dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createIntegrationFake } from '../scripts/integration-fake.mjs';
+import { api, createQueryClient, setCsrfToken } from '../src/api';
+import type { MeOut } from '../src/api/generated';
+import { buildRoutes } from '../src/app/routes';
+import { AuthProvider } from '../src/auth/AuthProvider';
+import { ROLE_LABEL, type RoleKey } from '../src/auth/user';
+import { createFakeCustomerServer } from '../src/dev/customer/fakeCustomerServer';
+import { createFakeTaskServer } from '../src/dev/task/fakeTaskServer';
+import { json, problem } from './helpers/fakeFetch';
+import { grantsFor } from './helpers/permissionTable';
+
+const MARK = 'ZZA';
+const KEYS = /^(name|title|label|displayName|quoteNumber|accountName|customerName|phone|accountNumber|externalOrderRef|note|description)$/;
+const tagA = (v: unknown): unknown => {
+  if (Array.isArray(v)) return v.map(tagA);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, typeof x === 'string' && KEYS.test(k) ? MARK + x : tagA(x)]));
+  return v;
+};
+
+interface Opts {
+  role?: RoleKey;
+  /** 재로그인하는 사람의 역할(기본 = A와 같음) */
+  otherRole?: RoleKey;
+  otherMustChange?: boolean;
+}
+
+/** A로 시작하는 서버. `expire()` 뒤의 로그인은 `next`가 정한 사람(기본 B) */
+function server({ role = 'SALES_REP', otherRole, otherMustChange = false }: Opts = {}) {
+  const customers = createFakeCustomerServer({ role: 'rep' });
+  const tasks = createFakeTaskServer({ role: 'rep' });
+  const integration = createIntegrationFake();
+  const state = { who: 'A' as 'A' | 'B', expired: false, next: 'B' as 'A' | 'B', meGone: false, passwordRequired: false };
+  /** 로그인 응답 뒤의 업무 요청 */
+  const afterLogin: string[] = [];
+  let logins = 0;
+  const me = (who: 'A' | 'B'): MeOut => {
+    const r = who === 'A' ? role : (otherRole ?? role);
+    return {
+      user: { id: who === 'A' ? 'u-eunsol' : 'user-b', email: `${who.toLowerCase()}@example.invalid`, displayName: who === 'A' ? `${MARK}사용자` : '나새로' },
+      company: { id: 'c-1', name: '테스트 기업' },
+      roles: [r],
+      roleRefs: [{ code: r, name: ROLE_LABEL[r] }],
+      permissions: grantsFor(r),
+      companySettings: { baseCurrency: 'KRW', currencyMinorUnit: 0, timezone: 'Asia/Seoul', locale: 'ko-KR' },
+      stages: [{ stageKey: 'PROPOSAL', label: '제안', category: 'OPEN', allowsQuoteSend: true, sortOrder: 20 }],
+      csrfToken: `csrf-${who}`,
+      mustChangePassword: who === 'B' && otherMustChange,
+    };
+  };
+  const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input), 'http://x');
+    const p = url.pathname.replace('/api/v1', '');
+    const method = init?.method ?? 'GET';
+    if (p === '/auth/login') {
+      state.who = state.next;
+      state.expired = false;
+      state.meGone = false;
+      logins += 1;
+      return json(me(state.who));
+    }
+    if (p === '/auth/logout') {
+      state.expired = true;
+      return new Response(null, { status: 204 });
+    }
+    if (state.expired || (p === '/auth/me' && state.meGone)) return problem(401, 'SESSION_EXPIRED');
+    const who = state.who;
+    const reply = (body: unknown, status = 200) => json(who === 'A' && status < 400 ? tagA(body) : body, status);
+    if (p === '/auth/me') return reply(me(who));
+    if (p === '/probe') return state.passwordRequired ? problem(403, 'PASSWORD_CHANGE_REQUIRED') : reply({});
+    if (logins) afterLogin.push(`${who} ${method} ${p}`);
+    if (p === '/home/summary') {
+      const area = { available: false, count: null, items: null };
+      return reply({ asOf: '2026-12-25T03:00:00Z', asOfDate: '2026-12-25', timezone: 'Asia/Seoul', limit: 5, today: { available: true, count: 0, items: [] }, overdue: area, pendingApproval: area, actionRequired: area });
+    }
+    if (p.startsWith('/integration/')) {
+      const res = integration.handle({ method, url: url.href, headers: {}, body: undefined });
+      return reply(JSON.parse(res.body), res.status);
+    }
+    const fake = p.startsWith('/tasks') ? tasks : customers;
+    const res = await fake.fetch(url.href, init);
+    const text = await res.text();
+    return text ? reply(JSON.parse(text), res.status) : new Response(null, { status: res.status });
+  }) as typeof globalThis.fetch;
+  return { fetch, state, afterLogin };
+}
+
+let qc: QueryClient;
+
+/** `browser`: 뒤로 가기·방문 기록 순번을 보려면 실제 기록(window.history)을 쓰는 라우터가 필요하다 */
+function open(path: string, srv: ReturnType<typeof server>, browser = false) {
+  vi.stubGlobal('fetch', srv.fetch);
+  qc = createQueryClient();
+  if (browser) window.history.replaceState(null, '', path);
+  const router = browser ? createBrowserRouter(buildRoutes([], [])) : createMemoryRouter(buildRoutes([], []), { initialEntries: [path] });
+  render(
+    <QueryClientProvider client={qc}>
+      <AuthProvider>
+        <RouterProvider router={router} />
+      </AuthProvider>
+    </QueryClientProvider>,
+  );
+  return router;
+}
+
+const has = (needle: string) => () => expect(document.body.textContent).toContain(needle);
+const MODAL = '[data-slot="session-expired-form"]';
+
+/** 지금부터의 모든 DOM 변경에서 로그인 창 없는 화면에 A의 값이 보이면 적는다 */
+function watch() {
+  const exposed: string[] = [];
+  const look = () => {
+    if (document.querySelector(MODAL) || document.querySelector('[data-slot="login-form"]')) return;
+    const text = document.body.textContent?.match(/ZZA.{0,12}/)?.[0];
+    const value = [...document.querySelectorAll<HTMLInputElement>('input,textarea')].find((i) => i.value.includes(MARK))?.value;
+    if (text ?? value) exposed.push(`${window.location.pathname} ${text ?? `입력:${value}`}`);
+  };
+  const mo = new MutationObserver(look);
+  mo.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+  return { exposed, stop: () => (look(), mo.disconnect()) };
+}
+
+async function expire(srv: ReturnType<typeof server>) {
+  srv.state.expired = true;
+  void api.get('/probe').catch(() => {});
+  await waitFor(() => expect(document.querySelector(MODAL)).toBeTruthy());
+}
+
+async function signIn(user: ReturnType<typeof userEvent.setup>, form: HTMLElement) {
+  const email = within(form).getByLabelText(/이메일/);
+  await user.clear(email);
+  await user.type(email, 'someone@example.invalid');
+  await user.type(within(form).getByLabelText(/비밀번호/), 'pw-for-test-1');
+  await user.click(within(form).getByRole('button', { name: '로그인' }));
+}
+const modal = () => document.querySelector<HTMLElement>(MODAL)!;
+const loginForm = () => document.querySelector<HTMLElement>('[data-slot="login-form"]');
+/** 새 사용자가 `/`의 셸에 닿았다(그 화면이 무엇인지는 보지 않는다) */
+const landed = (router: ReturnType<typeof open>) =>
+  waitFor(() => {
+    expect(router.state.location.pathname).toBe('/');
+    expect(document.querySelector(MODAL)).toBeNull();
+    expect(screen.queryByRole('navigation', { name: '주 메뉴' })).toBeTruthy();
+  });
+const storageKeys = () => Object.keys(sessionStorage).sort();
+const carriesA = (requests: string[]) => requests.filter((r) => /a-1001|t-1|ZZA|q=/.test(r));
+const rows = () => document.querySelectorAll('tr[data-row-id]').length;
+
+beforeEach(() => {
+  window.matchMedia = vi.fn().mockReturnValue({ matches: false, addEventListener() {}, removeEventListener() {} });
+  sessionStorage.clear();
+});
+afterEach(() => {
+  cleanup();
+  setCsrfToken(null);
+  vi.unstubAllGlobals();
+});
+
+describe('다른 사용자로 다시 로그인: 이전 사용자의 화면이 남지 않는다', () => {
+  const SCREENS: { name: string; path: string; role?: RoleKey; otherRole?: RoleKey; ready: () => Promise<unknown> }[] = [
+    { name: '고객사 목록', path: '/accounts', ready: () => waitFor(() => expect(rows()).toBeGreaterThan(0)) },
+    { name: '고객사 상세', path: '/accounts/a-1001', ready: () => waitFor(has('ZZA샘플고객 001')) },
+    { name: 'Task 서랍', path: '/tasks?task=t-1', ready: () => waitFor(() => expect(document.querySelector('.c-layer')?.textContent).toContain(MARK)) },
+    // 상태별 건수가 직전 결과를 유지한다(keepPreviousData)
+    { name: '연동 요청 목록', path: '/admin/integrations', role: 'INTEGRATION_OPERATOR', ready: () => waitFor(() => expect(rows()).toBeGreaterThan(0)) },
+    { name: '권한이 더 적은 새 사용자(연동 담당 → 영업)', path: '/admin/integrations', role: 'INTEGRATION_OPERATOR', otherRole: 'SALES_REP', ready: () => waitFor(() => expect(rows()).toBeGreaterThan(0)) },
+  ];
+
+  it.each(SCREENS)('$name: 로그인 뒤 어느 순간에도 이전 사용자의 값이 없고, 옛 화면의 조회가 새 사용자로 나가지 않는다', async ({ path, role, otherRole, ready }) => {
+    const user = userEvent.setup();
+    const srv = server({ role, otherRole });
+    const router = open(path, srv);
+    await ready();
+    await expire(srv);
+    const w = watch();
+    await signIn(user, modal());
+    await landed(router);
+    w.stop();
+    expect(w.exposed).toEqual([]);
+    expect(srv.afterLogin.filter((r) => !r.endsWith('/home/summary'))).toEqual([]);
+  });
+
+  it('입력 중인 창이 있어도 이탈 확인 없이 옛 화면을 내린다', async () => {
+    const user = userEvent.setup();
+    const srv = server();
+    const router = open('/accounts', srv);
+    await waitFor(() => expect(rows()).toBeGreaterThan(0));
+    await user.click(screen.getByRole('button', { name: /신규 고객사/ }));
+    await user.type(await screen.findByLabelText(/표시명/), 'ZZA입력중');
+    await expire(srv);
+    const w = watch();
+    await signIn(user, modal());
+    await waitFor(() => expect(document.querySelector(MODAL)).toBeNull());
+    await waitFor(() => expect(router.state.location.pathname === '/' || screen.queryByText(/입력한 내용이 사라집니다/)).toBeTruthy());
+    expect(screen.queryByText(/입력한 내용이 사라집니다/)).toBeNull();
+    await landed(router);
+    w.stop();
+    expect(w.exposed).toEqual([]);
+    expect(carriesA(srv.afterLogin)).toEqual([]);
+  });
+
+  it('`로그인 화면으로`를 거쳐 로그인해도 이전 사용자의 값이 없다', async () => {
+    const user = userEvent.setup();
+    const srv = server();
+    const router = open('/accounts', srv);
+    await waitFor(() => expect(rows()).toBeGreaterThan(0));
+    await expire(srv);
+    await user.click(within(modal()).getByRole('button', { name: '로그인 화면으로' }));
+    await screen.findByRole('heading', { name: '로그인' });
+    const w = watch();
+    await signIn(user, loginForm()!);
+    await landed(router);
+    w.stop();
+    expect(w.exposed).toEqual([]);
+    expect(srv.afterLogin.filter((r) => r.endsWith('/accounts'))).toEqual([]);
+  });
+
+  it('로그아웃: 목록 복귀 위치를 지우고, 다른 사용자가 로그인해도 이전 사용자의 값이 없다', async () => {
+    const user = userEvent.setup();
+    const srv = server();
+    const router = open('/accounts', srv);
+    await waitFor(() => expect(rows()).toBeGreaterThan(0));
+    sessionStorage.setItem('chz-crm-list-return:/accounts', JSON.stringify({ search: '?q=ZZA', scrollTop: 10, id: 'a-1001' }));
+    await user.click(within(screen.getByRole('navigation', { name: '주 메뉴' })).getByRole('button', { name: '로그아웃' }));
+    await screen.findByRole('heading', { name: '로그인' });
+    expect(storageKeys()).toEqual(['chz-crm-owner']);
+    const w = watch();
+    await signIn(user, loginForm()!);
+    await landed(router);
+    w.stop();
+    expect(w.exposed).toEqual([]);
+  });
+
+  it('비밀번호 변경 확인 중 세션이 끝나 로그인 화면으로 간 뒤에도 캐시를 비운다', async () => {
+    const user = userEvent.setup();
+    const srv = server();
+    const router = open('/accounts', srv);
+    await waitFor(() => expect(rows()).toBeGreaterThan(0));
+    // 403 PASSWORD_CHANGE_REQUIRED → /auth/me 재조회 → 401 → 미인증(로그아웃 절차를 거치지 않는다)
+    srv.state.passwordRequired = true;
+    srv.state.meGone = true;
+    void api.get('/probe').catch(() => {});
+    await screen.findByRole('heading', { name: '로그인' });
+    srv.state.passwordRequired = false;
+    const w = watch();
+    await signIn(user, loginForm()!);
+    await landed(router);
+    w.stop();
+    expect(w.exposed).toEqual([]);
+  });
+
+  it('새 사용자가 비밀번호를 바꿔야 하면 변경 화면으로 가고, 돌아갈 경로에 이전 사용자의 주소를 남기지 않는다', async () => {
+    const user = userEvent.setup();
+    const srv = server({ otherMustChange: true });
+    const router = open('/accounts/a-1001', srv);
+    await waitFor(has('ZZA샘플고객 001'));
+    await expire(srv);
+    const w = watch();
+    await signIn(user, modal());
+    await waitFor(() => expect(router.state.location.pathname).toBe('/password-change'));
+    w.stop();
+    expect(w.exposed).toEqual([]);
+    expect(router.state.location.state).toEqual({ from: '/' });
+  });
+
+  it('만료 창에서 다른 사용자: 목록 복귀 위치를 지우고, 탭에는 사용자 id만 남긴다', async () => {
+    const user = userEvent.setup();
+    const srv = server();
+    const router = open('/accounts', srv);
+    await waitFor(() => expect(rows()).toBeGreaterThan(0));
+    sessionStorage.setItem('chz-crm-list-return:/accounts', JSON.stringify({ search: '?q=ZZA', scrollTop: 10, id: 'a-1001' }));
+    await expire(srv);
+    await signIn(user, modal());
+    await landed(router);
+    expect(storageKeys()).toEqual(['chz-crm-owner']);
+    expect(JSON.parse(sessionStorage.getItem('chz-crm-owner')!)).toEqual({ id: 'user-b' });
+  });
+
+  // 새로 고침·주소 다시 열기: 메모리는 사라지고 탭의 sessionStorage와 주소만 남는다
+  it.each([
+    { path: '/accounts?q=%EC%83%98%ED%94%8C', name: '검색한 목록' },
+    { path: '/accounts/a-1001', name: '상세' },
+  ])('새로 고침 뒤 다른 사용자($name): 돌아갈 주소를 버리고, 이전 사용자의 검색어·id로 조회하지 않는다', async ({ path }) => {
+    const user = userEvent.setup();
+    const srv = server();
+    srv.state.expired = true;
+    sessionStorage.setItem('chz-crm-owner', JSON.stringify({ id: 'u-eunsol' }));
+    const router = open(path, srv);
+    await screen.findByRole('heading', { name: '로그인' });
+    const w = watch();
+    await signIn(user, loginForm()!);
+    await landed(router);
+    w.stop();
+    expect(w.exposed).toEqual([]);
+    expect(router.state.location.search).toBe('');
+    expect(carriesA(srv.afterLogin)).toEqual([]);
+  });
+
+  it.each([1, 2])('사용자 전환 뒤 뒤로 가기 %d번: 이전 사용자의 주소를 그리지도 조회하지도 않고 되돌린다', async (times) => {
+    const user = userEvent.setup();
+    const srv = server();
+    const router = open('/accounts?q=%EC%83%98%ED%94%8C', srv, true);
+    await waitFor(() => expect(rows()).toBeGreaterThan(0));
+    await router.navigate('/accounts/a-1001');
+    await waitFor(has('ZZA샘플고객 001'));
+    await expire(srv);
+    await signIn(user, modal());
+    await landed(router);
+    const floor = window.history.state.idx as number;
+    const w = watch();
+    for (let i = 0; i < times; i += 1) {
+      const popped = new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }));
+      window.history.back();
+      await popped;
+      // 되돌아오는 이동까지 끝난다
+      await waitFor(() => expect(window.history.state.idx).toBe(floor));
+      await landed(router);
+    }
+    w.stop();
+    expect(w.exposed).toEqual([]);
+    expect(carriesA(srv.afterLogin)).toEqual([]);
+  });
+});
+
+describe('다른 사용자의 첫 화면', () => {
+  it('만료 창에서 로그인한 새 사용자에게 홈에 볼 영역이 없으면 첫 메뉴로 간다', async () => {
+    const user = userEvent.setup();
+    const srv = server({ otherRole: 'ADMIN' });
+    const router = open('/tasks?task=t-1', srv);
+    await waitFor(() => expect(document.querySelector('.c-layer')?.textContent).toContain(MARK));
+    await expire(srv);
+    const w = watch();
+    await signIn(user, modal());
+    await waitFor(() => expect(router.state.location.pathname).toBe('/accounts'));
+    await waitFor(() => expect(rows()).toBeGreaterThan(0));
+    w.stop();
+    expect(w.exposed).toEqual([]);
+    expect(carriesA(srv.afterLogin)).toEqual([]);
+  });
+});
+
+describe('같은 사용자로 다시 로그인: 화면과 입력값 유지', () => {
+  it('새로 고침 뒤 같은 사용자면 보던 주소(검색어 포함)로 돌아간다', async () => {
+    const user = userEvent.setup();
+    const srv = server();
+    srv.state.next = 'A';
+    srv.state.expired = true;
+    sessionStorage.setItem('chz-crm-owner', JSON.stringify({ id: 'u-eunsol' }));
+    const router = open('/accounts?q=%EC%83%98%ED%94%8C', srv);
+    await screen.findByRole('heading', { name: '로그인' });
+    await signIn(user, loginForm()!);
+    await waitFor(() => expect(rows()).toBeGreaterThan(0));
+    expect(router.state.location.pathname).toBe('/accounts');
+    expect(router.state.location.search).toBe('?q=%EC%83%98%ED%94%8C');
+  });
+
+  it('Task 서랍의 입력 중인 값이 남는다', async () => {
+    const user = userEvent.setup();
+    const srv = server();
+    srv.state.next = 'A';
+    const router = open('/tasks?task=t-1', srv);
+    await waitFor(() => expect(document.querySelector('.c-layer')?.textContent).toContain(MARK));
+    await user.click(screen.getByRole('button', { name: '기한 변경' }));
+    const input = document.querySelector<HTMLInputElement>('input[type="date"]')!;
+    await user.clear(input);
+    await user.type(input, '2027-03-04');
+    await expire(srv);
+    await signIn(user, modal());
+    await waitFor(() => expect(document.querySelector(MODAL)).toBeNull());
+    expect(document.querySelector<HTMLInputElement>('input[type="date"]')).toBe(input);
+    expect(input.value).toBe('2027-03-04');
+    expect(router.state.location.search).toBe('?task=t-1');
+  });
+});

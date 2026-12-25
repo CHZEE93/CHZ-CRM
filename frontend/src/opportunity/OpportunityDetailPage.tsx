@@ -14,7 +14,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useParams } from 'react-router';
 import type { ApiClient } from '../api/client';
-import { detailQuery } from '../api/query';
+import { detailQuery, queryKeys } from '../api/query';
 import { describeError } from '../api/errorCatalog';
 import { isApiErrorOf } from '../api/problem';
 import { useCompanySettings, useCurrentUser } from '../auth/UserContext';
@@ -31,19 +31,21 @@ import { listReturnHref, readListContext } from '../list/listContext';
 import { useRecordNav, type RecordNavResult } from '../list/useRecordNav';
 import { RecordHeader } from '../shell/RecordHeader';
 import { useToast } from '../ui/toast';
+import { LiveAnnouncer } from '../ui/states';
 import { accountPath, contactPath } from '../customer/api';
 import { Defs, DetailLoadFrame } from '../customer/detailParts';
 import { useSettleFocus } from '../ui/useSettleFocus';
 import { CreateQuotationDialog } from '../quotation/QuotationDialogs';
 import { OpportunityQuotationPanel, OpportunityQuotationTab } from '../quotation/OpportunityQuotations';
 import { quotationHref } from '../quotation/api';
+import { useErpStatusRefresh } from '../quotation-accept/useErpStatusRefresh';
 import { TransferDialog } from '../customer/TransferDialog';
 import { AcceptFromOpportunity } from '../quotation-flow/AcceptFromOpportunity';
 import { LoseDialog, ReopenDialog } from './ActionDialogs';
 import { OpportunityFormModal } from './OpportunityForm';
 import { StageHistoryTab } from './StageHistory';
 import { dayIn, DASH, isLate, LateChip, moneyText, todayIn, useOpportunityList, type OpportunityListDef } from './lists';
-import { prepareOpportunityAction, refreshIfStageRejected, STAGE_REJECTED_TEXT, usePipelineStages, useApi, type OpportunityDetail } from './api';
+import { opportunityPath, prepareOpportunityAction, refreshIfStageRejected, STAGE_REJECTED_TEXT, usePipelineStages, useApi, type OpportunityDetail } from './api';
 
 /** 이 화면이 낼 수 있는 행위(서버 이름 = `availableActions[].action`) */
 export const OPPORTUNITY_SPECS: readonly ActionSpec[] = [
@@ -121,6 +123,7 @@ function Loaded({ d, api, crumbs, recordNav }: { d: OpportunityDetail; api: ApiC
   ];
   const [tab, selectTab] = useTabParam(tabs);
   const flow = useModalFlow<Layer>();
+  const erp = useErpStatusRefresh({ api, integration: d.integration, queryKey: queryKeys.detail('opportunities', d.id), path: opportunityPath(d.id) });
   const settle = useSettleFocus({ open: flow.key !== null, version: d.version });
   const stagesQ = usePipelineStages(api);
   const [move, setMove] = useState<StageMoveRequest | null>(null);
@@ -272,7 +275,7 @@ function Loaded({ d, api, crumbs, recordNav }: { d: OpportunityDetail; api: ApiC
                   </p>
                 )}
               </RelatedSection>
-              {quoteCount !== null && <OpportunityQuotationPanel opportunityId={d.id} count={quoteCount} actions={d.availableActions} onCreate={() => flow.open('create-quotation')} integration={d.integration} />}
+              {quoteCount !== null && <OpportunityQuotationPanel opportunityId={d.id} count={quoteCount} actions={d.availableActions} onCreate={() => flow.open('create-quotation')} integration={d.integration} erp={erp} />}
               {canAny(me, [PERM.taskRead]) && <OpenTasksPanel target={{ kind: 'opportunity', id: d.id, label: d.name, status: d.status, availableActions: d.availableActions, openTasks: d.relatedCounts.openTasks }} />}
             </RelatedPanel>
           }
@@ -280,6 +283,7 @@ function Loaded({ d, api, crumbs, recordNav }: { d: OpportunityDetail; api: ApiC
       </RecordHeader>
 
       <StageMoveDialogs request={move} busy={moving} error={moveDialogError} onConfirm={(req, input) => void confirmMove(req, input)} onCancel={() => { setMove(null); setMoveDialogError(null); }} />
+      <LiveAnnouncer text={erp.announcement} />
       {flow.key === 'edit' && <OpportunityFormModal opportunity={d} returnFocus={flow.returnFocus} onClose={flow.close} onSaved={flow.close} />}
       {flow.key === 'lose' && (
         <LoseDialog

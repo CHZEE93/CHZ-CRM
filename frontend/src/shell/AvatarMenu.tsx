@@ -11,7 +11,7 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { useAuthOptional } from '../auth/AuthProvider';
 import { useUserContext } from '../auth/UserContext';
 import { FAKE_USERS } from '../auth/fakeUsers';
-import { ROLE_LABEL, roleLabel, type CurrentUser, type RoleKey } from '../auth/user';
+import { ROLE_LABEL, roleNamesOf, type CurrentUser, type RoleKey } from '../auth/user';
 import { ThemeSetting } from '../theme/ThemeChoice';
 
 const SHOW_DEV_TOOLS = import.meta.env.DEV || import.meta.env.MODE === 'devtools';
@@ -91,7 +91,7 @@ export function AvatarMenu() {
     };
   }, [open]);
 
-  const roles = [...new Set(user.roles.map(roleLabel))].join(', ');
+  const roles = roleNamesOf(user).join(', ');
   return (
     <>
       <button
