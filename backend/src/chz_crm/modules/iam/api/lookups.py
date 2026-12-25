@@ -19,7 +19,6 @@ from fastapi import APIRouter, Path
 from sqlalchemy.orm import Session
 
 from chz_crm.modules.iam.application import lookups
-from chz_crm.modules.iam.domain.rbac import ROLE_NAMES, RoleCode
 from chz_crm.shared.api_model import ApiModel
 from chz_crm.shared.command import AuthenticatedTenant
 from chz_crm.shared.decimals import Rate
@@ -29,7 +28,7 @@ from chz_crm.shared.uow import UnitOfWorkDep
 
 
 class RoleRefOut(ApiModel):
-    code: RoleCode
+    code: str
     name: str
 
 
@@ -103,9 +102,7 @@ def list_assignable_members(
                 AssignableMemberOut(
                     user_id=m.user_id,
                     display_name=m.display_name,
-                    roles=[
-                        RoleRefOut(code=RoleCode(r), name=ROLE_NAMES[RoleCode(r)]) for r in m.roles
-                    ],
+                    roles=[RoleRefOut(code=code, name=role_name) for code, role_name in m.roles],
                 )
                 for m in members
             ]

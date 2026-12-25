@@ -809,7 +809,8 @@ export type AdminCompanyOut = {
 /**
  * AdminRoleList
  *
- * 사용자 등록·역할 배정 폼의 역할 선택지(MVP 고정 세트 4종, 값 수가 작아 페이지 없음).
+ * 역할 선택지·목록(기본 활성만, `includeInactive=true`면 꺼진 역할 포함). 값 수가 작아 페이지 없음.
+ * 정렬: 시스템 역할 4종 → 새 역할(코드 순).
  */
 export type AdminRoleList = {
     /**
@@ -822,11 +823,34 @@ export type AdminRoleList = {
  * AdminRoleOut
  */
 export type AdminRoleOut = {
-    code: RoleCode;
+    /**
+     * Assignedcount
+     */
+    assignedCount: number;
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Isactive
+     */
+    isActive: boolean;
+    /**
+     * Issystem
+     */
+    isSystem: boolean;
     /**
      * Name
      */
     name: string;
+    /**
+     * Version
+     */
+    version: number;
 };
 
 /**
@@ -864,7 +888,7 @@ export type AdminUserItem = {
     /**
      * Roles
      */
-    roles: Array<RoleCode>;
+    roles: Array<string>;
     /**
      * Status
      */
@@ -916,7 +940,7 @@ export type AdminUserOut = {
     /**
      * Roles
      */
-    roles: Array<RoleCode>;
+    roles: Array<string>;
     /**
      * Status
      */
@@ -4366,15 +4390,13 @@ export type ReviseIn = {
 };
 
 /**
- * RoleCode
- */
-export type RoleCode = 'ADMIN' | 'SALES_MANAGER' | 'SALES_REP' | 'INTEGRATION_OPERATOR';
-
-/**
  * RoleRefOut
  */
 export type RoleRefOut = {
-    code: RoleCode;
+    /**
+     * Code
+     */
+    code: string;
     /**
      * Name
      */
@@ -4948,7 +4970,7 @@ export type UserCreateIn = {
     /**
      * Roles
      */
-    roles: Array<RoleCode>;
+    roles: Array<string>;
 };
 
 /**
@@ -5002,7 +5024,7 @@ export type UserRolesIn = {
     /**
      * Roles
      */
-    roles: Array<RoleCode>;
+    roles: Array<string>;
 };
 
 export type VersionConflictProblem = Problem & {
@@ -5052,7 +5074,7 @@ export type UserCreateInWritable = {
     /**
      * Roles
      */
-    roles: Array<RoleCode>;
+    roles: Array<string>;
 };
 
 export type ListAccountsApiV1AccountsGetData = {
@@ -6515,7 +6537,14 @@ export type UpdateCompanyApiV1AdminCompanyPatchResponse = UpdateCompanyApiV1Admi
 export type ListRolesApiV1AdminRolesGetData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Includeinactive
+         *
+         * true면 꺼진 역할도 포함(기본 false = 활성만, 배정 폼이 그대로 쓴다).
+         */
+        includeInactive?: boolean;
+    };
     url: '/api/v1/admin/roles';
 };
 
@@ -6528,6 +6557,10 @@ export type ListRolesApiV1AdminRolesGetErrors = {
      * 권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)
      */
     403: Problem;
+    /**
+     * 입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)
+     */
+    422: Problem;
 };
 
 export type ListRolesApiV1AdminRolesGetError = ListRolesApiV1AdminRolesGetErrors[keyof ListRolesApiV1AdminRolesGetErrors];
@@ -6557,8 +6590,10 @@ export type ListUsersApiV1AdminUsersGetData = {
         status?: 'ACTIVE' | 'INACTIVE' | null;
         /**
          * Role
+         *
+         * 역할 코드
          */
-        role?: RoleCode | null;
+        role?: string | null;
         /**
          * Sort
          *

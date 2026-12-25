@@ -61,6 +61,17 @@ def get_membership(
     return session.scalars(stmt).one_or_none()
 
 
+def active_membership_ids(session: Session, *, company_id: UUID) -> list[UUID]:
+    """그 기업의 활성 membership id(역할 사용 건수 계산용). 키 조건 `company_id`로 읽는다."""
+    return list(
+        session.scalars(
+            select(CompanyMembership.id).where(
+                CompanyMembership.company_id == company_id, CompanyMembership.status == ACTIVE
+            )
+        )
+    )
+
+
 def active_member_rows(session: Session, *, company_id: UUID) -> list[tuple[UUID, UUID, str]]:
     """그 기업의 배정 가능 구성원 `(membership_id, user_id, 표시명)` — 표시명 순.
 

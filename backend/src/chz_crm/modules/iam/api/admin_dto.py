@@ -16,7 +16,6 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import Field, SecretStr
 
-from chz_crm.modules.iam.domain.rbac import RoleCode
 from chz_crm.shared.api_model import (
     ApiModel,
     ApiRequest,
@@ -33,13 +32,28 @@ MemberStatus = Literal["ACTIVE", "INACTIVE"]
 # ------------------------------------------------------------------ 사용자·역할
 
 
-class AdminRoleOut(ApiModel):
-    code: RoleCode
+#: 역할 코드: 시스템 4종(`ADMIN` …) 또는 새 역할 `CUSTOM_<n>`(P6). 열거형이 아니라 문자열이다 — 없는 코드·꺼진 역할은
+#: 서버가 422 `roles`·`INVALID_CHOICE`로 거부한다(역할 목록 `GET /admin/roles`가 선택지).
+RoleCodeStr = Annotated[str, Field(min_length=1, max_length=50)]
+#: 사용자 한 명에게 줄 수 있는 역할 수의 안전 상한(이전의 "4개" 제한을 대체)
+MAX_ROLES = 50
+
+
+class AdminRoleOut(VersionedModel):
+    id: UUID
+    code: str
     name: str
+    #: 시스템 역할 4종(수정·비활성화 불가)
+    is_system: bool
+    #: 꺼진 역할은 배정할 수 없다. 기본 목록은 활성만
+    is_active: bool
+    #: 이 역할을 가진 **활성** 구성원 수
+    assigned_count: int
 
 
 class AdminRoleList(ApiModel):
-    """사용자 등록·역할 배정 폼의 역할 선택지(MVP 고정 세트 4종, 값 수가 작아 페이지 없음)."""
+    """역할 선택지·목록(기본 활성만, `includeInactive=true`면 꺼진 역할 포함). 값 수가 작아 페이지 없음.
+    정렬: 시스템 역할 4종 → 새 역할(코드 순)."""
 
     items: list[AdminRoleOut]
 
@@ -49,7 +63,7 @@ class AdminUserItem(VersionedModel):
     email: str
     display_name: str
     status: MemberStatus
-    roles: list[RoleCode]
+    roles: list[str]
     last_login_at: datetime | None
     created_at: datetime
     deactivated_at: datetime | None
@@ -68,7 +82,7 @@ class UserCreateIn(ApiRequest):
     display_name: str = Field(min_length=1, max_length=200, pattern=_TRIMMED)
     #: 초기 비밀번호(관리자가 정해 전달). 최소 12자. 응답·감사·로그에 남지 않는다.
     password: SecretStr = Field(min_length=12, max_length=1024)
-    roles: list[RoleCode] = Field(min_length=1, max_length=4)
+    roles: list[RoleCodeStr] = Field(min_length=1, max_length=MAX_ROLES)
 
 
 class UserPatchIn(ApiRequest):
@@ -80,7 +94,7 @@ class UserPatchIn(ApiRequest):
 class UserRolesIn(ApiRequest):
     """역할을 이 목록으로 **바꾼다**(전체 교체). 중복은 한 번으로 본다."""
 
-    roles: list[RoleCode] = Field(min_length=1, max_length=4)
+    roles: list[RoleCodeStr] = Field(min_length=1, max_length=MAX_ROLES)
 
 
 class UserDeactivateIn(ApiRequest):

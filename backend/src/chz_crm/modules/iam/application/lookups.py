@@ -74,8 +74,8 @@ def code_values(session: Session, ids: Iterable[UUID]) -> dict[UUID, CodeValueRe
 class AssignableMember:
     user_id: UUID
     display_name: str
-    #: `RoleCode` 값(코드 순)
-    roles: tuple[str, ...]
+    #: (역할 코드, 역할 이름) — 활성 역할만, 코드 순. 이름은 DB 값(관리자가 바꾼 새 역할 이름 포함, P6)
+    roles: tuple[tuple[str, str], ...]
 
 
 def assignable_members(session: Session, *, company_id: UUID) -> list[AssignableMember]:
@@ -84,16 +84,16 @@ def assignable_members(session: Session, *, company_id: UUID) -> list[Assignable
     rows = repo.active_member_rows(session, company_id=company_id)
     if not rows:
         return []
-    roles: dict[UUID, list[str]] = {}
-    for membership_id, code in session.execute(
-        select(MembershipRole.membership_id, Role.code)
+    roles: dict[UUID, list[tuple[str, str]]] = {}
+    for membership_id, code, role_name in session.execute(
+        select(MembershipRole.membership_id, Role.code, Role.name)
         .join(
             Role,
             (Role.company_id == MembershipRole.company_id) & (Role.id == MembershipRole.role_id),
         )
-        .where(MembershipRole.membership_id.in_([m for m, _, _ in rows]))
+        .where(MembershipRole.membership_id.in_([m for m, _, _ in rows]), Role.is_active.is_(True))
     ):
-        roles.setdefault(membership_id, []).append(code)
+        roles.setdefault(membership_id, []).append((code, role_name))
     return [
         AssignableMember(
             user_id=user_id,

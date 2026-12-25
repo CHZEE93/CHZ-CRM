@@ -28,7 +28,7 @@ from sqlalchemy.orm.attributes import flag_modified
 from chz_crm.modules.iam.application import auth_service, rbac_admin
 from chz_crm.modules.iam.domain.auth import mask_email, normalize_email
 from chz_crm.modules.iam.domain.owned_records import TRANSFER_LIMIT, OwnedRecordKind, TransferPhase
-from chz_crm.modules.iam.domain.rbac import Authorization, RoleCode
+from chz_crm.modules.iam.domain.rbac import Authorization, RoleCode, role_sort_key
 from chz_crm.modules.iam.infrastructure import identity_repository as repo
 from chz_crm.modules.iam.infrastructure import passwords
 from chz_crm.modules.iam.infrastructure.models import (
@@ -50,14 +50,13 @@ UserSort = Literal["displayName", "email", "createdAt"]
 LAST_ADMIN = "LAST_ADMIN_REQUIRED"
 SELF_CHANGE = "SELF_CHANGE_FORBIDDEN"
 INVALID_TRANSITION = "INVALID_STATE_TRANSITION"
-_ROLE_ORDER = {c: i for i, c in enumerate(RoleCode)}
 
 
 @dataclass
 class UserRow:
     membership: CompanyMembership
     user: AppUser
-    roles: list[RoleCode]
+    roles: list[str]
 
 
 @dataclass(frozen=True)
@@ -104,11 +103,22 @@ def _not_found() -> ApiError:
     return ApiError(404, "NOT_FOUND", "Not Found")
 
 
+def _require_assignable_roles(session: Session, roles: Sequence[str]) -> None:
+    """없는 코드·꺼진 역할은 422 `roles`·`INVALID_CHOICE`(P6 A-2). 잘못된 코드는 한 번에 모두 알린다."""
+    bad = rbac_admin.invalid_role_codes(session, roles)
+    if bad:
+        raise invalid(
+            "roles",
+            f"배정할 수 없는 역할입니다: {', '.join(bad)}. 목록에서 활성 역할을 선택해 주세요.",
+            "INVALID_CHOICE",
+        )
+
+
 # ------------------------------------------------------------------ 조회
 
 
-def _roles_of(session: Session, membership_ids: Sequence[UUID]) -> dict[UUID, list[RoleCode]]:
-    out: dict[UUID, list[RoleCode]] = {mid: [] for mid in membership_ids}
+def _roles_of(session: Session, membership_ids: Sequence[UUID]) -> dict[UUID, list[str]]:
+    out: dict[UUID, list[str]] = {mid: [] for mid in membership_ids}
     if not membership_ids:
         return out
     rows = session.execute(
@@ -117,12 +127,9 @@ def _roles_of(session: Session, membership_ids: Sequence[UUID]) -> dict[UUID, li
         .where(MembershipRole.membership_id.in_(list(membership_ids)))
     ).all()
     for membership_id, code in rows:
-        try:
-            out[membership_id].append(RoleCode(code))
-        except ValueError:  # MVP는 기본 역할 4종만 — 모르는 코드는 건너뛴다
-            continue
+        out[membership_id].append(code)
     for roles in out.values():
-        roles.sort(key=lambda c: _ROLE_ORDER[c])
+        roles.sort(key=role_sort_key)
     return out
 
 
@@ -141,7 +148,7 @@ def list_users(
     company_id: UUID,
     q: str | None,
     status: StatusFilter | None,
-    role: RoleCode | None,
+    role: str | None,
     sort: UserSort,
     page: int,
     page_size: int,
@@ -272,12 +279,13 @@ def create_user(
     email: str,
     display_name: str,
     password: str,
-    roles: Sequence[RoleCode],
+    roles: Sequence[str],
 ) -> UserRow:
     """사용자 생성(관리자가 정한 초기 비밀번호). 이미 있는 이메일은 409 `EMAIL_ALREADY_REGISTERED`.
 
     비밀번호는 해시만 저장하고, 첫 로그인 비밀번호 변경을 강제한다(`must_change_password`).
     """
+    _require_assignable_roles(session, roles)
     normalized = normalize_email(email)
     if repo.find_user_by_email(session, normalized) is not None:
         raise _email_taken()
@@ -309,7 +317,7 @@ def create_user(
             session.flush()
     except IntegrityError:  # 같은 이메일의 동시 생성
         raise _email_taken() from None
-    wanted = sorted(set(roles), key=lambda c: _ROLE_ORDER[c])
+    wanted = sorted(set(roles), key=role_sort_key)
     rbac_admin.assign_roles(session, company_id=company_id, user_id=user.id, roles=wanted, now=now)
     record_audit(
         session,
@@ -318,14 +326,14 @@ def create_user(
         changes={
             "status": (None, ACTIVE),
             "displayName": (None, display_name),
-            "roles": (None, [r.value for r in wanted]),
+            "roles": (None, list(wanted)),
             "mustChange": (None, True),
         },
         context=AuditContext(
             extra={
                 "userId": str(user.id),
                 "emailMasked": mask_email(normalized),
-                "roles": [r.value for r in wanted],
+                "roles": list(wanted),
             }
         ),
     )
@@ -356,20 +364,21 @@ def assign_roles(
     row: UserRow,
     *,
     actor_user_id: UUID,
-    roles: Sequence[RoleCode],
+    roles: Sequence[str],
     now: datetime,
 ) -> UserRow:
     """역할 전체 교체. 자기 자신 409, 마지막 활성 관리자의 ADMIN 제거 409, 비활성 구성원 409."""
+    _require_assignable_roles(session, roles)
     if row.user.id == actor_user_id:
         raise _conflict(
             SELF_CHANGE, "자기 자신의 역할은 바꿀 수 없습니다. 다른 관리자에게 요청해 주세요."
         )
     if row.membership.status != ACTIVE:
         raise _conflict(INVALID_TRANSITION, "비활성 사용자의 역할은 바꿀 수 없습니다.")
-    wanted = sorted(set(roles), key=lambda c: _ROLE_ORDER[c])
+    wanted = sorted(set(roles), key=role_sort_key)
     if RoleCode.ADMIN not in wanted and _is_last_admin(session, row):
         raise _conflict(LAST_ADMIN, "마지막 운영 관리자의 관리자 역할은 제거할 수 없습니다.")
-    before = [r.value for r in row.roles]
+    before = list(row.roles)
     changed = rbac_admin.assign_roles(
         session, company_id=row.membership.company_id, user_id=row.user.id, roles=wanted, now=now
     )
@@ -380,7 +389,7 @@ def assign_roles(
             session,
             "membership.assign_roles",
             entity_id=row.membership.id,
-            changes={"roles": (before, [r.value for r in wanted])},
+            changes={"roles": (before, list(wanted))},
             context=AuditContext(extra={"userId": str(row.user.id)}),
         )
     row.roles = wanted
@@ -441,8 +450,6 @@ def deactivate(
 
 # ------------------------------------------------------------------ 비활성화 가드·일괄 이관 (P4, rules §4 v1.0.22)
 
-_SALES_ROLES = frozenset({RoleCode.SALES_REP, RoleCode.SALES_MANAGER})
-
 
 def count_open_records(
     session: Session, hooks: HookRegistry | None, *, company_id: UUID, user_id: UUID
@@ -480,7 +487,8 @@ def _open_records_owned(counts: Mapping[OwnedRecordKind, int], *, over_limit: bo
 
 def _check_transfer_target(session: Session, row: UserRow, target_user_id: UUID) -> None:
     """이관 대상: 같은 기업의 활성 구성원(없음·다른 기업·비활성·시스템 사용자 = 409 `INACTIVE_ASSIGNEE`, 존재 비노출),
-    비활성화 대상 자신이 아님·영업 역할 보유(422 `transferToUserId`·`INVALID_VALUE`, 한 번에).
+    비활성화 대상 자신이 아님·`lead.read`·`opportunity.read`를 FULL로 가진 사람(역할 코드가 아니라 권한)
+    (422 `transferToUserId`·`INVALID_VALUE`, 한 번에).
     대상 membership은 `lock_row(also_lock=…)`가 이미 `FOR UPDATE`로 잠갔다 — 최신 값으로 판정한다."""
     company_id = row.membership.company_id
     target = get_row(session, company_id=company_id, user_id=target_user_id)
@@ -490,7 +498,9 @@ def _check_transfer_target(session: Session, row: UserRow, target_user_id: UUID)
     errors: list[tuple[str, str, str]] = []
     if target_user_id == row.user.id:
         errors.append((field, "INVALID_VALUE", "비활성화할 사용자에게는 이관할 수 없습니다."))
-    if not _SALES_ROLES.intersection(target.roles):
+    if not rbac_admin.can_take_ownership(
+        session, company_id=company_id, membership_id=target.membership.id
+    ):
         errors.append((field, "INVALID_VALUE", "영업 역할이 있는 사용자에게만 이관할 수 있습니다."))
     if errors:
         raise invalid_many(errors)

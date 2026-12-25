@@ -36,10 +36,10 @@ from chz_crm.modules.iam.api.admin_dto import (
     UserPatchIn,
     UserRolesIn,
 )
-from chz_crm.modules.iam.application import admin_codes, admin_company, admin_users
+from chz_crm.modules.iam.application import admin_codes, admin_company, admin_users, rbac_admin
 from chz_crm.modules.iam.application.permissions import Permission, context_authorization
 from chz_crm.modules.iam.domain.owned_records import OwnedRecordKind
-from chz_crm.modules.iam.domain.rbac import ROLE_NAMES, Authorization, RoleCode
+from chz_crm.modules.iam.domain.rbac import Authorization
 from chz_crm.shared.api_model import AvailableAction
 from chz_crm.shared.command import (
     Command,
@@ -205,9 +205,39 @@ def build_router() -> APIRouter:
     # ============================================================ 역할·사용자
 
     @router.get("/admin/roles", response_model=AdminRoleList, responses=problem_responses(401, 403))
-    def list_roles(_auth: Annotated[Authorization, Depends(USER_MANAGE)]) -> AdminRoleList:
-        """역할 선택지(MVP 고정 4종)."""
-        return AdminRoleList(items=[AdminRoleOut(code=c, name=ROLE_NAMES[c]) for c in RoleCode])
+    def list_roles(
+        _auth: Annotated[Authorization, Depends(USER_MANAGE)],
+        uow: UnitOfWorkDep,
+        include_inactive: Annotated[
+            bool,
+            Query(
+                alias="includeInactive",
+                description="true면 꺼진 역할도 포함(기본 false = 활성만, 배정 폼이 그대로 쓴다).",
+            ),
+        ] = False,
+    ) -> AdminRoleList:
+        """역할 목록(시스템 4종 → 새 역할). `assignedCount` = 그 역할을 가진 활성 구성원 수."""
+
+        def fn(s: Session) -> AdminRoleList:
+            items = rbac_admin.list_roles(
+                s, company_id=_auth.company_id, include_inactive=include_inactive
+            )
+            return AdminRoleList(
+                items=[
+                    AdminRoleOut(
+                        id=i.id,
+                        code=i.code,
+                        name=i.name,
+                        is_system=i.is_system,
+                        is_active=i.is_active,
+                        assigned_count=i.assigned_count,
+                        version=i.version,
+                    )
+                    for i in items
+                ]
+            )
+
+        return uow.run(fn)
 
     @router.get(
         USERS, response_model=AdminUserPage, responses=problem_responses(400, 401, 403, 422)
@@ -219,7 +249,7 @@ def build_router() -> APIRouter:
             str | None, Query(max_length=100, description="이메일·표시명 부분 일치")
         ] = None,
         status: Annotated[admin_users.StatusFilter | None, Query()] = None,
-        role: Annotated[RoleCode | None, Query()] = None,
+        role: Annotated[str | None, Query(max_length=50, description="역할 코드")] = None,
         sort: Annotated[
             str,
             Query(

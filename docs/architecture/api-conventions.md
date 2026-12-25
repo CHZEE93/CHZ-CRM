@@ -1,6 +1,7 @@
 # CHZ CRM — API Conventions
 
 - **버전 1.0 · 2026-11-30 · 오너 결정 반영** (작성: Architect)
+- v1.0.25 · 2026-12-25 · P6 BE-A1 역할 코드 문자열화 — §3.3(`GET /admin/roles` 응답 확장 `id`·`isSystem`·`isActive`·`assignedCount`·`version` + `includeInactive`, 역할 코드를 열거형에서 문자열로: 사용자 `roles[]`·`?role=`·`/lookups/assignable-members` 역할, 없는 코드·꺼진 역할 422 `roles`·`INVALID_CHOICE`, 이관 대상 = `lead.read`·`opportunity.read` FULL 보유자(역할 코드 아님)). 새 오류 코드·권한 없음. 근거: docs/project/tasks/P6-roles-stages.md A-2(오너 승인 2026-12-25).
 - v1.0.24 · 2026-12-13 · 비밀번호 변경 현재 비밀번호 오입력 제한(보안 수정) — §6(429 `ACCOUNT_LOCKED`가 `POST /auth/password`에도 쓰임), §9(`POST /auth/password` 429·한도·키·검사 순서·보안 이벤트). 새 오류 코드·권한·마이그레이션 없음. 근거: 세션 탈취 시 현재 비밀번호 무제한 추측 가능. 설계 판단: 로그인 제한과 같은 설정값, 사용자 기준 별도 키(로그인 잠금과 비간섭), 기존 `ACCOUNT_LOCKED` 재사용.
 - v1.0.23 · 2026-12-13 · 첫 로그인 비밀번호 변경 강제(오너 결정 ②) — §3.3(사용자 생성 시 `mustChangePassword` 켜짐, 사용자 단건·목록 항목 `mustChangePassword` 읽기 전용), §6.1(403 `PASSWORD_CHANGE_REQUIRED` 신규), §8(검사 순서: 인증 단계 안에서 비밀번호 변경 강제 확인), §9(`POST /auth/password` 신규, `/auth/login`·`/auth/me` 응답 `mustChangePassword`, 허용 경로·해제 조건). 근거: P4 오너 결정 ②. 설계 판단: 새 `nextAction` 없음(`null`), 비밀번호 변경 API는 `If-Match`·`Idempotency-Key`를 받지 않음(인증 흐름 행위), 관리자용 비밀번호 재설정 API는 만들지 않음(CLI 재설정만 플래그를 켬 - 범위 결정 대기).
 - v1.0.22 · 2026-12-13 · P4 구성원 비활성화 가드(오너 결정 ①) — §3.3(비활성화 본문 `{ transferToUserId? }`·검사 순서·열린 소유 레코드 정의·`admin.user.manage`만으로 일괄 이관 = 운영 관리자가 영업 레코드 소유자를 바꾸는 유일한 경로·이관 대상 영업 역할·상한 500(PM 결정 — 1,000건 4.25s 측정 뒤 2,000에서 조정)·화면 흐름), §6.2(409 `OPEN_RECORDS_OWNED` 신규 + `openRecords`·`transferLimit`, `INACTIVE_ASSIGNEE` 이관 대상 포함). 근거: task/P4-deactivation-guard, Architect·Domain Expert 승인(2026-12-13). v1.0.16의 설계 이탈(이관 가드 없음)을 해소한다.
@@ -162,7 +163,7 @@
 
 | 리소스 | 경로 | 권한 | 비고 |
 |---|---|---|---|
-| 역할 선택지 | `GET /admin/roles` | `admin.user.manage` | MVP 고정 4종 `{ items: [{ code, name }] }` — 사용자 생성·역할 배정 폼의 조회(lookup) 경로 |
+| 역할 목록·선택지 | `GET /admin/roles?includeInactive=` | `admin.user.manage` | `{ items: [{ id, code, name, isSystem, isActive, assignedCount, version }] }`(v1.0.25, P6). 기본은 활성 역할만(사용자 생성·역할 배정 폼의 선택지 그대로), `includeInactive=true`면 꺼진 역할 포함. 정렬: 시스템 역할 4종(`ADMIN`·`SALES_MANAGER`·`SALES_REP`·`INTEGRATION_OPERATOR`) → 새 역할(`CUSTOM_<n>`, 코드 순). `assignedCount` = 그 역할을 가진 **활성** 구성원 수. **역할 코드는 열거형이 아니라 문자열이다**: 사용자 `roles[]`(응답·생성·배정)·`GET /admin/users?role=`·`GET /lookups/assignable-members`의 `roles[].code`가 모두 문자열이고, 없는 코드·꺼진 역할을 보내면 422 `roles`·`INVALID_CHOICE`. 사용자 한 명의 역할 수 상한은 50(이전 4). 꺼진 역할은 권한을 주지 않는다(`/auth/me`·권한 검사 모두) |
 | 사용자 | `GET /admin/users`(`q`·`status`·`role`·`sort`=`displayName`\|`email`\|`createdAt`(키 하나, 허용 밖은 400 `INVALID_SORT` — v1.0.20)·`page`·`pageSize`) · `GET /admin/users/{id}` | `admin.user.manage` | `id` = 사용자 id, `version` = membership 버전. 응답에 비밀번호·해시 없음. 항목·단건에 `mustChangePassword`(boolean, 읽기 전용 — 생성·CLI 재설정 뒤 본인이 아직 안 바꿈, v1.0.22) |
 | 사용자 생성 | `POST /admin/users` `{ email, displayName, password, roles[] }` → 201 | `admin.user.manage` | **관리자 직접 생성**(초대 흐름 없음, v1.0.21): 관리자가 정한 초기 비밀번호(최소 12자)를 Argon2id 해시로만 저장하고 응답·감사·로그·예외에 남기지 않는다. **첫 로그인 때 비밀번호 변경을 강제한다**(v1.0.23): 생성된 사용자는 `mustChangePassword = true`로 시작하고(§9), 본인이 `POST /auth/password`로 바꾸면 꺼진다. 이미 있는 이메일은 409 `EMAIL_ALREADY_REGISTERED` |
 | 사용자 수정 | `PATCH /admin/users/{id}` `{ displayName? }` | `admin.user.manage` | 상태·역할은 PATCH로 바꾸지 않는다 |

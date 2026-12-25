@@ -8,7 +8,8 @@
   `S`(COMPANY 요약)·`O + S` 칸을 표현한다).
 - `membership_role (company_id, membership_id)` → `company_membership(company_id, id)` 복합 FK: 다른 기업
   membership에 역할을 붙일 수 없다. 이를 위해 `company_membership`에 `UNIQUE(company_id, id)`를 더했다(0011).
-- 런타임 역할은 `role`·`role_permission`을 읽기만 한다(MVP 역할 고정 세트, 0011이 쓰기 권한 회수).
+- 런타임 역할 `crm_app`은 `role`(INSERT·UPDATE)·`role_permission`(INSERT·UPDATE·DELETE)을 쓴다(P6 0023, 이전엔 읽기만).
+  `role` DELETE와 `crm_worker`의 쓰기는 없다.
   `membership_role`은 역할 배정(`rbac_admin.assign_roles`)이 쓴다.
 """
 
@@ -16,22 +17,31 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from sqlalchemy import Boolean, CheckConstraint, String, UniqueConstraint, Uuid
+from sqlalchemy import Boolean, CheckConstraint, String, UniqueConstraint, Uuid, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from chz_crm.shared.db import Base
-from chz_crm.shared.model import CompanyScoped, company_fk
+from chz_crm.shared.model import CompanyScoped, Versioned, company_fk
 
 
-class Role(CompanyScoped, Base):
+class Role(CompanyScoped, Versioned, Base):
     __tablename__ = "role"
-    __company_table_args__ = (UniqueConstraint("company_id", "code"),)
+    __company_table_args__ = (
+        UniqueConstraint("company_id", "code"),
+        UniqueConstraint("company_id", "name"),
+        CheckConstraint("NOT is_system OR is_active", name="system_role_active"),
+    )
 
-    #: `ADMIN`·`SALES_MANAGER`·`SALES_REP`·`INTEGRATION_OPERATOR` (domain.rbac.RoleCode)
+    #: 시스템 역할 4종(`ADMIN`·`SALES_MANAGER`·`SALES_REP`·`INTEGRATION_OPERATOR`, domain.rbac.RoleCode)
+    #: 또는 새 역할 `CUSTOM_<n>`(P6). 코드는 문자열이다 — `RoleCode`는 시드·ADMIN 판정용으로만 쓴다.
     code: Mapped[str] = mapped_column(String(50), nullable=False)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
-    #: 기본 역할(시드). MVP는 고정 세트(사용자 정의 역할은 P2)
+    #: 기본 역할(시드). 새 역할(P6)은 false
     is_system: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    #: 꺼진 역할은 배정할 수 없고 권한도 주지 않는다(P6). 시스템 역할은 항상 활성(CHECK)
+    is_active: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=true()
+    )
 
 
 class RolePermission(CompanyScoped, Base):

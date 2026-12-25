@@ -54,6 +54,15 @@ ROLE_NAMES: Mapping[RoleCode, str] = {
 }
 
 
+_SYSTEM_ROLE_ORDER: Mapping[str, int] = {c.value: i for i, c in enumerate(RoleCode)}
+
+
+def role_sort_key(code: str) -> tuple[int, int, str]:
+    """역할 코드 정렬: 시스템 역할 4종(`RoleCode` 순) → 그 밖의 역할(코드 순). 역할 코드는 문자열이다(P6)."""
+    index = _SYSTEM_ROLE_ORDER.get(code)
+    return (0, index, code) if index is not None else (1, 0, code)
+
+
 class ScopeNotSupported(ValueError):
     """TEAM 범위(P1) 또는 알 수 없는 범위를 지정했다."""
 

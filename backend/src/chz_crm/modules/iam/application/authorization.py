@@ -1,6 +1,6 @@
 """요청 시점 권한 조회와 리소스 스코프 함수 (F-05, ADR-013, architecture §6.3).
 
-- `load_authorization`: 현재 membership의 역할·권한을 **요청마다 DB에서** 읽는다(세션에 복사하지 않는다).
+- `load_authorization`: 현재 membership의 **활성 역할**·권한을 **요청마다 DB에서** 읽는다(세션에 복사하지 않는다).
   활성 membership이 아니면 빈 권한. 호출하는 쪽 트랜잭션(기업 컨텍스트 설정됨)을 쓴다.
 - `RowScope`: 스코프 함수의 결과 — 행 조건(`condition`)과 행별 접근 수준 식(`level`, SQL CASE).
   목록·단건·검색·집계가 같은 결과를 쓴다(`ResourceScope.select`·`get`·`count_by_level`).
@@ -59,7 +59,7 @@ def load_authorization(session: Session, *, company_id: UUID, user_id: UUID) -> 
             RolePermission,
             and_(RolePermission.company_id == Role.company_id, RolePermission.role_id == Role.id),
         )
-        .where(MembershipRole.membership_id == membership.id)
+        .where(MembershipRole.membership_id == membership.id, Role.is_active.is_(True))
         .order_by(Role.code, RolePermission.permission, RolePermission.scope)
     ).all()
     roles: dict[str, None] = {}
