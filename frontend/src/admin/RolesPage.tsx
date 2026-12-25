@@ -4,6 +4,7 @@
  *
  *   헤더 행위   `availableActions`대로: `이 역할 복사`(copy) · `이름 변경`(update). 모르는 행위는 그리지 않는다
  *   편집표      서버가 준 순서 그대로. 편집 가능 여부·선택지·잠금 문구는 서버 값(`roles.ts` 머리말)
+ *   묶인 권한    묶는 권한을 빼거나 좁히면 허용 밖이 되는 권한을 함께 빼거나 좁히고, 그 자리에서 알린다(되살리지 않는다)
  *   저장        `update-permissions`가 허용할 때 전체 교체(If-Match). 저장 전 변경 요약, 넓히는 변경이 있으면 확인 창
  */
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
@@ -28,6 +29,7 @@ import { permissionLabel, resourceLabel, resourceOf } from './permissionLabels';
 import {
   NONE_LABEL,
   boundOf,
+  cascadeOf,
   changedRows,
   grantsText,
   prepareCopyRole,
@@ -40,6 +42,7 @@ import {
   scopesOf,
   widenedRows,
   type Bound,
+  type Cascade,
   type Changes,
   type PermissionRow,
   type RoleDetail,
@@ -185,6 +188,8 @@ interface Draft {
   /** 고치기 시작한 때의 서버 값 — 그사이 다시 읽혀도 If-Match와 비교 기준은 이것(412가 알려 준다) */
   base: RoleDetail;
   changes: Changes;
+  /** 묶는 권한 때문에 화면이 함께 바꾼 행(사용자가 직접 고치면 빠진다) */
+  cascaded: Readonly<Record<string, Cascade>>;
 }
 
 function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; onCopy: (r: RoleDetail) => void }) {
@@ -201,6 +206,9 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
   const [failures, setFailures] = useState(0);
   const view = draft?.base ?? role;
   const changes: Changes = draft?.changes ?? {};
+  const cascaded = draft?.cascaded ?? {};
+  /** 방금 바꾼 것 때문에 함께 바뀐 권한(화면 낭독기에도 알린다) */
+  const [notice, setNotice] = useState<{ source: string; items: Readonly<Record<string, Cascade>> } | null>(null);
   const rows = view.permissions;
   const changed = changedRows(rows, changes);
   const widened = widenedRows(rows, changes);
@@ -227,16 +235,22 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
   };
 
   const setScope = (row: PermissionRow, value: string) => {
-    const next: Record<string, string> = { ...changes };
-    if (sameAsServer(row, value)) delete next[row.permission];
-    else next[row.permission] = value;
-    setDraft(Object.keys(next).length ? { base: view, changes: next } : null);
+    const edited: Record<string, string> = { ...changes };
+    if (sameAsServer(row, value)) delete edited[row.permission];
+    else edited[row.permission] = value;
+    const { changes: next, cascaded: dropped } = cascadeOf(rows, row.permission, changes, edited);
+    // 남는 표시: 지금도 바뀐 값인 행만. 직접 고친 행은 사용자의 선택이다
+    const marks = Object.fromEntries(Object.entries({ ...cascaded, ...dropped }).filter(([p]) => p !== row.permission && next[p] !== undefined));
+    setDraft(Object.keys(next).length ? { base: view, changes: next, cascaded: marks } : null);
+    setNotice(Object.keys(dropped).length ? { source: row.permission, items: dropped } : null);
     setReloaded(false);
-    if (rowErrors[row.permission]) setRowErrors(Object.fromEntries(Object.entries(rowErrors).filter(([p]) => p !== row.permission)));
+    const touched = [row.permission, ...Object.keys(dropped)];
+    if (touched.some((p) => rowErrors[p])) setRowErrors(Object.fromEntries(Object.entries(rowErrors).filter(([p]) => !touched.includes(p))));
   };
 
   const discard = () => {
     setDraft(null);
+    setNotice(null);
     setReloaded(false);
     clearErrors();
     document.getElementById('role-name')?.focus();
@@ -248,7 +262,8 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
   const reload = () =>
     void latest()
       .then((fresh) => {
-        setDraft(draft ? { base: fresh, changes } : null);
+        setDraft(draft ? { base: fresh, changes, cascaded } : null);
+        setNotice(null);
         clearErrors();
         setReloaded(true);
         flow.close();
@@ -266,6 +281,7 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
       const res = await putPermissions(api, view, body);
       qc.setQueryData(queryKeys.detail(ROLES_RESOURCE, view.id), res);
       setDraft(null);
+      setNotice(null);
       refreshRoleData(qc);
       settle();
       if (flow.key === 'widen') flow.closeSettled();
@@ -325,6 +341,23 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
             {a.label} 불가: {a.reason}
           </p>
         ))}
+      {/* 늘 있는 알림 영역 — 내용이 생길 때 낭독된다 */}
+      <div role="status" data-slot="cascade-notice">
+        {notice && (
+          <div className="c-perm-note">
+            <p className="p-hint err">
+              <span aria-hidden="true">⚠ </span>'{permissionLabel(notice.source)}' 변경으로 다음 권한 {Object.keys(notice.items).length}개를 함께 바꿨습니다.
+            </p>
+            <ul className="c-banner-list">
+              {Object.entries(notice.items).map(([p, c]) => (
+                <li key={p}>
+                  {permissionLabel(p)}: {c.to === '' ? '빠짐' : `좁아짐 (${scopeLabel(c.from)} → ${scopeLabel(c.to)})`} — {names(c.by)} 때문
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
       {rows.length === 0 ? (
         <EmptyContent title="표시할 권한이 없습니다." />
       ) : (
@@ -344,7 +377,7 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
                   </th>
                 </tr>
                 {g.map((r) => (
-                  <PermissionLine key={r.permission} row={r} rows={rows} changes={changes} editable={canEdit && r.editable} disabled={busy} error={rowErrors[r.permission]} onChange={(v) => setScope(r, v)} />
+                  <PermissionLine key={r.permission} row={r} rows={rows} changes={changes} cascade={cascaded[r.permission]} editable={canEdit && r.editable} disabled={busy} error={rowErrors[r.permission]} onChange={(v) => setScope(r, v)} />
                 ))}
               </tbody>
             ))}
@@ -369,13 +402,18 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
           {dirty && (
             <div data-slot="change-summary">
               <h3 className="c-perm-h">변경 요약 {changed.length}건</h3>
-              <ul className="c-banner-list">
-                {changed.map((r) => (
-                  <li key={r.permission} data-change={r.permission}>
-                    {changeText(r, changes)}
-                  </li>
-                ))}
-              </ul>
+              <ChangeList rows={changed.filter((r) => !cascaded[r.permission])} changes={changes} />
+              {CASCADE_GROUPS.map((g) => {
+                const list = changed.filter((r) => cascaded[r.permission] && (changes[r.permission] === '') === g.removed);
+                return list.length === 0 ? null : (
+                  <div key={g.key} data-slot={g.key}>
+                    <h4 className="c-perm-h">
+                      {g.title} {list.length}건
+                    </h4>
+                    <ChangeList rows={list} changes={changes} cascaded={cascaded} />
+                  </div>
+                );
+              })}
               {mismatched.length > 0 && (
                 <p className="p-hint err" data-slot="mismatch-count">
                   조회 권한과 맞지 않는 권한이 {mismatched.length}개 있습니다. 그대로 저장하면 거부될 수 있습니다.
@@ -483,6 +521,26 @@ function groupsOf(rows: readonly PermissionRow[]): PermissionRow[][] {
   return out;
 }
 
+const CASCADE_GROUPS = [
+  { key: 'cascade-removed', title: '함께 빠지는 권한', removed: true },
+  { key: 'cascade-narrowed', title: '함께 좁아지는 권한', removed: false },
+] as const;
+
+const names = (permissions: readonly string[]) => permissions.map((p) => `'${permissionLabel(p)}'`).join(', ');
+
+function ChangeList({ rows, changes, cascaded }: { rows: readonly PermissionRow[]; changes: Changes; cascaded?: Readonly<Record<string, Cascade>> }) {
+  return (
+    <ul className="c-banner-list">
+      {rows.map((r) => (
+        <li key={r.permission} data-change={r.permission}>
+          {changeText(r, changes)}
+          {cascaded?.[r.permission] && ` — ${names(cascaded[r.permission]!.by)} 때문`}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function changeText(row: PermissionRow, changes: Changes): string {
   const name = permissionLabel(row.permission);
   const after = changes[row.permission]!;
@@ -494,13 +552,13 @@ function changeText(row: PermissionRow, changes: Changes): string {
 /** 지금 선택이 묶인 범위 밖이면 무엇이 왜 맞지 않는지 */
 function mismatchOf(row: PermissionRow, bound: Bound | null, changes: Changes): string | null {
   if (!bound || scopesOf(row, changes).every(bound.allows)) return null;
-  const by = permissionLabel(bound.by);
-  if (bound.limit === null) return `'${by}' 권한(전체 보기)이 없어 줄 수 없습니다. 해제하거나 '${by}' 권한을 먼저 주세요.`;
-  if (bound.mode === 'SAME') return `'${by}' 범위(${scopeLabel(bound.limit)})와 같아야 합니다. 범위를 바꿔 주세요.`;
-  return `'${by}' 범위(${scopeLabel(bound.limit)})보다 넓습니다. 범위를 바꿔 주세요.`;
+  if (bound.blocked === 'differ') return `${names(bound.by)} 범위가 서로 달라 줄 수 없습니다. 같게 맞춰 주세요.`;
+  if (bound.limit === null) return `${names(bound.by)} 권한(전체 보기)이 없어 줄 수 없습니다. 해제하거나 ${names(bound.by)} 권한을 먼저 주세요.`;
+  if (bound.mode === 'SAME') return `${names(bound.by)} 범위(${scopeLabel(bound.limit)})와 같아야 합니다. 범위를 바꿔 주세요.`;
+  return `${names(bound.by)} 범위(${scopeLabel(bound.limit)})보다 넓습니다. 범위를 바꿔 주세요.`;
 }
 
-function PermissionLine({ row, rows, changes, editable, disabled, error, onChange }: { row: PermissionRow; rows: readonly PermissionRow[]; changes: Changes; editable: boolean; disabled: boolean; error: string | undefined; onChange: (value: string) => void }) {
+function PermissionLine({ row, rows, changes, cascade, editable, disabled, error, onChange }: { row: PermissionRow; rows: readonly PermissionRow[]; changes: Changes; cascade: Cascade | undefined; editable: boolean; disabled: boolean; error: string | undefined; onChange: (value: string) => void }) {
   const name = permissionLabel(row.permission);
   const noteId = `perm-note-${row.permission}`;
   const bound = editable ? boundOf(row, rows, changes) : null;
@@ -514,18 +572,26 @@ function PermissionLine({ row, rows, changes, editable, disabled, error, onChang
   const unselectable = options.length === 0 && changes[row.permission] === undefined;
   const limited =
     !mismatch && bound && allowed.length < row.allowedScopes.length
-      ? bound.limit === null
-        ? `'${permissionLabel(bound.by)}' 권한(전체 보기)이 없어 줄 수 없습니다.`
-        : `'${permissionLabel(bound.by)}' 범위(${scopeLabel(bound.limit)})에 맞는 선택지만 보입니다.`
+      ? bound.blocked === 'differ'
+        ? `${names(bound.by)} 범위가 서로 달라 줄 수 없습니다.`
+        : bound.limit === null
+          ? `${names(bound.by)} 권한(전체 보기)이 없어 줄 수 없습니다.`
+          : `${names(bound.by)} 범위(${scopeLabel(bound.limit)})에 맞는 선택지만 보입니다.`
       : null;
+  const together = cascade ? `${names(cascade.by)} 때문에 함께 ${cascade.to === '' ? '빠집니다' : '좁아졌습니다'}.` : null;
   const locked = !row.editable ? row.lockedMessage : null;
-  const notes = [mismatch, error, limited, locked].filter(Boolean);
+  const notes = [together, mismatch, error, limited, locked].filter(Boolean);
   return (
-    <tr data-permission={row.permission} data-changed={changes[row.permission] !== undefined || undefined}>
+    <tr data-permission={row.permission} data-changed={changes[row.permission] !== undefined || undefined} data-cascaded={cascade ? (cascade.to === '' ? 'removed' : 'narrowed') : undefined}>
       <td>
         <b>{name}</b> {name !== row.permission && <span className="p-hint">{row.permission}</span>}
         {notes.length > 0 && (
           <div id={noteId}>
+            {together && (
+              <div data-slot="cascaded">
+                <span className="p-chip request">{cascade!.to === '' ? '함께 빠짐' : '함께 좁아짐'}</span> <span className="p-hint">{together}</span>
+              </div>
+            )}
             {mismatch && (
               <div className="p-hint err" data-slot="mismatch">
                 <span aria-hidden="true">⚠ </span>

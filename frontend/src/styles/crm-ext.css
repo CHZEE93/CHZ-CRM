@@ -431,6 +431,7 @@ a.p-btn { text-decoration: none; }
 .c-gridbody.c-perm .p-table tbody th { position: static; color: var(--p-text); }
 .c-perm-note { padding: 0 14px 6px; margin: 0; }
 .c-perm-h { font-size: 13px; font-weight: 600; margin: 0 0 4px; }
+.c-gridbody.c-perm tr[data-cascaded] > td:first-child { box-shadow: inset 3px 0 0 var(--p-danger); }   /* 함께 빠지거나 좁아진 행 */
 .c-cap2 { font-size: 12px; color: var(--p-text-2); padding: 0 14px 10px; }
 .c-textarea { height: 72px; padding: 8px 10px; }
 

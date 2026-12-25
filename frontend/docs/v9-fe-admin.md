@@ -81,12 +81,19 @@
 4. 감사 기록의 `quotation_revision.acceptance_evidence_ref`·`acceptance_input_hash`는 서버가 가리지 않는다(키 이름 기준 마스킹은 email·phone·mobile·password 계열만). 값은 이 문서·로그에 적지 않는다.
 5. `lead.create` 기록에 `email`·`phone`이 있으나 `***`로 가려져 온다(정상). 가려지지 않은 연락처 값은 보지 못했다.
 
+## P6 FE-A2 추가 결정 — 묶인 권한 (2026-12-25, PM)
+
+- `scopeBoundBy`는 배열로 읽는다(`roles.ts` `boundByOf` 한 곳이 문자열도 받는다 — 계약 병합 뒤 지운다). 빈 배열·null은 묶이지 않음.
+- 묶는 권한을 빼거나 좁히면 허용 밖이 되는 권한을 **함께 빼거나 좁힌다**(앞의 '자동으로 좁히지 않는다' 결정을 대체). 넓히는 방향으로는 바꾸지 않는다.
+- **가정(A3 계약에서 확인)**: `SAME`이 여러 권한에 묶이면 그 범위들이 서로 같을 때만 그 범위, 다르면 줄 수 없음.
+- 알려진 사용성 점: 닫힌 선택 칸에서 방향키로 `없음`을 지나가면 그 순간 함께 빠지고 되살아나지 않는다 — `되돌리기`나 다시 고르기로 복구한다.
+
 ## P6 FE-A2 완료 보고 (2026-12-25)
 
 - 브랜치 `task/P6-FE-A2`. 기준: FE-B1 `cb4063b`, Backend `d89e72d` 병합 뒤 `182c9dc` 병합. `git diff 182c9dc -- backend frontend/src/api/generated docs/architecture`는 비어 있음.
 - 설계 문서 FE-A2: 목록·편집표·전체 교체·복사·이름 변경·잠금 표시·조회 무효화·오류 코드·권한 없음 처리 구현. 비활성화·재활성·기본값 복원 버튼은 BE-A3 범위라 뺐다(모르는 행위는 그리지 않음).
 - 화면에 남은 규칙: ① `scopeBoundBy`·`scopeBoundMode` 해석(`roles.ts` `boundOf`: OWN < COMPANY, 묶는 행의 FULL 부여만) ② 범위 확대 판정(`widenedRows`: `allowedScopes`에 OWN이 있는 권한이 COMPANY로 넓어짐) ③ `reasonCode`별 사유 문구(`RolesPage.tsx` `REASONS`). 로직에 권한 이름은 없다(표시 이름 표에만).
-- 결정: 복사 원본은 고른 역할(copy 가능 여부가 단건 응답에만 있음) · 비활성 역할도 목록에 표시 · 묶인 범위가 안 맞게 되면 자동으로 좁히지 않고 행에 이유 표시 · 저장하지 않은 변경이 있으면 복사·이름 변경 차단 · 저장(PUT)에는 멱등 키 없음.
+- 결정: 복사 원본은 고른 역할(copy 가능 여부가 단건 응답에만 있음) · 비활성 역할도 목록에 표시 · 묶인 범위는 위 추가 결정을 따름 · 저장하지 않은 변경이 있으면 복사·이름 변경 차단 · 저장(PUT)에는 멱등 키 없음.
 - 있으면 편한 서버 정보(필수 아님): 목록 행의 `availableActions`, 범위 확대 여부.
 - 공통 파일: `api/errorCatalog.ts`(코드 2개), `styles/crm-ext.css`(`.c-perm` 계열 추가), `admin/PipelinePage.tsx`(이름 길이 검증을 `admin/names.ts`로), `admin/index.ts`, `tests/shell.test.tsx`(기존 실패인 `/admin/pipeline` 누락 보정 포함), `tests/auth-user-switch.test.tsx`, `package.json`(스크립트 1개), `scripts/admin-check.mjs`. `scripts/ci.sh`는 안 고침.
 - 미리 써 둔 live: `tests/live-roles.test.ts` 8건, `scripts/live-roles-flow.mjs`. 확인 절차는 위 '결합 단계 확인 절차'.

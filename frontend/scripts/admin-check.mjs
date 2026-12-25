@@ -70,7 +70,8 @@ const permissionRows = () =>
       editable: !locked,
       lockedReason: locked ? 'PERMISSION_NOT_ASSIGNABLE' : null,
       lockedMessage: locked ? '이 권한은 다른 역할에 주거나 바꿀 수 없습니다(가상 안내).' : null,
-      scopeBoundBy: bound ? pair : null,
+      // 지금 계약은 문자열, A3부터 배열 — 화면이 둘 다 받는다. 여기는 배열 모양
+      scopeBoundBy: bound ? [pair] : [],
       scopeBoundMode: bound ? (permission === 'report.read' ? 'SAME' : 'AT_MOST') : null,
     };
   });
@@ -418,7 +419,7 @@ async function main() {
         await page.waitForSelector('tr[data-permission]');
         await page.locator('tr[data-permission="lead.read"] select').selectOption('');
         await step('roles-changed', async () => {
-          await page.waitForSelector('[data-slot="mismatch"]');
+          await page.waitForSelector('[data-slot="cascade-notice"] li');
           await page.locator('[data-slot="change-summary"]').scrollIntoViewIfNeeded();
         });
         await page.locator('tr[data-permission="lead.read"] select').selectOption('COMPANY');

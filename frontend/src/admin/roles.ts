@@ -71,30 +71,105 @@ export function replacementOf(rows: readonly PermissionRow[], changes: Changes):
 
 // ---------------------------------------------------------------- 다른 행에 묶인 범위
 
+/**
+ * 이 행을 묶는 조회 권한들. 계약 병합 뒤 지울 자리: 지금 생성 타입은 문자열 하나이고 A3부터 배열이라 둘 다 받는다
+ * (배열 타입이 들어오면 `row.scopeBoundBy ?? []`만 남긴다).
+ */
+export function boundByOf(row: PermissionRow): readonly string[] {
+  const v = row.scopeBoundBy as string | readonly string[] | null | undefined;
+  return !v ? [] : typeof v === 'string' ? [v] : v;
+}
+
 export interface Bound {
-  by: string;
   mode: 'AT_MOST' | 'SAME';
-  /** 묶는 행의 지금 범위. null = 부여돼 있지 않아 이 행은 줄 수 없다 */
+  /** 상한이 되는 범위. null = 이 행은 줄 수 없다 */
   limit: string | null;
+  /** 사유에 이름을 댈 권한: 부여가 없는 것, 있으면 가장 좁은 것 */
+  by: readonly string[];
+  /** 줄 수 없는 이유: `missing` = FULL 부여 없음, `differ` = SAME인데 서로 다른 범위 */
+  blocked: 'missing' | 'differ' | null;
   allows: (scope: string) => boolean;
 }
 
 /**
  * `scopeBoundBy`·`scopeBoundMode` 해석. 묶는 행의 **지금 선택**(고치지 않았으면 서버의 FULL 부여)만 읽고 따라가지 않으므로
- * 서로 묶어도 돌지 않는다. 모르는 mode·없는 행·순서를 모르는 범위면 제한하지 않는다(null).
+ * 서로 묶어도 돌지 않는다. `AT_MOST`는 묶는 권한들 중 가장 좁은 범위 이하, 하나라도 FULL 부여가 없으면 줄 수 없다.
+ * `SAME`이 여럿이면 범위가 서로 같을 때만 그 범위(**가정** — A3 계약에서 확인). 모르는 mode, 표에 없는 권한,
+ * 순서를 모르는 범위는 제한에 넣지 않는다.
  */
 export function boundOf(row: PermissionRow, rows: readonly PermissionRow[], changes: Changes): Bound | null {
   const mode = row.scopeBoundMode;
-  if (!row.scopeBoundBy || (mode !== 'AT_MOST' && mode !== 'SAME')) return null;
-  const by = rows.find((r) => r.permission === row.scopeBoundBy);
-  if (!by) return null;
-  // 잠긴 행에 남은 옛 편집값(최신 내용을 불러온 뒤)은 읽지 않는다
-  const changed = by.editable ? changes[by.permission] : undefined;
-  const scopes = changed === undefined ? by.grants.filter((g) => g.accessLevel === 'FULL').map((g) => g.scope as string) : changed === '' ? [] : [changed];
-  if (scopes.length === 0) return { by: by.permission, mode, limit: null, allows: () => false };
-  if (scopes.some((s) => RANK[s] === undefined)) return null;
-  const limit = scopes.reduce((a, b) => (RANK[b]! > RANK[a]! ? b : a));
-  return { by: by.permission, mode, limit, allows: (s) => RANK[s] === undefined || (mode === 'SAME' ? s === limit : RANK[s]! <= RANK[limit]!) };
+  if (mode !== 'AT_MOST' && mode !== 'SAME') return null;
+  const missing: string[] = [];
+  const found: { permission: string; scope: string }[] = [];
+  for (const id of boundByOf(row)) {
+    const by = rows.find((r) => r.permission === id);
+    if (!by) continue;
+    // 잠긴 행에 남은 옛 편집값(최신 내용을 불러온 뒤)은 읽지 않는다
+    const changed = by.editable ? changes[id] : undefined;
+    const scopes = changed === undefined ? by.grants.filter((g) => g.accessLevel === 'FULL').map((g) => g.scope as string) : changed === '' ? [] : [changed];
+    if (scopes.length === 0) missing.push(id);
+    else if (scopes.every((s) => RANK[s] !== undefined)) found.push({ permission: id, scope: scopes.reduce((a, b) => (RANK[b]! > RANK[a]! ? b : a)) });
+  }
+  const none = (by: readonly string[], blocked: 'missing' | 'differ'): Bound => ({ mode, limit: null, by, blocked, allows: () => false });
+  if (missing.length) return none(missing, 'missing');
+  if (found.length === 0) return null;
+  if (mode === 'SAME' && found.some((f) => f.scope !== found[0]!.scope))
+    return none(
+      found.map((f) => f.permission),
+      'differ',
+    );
+  const limit = found.reduce((a, b) => (RANK[b.scope]! < RANK[a]! ? b.scope : a), found[0]!.scope);
+  return {
+    mode,
+    limit,
+    by: found.filter((f) => f.scope === limit).map((f) => f.permission),
+    blocked: null,
+    allows: (s) => RANK[s] === undefined || (mode === 'SAME' ? s === limit : RANK[s]! <= RANK[limit]!),
+  };
+}
+
+// ---------------------------------------------------------------- 함께 빠지거나 좁아지는 권한
+
+/** 묶는 권한을 빼거나 좁혀서 화면이 같이 바꾼 행 */
+export interface Cascade {
+  /** 원인이 된 묶는 권한 */
+  by: readonly string[];
+  /** 바꾸기 직전 범위 */
+  from: string;
+  /** 바꾼 범위. `''` = 뺐다 */
+  to: string;
+}
+
+/**
+ * 사용자가 `source` 행을 고쳐(`before` → `after`) 그 때문에 허용 밖이 된 선택을 **줄이기만** 한다(빼거나 좁힘).
+ * 이미 맞지 않던 행(서버 값)은 건드리지 않고, 넓혀야 맞는 경우(`SAME`)도 손대지 않는다. 여러 단계로 이어지면 끝까지 따라간다.
+ * 선택은 줄어들기만 하므로 서로 묶여 있어도 끝난다.
+ */
+export function cascadeOf(rows: readonly PermissionRow[], source: string, before: Changes, after: Changes): { changes: Changes; cascaded: Record<string, Cascade> } {
+  const next: Record<string, string> = { ...after };
+  const cascaded: Record<string, Cascade> = {};
+  for (let again = true; again; ) {
+    again = false;
+    for (const row of rows) {
+      if (!row.editable || row.permission === source) continue;
+      const current = scopesOf(row, next);
+      const bound = boundOf(row, rows, next);
+      if (!bound || current.every(bound.allows)) continue;
+      const was = boundOf(row, rows, before);
+      if (was && !scopesOf(row, before).every(was.allows)) continue;
+      const from = current[current.length - 1]!;
+      let to: string;
+      if (bound.limit === null) to = '';
+      else if (RANK[from] !== undefined && RANK[bound.limit]! < RANK[from]!) to = row.allowedScopes.some((s) => s === bound.limit) ? bound.limit : '';
+      else continue;
+      if (sameAsServer(row, to)) delete next[row.permission];
+      else next[row.permission] = to;
+      cascaded[row.permission] = { by: bound.by, from: cascaded[row.permission]?.from ?? from, to };
+      again = true;
+    }
+  }
+  return { changes: next, cascaded };
 }
 
 // ---------------------------------------------------------------- 넓히는 변경
