@@ -12,7 +12,7 @@ import { describeError } from '../api';
 import { LoadingBox } from '../ui/states';
 import { useAuth } from './AuthProvider';
 import { stepsToOwnHistory } from './owner';
-import { PASSWORD_CHANGE_PATH } from './paths';
+import { LANDING_STATE, PASSWORD_CHANGE_PATH } from './paths';
 import { SessionExpiredModal } from './SessionExpiredModal';
 import { UserProvider } from './UserContext';
 
@@ -34,7 +34,8 @@ function HandOver({ done }: { done: () => void }) {
   useEffect(() => {
     if (!sent.current) {
       sent.current = true;
-      void navigate('/');
+      // 로그인 직후의 이동과 같다 — 홈에 볼 영역이 없는 사용자는 첫 메뉴로 간다(screen-spec §2)
+      void navigate('/', { state: LANDING_STATE });
     } else if (location.key !== startKey.current && location.pathname === '/') {
       done();
     }

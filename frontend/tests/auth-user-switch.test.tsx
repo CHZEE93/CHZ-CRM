@@ -334,6 +334,23 @@ describe('다른 사용자로 다시 로그인: 이전 사용자의 화면이 �
   });
 });
 
+describe('다른 사용자의 첫 화면', () => {
+  it('만료 창에서 로그인한 새 사용자에게 홈에 볼 영역이 없으면 첫 메뉴로 간다', async () => {
+    const user = userEvent.setup();
+    const srv = server({ otherRole: 'ADMIN' });
+    const router = open('/tasks?task=t-1', srv);
+    await waitFor(() => expect(document.querySelector('.c-layer')?.textContent).toContain(MARK));
+    await expire(srv);
+    const w = watch();
+    await signIn(user, modal());
+    await waitFor(() => expect(router.state.location.pathname).toBe('/accounts'));
+    await waitFor(() => expect(rows()).toBeGreaterThan(0));
+    w.stop();
+    expect(w.exposed).toEqual([]);
+    expect(carriesA(srv.afterLogin)).toEqual([]);
+  });
+});
+
 describe('같은 사용자로 다시 로그인: 화면과 입력값 유지', () => {
   it('새로 고침 뒤 같은 사용자면 보던 주소(검색어 포함)로 돌아간다', async () => {
     const user = userEvent.setup();
