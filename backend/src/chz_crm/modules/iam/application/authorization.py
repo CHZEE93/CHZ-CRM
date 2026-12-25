@@ -13,7 +13,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, TypeVar
 from uuid import UUID
@@ -71,6 +71,43 @@ def load_authorization(session: Session, *, company_id: UUID, user_id: UUID) -> 
     return Authorization(
         company_id=company_id, user_id=user_id, roles=frozenset(roles), grants=tuple(grants)
     )
+
+
+#: 소유 레코드를 이관받을 수 있는 사람의 기준 권한(P6 A-2). 기본 4종의 결과는 이전 역할 코드 판정과 같다.
+TRANSFER_TARGET_PERMISSIONS: frozenset[str] = frozenset({"lead.read", "opportunity.read"})
+
+
+def transfer_eligible_membership_ids(
+    session: Session, *, company_id: UUID, membership_ids: Sequence[UUID]
+) -> set[UUID]:
+    """**활성 역할**들의 합으로 `lead.read`·`opportunity.read`를 FULL로 모두 가진 membership(일괄, 쿼리 1회).
+
+    비활성화 일괄 이관의 대상 검사와 `GET /lookups/assignable-members`의 `transferEligible`이 함께 쓰는
+    유일한 판정 함수다. 범위(OWN·COMPANY)는 묻지 않는다."""
+    if not membership_ids:
+        return set()
+    rows = session.execute(
+        select(MembershipRole.membership_id, RolePermission.permission)
+        .join(
+            Role,
+            and_(Role.company_id == MembershipRole.company_id, Role.id == MembershipRole.role_id),
+        )
+        .join(
+            RolePermission,
+            and_(RolePermission.company_id == Role.company_id, RolePermission.role_id == Role.id),
+        )
+        .where(
+            MembershipRole.company_id == company_id,
+            MembershipRole.membership_id.in_(list(membership_ids)),
+            Role.is_active.is_(True),
+            RolePermission.access_level == AccessLevel.FULL.value,
+            RolePermission.permission.in_(sorted(TRANSFER_TARGET_PERMISSIONS)),
+        )
+    ).all()
+    held: dict[UUID, set[str]] = {}
+    for membership_id, permission in rows:
+        held.setdefault(membership_id, set()).add(permission)
+    return {m for m, perms in held.items() if perms >= TRANSFER_TARGET_PERMISSIONS}
 
 
 # ---------------------------------------------------------------- 스코프 함수 결과

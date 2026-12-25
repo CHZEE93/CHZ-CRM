@@ -1973,6 +1973,10 @@
             "title": "Roles",
             "type": "array"
           },
+          "transferEligible": {
+            "title": "Transfereligible",
+            "type": "boolean"
+          },
           "userId": {
             "format": "uuid",
             "title": "Userid",
@@ -1982,7 +1986,8 @@
         "required": [
           "userId",
           "displayName",
-          "roles"
+          "roles",
+          "transferEligible"
         ],
         "title": "AssignableMemberOut",
         "type": "object"

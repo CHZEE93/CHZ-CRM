@@ -22,6 +22,7 @@ from uuid import UUID
 from sqlalchemy import Connection, delete, func, select
 from sqlalchemy.orm import Session
 
+from chz_crm.modules.iam.application.authorization import transfer_eligible_membership_ids
 from chz_crm.modules.iam.domain.rbac import (
     ROLE_GRANTS,
     ROLE_NAMES,
@@ -260,10 +261,6 @@ def lock_assignable_members(
 
 # ---------------------------------------------------------------- 역할 목록·이관 대상 판정 (P6 BE-A1)
 
-#: 소유 레코드를 이관받을 수 있는 사람의 기준 권한(영업 소유 레코드를 다루는 최소 조회 권한, P6 A-2).
-#: 기본 4종의 결과는 이전의 역할 코드 판정(SALES_REP·SALES_MANAGER)과 같다.
-TRANSFER_TARGET_PERMISSIONS: frozenset[str] = frozenset({"lead.read", "opportunity.read"})
-
 
 @dataclass(frozen=True)
 class RoleListItem:
@@ -311,30 +308,8 @@ def list_roles(
 
 
 def can_take_ownership(session: Session, *, company_id: UUID, membership_id: UUID) -> bool:
-    """이 membership이 **활성 역할**들의 합으로 `lead.read`·`opportunity.read`를 FULL로 모두 가졌는가.
-
-    열린 소유 레코드 이관 대상 검사(`admin_users._check_transfer_target`)가 쓴다 — 역할 코드가 아니라 권한으로 판정해
-    복사한 영업 역할도 이관을 받을 수 있다. 범위(OWN·COMPANY)는 묻지 않는다."""
-    held = set(
-        session.scalars(
-            select(RolePermission.permission)
-            .join(
-                Role,
-                (Role.company_id == RolePermission.company_id)
-                & (Role.id == RolePermission.role_id),
-            )
-            .join(
-                MembershipRole,
-                (MembershipRole.company_id == Role.company_id)
-                & (MembershipRole.role_id == Role.id),
-            )
-            .where(
-                MembershipRole.company_id == company_id,
-                MembershipRole.membership_id == membership_id,
-                Role.is_active.is_(True),
-                RolePermission.access_level == "FULL",
-                RolePermission.permission.in_(sorted(TRANSFER_TARGET_PERMISSIONS)),
-            )
-        )
+    """이관 대상 검사(`admin_users._check_transfer_target`)용 단건 판정. 판정 로직은 `lookups`의 `transferEligible`과
+    같은 함수(`authorization.transfer_eligible_membership_ids`)다."""
+    return membership_id in transfer_eligible_membership_ids(
+        session, company_id=company_id, membership_ids=[membership_id]
     )
-    return held == TRANSFER_TARGET_PERMISSIONS
