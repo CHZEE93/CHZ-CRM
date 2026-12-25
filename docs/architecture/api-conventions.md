@@ -1,6 +1,7 @@
 # CHZ CRM — API Conventions
 
 - **버전 1.0 · 2026-11-30 · 오너 결정 반영** (작성: Architect)
+- v1.0.26 · 2026-12-25 · P6-BE 자동 조회 헤더 — §9(`X-Background-Request: 1` GET은 세션을 검증하되 유휴 만료를 갱신하지 않음), 모든 GET 작업에 선택 헤더 매개변수로 OpenAPI 선언. 새 오류 코드·권한·마이그레이션 없음.
 - v1.0.25 · 2026-12-25 · P6-BE 홈 요약·ERP 매핑 목록 — §3(`/home/summary`·`/integration/mappings` 경로, 홈 요약은 인증만 필요 + 영역별 읽기 권한 판정), §10.1(홈 요약 응답·영역 규칙·`available`), §10.2(마스터 단위 ERP 매핑 목록·정정, `If-Match` 버전). 새 오류 코드·새 권한·마이그레이션 없음. 설계 이탈: `external_ref`에 `version` 컬럼이 없어 마스터 매핑의 `version`은 변경 시각·값에서 만든 정수(§10.2).
 - v1.0.24 · 2026-12-13 · 비밀번호 변경 현재 비밀번호 오입력 제한(보안 수정) — §6(429 `ACCOUNT_LOCKED`가 `POST /auth/password`에도 쓰임), §9(`POST /auth/password` 429·한도·키·검사 순서·보안 이벤트). 새 오류 코드·권한·마이그레이션 없음. 근거: 세션 탈취 시 현재 비밀번호 무제한 추측 가능. 설계 판단: 로그인 제한과 같은 설정값, 사용자 기준 별도 키(로그인 잠금과 비간섭), 기존 `ACCOUNT_LOCKED` 재사용.
 - v1.0.23 · 2026-12-13 · 첫 로그인 비밀번호 변경 강제(오너 결정 ②) — §3.3(사용자 생성 시 `mustChangePassword` 켜짐, 사용자 단건·목록 항목 `mustChangePassword` 읽기 전용), §6.1(403 `PASSWORD_CHANGE_REQUIRED` 신규), §8(검사 순서: 인증 단계 안에서 비밀번호 변경 강제 확인), §9(`POST /auth/password` 신규, `/auth/login`·`/auth/me` 응답 `mustChangePassword`, 허용 경로·해제 조건). 근거: P4 오너 결정 ②. 설계 판단: 새 `nextAction` 없음(`null`), 비밀번호 변경 API는 `If-Match`·`Idempotency-Key`를 받지 않음(인증 흐름 행위), 관리자용 비밀번호 재설정 API는 만들지 않음(CLI 재설정만 플래그를 켬 - 범위 결정 대기).
@@ -420,6 +421,7 @@ F-07 공통 모듈(`shared/error_codes.py`·`decimals.py`·`listing.py`·`concur
   - 사용자 생성 감사(`membership.create`)의 `changes`에 `mustChange: [null, true]`가 남는다.
 - `/auth/me` 응답 (Frontend §2.4-3): 사용자, 현재 기업, 권한(행위·범위), **기업 설정 요약 `{ baseCurrency, currencyMinorUnit, timezone, locale }`**, 단계 목록(`stageKey, label, category, allowsQuoteSend, sortOrder`), CSRF 토큰. 메뉴·버튼 노출용이며 최종 판단은 서버.
 - 응답 헤더 `X-Trace-Id`(오류 본문 `traceId`와 같은 값, 32자리 16진). 요청 헤더 `X-Trace-Id`는 무시하고 서버가 새로 만든다(§6, v1.0.2).
+- **자동 조회 헤더 `X-Background-Request: 1`** (v1.0.26): 사용자 조작이 아닌 자동 조회(폴링 등)의 **GET**에 붙이면 세션은 그대로 검증하되(만료 시 401 `SESSION_EXPIRED`) `user_session.last_seen_at`·`idle_expires_at`을 **갱신하지 않는다**(UPDATE도 내지 않음). 값은 정확히 `1`만 인정하고(그 밖·빈 값은 헤더 없음), GET 외 메서드는 헤더가 있어도 항상 갱신한다. 절대 만료(12시간)·비밀번호 변경 강제·CSRF·권한 검사는 그대로다. 인증 직후 한 곳(`iam.api.guards`)에서만 판정하며 엔드포인트별 분기는 없다. OpenAPI에는 모든 GET 작업의 선택 헤더 매개변수로 선언한다. 같은 출처 요청이라 CORS 허용 헤더 변경은 없다.
 - `GET /api/v1/health`는 이 절의 세션·CSRF 검사 밖이다(§2).
 - **v1.0.8 (F-04·F-05 검수 판단)**:
   - CSRF 토큰은 **세션 토큰에서 단방향으로 유도**한다(dm §3.1). `POST /auth/login`은 세션이 없으므로 **CSRF 검사에서 제외**하고, 대신 **`Origin`(없으면 `Referer`)이 자기 출처인지 확인**한다(권고, F-04 구현 반영).

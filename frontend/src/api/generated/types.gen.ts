@@ -5389,6 +5389,12 @@ export type UserCreateInWritable = {
 
 export type ListAccountsApiV1AccountsGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: {
         /**
@@ -5604,6 +5610,12 @@ export type CreateAccountApiV1AccountsPostResponse = CreateAccountApiV1AccountsP
 
 export type AccountDuplicateCandidatesApiV1AccountsDuplicateCandidatesGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: {
         /**
@@ -5666,6 +5678,12 @@ export type AccountDuplicateCandidatesApiV1AccountsDuplicateCandidatesGetRespons
 
 export type GetAccountApiV1AccountsAccountIdGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path: {
         /**
          * Account Id
@@ -5998,6 +6016,12 @@ export type TransferAccountApiV1AccountsAccountIdActionsTransferPostResponse = T
 
 export type ListActivitiesApiV1ActivitiesGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: {
         /**
@@ -6193,6 +6217,12 @@ export type CreateActivityApiV1ActivitiesPostResponse = CreateActivityApiV1Activ
 
 export type GetActivityApiV1ActivitiesActivityIdGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path: {
         /**
          * Activity Id
@@ -6303,6 +6333,12 @@ export type UpdateActivityApiV1ActivitiesActivityIdPatchResponse = UpdateActivit
 
 export type ListCodeSetsApiV1AdminCodeSetsGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: never;
     url: '/api/v1/admin/code-sets';
@@ -6332,6 +6368,12 @@ export type ListCodeSetsApiV1AdminCodeSetsGetResponse = ListCodeSetsApiV1AdminCo
 
 export type ListCodeValuesApiV1AdminCodeSetsCodeSetIdValuesGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path: {
         /**
          * Code Set Id
@@ -6496,6 +6538,12 @@ export type DeleteCodeValueApiV1AdminCodeSetsCodeSetIdValuesValueIdDeleteRespons
 
 export type GetCodeValueApiV1AdminCodeSetsCodeSetIdValuesValueIdGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path: {
         /**
          * Code Set Id
@@ -6758,6 +6806,12 @@ export type DeactivateCodeValueApiV1AdminCodeSetsCodeSetIdValuesValueIdActionsDe
 
 export type GetCompanyApiV1AdminCompanyGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: never;
     url: '/api/v1/admin/company';
@@ -6846,6 +6900,12 @@ export type UpdateCompanyApiV1AdminCompanyPatchResponse = UpdateCompanyApiV1Admi
 
 export type ListRolesApiV1AdminRolesGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: never;
     url: '/api/v1/admin/roles';
@@ -6875,6 +6935,12 @@ export type ListRolesApiV1AdminRolesGetResponse = ListRolesApiV1AdminRolesGetRes
 
 export type ListUsersApiV1AdminUsersGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: {
         /**
@@ -6982,6 +7048,12 @@ export type CreateUserApiV1AdminUsersPostResponse = CreateUserApiV1AdminUsersPos
 
 export type GetUserApiV1AdminUsersUserIdGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path: {
         /**
          * User Id
@@ -7295,6 +7367,12 @@ export type AssignRolesApiV1AdminUsersUserIdRolesPutResponse = AssignRolesApiV1A
 
 export type ListAuditLogsApiV1AuditLogsGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: {
         /**
@@ -7491,6 +7569,12 @@ export type LogoutApiV1AuthLogoutPostResponse = LogoutApiV1AuthLogoutPostRespons
 
 export type MeApiV1AuthMeGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: never;
     url: '/api/v1/auth/me';
@@ -7553,6 +7637,12 @@ export type ChangePasswordApiV1AuthPasswordPostResponse = ChangePasswordApiV1Aut
 
 export type ListContactsApiV1ContactsGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: {
         /**
@@ -7720,6 +7810,12 @@ export type CreateContactApiV1ContactsPostResponse = CreateContactApiV1ContactsP
 
 export type ContactDuplicateCandidatesApiV1ContactsDuplicateCandidatesGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query: {
         /**
@@ -7770,6 +7866,12 @@ export type ContactDuplicateCandidatesApiV1ContactsDuplicateCandidatesGetRespons
 
 export type GetContactApiV1ContactsContactIdGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path: {
         /**
          * Contact Id
@@ -8102,6 +8204,12 @@ export type TransferContactApiV1ContactsContactIdActionsTransferPostResponse = T
 
 export type HealthApiV1HealthGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: never;
     url: '/api/v1/health';
@@ -8127,6 +8235,12 @@ export type HealthApiV1HealthGetResponse = HealthApiV1HealthGetResponses[keyof H
 
 export type HomeSummaryApiV1HomeSummaryGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: {
         /**
@@ -8163,6 +8277,12 @@ export type HomeSummaryApiV1HomeSummaryGetResponse = HomeSummaryApiV1HomeSummary
 
 export type ListMappingsApiV1IntegrationMappingsGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query: {
         /**
@@ -8305,6 +8425,12 @@ export type UpdateMasterMappingApiV1IntegrationMappingsTargetTypeTargetIdPutResp
 
 export type ListRequestsApiV1IntegrationRequestsGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: {
         /**
@@ -8423,6 +8549,12 @@ export type ListRequestsApiV1IntegrationRequestsGetResponse = ListRequestsApiV1I
 
 export type RequestSummaryApiV1IntegrationRequestsSummaryGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: {
         /**
@@ -8517,6 +8649,12 @@ export type RequestSummaryApiV1IntegrationRequestsSummaryGetResponse = RequestSu
 
 export type GetRequestApiV1IntegrationRequestsRequestIdGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path: {
         /**
          * Request Id
@@ -8701,6 +8839,12 @@ export type UpdateMappingsApiV1IntegrationRequestsRequestIdMappingsPutResponse =
 
 export type ListLeadsApiV1LeadsGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: {
         /**
@@ -8896,6 +9040,12 @@ export type CreateLeadApiV1LeadsPostResponse = CreateLeadApiV1LeadsPostResponses
 
 export type GetLeadApiV1LeadsLeadIdGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path: {
         /**
          * Lead Id
@@ -9440,6 +9590,12 @@ export type TransferApiV1LeadsLeadIdActionsTransferPostResponse = TransferApiV1L
 
 export type ListAssignableMembersApiV1LookupsAssignableMembersGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: never;
     url: '/api/v1/lookups/assignable-members';
@@ -9465,6 +9621,12 @@ export type ListAssignableMembersApiV1LookupsAssignableMembersGetResponse = List
 
 export type ListCodeValuesApiV1LookupsCodeSetsCodeSetValuesGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path: {
         /**
          * Code Set
@@ -9503,6 +9665,12 @@ export type ListCodeValuesApiV1LookupsCodeSetsCodeSetValuesGetResponse = ListCod
 
 export type ListTaxRatesApiV1LookupsTaxRatesGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: never;
     url: '/api/v1/lookups/tax-rates';
@@ -9528,6 +9696,12 @@ export type ListTaxRatesApiV1LookupsTaxRatesGetResponse = ListTaxRatesApiV1Looku
 
 export type ListUnitsOfMeasureApiV1LookupsUnitsOfMeasureGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: never;
     url: '/api/v1/lookups/units-of-measure';
@@ -9553,6 +9727,12 @@ export type ListUnitsOfMeasureApiV1LookupsUnitsOfMeasureGetResponse = ListUnitsO
 
 export type ListOpportunitiesApiV1OpportunitiesGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: {
         /**
@@ -9856,6 +10036,12 @@ export type CreateOpportunityApiV1OpportunitiesPostResponse = CreateOpportunityA
 
 export type OpportunityStageSummaryApiV1OpportunitiesStageSummaryGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: {
         /**
@@ -10106,6 +10292,12 @@ export type OpportunityStageSummaryApiV1OpportunitiesStageSummaryGetResponse = O
 
 export type GetOpportunityApiV1OpportunitiesOpportunityIdGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path: {
         /**
          * Opportunity Id
@@ -10508,6 +10700,12 @@ export type TransferApiV1OpportunitiesOpportunityIdActionsTransferPostResponse =
 
 export type GetStageHistoryApiV1OpportunitiesOpportunityIdStageHistoryGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path: {
         /**
          * Opportunity Id
@@ -10550,6 +10748,12 @@ export type GetStageHistoryApiV1OpportunitiesOpportunityIdStageHistoryGetRespons
 
 export type ListPipelineStagesApiV1PipelineStagesGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: never;
     url: '/api/v1/pipeline-stages';
@@ -10575,6 +10779,12 @@ export type ListPipelineStagesApiV1PipelineStagesGetResponse = ListPipelineStage
 
 export type ListProductsApiV1ProductsGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: {
         /**
@@ -10734,6 +10944,12 @@ export type CreateProductApiV1ProductsPostResponse = CreateProductApiV1ProductsP
 
 export type GetProductApiV1ProductsProductIdGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path: {
         /**
          * Product Id
@@ -10952,6 +11168,12 @@ export type DeactivateProductApiV1ProductsProductIdActionsDeactivatePostResponse
 
 export type ListQuotationsApiV1QuotationsGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: {
         /**
@@ -11252,6 +11474,12 @@ export type CalculateApiV1QuotationsCalculatePostResponse = CalculateApiV1Quotat
 
 export type GetQuotationApiV1QuotationsQuotationIdGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path: {
         /**
          * Quotation Id
@@ -11366,6 +11594,12 @@ export type ReviseApiV1QuotationsQuotationIdActionsRevisePostResponse = ReviseAp
 
 export type ListRevisionsApiV1QuotationsQuotationIdRevisionsGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path: {
         /**
          * Quotation Id
@@ -11408,6 +11642,12 @@ export type ListRevisionsApiV1QuotationsQuotationIdRevisionsGetResponse = ListRe
 
 export type GetRevisionApiV1QuotationsQuotationIdRevisionsRevisionNoGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path: {
         /**
          * Quotation Id
@@ -12136,6 +12376,12 @@ export type ReplaceLinesApiV1QuotationsQuotationIdRevisionsRevisionNoLinesPutRes
 
 export type ClosePerformanceApiV1ReportsClosePerformanceGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: {
         /**
@@ -12182,6 +12428,12 @@ export type ClosePerformanceApiV1ReportsClosePerformanceGetResponse = ClosePerfo
 
 export type OwnerPerformanceApiV1ReportsOwnerPerformanceGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: {
         /**
@@ -12228,6 +12480,12 @@ export type OwnerPerformanceApiV1ReportsOwnerPerformanceGetResponse = OwnerPerfo
 
 export type PipelineSummaryApiV1ReportsPipelineSummaryGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: {
         /**
@@ -12274,6 +12532,12 @@ export type PipelineSummaryApiV1ReportsPipelineSummaryGetResponse = PipelineSumm
 
 export type QuotationSummaryApiV1ReportsQuotationSummaryGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: never;
     url: '/api/v1/reports/quotation-summary';
@@ -12307,6 +12571,12 @@ export type QuotationSummaryApiV1ReportsQuotationSummaryGetResponse = QuotationS
 
 export type ListTasksApiV1TasksGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: {
         /**
@@ -12530,6 +12800,12 @@ export type CreateTaskApiV1TasksPostResponse = CreateTaskApiV1TasksPostResponses
 
 export type GetTaskApiV1TasksTaskIdGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path: {
         /**
          * Task Id
