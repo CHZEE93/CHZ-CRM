@@ -85,3 +85,13 @@
 - 409 네 가지(`STAGE_IN_USE` 건수 포함), 422 label·stageIds
 - 비활성화 뒤 단계 이동·재개의 422 코드
 - 이력의 `isActive`, 새 `CUSTOM_*` 키의 Kanban·대시보드
+
+## 결합 단계 절차 (차례 통지 뒤 실행, 지금은 미실행)
+
+1. `scripts/ci.sh`에 live 파일을 넣는다. 단계 설정은 기업 전체 값이라 `live-serial-dashboard`와도 겹치면 안 된다: `LIVE_SERIAL_TEST_FILE` 안에 넣지 말고 순차 실행을 한 번 더(세 번째 `npx vitest run tests/live-pipeline.test.ts` → `/tmp/live-pipeline.json`, 합산 목록 `rs`에 추가) 둔다. `LIVE_MIN_PASSED`는 251 + 12 = 263으로 올린다.
+2. live 대조: `CRM_CI_PROJECT=chz-crm-p6b1 CRM_CI_LIVE_DB_PORT=55461 CRM_CI_LIVE_API_PORT=18261 bash scripts/ci.sh live` (WSL root, `DOCKER_HOST`는 AGENTS.md §4-1). compose 프로젝트는 `chz-crm-p6b1-live`이고 끝나면 지워진다.
+3. 브라우저 흐름: 2를 `CRM_KEEP=1`로 돌리면 스택이 남지만 비밀번호가 실행마다 새 값이라 쓸 수 없다. 같은 프로젝트에 시드 관리자·dev-users를 직접 정한 비밀번호(환경 변수, 저장 안 함)로 다시 올리고 `CRM_AUTH_ALLOWED_ORIGINS=["http://localhost:5799"]`로 api를 띄운 뒤 `npm run live-pipeline-flow`. 끝나면 `docker compose -p chz-crm-p6b1-live down -v`.
+4. 화면 점검은 하나씩, 마지막에 `ci.sh` 전체 1회. 기본 프로젝트 chz-crm은 건드리지 않는다.
+
+live 테스트 `tests/live-pipeline.test.ts`(12건): 403·응답 모양 / POST 멱등 재전송·표시명 자르기 / 422 label 3종·공백 포함 100자 / 412·428 / 순서·422 stageIds / STAGE_PROTECTED / QUOTE_SEND_STAGE_REQUIRED / 새 단계 키(단계 목록·대시보드) / STAGE_IN_USE 건수 / 비활성화 뒤 이동 422·이력 isActive / 재개 REQUIRED·INVALID_CHOICE / 재활성화 422 label.
+다루지 않는 것: 409 `OPEN_STAGE_REQUIRED`(시드 단계의 열린 영업기회를 모두 옮겨야 만들 수 있다).
