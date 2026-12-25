@@ -202,3 +202,10 @@ describe('crm-ext.css — 대시보드 표 셀', () => {
     expect(block('.p-app .c-dash-table th, .p-app .c-dash-table td')).toContain('white-space: normal');
   });
 });
+
+describe('crm-ext.css — 역할 머리', () => {
+  it('공백 없는 긴 역할 이름은 머리 안에서 접고, 상태·배정 수·버튼은 다음 줄로 넘긴다', () => {
+    expect(block('.p-app [data-record="role"] > .p-card-h')).toContain('flex-wrap: wrap');
+    expect(block('.p-app [data-record="role"] > .p-card-h h2')).toContain('overflow-wrap: anywhere');
+  });
+});
