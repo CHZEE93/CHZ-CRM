@@ -5721,6 +5721,13 @@
             "title": "Permissions",
             "type": "array"
           },
+          "roleRefs": {
+            "items": {
+              "$ref": "#/components/schemas/RoleRefOut"
+            },
+            "title": "Rolerefs",
+            "type": "array"
+          },
           "roles": {
             "items": {
               "type": "string"
@@ -5743,6 +5750,7 @@
           "user",
           "company",
           "roles",
+          "roleRefs",
           "permissions",
           "companySettings",
           "stages",
@@ -10574,7 +10582,7 @@
       },
       "UserDeactivateIn": {
         "additionalProperties": false,
-        "description": "비활성화 요청 본문(선택). 본문이 없거나 `{}`이면 이관 없이 비활성화한다.\n\n대상 사용자에게 열린 소유 레코드(Lead·고객·담당자·영업기회·Task, 견적은 영업기회를 따름)가 있으면\n`transferToUserId`(같은 기업의 활성 구성원, 영업 역할 보유 — `GET /lookups/assignable-members`)에게 같은\n트랜잭션에서 모두 이관한 뒤 비활성화한다. 열린 레코드가 없으면 이 값은 무시한다.",
+        "description": "비활성화 요청 본문(선택). 본문이 없거나 `{}`이면 이관 없이 비활성화한다.\n\n대상 사용자에게 열린 소유 레코드(Lead·고객·담당자·영업기회·Task, 견적은 영업기회를 따름)가 있으면\n`transferToUserId`(같은 기업의 활성 구성원, 이관 자격 보유 — `GET /lookups/assignable-members`의\n`transferEligible`)에게 같은\n트랜잭션에서 모두 이관한 뒤 비활성화한다. 열린 레코드가 없으면 이 값은 무시한다.",
         "properties": {
           "transferToUserId": {
             "anyOf": [
@@ -14515,7 +14523,7 @@
     },
     "/api/v1/admin/users/{user_id}/actions/deactivate": {
       "post": {
-        "description": "비활성화(세션 즉시 폐기). 검사 순서: 이미 비활성 409 `INVALID_STATE_TRANSITION` → 자기 자신 409\n`SELF_CHANGE_FORBIDDEN` → 마지막 활성 관리자 409 `LAST_ADMIN_REQUIRED` → 열린 소유 레코드가 있는데\n`transferToUserId`가 없으면 409 `OPEN_RECORDS_OWNED`(`openRecords` 종류별 건수, 상한 초과면 `transferLimit`)\n→ 이관 대상이 없음·다른 기업·비활성이면 409 `INACTIVE_ASSIGNEE`, 자기 자신·영업 역할 없음이면 422\n(`transferToUserId`·`INVALID_VALUE`) → 같은 트랜잭션에서 이관 + 비활성화. 운영 관리자가 영업 레코드 소유자를\n바꿀 수 있는 유일한 경로다(`*.transfer` 권한·행 범위 검사 없음, 레코드마다 기존 이관 감사).",
+        "description": "비활성화(세션 즉시 폐기). 검사 순서: 이미 비활성 409 `INVALID_STATE_TRANSITION` → 자기 자신 409\n`SELF_CHANGE_FORBIDDEN` → 마지막 활성 관리자 409 `LAST_ADMIN_REQUIRED` → 열린 소유 레코드가 있는데\n`transferToUserId`가 없으면 409 `OPEN_RECORDS_OWNED`(`openRecords` 종류별 건수, 상한 초과면 `transferLimit`)\n→ 이관 대상이 없음·다른 기업·비활성이면 409 `INACTIVE_ASSIGNEE`, 자기 자신·이관 자격 없음이면 422\n(`transferToUserId`·`INVALID_VALUE`) → 같은 트랜잭션에서 이관 + 비활성화. 운영 관리자가 영업 레코드 소유자를\n바꿀 수 있는 유일한 경로다(`*.transfer` 권한·행 범위 검사 없음, 레코드마다 기존 이관 감사).",
         "operationId": "deactivate_user_api_v1_admin_users__user_id__actions_deactivate_post",
         "parameters": [
           {

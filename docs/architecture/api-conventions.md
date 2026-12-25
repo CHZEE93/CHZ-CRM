@@ -1,6 +1,7 @@
 # CHZ CRM — API Conventions
 
 - **버전 1.0 · 2026-11-30 · 오너 결정 반영** (작성: Architect)
+- v1.0.29 · 2026-12-25 · P6 BE-A1 후속(추가형) — §9 `/auth/me`·로그인 응답에 필수 배열 `roleRefs: [{ code, name }]`(활성 역할만, `roles`와 같은 집합·순서). 일괄 이관 대상 자격 없음 422의 메시지 문구만 변경("Lead와 영업기회를 볼 수 있는 사용자에게만 이관할 수 있습니다.", 코드·필드 불변). 새 오류 코드·권한 없음. 근거: PM 승인.
 - v1.0.28 · 2026-12-25 · P6 BE-A1 보완(추가형) — §3(`GET /lookups/assignable-members` 항목에 필수 boolean `transferEligible` 추가: 일괄 이관 대상 검사와 같은 판정). 새 오류 코드·권한 없음. 근거: PM 승인(Frontend가 역할 코드 대신 판단할 값 필요).
 - v1.0.27 · 2026-12-25 · P6 BE-A1 역할 코드 문자열화 — §3.3(`GET /admin/roles` 응답 확장 `id`·`isSystem`·`isActive`·`assignedCount`·`version` + `includeInactive`, 역할 코드를 열거형에서 문자열로: 사용자 `roles[]`·`?role=`·`/lookups/assignable-members` 역할, 없는 코드·꺼진 역할 422 `roles`·`INVALID_CHOICE`, 이관 대상 = `lead.read`·`opportunity.read` FULL 보유자(역할 코드 아님)). 새 오류 코드·권한 없음. 근거: docs/project/tasks/P6-roles-stages.md A-2(오너 승인 2026-12-25).
 - v1.0.26 · 2026-12-25 · P6-BE 자동 조회 헤더 — §9(`X-Background-Request: 1` GET은 세션을 검증하되 유휴 만료를 갱신하지 않음), 모든 GET 작업에 선택 헤더 매개변수로 OpenAPI 선언. 새 오류 코드·권한·마이그레이션 없음.
@@ -422,6 +423,7 @@ F-07 공통 모듈(`shared/error_codes.py`·`decimals.py`·`listing.py`·`concur
   - **현재 비밀번호 오입력 제한**(v1.0.24): 로그인 실패 제한과 **같은 한도·창·잠금 시간**(설정 `login_max_failures`·`login_lock_seconds`·`login_throttle_stale_hours`)을 쓰되 **사용자 기준 별도 키**(`login_throttle` 테이블의 다른 이름공간 — 로그인 잠금과 서로 영향 없음)로 센다. 현재 비밀번호가 틀린 시도만 센다(스키마 오류·새 비밀번호가 현재와 같음은 세지 않음). 24시간 창 안 연속 20회 실패 → 1분 잠금: 20번째까지 422, 그다음 요청은 **429 `ACCOUNT_LOCKED` + `Retry-After`(남은 초) + `nextAction` `RETRY_LATER`**. 잠긴 동안에는 올바른 현재 비밀번호도 429. 성공하면 카운터 초기화. 한도에 닿아도 다른 세션은 폐기하지 않는다. 검사 순서: 인증(변경 강제 가드 허용 경로) → CSRF → 제한 확인 → 스키마 검증 → 현재 비밀번호 확인. 보안 이벤트: 오입력 `PASSWORD_CHANGE_FAILED`(`WRONG_PASSWORD`), 한도 도달 `ACCOUNT_LOCKED`(`TOO_MANY_FAILURES`, `detail.scope = PASSWORD_CHANGE`), 잠금 중 거부 `PASSWORD_CHANGE_FAILED`(`ACCOUNT_LOCKED`).
   - 사용자 생성 감사(`membership.create`)의 `changes`에 `mustChange: [null, true]`가 남는다.
 - `/auth/me` 응답 (Frontend §2.4-3): 사용자, 현재 기업, 권한(행위·범위), **기업 설정 요약 `{ baseCurrency, currencyMinorUnit, timezone, locale }`**, 단계 목록(`stageKey, label, category, allowsQuoteSend, sortOrder`), CSRF 토큰. 메뉴·버튼 노출용이며 최종 판단은 서버.
+  - **`roleRefs`(필수 배열, v1.0.29)**: `POST /auth/login`·`GET /auth/me` 응답에 `roles`(코드 배열, 그대로)와 함께 `roleRefs: [{ code, name }]`. **사용 중(`isActive`)인 역할만**, `roles`와 같은 집합·순서, 이름은 그 기업의 DB 값(새 역할 포함, 다른 기업 역할은 섞이지 않는다). 화면의 역할 이름 표시용.
 - 응답 헤더 `X-Trace-Id`(오류 본문 `traceId`와 같은 값, 32자리 16진). 요청 헤더 `X-Trace-Id`는 무시하고 서버가 새로 만든다(§6, v1.0.2).
 - **자동 조회 헤더 `X-Background-Request: 1`** (v1.0.26): 사용자 조작이 아닌 자동 조회(폴링 등)의 **GET**에 붙이면 세션은 그대로 검증하되(만료 시 401 `SESSION_EXPIRED`) `user_session.last_seen_at`·`idle_expires_at`을 **갱신하지 않는다**(UPDATE도 내지 않음). 값은 정확히 `1`만 인정하고(그 밖·빈 값은 헤더 없음), GET 외 메서드는 헤더가 있어도 항상 갱신한다. 절대 만료(12시간)·비밀번호 변경 강제·CSRF·권한 검사는 그대로다. 인증 직후 한 곳(`iam.api.guards`)에서만 판정하며 엔드포인트별 분기는 없다. OpenAPI에는 모든 GET 작업의 선택 헤더 매개변수로 선언한다. 같은 출처 요청이라 CORS 허용 헤더 변경은 없다.
 - `GET /api/v1/health`는 이 절의 세션·CSRF 검사 밖이다(§2).

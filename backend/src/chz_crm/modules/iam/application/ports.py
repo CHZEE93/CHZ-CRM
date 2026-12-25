@@ -56,12 +56,16 @@ def authorization_for(
 ) -> AuthorizationSummary:
     """등록된 구현의 결과를 합친다(중복 제거, 순서 유지)."""
     roles: dict[str, None] = {}
+    role_refs: dict[tuple[str, str], None] = {}
     grants: dict[PermissionGrant, None] = {}
     for provider in hooks.implementations(AUTHORIZATION_PROVIDER):
         summary = provider.authorization_for(session, company_id=company_id, user_id=user_id)
         roles.update(dict.fromkeys(summary.roles))
+        role_refs.update(dict.fromkeys(summary.role_refs))
         grants.update(dict.fromkeys(summary.permissions))
-    return AuthorizationSummary(roles=tuple(roles), permissions=tuple(grants))
+    return AuthorizationSummary(
+        roles=tuple(roles), permissions=tuple(grants), role_refs=tuple(role_refs)
+    )
 
 
 def currency_minor_unit(hooks: HookRegistry, session: Session, *, currency_code: str) -> int | None:
