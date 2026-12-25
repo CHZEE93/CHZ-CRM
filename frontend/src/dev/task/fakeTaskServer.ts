@@ -18,9 +18,9 @@ export const MGR = { id: 'u-manager', name: '한도윤' };
 export const INACTIVE = { id: 'u-inactive', name: '퇴사자' };
 
 export const MEMBERS = [
-  { userId: ME.id, displayName: ME.name, roles: [{ code: 'SALES_REP', name: '영업 담당자' }] },
-  { userId: MGR.id, displayName: MGR.name, roles: [{ code: 'SALES_MANAGER', name: '영업 관리자' }] },
-  { userId: OTHER.id, displayName: OTHER.name, roles: [{ code: 'SALES_REP', name: '영업 담당자' }] },
+  { userId: ME.id, displayName: ME.name, roles: [{ code: 'SALES_REP', name: '영업 담당자' }], transferEligible: true },
+  { userId: MGR.id, displayName: MGR.name, roles: [{ code: 'SALES_MANAGER', name: '영업 관리자' }], transferEligible: true },
+  { userId: OTHER.id, displayName: OTHER.name, roles: [{ code: 'SALES_REP', name: '영업 담당자' }], transferEligible: true },
   // 서버는 비활성 구성원을 조회에 내지 않는다. 시험이 일부러 고르게 하려면 failNext로 409를 만든다
 ];
 
