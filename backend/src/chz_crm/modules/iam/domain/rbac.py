@@ -168,6 +168,10 @@ def _cell(permission: str, cell: str) -> tuple[Grant, ...]:
     raise ValueError(f"권한표 칸 형식 오류: {permission} {cell!r}")
 
 
+#: 권한 목록의 표 순서(역할 권한 편집표의 행 순서, P6 A-12)
+PERMISSION_ORDER: tuple[str, ...] = tuple(row[0] for row in _TABLE)
+
+
 def _build() -> tuple[frozenset[str], Mapping[RoleCode, tuple[Grant, ...]]]:
     permissions: list[str] = []
     grants: dict[RoleCode, list[Grant]] = {role: [] for role in _COLUMNS}
