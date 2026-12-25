@@ -46,11 +46,12 @@ def test_every_role_reads_every_lookup(env: Env, role: str) -> None:
 # ---------------------------------------------------------------- 배정 가능 구성원
 
 
-def test_assignable_members_expose_only_id_name_and_roles(env: Env) -> None:
+def test_assignable_members_expose_only_id_name_roles_and_transfer_eligible(env: Env) -> None:
     rep = env.user("A", "rep")
     res = rep.get(f"{L}/assignable-members")
     items = _items(res)
-    assert {frozenset(i) for i in items} == {frozenset({"userId", "displayName", "roles"})}
+    keys = frozenset({"userId", "displayName", "roles", "transferEligible"})
+    assert {frozenset(i) for i in items} == {keys}
     for item in items:
         assert all(set(r) == {"code", "name"} for r in item["roles"])
     # 이메일·연락처가 어디에도 나가지 않는다

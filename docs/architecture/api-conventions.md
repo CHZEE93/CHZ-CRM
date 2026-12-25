@@ -1,6 +1,7 @@
 # CHZ CRM — API Conventions
 
 - **버전 1.0 · 2026-11-30 · 오너 결정 반영** (작성: Architect)
+- v1.0.26 · 2026-12-25 · P6 BE-A1 보완(추가형) — §3(`GET /lookups/assignable-members` 항목에 필수 boolean `transferEligible` 추가: 일괄 이관 대상 검사와 같은 판정). 새 오류 코드·권한 없음. 근거: PM 승인(Frontend가 역할 코드 대신 판단할 값 필요).
 - v1.0.25 · 2026-12-25 · P6 BE-A1 역할 코드 문자열화 — §3.3(`GET /admin/roles` 응답 확장 `id`·`isSystem`·`isActive`·`assignedCount`·`version` + `includeInactive`, 역할 코드를 열거형에서 문자열로: 사용자 `roles[]`·`?role=`·`/lookups/assignable-members` 역할, 없는 코드·꺼진 역할 422 `roles`·`INVALID_CHOICE`, 이관 대상 = `lead.read`·`opportunity.read` FULL 보유자(역할 코드 아님)). 새 오류 코드·권한 없음. 근거: docs/project/tasks/P6-roles-stages.md A-2(오너 승인 2026-12-25).
 - v1.0.24 · 2026-12-13 · 비밀번호 변경 현재 비밀번호 오입력 제한(보안 수정) — §6(429 `ACCOUNT_LOCKED`가 `POST /auth/password`에도 쓰임), §9(`POST /auth/password` 429·한도·키·검사 순서·보안 이벤트). 새 오류 코드·권한·마이그레이션 없음. 근거: 세션 탈취 시 현재 비밀번호 무제한 추측 가능. 설계 판단: 로그인 제한과 같은 설정값, 사용자 기준 별도 키(로그인 잠금과 비간섭), 기존 `ACCOUNT_LOCKED` 재사용.
 - v1.0.23 · 2026-12-13 · 첫 로그인 비밀번호 변경 강제(오너 결정 ②) — §3.3(사용자 생성 시 `mustChangePassword` 켜짐, 사용자 단건·목록 항목 `mustChangePassword` 읽기 전용), §6.1(403 `PASSWORD_CHANGE_REQUIRED` 신규), §8(검사 순서: 인증 단계 안에서 비밀번호 변경 강제 확인), §9(`POST /auth/password` 신규, `/auth/login`·`/auth/me` 응답 `mustChangePassword`, 허용 경로·해제 조건). 근거: P4 오너 결정 ②. 설계 판단: 새 `nextAction` 없음(`null`), 비밀번호 변경 API는 `If-Match`·`Idempotency-Key`를 받지 않음(인증 흐름 행위), 관리자용 비밀번호 재설정 API는 만들지 않음(CLI 재설정만 플래그를 켬 - 범위 결정 대기).
@@ -73,7 +74,7 @@
   - 연동: `PUT /integration/requests/{id}/mappings`(권한 `integration.mapping.manage`), `POST /integration/requests/{id}/actions/retry`(권한 `integration.retry`). 재개 본문 `{ reason }`(필수, 422 `REASON_REQUIRED`). 단건 `availableActions`: `retry`·`update-mappings`(v1.0.18). **기본 역할 중 두 권한을 가진 역할은 연동 운영자(`INTEGRATION_OPERATOR`)뿐**이다. 영업 역할·운영 관리자는 기본으로 갖지 않는다 (integration-contract §5.3).
   - 시스템 관리 사용자(구성원): `POST /admin/users/{id}/actions/deactivate`·`reactivate`(권한 `admin.user.manage`, `If-Match` = membership `version`). 사용자 `PATCH`는 표시명만 받고 상태를 바꾸지 않는다(선언 밖 필드는 422 `UNKNOWN_FIELD`). 비활성화는 세션 폐기와 같은 서비스 함수(`auth_service.deactivate_membership`)를 쓴다. 상세는 §3.3(v1.0.21, V9-BE 구현 기준).
 - 물리 삭제 `DELETE`는 쓰지 않는다(라인은 일괄 교체로 처리).
-- 조회용 참조 값 경로(`GET /lookups/assignable-members`·`/lookups/code-sets/{code}/values`·`/lookups/units-of-measure`·`/lookups/tax-rates`)는 인증만 필요하다(권한 없음, 모든 역할이 읽는다). 같은 기업 값만 나가며 구성원 항목은 사용자 id·표시 이름·역할뿐이다(v1.0.10, V1-BE-b). 파이프라인 단계 조회 `GET /pipeline-stages`(기본 파이프라인 단계, 정렬 순·비활성 포함 — Kanban 열과 단계 이동·재개 대상 `stageId`)도 같이 인증만 필요하다(v1.0.14, V3-BE).
+- 조회용 참조 값 경로(`GET /lookups/assignable-members`·`/lookups/code-sets/{code}/values`·`/lookups/units-of-measure`·`/lookups/tax-rates`)는 인증만 필요하다(권한 없음, 모든 역할이 읽는다). 같은 기업 값만 나가며 구성원 항목은 사용자 id·표시 이름·역할(코드·이름)·`transferEligible`뿐이다(v1.0.10, V1-BE-b). `transferEligible`(필수 boolean, v1.0.26) = 활성 역할로 `lead.read`·`opportunity.read`를 FULL로 가졌는가 — 비활성화 일괄 이관의 대상 검사와 같은 판정(꺼진 역할의 권한은 세지 않음). 화면이 이관 후보를 거르는 데 쓴다. 목록에서 사람을 빼지는 않는다(단건 이관·담당자 지정은 역할을 보지 않는다). 파이프라인 단계 조회 `GET /pipeline-stages`(기본 파이프라인 단계, 정렬 순·비활성 포함 — Kanban 열과 단계 이동·재개 대상 `stageId`)도 같이 인증만 필요하다(v1.0.14, V3-BE).
 
 ### 3.1 `availableActions` (Frontend §3)
 
