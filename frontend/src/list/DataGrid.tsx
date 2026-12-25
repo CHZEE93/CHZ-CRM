@@ -61,7 +61,11 @@ export interface DataGridProps<T extends RowData> {
   rows: readonly T[];
   getRowId: (row: T) => string;
   /** 행 → 상세 링크(기록 상태에 목록 맥락) */
-  rowTarget: (row: T, index: number) => RowLinkTarget;
+  rowTarget?: (row: T, index: number) => RowLinkTarget;
+  /** 상세 화면 대신 행에서 창을 여는 목록(`rowTarget` 대신). 둘 다 없으면 행은 열리지 않는다(읽기 전용) */
+  onRowActivate?: (row: T) => void;
+  /** `onRowActivate`일 때 이름 칸 버튼의 보조 기술 이름 */
+  rowActionLabel?: (row: T) => string;
   /** 상세로 가기 직전(복귀 위치 기억) */
   onRowOpen?: (row: T, index: number) => void;
   /** `⋯` 빠른 행위. 없거나 빈 배열이면 열을 그리지 않는다 */
@@ -98,7 +102,7 @@ function isInteractive(target: EventTarget | null, row: HTMLElement): boolean {
 }
 
 export function DataGrid<T extends RowData>(props: DataGridProps<T>) {
-  const { columns, rows, getRowId, rowTarget, onRowOpen, rowMenu, rowMenuLabel, onRowMenuOpenChange, sort, onSortChange, status, views, containerRef, region } = props;
+  const { columns, rows, getRowId, rowTarget, onRowActivate, rowActionLabel, onRowOpen, rowMenu, rowMenuLabel, onRowMenuOpenChange, sort, onSortChange, status, views, containerRef, region } = props;
   const navigate = useNavigate();
 
   const helper = useMemo(() => createColumnHelper<typeof features, T>(), []);
@@ -151,8 +155,14 @@ export function DataGrid<T extends RowData>(props: DataGridProps<T>) {
 
   const open = (row: T, index: number) => {
     onRowOpen?.(row, index);
-    const t = rowTarget(row, index);
-    void navigate(t.to, { state: t.state });
+    const t = rowTarget?.(row, index);
+    if (t) void navigate(t.to, { state: t.state });
+    else if (onRowActivate) {
+      // 창을 닫은 뒤 초점이 돌아올 곳(행의 버튼)을 먼저 잡는다
+      const key = `row-${getRowId(row)}`;
+      [...document.querySelectorAll<HTMLElement>('[data-focus-key]')].find((n) => n.getAttribute('data-focus-key') === key)?.focus();
+      onRowActivate(row);
+    }
   };
 
   const colSpan = columns.length + (showMenu ? 1 : 0);
@@ -226,12 +236,21 @@ export function DataGrid<T extends RowData>(props: DataGridProps<T>) {
           {table.getRowModel().rows.map((r, index) => {
             const row = r.original;
             const id = r.id;
-            const target = rowTarget(row, index);
-            const link = (children: ReactNode) => (
-              <Link className="c-rowlink" to={target.to} state={target.state} onClick={() => onRowOpen?.(row, index)} data-row-link="">
-                {children}
-              </Link>
-            );
+            const target = rowTarget?.(row, index);
+            const link = (children: ReactNode): ReactNode => {
+              if (target)
+                return (
+                  <Link className="c-rowlink" to={target.to} state={target.state} onClick={() => onRowOpen?.(row, index)} data-row-link="">
+                    {children}
+                  </Link>
+                );
+              if (!onRowActivate) return children;
+              return (
+                <button type="button" className="c-rowlink" onClick={() => onRowActivate(row)} aria-label={rowActionLabel?.(row)} data-row-link="" data-focus-key={`row-${id}`}>
+                  {children}
+                </button>
+              );
+            };
             const onClick = (e: MouseEvent<HTMLTableRowElement>) => {
               if (isInteractive(e.target, e.currentTarget)) return;
               if (window.getSelection()?.toString()) return; // 글자를 끌어 선택한 경우
@@ -239,7 +258,7 @@ export function DataGrid<T extends RowData>(props: DataGridProps<T>) {
             };
             const items = rowMenu?.(row) ?? [];
             return (
-              <tr key={id} data-row-id={id} aria-selected={props.selectedId === id ? true : undefined} onClick={onClick}>
+              <tr key={id} data-row-id={id} aria-selected={props.selectedId === id ? true : undefined} onClick={target || onRowActivate ? onClick : undefined}>
                 {r.getAllCells().map((cell) => {
                   const c = colById.get(cell.column.id)!;
                   const cls = [c.align === 'num' ? 'num' : '', c.hideSm ? 'c-hide-sm' : ''].filter(Boolean).join(' ') || undefined;

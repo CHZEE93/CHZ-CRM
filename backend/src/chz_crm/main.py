@@ -23,6 +23,7 @@ from chz_crm.modules.iam.api.lookups import router as lookup_router
 from chz_crm.modules.iam.api.routes import install_auth
 from chz_crm.modules.integration.api.routes import build_router as build_integration_router
 from chz_crm.modules.quotation.api.routes import build_router as build_quotation_router
+from chz_crm.modules.reporting.api.home_routes import build_router as build_home_router
 from chz_crm.modules.reporting.api.routes import build_router as build_reporting_router
 from chz_crm.modules.sales.api.lead_routes import build_router as build_lead_router
 from chz_crm.modules.sales.api.opportunity_routes import build_router as build_opportunity_router
@@ -69,6 +70,7 @@ AUTHENTICATED_ROUTES: dict[tuple[str, str], str] = {
     ("POST", f"{API_PREFIX}/auth/logout"): "로그아웃(모든 역할)",
     ("POST", f"{API_PREFIX}/auth/password"): "본인 비밀번호 변경(모든 역할)",
     ("GET", f"{API_PREFIX}/pipeline-stages"): "파이프라인 단계 조회(모든 역할, V3 stageId)",
+    ("GET", f"{API_PREFIX}/home/summary"): "홈 요약(모든 역할, 영역별 읽기 권한 판정)",
     # V1-BE-b 입력 폼 참조 값 조회: 모든 역할이 읽는 기업 공용 값(구성원은 id·표시 이름·역할만)
     ("GET", f"{API_PREFIX}/lookups/assignable-members"): "소유자 지정·이관 후보(모든 역할)",
     ("GET", f"{API_PREFIX}/lookups/code-sets/{{code_set}}/values"): "공통 코드 활성 값(모든 역할)",
@@ -145,6 +147,7 @@ def create_app(
     app.include_router(build_activity_router(), prefix=API_PREFIX)  # V4 활동·Task (C-05)
     app.include_router(build_quotation_router(), prefix=API_PREFIX)  # V6 견적 (C-08)
     app.include_router(build_reporting_router(), prefix=API_PREFIX)  # V8 대시보드 집계 (C-13)
+    app.include_router(build_home_router(), prefix=API_PREFIX)  # P6 홈 요약
     app.include_router(build_integration_router(), prefix=API_PREFIX)  # V7 ERP 연동 (C-11·C-12)
     app.include_router(build_admin_router(), prefix=API_PREFIX)  # V9 시스템 관리 (C-14)
     app.include_router(build_pipeline_admin_router(), prefix=API_PREFIX)  # P6 파이프라인 단계 관리

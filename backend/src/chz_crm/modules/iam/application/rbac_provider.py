@@ -20,6 +20,7 @@ class RbacAuthorizationProvider:
         authorization = load_authorization(session, company_id=company_id, user_id=user_id)
         return AuthorizationSummary(
             roles=tuple(sorted(authorization.roles)),
+            role_refs=tuple((c, authorization.role_names[c]) for c in sorted(authorization.roles)),
             permissions=tuple(
                 PermissionGrant(g.permission, g.scope.value, g.access_level.value)
                 for g in sorted(

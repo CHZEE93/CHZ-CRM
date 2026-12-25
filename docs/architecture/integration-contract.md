@@ -1,6 +1,7 @@
 # CHZ CRM — ERP Integration Contract
 
 - **버전 1.0 · 2026-11-30 · 오너 결정 반영** (작성: Architect). v1.0 변경: 재시도 3회(B-3)·판매주문 ERP 소유(D-7)·카탈로그 CRM 소유(D-8) 확정 표기, 매핑 정정·재시도 권한은 기본 역할 중 연동 운영자만 보유로 명시, Worker 단일 인스턴스 DB 잠금 강제(T-4).
+- v1.0.22 · 2026-12-25 · P6-BE — §5.3(마스터 단위 매핑 목록·정정 `GET·PUT /integration/mappings`: 요청 단위 정정과 같은 규칙·감사, 새 코드·권한 없음), 홈 요약 "조치 필요"(`GET /home/summary`, api-conventions §10.1).
 - v1.0.21 · 2026-12-13 · 문서 묶음 p4-batch-3 — §5.0(점유 토큰 = 요청 `version`, Worker 결과 기록 조건, 처리 중·성공 요청의 매핑 정정 409 `INTEGRATION_NOT_RETRYABLE`), §6(Mock 가상 ERP 마스터 = ID 형식 규칙, Mock 전용 명시, 어댑터 설정 이름). 근거: V7-BE(C-11·C-12) 구현 — 구현된 내용 기재, 새 코드 없음.
 - v1.0.14 · 2026-12-09 · 문서 묶음 p3-batch-2 — §5.0(ACTION_REQUIRED 조치 사유 코드별 사용자 문구 표). 근거: Domain Expert V7 (2026-12-09), 새 코드 없음.
 - v1.0.2 · 2026-11-30 · F-01 기술 사실 확인 반영 — §2 Outbox 처리 순서(UUIDv7 `id` 순 → `aggregate_version`·`(occurred_at, id)` 순), §3.1 Envelope을 "CloudEvents 1.0을 참고한 자체 형식"으로 낮추고 대응표 추가(D-4), §8 미확인 해소. 근거: tech-facts-verification.md §1 D-4·§3.1·§3.14 (8362723).
@@ -256,6 +257,8 @@ MVP(P0)의 매핑 수단은 **연동 요청 상세 화면에서 오류가 난 �
 |---|---|---|
 | `GET /integration/requests/{id}` | `integration.read` | 요청 상태, 시도 이력, 마지막 `resolved_mapping`, 조치가 필요한 항목 목록(`actionDetail`: 고객 또는 라인 번호·CRM 품목·계약 단위·현재 매핑) |
 | `PUT /integration/requests/{id}/mappings` | `integration.mapping.manage` (기본 역할: 연동 운영자) | 본문 `{ customer?: {erpCustomerId}, lines?: [{lineNo, erpItemId, erpUom}] }`. 해당 고객·품목의 `external_ref`를 등록·정정(요청 행이 아니라 공통 매핑 테이블에 저장되므로 이후 다른 요청에도 적용). 상업 스냅샷은 바꾸지 않는다. Audit 기록. `If-Match`는 요청 행 `version` |
+| `GET /integration/mappings?targetType=CUSTOMER\|PRODUCT` | `integration.read` | (P6) 고객·품목 마스터별 ERP 매핑 상태 목록(매핑 없는 마스터 포함). 검색·`mappingStatus`·정렬·페이지는 api-conventions §10.2 |
+| `PUT /integration/mappings/{targetType}/{targetId}` | `integration.mapping.manage` | (P6) 마스터 단위 매핑 등록·정정. 요청 단위 `PUT`과 같은 규칙·감사(`integration.mapping.update`, 중복 ERP ID 422 `EXTERNAL_ID_ALREADY_LINKED`). 스냅샷·해시 불변, 대기·조치 필요 요청은 다음 전달에서 새 값을 읽는다. `If-Match` = 목록 항목 `version`(api-conventions §10.2) |
 | `POST /integration/requests/{id}/actions/retry` | `integration.retry` (기본 역할: 연동 운영자) | ACTION_REQUIRED/RETRYABLE_FAILURE → PENDING. `Idempotency-Key` 필수 |
 
 - 단위가 같은 판매 단위를 뜻하는 다른 ERP 코드일 때만 매핑으로 해결한다. 수량 변환이 필요하면 ACTION_REQUIRED를 유지하고 예외로 넘긴다 `[DE 인수 기준 D/E]`.

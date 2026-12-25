@@ -74,6 +74,14 @@ export function resolveActions(specs: readonly ActionSpec[], available: readonly
   return out;
 }
 
+/**
+ * 상태 전환 쌍(활성/비활성처럼 둘 중 하나만 뜻이 있는 것)에서, 서버가 '이미 그 상태'(`INVALID_STATE_TRANSITION`)로 비활성 표기한 쪽은
+ * 목록에서 뺀다(screen-spec §1). 지정한 행위의 그 사유만 — 권한·다른 사유의 비활성은 사유와 함께 계속 보인다.
+ */
+export function withoutRedundantToggle(available: readonly AvailableAction[] | undefined, pair: readonly string[]): AvailableAction[] | undefined {
+  return available?.filter((a) => !(pair.includes(a.action) && a.enabled === false && a.reasonCode === 'INVALID_STATE_TRANSITION'));
+}
+
 export type ActionHandler = (action: ResolvedAction) => void;
 
 /** 버튼 하나. 비활성은 `aria-disabled` + 사유(`title`, `aria-describedby`) — 누르면 아무 일도 없다 */

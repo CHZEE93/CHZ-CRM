@@ -30,7 +30,12 @@
 
 - `quotation-accept/ErpStatus.tsx`의 `ErpStatusChip`·`ErpActionBanner`가 견적 헤더(`QuotationDetailPage`)와 영업기회 상세의 견적 패널(`OpportunityQuotations`)에서 쓰인다. 링크는 `integrationRequestPath(integration.requestId)` = `/admin/integrations?request=<requestId>`이고 **`integration.read`가 있을 때만 활성**(`useCanOpenIntegration`), 없으면 글자 칩이다(권한 없는 사용자가 그 주소를 열면 화면·API 모두 403).
 - 배너의 `(요청 참조 …)`는 그 화면의 견적 번호 + 개정 번호(예: `Q-2026-000009 개정 1`). 조치 사유는 요약의 `actionCode`를 integration-contract §5.0 표의 한 줄(`ACTION_SUMMARY`)로 보인다 — 표에 없는 코드는 `수주 요청에 조치가 필요합니다. (코드)`. 연동 권한이 없으면 `연동 운영자에게 문의해주세요.`를 덧붙인다(영업 담당자는 요약만 본다, §7.4).
-- **갱신**: 명세에 자동 갱신 규정이 없어 폴링을 만들지 않았다. 열어 둔 화면은 창에 다시 초점이 올 때(조회 기본값)·화면 재진입·새로고침(↻는 연동 요청 목록, 견적 화면은 다시 열기)에서 서버 값으로 바뀐다.
+- **갱신** (P6, screen-spec §7.4 "자동 갱신"): `quotation-accept/useErpStatusRefresh` 하나를 견적 화면과 영업기회 상세가 쓴다. 연동 요청 목록·서랍은 대상이 아니다(↻).
+  - 조회는 화면의 단건 GET(영업 담당자는 연동 리소스 권한이 없어 요약이 여기에만 있다). 캐시에는 `integration`만 덮어쓰고 `dataUpdatedAt`은 그대로 둔다 — version·ETag·폼은 그대로.
+  - 간격 3·3·5·5·10·15·30초: 전달 Worker가 보통 수 초 안에 처리하고, 자동 재시도는 1·5·15분 뒤라 30초면 충분하다. 상한 10분(보이는 동안): 앞의 두 재시도(1·5분)를 덮는다. 서버의 속도 제한은 로그인·비밀번호 변경에만 있다(429는 `Retry-After`를 지킨다).
+  - **유휴 만료**(Architect 판정): 유휴 만료(30분, 오너 결정)는 사람이 조작하지 않은 시간을 재는 보안 통제이므로 화면이 스스로 보내는 조회는 세션을 연장하지 않는다. 주기 조회와 창 복귀 조회에 요청 옵션 `background`(`X-Background-Request: 1`, `api/client.ts` 상수, GET만)를 붙인다. 수동 새로 고침의 첫 조회, 화면 진입 조회, 저장·전이에는 붙이지 않는다. 연장 제외는 서버 구현이 들어온 뒤부터다(모르는 헤더는 무시).
+  - **창 복귀 재조회**(PM 결정 2026-12-25): 앱 전체의 TanStack 창 복귀 재조회(`refetchOnWindowFocus`)는 지금대로 배경 요청 표시 없이 둔다. 창에 돌아오는 것은 사람이 자리에 있다는 조작으로 본다. 30분 넘게 비웠다가 돌아오면 그 첫 요청이 401로 막히므로 방치된 세션은 연장되지 않는다. MVP부터 있던 동작이라 이번 범위에서 바꾸지 않는다. ERP 훅의 창 복귀 조회에 붙인 헤더는 그대로 둔다. 네트워크 재연결 때의 재조회(`refetchOnReconnect`)는 사람의 조작이 아니므로 PM 백로그에 따로 기록됐다.
+  - TanStack `refetchInterval` 대신 훅 안 타이머: 단건 캐시 전체를 다시 덮어쓰지 않고 상한·연속 실패·숨은 탭 규칙을 한 곳에 두기 위해서다.
 - 연동 운영자 서랍·목록의 링크는 연동 화면 안으로만 간다(견적 본문·증빙·영업 메모 링크 없음).
 
 ## 실서버 대조 (ci.sh live 단계 = api + 전달 Worker + db)
