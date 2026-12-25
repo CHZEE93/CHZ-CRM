@@ -8,6 +8,8 @@
 - **행위 범위 ≤ 조회 범위**(A-5-4): 행위 권한은 같은 리소스(첫 마디)의 `.read`를 **FULL로** 가진 범위까지만 줄 수
   있다. 조회가 없거나 요약뿐이면 줄 수 없다. `report.read`의 짝은 `opportunity.read`이고 **같은 범위**여야 한다.
   판정은 교체 **뒤**의 권한 집합(고정 권한 포함)으로 한다.
+- `task.read`·`activity.read`는 `lead.read`·`opportunity.read`가 **모두 FULL**일 때만, 둘 중 좁은 범위 이하로(P6 BE-A3 —
+  Task·활동 응답이 연결된 Lead·영업기회 이름을 싣는다). 묶음은 연쇄로 본다(`task.update` → `task.read` → 두 조회).
 - 위반은 422 `errors[].code` `PERMISSION_NOT_ASSIGNABLE`, 목록에 없는 권한 문자열은 `INVALID_CHOICE`(A-4-2),
   같은 권한을 두 번 보내면 `INVALID_VALUE`. 필드 경로는 `permissions[n]`이고 **모든 위반을 한 번에** 돌려준다.
 - 시스템 관리자 역할(ADMIN)은 이름·권한 모두 바꿀 수 없다(A-1, 409 `SYSTEM_ROLE_PROTECTED`). 시스템 역할 4종은
@@ -34,6 +36,8 @@ PERMISSION_NOT_ASSIGNABLE = "PERMISSION_NOT_ASSIGNABLE"
 SYSTEM_ROLE_PROTECTED = "SYSTEM_ROLE_PROTECTED"
 SELF_CHANGE_FORBIDDEN = "SELF_CHANGE_FORBIDDEN"
 INVALID_STATE_TRANSITION = "INVALID_STATE_TRANSITION"
+#: 활성 구성원에게 배정된 역할의 비활성화(A-2, P6 BE-A3). 확장 멤버 `assignedCount`
+ROLE_IN_USE = "ROLE_IN_USE"
 
 #: 역할 이름(새 역할·이름 변경): 앞뒤 공백을 자른 뒤 1~NAME_MAX자 (DB `role.name varchar(100)`)
 NAME_MAX = 100
@@ -102,17 +106,29 @@ def locked_violation_message(permission: str) -> str | None:
     return locked_message(permission)
 
 
-def scope_bound(permission: str) -> tuple[str, BoundMode] | None:
-    """편집표 `scopeBoundBy`·`scopeBoundMode`(A-5-4): 이 권한의 범위를 묶는 조회 권한과 방식.
+#: 여러 조회 권한에 함께 묶이는 조회 권한(P6 BE-A3, Architect 판정): Task·활동 응답은 연결된 Lead·영업기회의
+#: 이름을 싣는다 — 두 조회가 **모두 FULL**일 때만, 둘 중 좁은 범위 이하로 줄 수 있다. 행위 권한(`task.update` 등)은
+#: 지금처럼 같은 리소스의 `.read`에 묶이므로 결과적으로 함께 따라온다.
+_MULTI_BOUND: Mapping[str, tuple[str, ...]] = {
+    "task.read": ("lead.read", "opportunity.read"),
+    "activity.read": ("lead.read", "opportunity.read"),
+}
 
-    그 조회 권한이 그 역할에 FULL로 없으면 이 권한은 줄 수 없다. 편집할 수 없는 권한·조회 권한 자신은 None.
+
+def scope_bound(permission: str) -> tuple[tuple[str, ...], BoundMode] | None:
+    """편집표 `scopeBoundBy`(배열)·`scopeBoundMode`(A-5-4): 이 권한의 범위를 묶는 조회 권한들과 방식.
+
+    묶는 조회 권한이 하나라도 그 역할에 FULL로 없으면 이 권한은 줄 수 없다. 범위의 상한은 그중 가장 좁은 것이다
+    (`AT_MOST`), `SAME`은 그 범위와 같아야 한다. 편집할 수 없는 권한·묶이지 않은 조회 권한은 None.
     `check_replacement`가 같은 함수를 쓴다(규칙 한 곳)."""
     if not is_editable(permission):
         return None
+    if permission in _MULTI_BOUND:
+        return _MULTI_BOUND[permission], "AT_MOST"
     pair = read_pair(permission)
     if pair is None:
         return None
-    return pair, ("SAME" if permission in _SAME_SCOPE_PAIR else "AT_MOST")
+    return (pair,), ("SAME" if permission in _SAME_SCOPE_PAIR else "AT_MOST")
 
 
 # ---------------------------------------------------------------- 역할 단위 잠금 (A-1·A-4)
@@ -142,6 +158,48 @@ def rename_block(role: RoleFacts) -> str | None:
         return SYSTEM_ROLE_PROTECTED
     if role.held_by_actor:
         return SELF_CHANGE_FORBIDDEN
+    return None
+
+
+def deactivate_block(role: RoleFacts, assigned_count: int) -> str | None:
+    """비활성화 불가 사유(409 코드, A-2·A-12). 시스템 역할 4종 → 자기 역할(A-4-1) → 이미 꺼짐 → 활성 구성원 배정
+    (`ROLE_IN_USE`, 비활성 구성원만 가진 역할은 끌 수 있다). `assigned_count`는 `role FOR UPDATE` 뒤에 센 값."""
+    if role.is_system:
+        return SYSTEM_ROLE_PROTECTED
+    if role.held_by_actor:
+        return SELF_CHANGE_FORBIDDEN
+    if not role.is_active:
+        return INVALID_STATE_TRANSITION
+    if assigned_count > 0:
+        return ROLE_IN_USE
+    return None
+
+
+def reactivate_block(role: RoleFacts) -> str | None:
+    """재활성화 불가 사유. 시스템 역할 4종(항상 활성) → 자기 역할(꺼진 역할을 가진 관리자가 스스로 켜면 권한이
+    생긴다 — A-4) → 이미 사용 중."""
+    if role.is_system:
+        return SYSTEM_ROLE_PROTECTED
+    if role.held_by_actor:
+        return SELF_CHANGE_FORBIDDEN
+    if role.is_active:
+        return INVALID_STATE_TRANSITION
+    return None
+
+
+def has_defaults(role: RoleFacts) -> bool:
+    """기본값 복원 대상(A-8): ADMIN을 뺀 시스템 역할 3종. 새 역할은 기본값이 없다(`availableActions`에서 뺀다)."""
+    return role.is_system and role.code != RoleCode.ADMIN.value
+
+
+def restore_defaults_block(role: RoleFacts) -> str | None:
+    """기본값 복원 불가 사유. ADMIN → 자기 역할 → 새 역할(기본값 없음 `INVALID_STATE_TRANSITION`)."""
+    if role.code == RoleCode.ADMIN.value:
+        return SYSTEM_ROLE_PROTECTED
+    if role.held_by_actor:
+        return SELF_CHANGE_FORBIDDEN
+    if not has_defaults(role):
+        return INVALID_STATE_TRANSITION
     return None
 
 
@@ -185,6 +243,48 @@ def _full_scope(grants: Iterable[Grant], permission: str) -> Scope | None:
     return best
 
 
+def effective_scope(grants: Sequence[Grant], permission: str) -> Scope | None:
+    """`permission`을 실제로 쓸 수 있는 가장 넓은 범위: FULL 범위를 그 권한을 묶는 조회들의 실제 범위로 줄인 값
+    (연쇄 — `task.update` → `task.read` → `lead.read`·`opportunity.read`). 묶는 조회 하나라도 없으면 None."""
+    scope = _full_scope(grants, permission)
+    bound = scope_bound(permission)
+    if scope is None or bound is None:
+        return scope
+    for pair in bound[0]:
+        limit = effective_scope(grants, pair)
+        if limit is None:
+            return None
+        if _RANK[limit] < _RANK[scope]:
+            scope = limit
+    return scope
+
+
+def _bound_violation(after: Sequence[Grant], grant: Grant) -> str | None:
+    """A-5-4: 묶는 조회(들)의 실제 범위로 판정한 위반 문구. 묶는 조회 자신이 위반이면(연쇄) 그 줄어든 범위로 본다 —
+    한 요청에서 조회와 그 행위가 함께 넓으면 **둘 다** 위반으로 나온다(모든 위반 한 번에)."""
+    bound = scope_bound(grant.permission)
+    if bound is None:
+        return None
+    pairs, mode = bound
+    names = "·".join(pairs)
+    limits = [effective_scope(after, p) for p in pairs]
+    if any(limit is None for limit in limits):
+        if len(pairs) > 1:
+            return f"{names} 권한(전체 보기)이 모두 있어야 이 권한을 줄 수 있습니다."
+        return f"{names} 권한(전체 보기)이 없어 이 권한을 줄 수 없습니다."
+    limit = min((s for s in limits if s is not None), key=lambda s: _RANK[s])
+    label = _SCOPE_LABEL[limit]
+    if mode == "SAME":
+        if grant.scope is not limit:
+            return f"{names} 권한과 같은 범위({label})로만 줄 수 있습니다."
+        return None
+    if _RANK[grant.scope] > _RANK[limit]:
+        if len(pairs) > 1:
+            return f"{names} 권한의 범위 중 좁은 쪽({label})보다 넓게 줄 수 없습니다."
+        return f"{names} 권한의 범위({label})보다 넓게 줄 수 없습니다."
+    return None
+
+
 def _item_violation(permission: str, scope: str) -> tuple[str, str] | None:
     if permission not in PERMISSIONS:
         return ("INVALID_CHOICE", "권한 목록에 없는 권한입니다.")
@@ -222,35 +322,9 @@ def check_replacement(
     fixed = tuple(g for g in current if g.permission in FIXED)
     after = (*fixed, *(g for _, g in accepted))
     for i, grant in accepted:
-        bound = scope_bound(grant.permission)
-        if bound is None:
-            continue
-        pair, mode = bound
-        limit = _full_scope(after, pair)
-        if limit is None:
-            violations.append(
-                Violation(
-                    i,
-                    PERMISSION_NOT_ASSIGNABLE,
-                    f"{pair} 권한(전체 보기)이 없어 이 권한을 줄 수 없습니다.",
-                )
-            )
-        elif mode == "SAME" and grant.scope is not limit:
-            violations.append(
-                Violation(
-                    i,
-                    PERMISSION_NOT_ASSIGNABLE,
-                    f"{pair} 권한과 같은 범위({_SCOPE_LABEL[limit]})로만 줄 수 있습니다.",
-                )
-            )
-        elif _RANK[grant.scope] > _RANK[limit]:
-            violations.append(
-                Violation(
-                    i,
-                    PERMISSION_NOT_ASSIGNABLE,
-                    f"{pair} 권한의 범위({_SCOPE_LABEL[limit]})보다 넓게 줄 수 없습니다.",
-                )
-            )
+        message = _bound_violation(after, grant)
+        if message is not None:
+            violations.append(Violation(i, PERMISSION_NOT_ASSIGNABLE, message))
     if violations:
         violations.sort(key=lambda v: v.index)
         return None, violations

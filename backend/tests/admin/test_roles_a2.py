@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import itertools
 from typing import Any
 from uuid import UUID
 
@@ -168,13 +169,11 @@ def test_assignable_list_excludes_admin_and_audit_and_fixes_customer_reads() -> 
     assert role_rules.next_custom_code(["SALES_REP"]) == "CUSTOM_1"
 
 
-def _bound_case(
-    permission: str, scope: Scope, pair: str, read_scope: Scope | None
-) -> list[role_rules.Violation]:
-    """`pair`를 FULL `read_scope`로(None이면 없이 — 고정 권한이면 요약만) 두고 `permission`을 `scope`로 보낸다.
-    마지막 항목이 `permission`이다."""
-    requested: list[tuple[str, str]] = []
-    current: list[Grant] = []
+def _support(
+    pair: str, read_scope: Scope | None, requested: list[tuple[str, str]], current: list[Grant]
+) -> None:
+    """`pair`를 실제 범위 `read_scope`로 쓸 수 있게 채운다(None이면 없이 — 고정 권한이면 요약만). `pair` 자신이
+    묶여 있으면(연쇄, `task.read` → 두 조회) 그 조회들은 COMPANY로 둬서 `pair`의 범위를 줄이지 않는다."""
     if pair in role_rules.FIXED:
         current.append(
             Grant(
@@ -183,9 +182,27 @@ def _bound_case(
                 AccessLevel.FULL if read_scope else AccessLevel.SUMMARY,
             )
         )
-    elif read_scope is not None:
-        requested.append((pair, read_scope.value))
+        return
+    if read_scope is None:
+        return
+    requested.append((pair, read_scope.value))
+    inner = role_rules.scope_bound(pair)
+    for support in inner[0] if inner else ():
+        _support(support, Scope.COMPANY, requested, current)
+
+
+def _bound_case(
+    permission: str, scope: Scope, reads: dict[str, Scope | None]
+) -> list[role_rules.Violation]:
+    """묶는 조회마다 `reads`의 실제 범위로 두고 `permission`을 `scope`로 보낸다. 마지막 항목이 `permission`이다."""
+    requested: list[tuple[str, str]] = []
+    current: list[Grant] = []
+    for pair, read_scope in reads.items():
+        _support(pair, read_scope, requested, current)
     requested.append((permission, scope.value))
+    assert len({p for p, _ in requested}) == len(requested), (
+        requested
+    )  # 받침 권한끼리 겹치지 않는다
     result, violations = role_rules.check_replacement(requested, current)
     assert (result is None) is bool(violations)
     assert all(v.index == len(requested) - 1 for v in violations), violations
@@ -195,7 +212,8 @@ def _bound_case(
 def test_scope_bound_matches_check_replacement_for_every_permission() -> None:
     """편집표 `scopeBoundBy`·`scopeBoundMode`(규칙 함수 `scope_bound`)가 422 검증과 같다 — 권한 목록 전체.
 
-    - 묶인 행: 묶는 조회가 FULL로 없으면 거부. 있으면 AT_MOST는 그 범위 이하만, SAME은 같은 범위만 통과.
+    - 묶인 행: 묶는 조회가 하나라도 FULL로 없으면 거부. 모두 있으면 AT_MOST는 그중 가장 좁은 범위 이하만, SAME은
+      같은 범위만 통과(묶는 조회의 범위 조합 전부).
     - 묶이지 않은 편집 행: 혼자 보내도 허용 범위 전부 통과(다른 권한이 묶지 않는다).
     - 편집할 수 없는 행: 묶임 없음, 422 문구는 `lockedMessage`(화면 문구)로 시작한다
       (고정 권한은 API 설명이 뒤에 붙는다)."""
@@ -221,22 +239,79 @@ def test_scope_bound_matches_check_replacement_for_every_permission() -> None:
                 assert violations == [] and result is not None, (permission, scope)
             continue
         bound_rows += 1
-        pair, mode = bound
-        # 묶는 조회는 표에 있는 행이고(편집 가능 또는 고정), 다시 묶이지 않는다
-        assert role_rules.is_editable(pair) or pair in role_rules.FIXED, pair
-        assert role_rules.scope_bound(pair) is None, pair
-        pair_scopes = (
-            (Scope.OWN, Scope.COMPANY)
-            if pair in role_rules.FIXED
-            else role_rules.allowed_scopes(pair)
-        )
+        pairs, mode = bound
+        assert pairs and len(set(pairs)) == len(pairs), permission
+        options: list[list[Scope | None]] = []
+        for pair in pairs:
+            # 묶는 조회는 표에 있는 행이다(편집 가능 또는 고정)
+            assert role_rules.is_editable(pair) or pair in role_rules.FIXED, pair
+            scopes = (
+                (Scope.OWN, Scope.COMPANY)
+                if pair in role_rules.FIXED
+                else role_rules.allowed_scopes(pair)
+            )
+            options.append([None, *scopes])
         for scope in role_rules.allowed_scopes(permission):
-            assert _bound_case(permission, scope, pair, None), (permission, scope, "조회 없음")
-            for read_scope in pair_scopes:
-                ok = scope is read_scope if mode == "SAME" else rank[scope] <= rank[read_scope]
-                violations = _bound_case(permission, scope, pair, read_scope)
-                assert (violations == []) is ok, (permission, scope, read_scope, violations)
+            for combo in itertools.product(*options):
+                reads = dict(zip(pairs, combo, strict=True))
+                present = [s for s in combo if s is not None]
+                if len(present) < len(pairs):
+                    ok = False  # 하나라도 없으면 줄 수 없다
+                else:
+                    limit = min(present, key=lambda s: rank[s])
+                    ok = scope is limit if mode == "SAME" else rank[scope] <= rank[limit]
+                violations = _bound_case(permission, scope, reads)
+                assert (violations == []) is ok, (permission, scope, reads, violations)
     assert bound_rows > 0
+    assert role_rules.scope_bound("task.read") == (("lead.read", "opportunity.read"), "AT_MOST")
+    assert role_rules.scope_bound("activity.read") == (("lead.read", "opportunity.read"), "AT_MOST")
+
+
+def test_task_and_activity_reads_need_both_lead_and_opportunity_reads_chained() -> None:
+    """P6 BE-A3: `task.read`·`activity.read`는 `lead.read`·`opportunity.read` 모두 FULL, 둘 중 좁은 범위 이하.
+    연쇄: 조회와 그 행위가 한 요청에서 함께 넓으면 **둘 다** 위반으로 나온다(행위는 줄어든 조회 범위로 판정)."""
+    full = [
+        ("lead.read", "OWN"),
+        ("opportunity.read", "COMPANY"),
+        ("task.read", "COMPANY"),
+        ("task.update", "COMPANY"),
+        ("activity.read", "OWN"),
+    ]
+    _, violations = role_rules.check_replacement(full, [])
+    assert [(v.field, v.message) for v in violations] == [
+        (
+            "permissions[2]",
+            "lead.read·opportunity.read 권한의 범위 중 좁은 쪽(본인(OWN))보다 넓게 줄 수 없습니다.",
+        ),
+        ("permissions[3]", "task.read 권한의 범위(본인(OWN))보다 넓게 줄 수 없습니다."),
+    ]
+    # 둘 중 하나가 없으면 조회와 그 행위 모두 거부
+    _, violations = role_rules.check_replacement(
+        [("opportunity.read", "COMPANY"), ("task.read", "OWN"), ("task.create", "OWN")], []
+    )
+    assert [(v.field, v.message) for v in violations] == [
+        (
+            "permissions[1]",
+            "lead.read·opportunity.read 권한(전체 보기)이 모두 있어야 이 권한을 줄 수 있습니다.",
+        ),
+        ("permissions[2]", "task.read 권한(전체 보기)이 없어 이 권한을 줄 수 없습니다."),
+    ]
+    ok, violations = role_rules.check_replacement(
+        [("lead.read", "OWN"), ("opportunity.read", "OWN"), ("task.read", "OWN")], []
+    )
+    assert violations == [] and ok is not None
+
+
+def test_default_role_tables_satisfy_the_task_activity_rule() -> None:
+    """기본 역할 4종(시드 권한표) 모두 새 규칙을 만족한다 — 기본값 복원(A-8) 결과도 이 표다."""
+    for code in RoleCode:
+        table = ROLE_GRANTS[code]
+        for permission in ("task.read", "activity.read"):
+            scope = role_rules.effective_scope(table, permission)
+            assert scope == next((g.scope for g in table if g.permission == permission), None), (
+                code,
+                permission,
+            )
 
 
 # ---------------------------------------------------------------- 조회
@@ -266,7 +341,7 @@ def test_detail_has_full_permission_table_actions_and_etag(env: Env) -> None:
         "allowedScopes": [],
         "editable": False,
         "lockedReason": "PERMISSION_NOT_ASSIGNABLE",
-        "scopeBoundBy": None,
+        "scopeBoundBy": [],
         "scopeBoundMode": None,
         "lockedMessage": role_rules.FIXED_MESSAGE,
     }
@@ -274,24 +349,29 @@ def test_detail_has_full_permission_table_actions_and_etag(env: Env) -> None:
         assert (
             rows[p]["editable"] is False and rows[p]["lockedReason"] == "PERMISSION_NOT_ASSIGNABLE"
         )
-        assert rows[p]["scopeBoundBy"] is None and rows[p]["scopeBoundMode"] is None
+        assert rows[p]["scopeBoundBy"] == [] and rows[p]["scopeBoundMode"] is None
     assert rows["admin.user.manage"]["lockedMessage"] == role_rules.NOT_ASSIGNABLE_MESSAGE
     assert rows["lead.update"]["allowedScopes"] == ["OWN", "COMPANY"]
     assert rows["lead.update"]["editable"] is True and rows["lead.update"]["lockedReason"] is None
     assert (rows["lead.update"]["scopeBoundBy"], rows["lead.update"]["scopeBoundMode"]) == (
-        "lead.read",
+        ["lead.read"],
         "AT_MOST",
     )
     assert rows["lead.update"]["lockedMessage"] is None
     assert (rows["report.read"]["scopeBoundBy"], rows["report.read"]["scopeBoundMode"]) == (
-        "opportunity.read",
+        ["opportunity.read"],
         "SAME",
     )
-    assert (rows["lead.read"]["scopeBoundBy"], rows["lead.read"]["scopeBoundMode"]) == (None, None)
+    assert (rows["task.read"]["scopeBoundBy"], rows["task.read"]["scopeBoundMode"]) == (
+        ["lead.read", "opportunity.read"],
+        "AT_MOST",
+    )
+    assert (rows["lead.read"]["scopeBoundBy"], rows["lead.read"]["scopeBoundMode"]) == ([], None)
     # 표의 값 = 규칙 함수의 값(행마다 — 라우트가 따로 만들지 않는다)
     for p, row in rows.items():
         bound = role_rules.scope_bound(p)
-        assert (row["scopeBoundBy"], row["scopeBoundMode"]) == (bound or (None, None)), p
+        expected = (list(bound[0]), bound[1]) if bound else ([], None)
+        assert (row["scopeBoundBy"], row["scopeBoundMode"]) == expected, p
         assert row["lockedMessage"] == role_rules.locked_message(p), p
         assert (row["lockedMessage"] is None) is row["editable"], p
     assert rows["catalog.read"]["allowedScopes"] == ["COMPANY"]
@@ -635,7 +715,10 @@ def test_removed_permission_is_403_on_the_very_next_request_of_the_same_session(
     me = rep.get("/api/v1/auth/me").json()
     assert any(p["permission"] == "lead.read" for p in me["permissions"])
 
-    keep = [p for p in editable_grants(role) if not p[0].startswith("lead.")]
+    # Lead 조회를 빼면 그에 묶인 Task·활동 조회(BE-A3 규칙)도 함께 뺀다
+    keep = [
+        p for p in editable_grants(role) if not p[0].startswith(("lead.", "task.", "activity."))
+    ]
     res = put_perms(admin, role, keep)
     assert res.status_code == 200, res.text
 
