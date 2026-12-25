@@ -14,7 +14,14 @@ from httpx import Response
 from sqlalchemy import text
 
 from chz_crm.modules.iam.domain import role_rules
-from chz_crm.modules.iam.domain.rbac import PERMISSION_ORDER, ROLE_GRANTS, RoleCode
+from chz_crm.modules.iam.domain.rbac import (
+    PERMISSION_ORDER,
+    ROLE_GRANTS,
+    AccessLevel,
+    Grant,
+    RoleCode,
+    Scope,
+)
 from chz_crm.provisioning import seed_company
 from chz_crm.shared.model import new_id
 from chz_crm.shared.tenancy import set_db_company_context
@@ -161,6 +168,75 @@ def test_assignable_list_excludes_admin_and_audit_and_fixes_customer_reads() -> 
     assert role_rules.next_custom_code(["SALES_REP"]) == "CUSTOM_1"
 
 
+def _bound_case(
+    permission: str, scope: Scope, pair: str, read_scope: Scope | None
+) -> list[role_rules.Violation]:
+    """`pair`를 FULL `read_scope`로(None이면 없이 — 고정 권한이면 요약만) 두고 `permission`을 `scope`로 보낸다.
+    마지막 항목이 `permission`이다."""
+    requested: list[tuple[str, str]] = []
+    current: list[Grant] = []
+    if pair in role_rules.FIXED:
+        current.append(
+            Grant(
+                pair,
+                read_scope or Scope.COMPANY,
+                AccessLevel.FULL if read_scope else AccessLevel.SUMMARY,
+            )
+        )
+    elif read_scope is not None:
+        requested.append((pair, read_scope.value))
+    requested.append((permission, scope.value))
+    result, violations = role_rules.check_replacement(requested, current)
+    assert (result is None) is bool(violations)
+    assert all(v.index == len(requested) - 1 for v in violations), violations
+    return violations
+
+
+def test_scope_bound_matches_check_replacement_for_every_permission() -> None:
+    """편집표 `scopeBoundBy`·`scopeBoundMode`(규칙 함수 `scope_bound`)가 422 검증과 같다 — 권한 목록 전체.
+
+    - 묶인 행: 묶는 조회가 FULL로 없으면 거부. 있으면 AT_MOST는 그 범위 이하만, SAME은 같은 범위만 통과.
+    - 묶이지 않은 편집 행: 혼자 보내도 허용 범위 전부 통과(다른 권한이 묶지 않는다).
+    - 편집할 수 없는 행: 묶임 없음, 422 문구 = `lockedMessage`."""
+    rank = {Scope.OWN: 0, Scope.COMPANY: 1}
+    bound_rows = 0
+    for permission in PERMISSION_ORDER:
+        bound = role_rules.scope_bound(permission)
+        if not role_rules.is_editable(permission):
+            assert bound is None, permission
+            message = role_rules.locked_message(permission)
+            assert message is not None, permission
+            for scope in ("OWN", "COMPANY"):
+                _, violations = role_rules.check_replacement([(permission, scope)], [])
+                assert [(v.code, v.message) for v in violations] == [
+                    (role_rules.PERMISSION_NOT_ASSIGNABLE, message)
+                ], permission
+            continue
+        assert role_rules.locked_message(permission) is None, permission
+        if bound is None:
+            for scope in role_rules.allowed_scopes(permission):
+                result, violations = role_rules.check_replacement([(permission, scope.value)], [])
+                assert violations == [] and result is not None, (permission, scope)
+            continue
+        bound_rows += 1
+        pair, mode = bound
+        # 묶는 조회는 표에 있는 행이고(편집 가능 또는 고정), 다시 묶이지 않는다
+        assert role_rules.is_editable(pair) or pair in role_rules.FIXED, pair
+        assert role_rules.scope_bound(pair) is None, pair
+        pair_scopes = (
+            (Scope.OWN, Scope.COMPANY)
+            if pair in role_rules.FIXED
+            else role_rules.allowed_scopes(pair)
+        )
+        for scope in role_rules.allowed_scopes(permission):
+            assert _bound_case(permission, scope, pair, None), (permission, scope, "조회 없음")
+            for read_scope in pair_scopes:
+                ok = scope is read_scope if mode == "SAME" else rank[scope] <= rank[read_scope]
+                violations = _bound_case(permission, scope, pair, read_scope)
+                assert (violations == []) is ok, (permission, scope, read_scope, violations)
+    assert bound_rows > 0
+
+
 # ---------------------------------------------------------------- 조회
 
 
@@ -188,13 +264,34 @@ def test_detail_has_full_permission_table_actions_and_etag(env: Env) -> None:
         "allowedScopes": [],
         "editable": False,
         "lockedReason": "PERMISSION_NOT_ASSIGNABLE",
+        "scopeBoundBy": None,
+        "scopeBoundMode": None,
+        "lockedMessage": role_rules.FIXED_MESSAGE,
     }
     for p in ("admin.role.manage", "audit.read", "contact.read"):
         assert (
             rows[p]["editable"] is False and rows[p]["lockedReason"] == "PERMISSION_NOT_ASSIGNABLE"
         )
+        assert rows[p]["scopeBoundBy"] is None and rows[p]["scopeBoundMode"] is None
+    assert rows["admin.user.manage"]["lockedMessage"] == role_rules.NOT_ASSIGNABLE_MESSAGE
     assert rows["lead.update"]["allowedScopes"] == ["OWN", "COMPANY"]
     assert rows["lead.update"]["editable"] is True and rows["lead.update"]["lockedReason"] is None
+    assert (rows["lead.update"]["scopeBoundBy"], rows["lead.update"]["scopeBoundMode"]) == (
+        "lead.read",
+        "AT_MOST",
+    )
+    assert rows["lead.update"]["lockedMessage"] is None
+    assert (rows["report.read"]["scopeBoundBy"], rows["report.read"]["scopeBoundMode"]) == (
+        "opportunity.read",
+        "SAME",
+    )
+    assert (rows["lead.read"]["scopeBoundBy"], rows["lead.read"]["scopeBoundMode"]) == (None, None)
+    # 표의 값 = 규칙 함수의 값(행마다 — 라우트가 따로 만들지 않는다)
+    for p, row in rows.items():
+        bound = role_rules.scope_bound(p)
+        assert (row["scopeBoundBy"], row["scopeBoundMode"]) == (bound or (None, None)), p
+        assert row["lockedMessage"] == role_rules.locked_message(p), p
+        assert (row["lockedMessage"] is None) is row["editable"], p
     assert rows["catalog.read"]["allowedScopes"] == ["COMPANY"]
     assert rows["integration.retry"]["allowedScopes"] == ["COMPANY"]
     assert rows["lead.transfer"]["grants"] == []
@@ -487,6 +584,11 @@ def test_rule_violations_are_one_422_with_every_field_and_nothing_changes(env: E
         ("permissions[13]", "INVALID_VALUE"),
     ]
     assert res.json()["detail"] == "13개 항목을 확인해 주세요."
+    # 편집할 수 없는 권한의 422 문구 = 편집표 lockedMessage
+    messages = {e["field"]: e["message"] for e in res.json()["errors"]}
+    rows = {r["permission"]: r for r in role["permissions"]}
+    for i in (0, 1, 2):
+        assert messages[f"permissions[{i}]"] == rows[body[i][0]]["lockedMessage"], i
     after = detail(admin, role["id"])
     assert after["version"] == role["version"] and grants(after) == grants(role)
     assert audit_rows(admin, role["id"], "role.update_permissions") == []
