@@ -1,5 +1,11 @@
 # P6 BE-A3 — 역할 권한 조합별 "연결 레코드 정보 노출" 조사
 
+> **판정 결과 (Architect 판정·PM 결정, 2026-12-25)** — 번호는 아래 "요약"의 위험 순서.
+> 1. `quotation.read` 누출(높음): **반영** — `quotation.read`는 `opportunity.read` FULL 범위 이하, `quotation.evidence.read`는 `opportunity.read`·`quotation.read` 둘 다 이하(`role_rules._MULTI_BOUND`, 위반 422 `PERMISSION_NOT_ASSIGNABLE`).
+> 2. `integration.read` 견적 내용(중간): **막지 않음** — 그 권한이 원래 보여 주는 내용. 편집표 `integration.read` 행 `notice`로 안내한다.
+> 3. `task.read` 행 단위 배정 노출(중간): **PHASE 7 backlog**.
+> 4. 보관·비활성 참조 이름, 견적 행 품목 기준 단가, 구성원 조회의 역할 이름(낮음): **PHASE 7 backlog**.
+
 읽기 전용 조사(2026-12-25). 기준 규칙은 현재 `backend/src/chz_crm/modules/iam/domain/role_rules.py`(행위 ≤ 같은 리소스 `.read` FULL 범위 `read_pair` :75-80, `report.read` = `opportunity.read` 같은 범위 :55, `task.read`·`activity.read` → `lead.read`·`opportunity.read` 모두 FULL, 좁은 쪽 이하 `_MULTI_BOUND` :113-116, 고정 `account.read`·`contact.read` :51, `catalog.*`·`integration.*` COMPANY만 :53). `quotation.read`·`lead.read`·`opportunity.read`·`integration.read`·`catalog.read`는 **어디에도 묶이지 않은 독립 조회**다(`read_pair`가 `.read` 자신이면 None). 새 역할은 ADMIN이 아닌 활성 역할을 복사해서만 만든다(`iam/application/role_admin.py:221-232`) — 그래서 고정 조회 값은 항상 SALES_REP(`O+S`), SALES_MANAGER(`C`), INTEGRATION_OPERATOR(`S`, 회사 요약) 중 하나다(`iam/domain/rbac.py:93,99`). 즉 **모든 역할이 활성 고객의 이름·번호·상태, 활성 담당자의 이름·업무 이메일·전화를 최소 요약으로 본다**(`customer/application/access.py:3-4,35,44`, `present.py:76-84,280-287`). 요약 범위 밖은 보관 고객·비활성 담당자(다른 소유자)뿐이다. 감사 기록 조회는 제외했다. 경로는 `backend/src/chz_crm/modules/` 기준.
 
 | 권한(호출에 필요한 권한) | 응답의 다른 레코드 정보 (경로, 필드) | 그 정보의 원래 조회 권한 | 현재 규칙에서 분리 가능? | 이미 가림·거름 (코드 위치) | 위험 의견 |

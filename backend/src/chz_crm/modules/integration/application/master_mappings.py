@@ -6,8 +6,9 @@
 - 정정: 요청 단위 `PUT /integration/requests/{id}/mappings`와 **같은 규칙·감사**(`mappings.duplicate_errors`·
   `mappings.apply_changes`: 중복 ERP ID 422 `EXTERNAL_ID_ALREADY_LINKED`, 감사 `integration.mapping.update`)를 쓴다.
   요청 행·상업 스냅샷은 건드리지 않는다. 대기·조치 필요 요청의 다음 전달은 매핑을 새로 읽는다(`mappings.resolve`).
-- 낙관적 동시성: `If-Match` = `external_ref.version`(0025, 등록 1·정정마다 +1, `mappings.upsert`), 매핑 없음(행 없음)
-  = 0. 변경은 대상 행 `FOR UPDATE`(없으면 (기업, 대상) 어드바이저리 잠금) 아래에서 비교·쓰므로 동시 정정은 412다.
+- 낙관적 동시성: `If-Match` = `external_ref.version`(0025, 등록 1·값이 바뀐 정정마다 +1,
+  `mappings.upsert`), 매핑 없음(행 없음) = 0. 변경은 대상 행 `FOR UPDATE`(없으면 (기업, 대상) 어드바이저리 잠금)
+  아래에서 비교·쓰므로 동시 정정은 412다.
 """
 
 from __future__ import annotations

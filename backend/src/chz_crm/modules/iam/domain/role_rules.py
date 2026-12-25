@@ -10,6 +10,8 @@
   판정은 교체 **뒤**의 권한 집합(고정 권한 포함)으로 한다.
 - `task.read`·`activity.read`는 `lead.read`·`opportunity.read`가 **모두 FULL**일 때만, 둘 중 좁은 범위 이하로(P6 BE-A3 —
   Task·활동 응답이 연결된 Lead·영업기회 이름을 싣는다). 묶음은 연쇄로 본다(`task.update` → `task.read` → 두 조회).
+- `quotation.read`는 `opportunity.read`가 FULL일 때만 그 범위 이하로, `quotation.evidence.read`는 `opportunity.read`·
+  `quotation.read` 모두에 묶인다(P6 BE-A3, Architect 판정 — 견적 응답이 영업기회 번호·이름·상태를 싣는다).
 - 위반은 422 `errors[].code` `PERMISSION_NOT_ASSIGNABLE`, 목록에 없는 권한 문자열은 `INVALID_CHOICE`(A-4-2),
   같은 권한을 두 번 보내면 `INVALID_VALUE`. 필드 경로는 `permissions[n]`이고 **모든 위반을 한 번에** 돌려준다.
 - 시스템 관리자 역할(ADMIN)은 이름·권한 모두 바꿀 수 없다(A-1, 409 `SYSTEM_ROLE_PROTECTED`). 시스템 역할 4종은
@@ -107,12 +109,27 @@ def locked_violation_message(permission: str) -> str | None:
     return locked_message(permission)
 
 
-#: 여러 조회 권한에 함께 묶이는 조회 권한(P6 BE-A3, Architect 판정): Task·활동 응답은 연결된 Lead·영업기회의
-#: 이름을 싣는다 — 두 조회가 **모두 FULL**일 때만, 둘 중 좁은 범위 이하로 줄 수 있다. 행위 권한(`task.update` 등)은
-#: 지금처럼 같은 리소스의 `.read`에 묶이므로 결과적으로 함께 따라온다.
+#: 편집표 `notice`(P6 BE-A3, PM 결정): 묶지 않았지만 부여 전에 알아야 할 노출 범위 안내. 화면이 권한 이름으로 문구를
+#: 고르지 않게 서버가 행마다 내린다.
+INTEGRATION_READ_NOTICE = "회사 전체 연동 요청의 견적 내용(고객, 금액, 단가)이 보입니다."
+_NOTICES: Mapping[str, str] = {"integration.read": INTEGRATION_READ_NOTICE}
+
+
+def notice(permission: str) -> str | None:
+    """편집표 행의 안내 문구(`notice`). 안내가 없는 권한은 None."""
+    return _NOTICES.get(permission)
+
+
+#: 다른 리소스의 조회 권한에 묶이는 조회 권한(P6 BE-A3, Architect 판정): 응답이 연결된 레코드의 이름·번호·금액을
+#: 싣는다 — 묶는 조회가 **모두 FULL**일 때만, 그중 좁은 범위 이하로 줄 수 있다. 행위 권한(`task.update`·
+#: `quotation.send` 등)은 지금처럼 같은 리소스의 `.read`에 묶이므로 연쇄로 함께 따라온다.
+#: - Task·활동: 연결된 Lead·영업기회 이름.
+#: - 견적·견적 증빙: 영업기회 번호·이름·상태(A-5 보강). 증빙은 기존 `quotation.read` 묶음도 유지한다.
 _MULTI_BOUND: Mapping[str, tuple[str, ...]] = {
     "task.read": ("lead.read", "opportunity.read"),
     "activity.read": ("lead.read", "opportunity.read"),
+    "quotation.read": ("opportunity.read",),
+    "quotation.evidence.read": ("opportunity.read", "quotation.read"),
 }
 
 
