@@ -9,7 +9,7 @@
  * 업무 전이라 `되돌리기`는 없다(재개는 별도 행위 — 영업 관리자).
  */
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useWatch } from 'react-hook-form';
 import { detailQuery } from '../api/query';
 import { ModalForm, SelectField, TextAreaField, toFormPath, useAppForm } from '../forms';
@@ -17,7 +17,7 @@ import { LookupSelect, useCodeValues } from '../lookups';
 import { mapWithdrawField, useAskWithdraw, withdrawBody, WithdrawReasonField } from '../quotation-flow/WithdrawOnLose';
 import type { FocusTarget } from '../ui/focus';
 import { useToast } from '../ui/toast';
-import { LOSS_REASON, openStages, prepareOpportunityAction, usePipelineStages, useApi, type OpportunityDetail } from './api';
+import { LOSS_REASON, openStages, prepareOpportunityAction, stageName, usePipelineStages, useApi, watchStageRejection, type OpportunityDetail } from './api';
 
 export const LOSE_TEXT = {
   title: (name: string) => `'${name}' 영업기회를 실패 처리합니다.`,
@@ -35,6 +35,8 @@ export const REOPEN_TEXT = {
   reason: '재개 사유',
   stage: '재개할 단계',
   back: (label: string) => `직전 진행 단계 '${label}'(으)로 돌아갑니다.`,
+  pick: (label: string) => `직전 진행 단계 '${label}'을(를) 쓸 수 없어 돌아갈 단계를 고릅니다.`,
+  pickNone: '직전 진행 단계를 쓸 수 없어 돌아갈 단계를 고릅니다.',
   submit: '재개',
   pending: '재개 중…',
   done: (name: string) => `'${name}' 영업기회를 재개했습니다.`,
@@ -142,7 +144,8 @@ export function ReopenDialog({ opportunity, onClose, returnFocus, onDone }: Base
 
   const form = useAppForm<ReopenValues, OpportunityDetail>({
     defaultValues: { reason: '', targetStageId: '' },
-    prepare: (v) => prepareOpportunityAction(api, { id: opportunity.id, version }, 'reopen', { reason: v.reason.trim(), ...(!lastUsable && v.targetStageId ? { targetStageId: v.targetStageId } : {}) }),
+    // 그사이 다른 관리자가 끈 단계로 거부되면 단계 목록을 다시 읽는다(선택지가 맞춰진다)
+    prepare: (v) => watchStageRejection(qc, prepareOpportunityAction(api, { id: opportunity.id, version }, 'reopen', { reason: v.reason.trim(), ...(!lastUsable && v.targetStageId ? { targetStageId: v.targetStageId } : {}) })),
     onSuccess: async (res) => {
       await Promise.all([qc.invalidateQueries({ queryKey: ['opportunities'] }), qc.invalidateQueries({ queryKey: ['accounts'] })]);
       toast(REOPEN_TEXT.done(opportunity.name));
@@ -150,6 +153,15 @@ export function ReopenDialog({ opportunity, onClose, returnFocus, onDone }: Base
     },
     onReload: reload,
   });
+
+  // 고른 단계가 선택지에서 사라졌으면 비운다(다시 골라야 보낼 수 있다)
+  const picked = useWatch({ control: form.methods.control, name: 'targetStageId' });
+  const gone = !!picked && !!stages.data && !choices.some((s) => s.id === picked);
+  const { setValue } = form.methods;
+  useEffect(() => {
+    if (gone) setValue('targetStageId', '');
+  }, [gone, setValue]);
+  const lastNow = last && (open.find((s) => s.id === last.id) ?? last);
 
   return (
     <ModalForm
@@ -163,7 +175,7 @@ export function ReopenDialog({ opportunity, onClose, returnFocus, onDone }: Base
       intro={lastUsable && last ? <p className="p-hint" data-slot="reopen-target">{REOPEN_TEXT.back(last.label)}</p> : undefined}
     >
       <TextAreaField name="reason" label={REOPEN_TEXT.reason} required maxLength={500} autoFocus hint="변경 이력에 남습니다." />
-      {!lastUsable && !stages.isPending && !stages.isError && <SelectField name="targetStageId" label={REOPEN_TEXT.stage} required options={choices.map((s) => ({ value: s.id, label: s.label }))} placeholder="단계 선택" hint="직전 진행 단계를 쓸 수 없어 돌아갈 단계를 고릅니다." />}
+      {!lastUsable && !stages.isPending && !stages.isError && <SelectField name="targetStageId" label={REOPEN_TEXT.stage} required options={choices.map((s) => ({ value: s.id, label: s.label }))} placeholder="단계 선택" hint={lastNow ? REOPEN_TEXT.pick(stageName(lastNow)) : REOPEN_TEXT.pickNone} />}
     </ModalForm>
   );
 }

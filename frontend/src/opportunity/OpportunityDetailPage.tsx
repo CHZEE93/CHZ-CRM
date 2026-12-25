@@ -43,7 +43,7 @@ import { LoseDialog, ReopenDialog } from './ActionDialogs';
 import { OpportunityFormModal } from './OpportunityForm';
 import { StageHistoryTab } from './StageHistory';
 import { dayIn, DASH, isLate, LateChip, moneyText, todayIn, useOpportunityList, type OpportunityListDef } from './lists';
-import { prepareOpportunityAction, usePipelineStages, useApi, type OpportunityDetail } from './api';
+import { prepareOpportunityAction, refreshIfStageRejected, STAGE_REJECTED_TEXT, usePipelineStages, useApi, type OpportunityDetail } from './api';
 
 /** 이 화면이 낼 수 있는 행위(서버 이름 = `availableActions[].action`) */
 export const OPPORTUNITY_SPECS: readonly ActionSpec[] = [
@@ -160,8 +160,12 @@ function Loaded({ d, api, crumbs, recordNav }: { d: OpportunityDetail; api: ApiC
       setMove(null);
       toast(`'${req.to.label}' 단계로 이동했습니다.`);
     } catch (e) {
-      if (isApiErrorOf(e, 'validation')) {
-        setMoveDialogError(e); // 사유 거부(422) — 창을 열어 둔 채 사유 칸 아래에 표시
+      if (refreshIfStageRejected(qc, e)) {
+        // 그사이 꺼진 단계 — 창을 닫고 새 단계 목록으로 다시 고르게 한다
+        setMove(null);
+        toast(STAGE_REJECTED_TEXT, { tone: 'error' });
+      } else if (isApiErrorOf(e, 'validation')) {
+        setMoveDialogError(e);// 사유 거부(422) — 창을 열어 둔 채 사유 칸 아래에 표시
       } else {
         setMove(null);
         setMoveError(e);
