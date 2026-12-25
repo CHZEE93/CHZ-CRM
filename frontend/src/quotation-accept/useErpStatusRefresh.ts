@@ -6,6 +6,7 @@
  * - 조회는 단건 GET이지만 `integration` 요약만 캐시에 덮어쓴다 — version·ETag·개정·폼 상태는 건드리지 않는다.
  * - 숨은 탭에서는 멈추고, 다시 보이면 한 번 바로 조회한 뒤 이어 간다(간격·상한도 새로 센다).
  * - 간격 3·3·5·5·10·15초 뒤 30초. 보이는 동안 10분이 지나면 멈추고 수동 새로 고침을 안내한다.
+ * - 자동으로 보내는 조회(주기·창 복귀)는 배경 요청으로 표시한다(유휴 만료를 늘리지 않는다). 수동 새로 고침의 첫 조회만 표시하지 않는다.
  * - 401·403·404는 바로, 그 밖의 실패는 연속 3번이면 멈춘다. 그 전에는 간격을 늘린다(429는 Retry-After 이상).
  */
 import { useQueryClient, type QueryKey } from '@tanstack/react-query';
@@ -92,12 +93,12 @@ export function useErpStatusRefresh({ api, integration, queryKey, path }: Option
       setStopped(why);
     };
     const nextDelay = () => ERP_POLL_DELAYS_MS[Math.min(step++, ERP_POLL_DELAYS_MS.length - 1)]!;
-    const tick = async () => {
+    const tick = async (byUser = false) => {
       const mine = new AbortController();
       ctrl = mine;
       const { api: client, queryKey: key, path: url } = latest.current;
       try {
-        const res = await client.get<WithIntegration['data']>(url, { signal: mine.signal });
+        const res = await client.get<WithIntegration['data']>(url, { signal: mine.signal, background: !byUser });
         if (done || mine.signal.aborted) return;
         failures = 0;
         const next = res.data.integration ?? null;
@@ -119,11 +120,11 @@ export function useErpStatusRefresh({ api, integration, queryKey, path }: Option
       }
     };
     /** 보이는 동안의 한 구간 시작 */
-    const start = (immediate: boolean) => {
+    const start = (immediate: boolean, byUser = false) => {
       step = 0;
       failures = 0;
       deadline = setTimeout(() => stop('limit'), ERP_POLL_LIMIT_MS);
-      if (immediate) void tick();
+      if (immediate) void tick(byUser);
       else timer = setTimeout(() => void tick(), nextDelay());
     };
     const onVisibility = () => {
@@ -132,9 +133,9 @@ export function useErpStatusRefresh({ api, integration, queryKey, path }: Option
       if (!document.hidden) start(true);
     };
 
-    const immediate = manual.current;
+    const byUser = manual.current;
     manual.current = false;
-    if (!document.hidden) start(immediate);
+    if (!document.hidden) start(byUser, byUser);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       done = true;

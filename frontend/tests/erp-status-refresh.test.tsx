@@ -7,11 +7,12 @@ import { act, cleanup, fireEvent, renderHook, screen, waitFor } from '@testing-l
 import userEvent from '@testing-library/user-event';
 import { StrictMode, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createApiClient } from '../src/api/client';
+import { BACKGROUND_REQUEST_HEADER, createApiClient } from '../src/api/client';
+import { onSessionExpired } from '../src/api/session';
 import { createFakeOpportunityServer } from '../src/dev/opportunity/fakeOpportunityServer';
 import { ERP_POLL_LIMIT_MS, ERP_TEXT, useErpStatusRefresh, type IntegrationSummary } from '../src/quotation-accept';
 import { renderOpportunity } from './helpers/opportunityEnv';
-import { QID, cleanupAll, createQuotationServer, makeLine, renderQuotation } from './helpers/quotationEnv';
+import { QID, callsOf, cleanupAll, createQuotationServer, makeLine, renderQuotation } from './helpers/quotationEnv';
 import { json, problem } from './helpers/fakeFetch';
 
 type Status = IntegrationSummary['status'];
@@ -34,23 +35,27 @@ const setHidden = (v: boolean) => {
   fireEvent(document, new Event('visibilitychange'));
 };
 const advance = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+const mark = (h: HeadersInit | undefined) => new Headers(h).get(BACKGROUND_REQUEST_HEADER);
 
 // ---------------------------------------------------------------- 훅
 
 const KEY = ['quotations', 'detail', 'q1'] as const;
 
 /** `replies`를 차례로 주고, 다 쓰면 마지막을 반복한다 */
-function setup(initial: IntegrationSummary | null, replies: Array<Status | number> = ['PENDING'], opts: { strict?: boolean; headers?: Record<string, string> } = {}) {
+function setup(initial: IntegrationSummary | null, replies: Array<Status | number> = ['PENDING'], opts: { strict?: boolean; headers?: Record<string, string>; sessionSignal?: boolean } = {}) {
   const calls: number[] = [];
+  const marks: (string | null)[] = [];
   const signals: AbortSignal[] = [];
   const fetchFake = (async (_: RequestInfo | URL, init?: RequestInit) => {
     calls.push(Date.now());
     signals.push(init!.signal!);
+    marks.push(mark(init!.headers));
     const r = replies[Math.min(calls.length - 1, replies.length - 1)]!;
     if (typeof r === 'number') return problem(r, 'X', {}, opts.headers);
     return json({ version: 99, note: '서버의 다른 값', integration: summary(r) });
   }) as typeof fetch;
-  const api = createApiClient({ fetch: fetchFake, onUnauthenticated: () => {} });
+  // sessionSignal: 앱과 같은 기본 401 처리(session.ts 신호)
+  const api = createApiClient({ fetch: fetchFake, ...(opts.sessionSignal ? {} : { onUnauthenticated: () => {} }) });
   const qc = new QueryClient();
   const seed = { data: { version: 3, note: '화면 값', integration: initial }, version: 3, etag: '"3"', traceId: null };
   qc.setQueryData(KEY, seed);
@@ -65,7 +70,7 @@ function setup(initial: IntegrationSummary | null, replies: Array<Status | numbe
     },
     { wrapper },
   );
-  return { ...h, calls, signals, qc, start: Date.now() };
+  return { ...h, calls, marks, signals, qc, start: Date.now() };
 }
 
 describe('useErpStatusRefresh', () => {
@@ -149,6 +154,39 @@ describe('useErpStatusRefresh', () => {
     expect(t.result.current.stopped).toBeNull();
     await advance(3000);
     expect(t.calls).toHaveLength(n + 2);
+  });
+
+  it('주기 조회와 창 복귀 조회는 배경 요청, 수동 새로 고침의 조회만 아니다', async () => {
+    const t = setup(summary('PENDING'));
+    await advance(6000);
+    setHidden(true);
+    setHidden(false);
+    await advance(0);
+    await advance(3000);
+    expect(t.marks).toEqual(['1', '1', '1', '1']);
+    await advance(ERP_POLL_LIMIT_MS);
+    const n = t.marks.length;
+    act(() => t.result.current.resume());
+    await advance(0);
+    expect(t.marks.slice(n)).toEqual([null]);
+    await advance(3000);
+    setHidden(true);
+    setHidden(false);
+    await advance(0);
+    expect(t.marks.slice(n)).toEqual([null, '1', '1']);
+  });
+
+  it.each(['주기 조회', '창 복귀 조회'])('%s의 401은 공통 세션 만료 신호를 낸다', async (kind) => {
+    const expired = vi.fn();
+    const off = onSessionExpired(expired);
+    if (kind === '창 복귀 조회') hidden = true;
+    const t = setup(summary('PENDING'), [401], { sessionSignal: true });
+    if (kind === '창 복귀 조회') setHidden(false);
+    await advance(kind === '주기 조회' ? 3000 : 0);
+    await act(() => vi.waitFor(() => expect(expired).toHaveBeenCalledTimes(1)));
+    expect(t.marks).toEqual(['1']);
+    expect(t.result.current.stopped).toBe('error');
+    off();
   });
 
   it.each([401, 403, 404])('%i는 한 번에 멈춘다', async (status) => {
@@ -235,6 +273,41 @@ describe('견적 화면', () => {
     const after = s.polls.length;
     await advance(120_000);
     expect(s.polls).toHaveLength(after);
+  });
+
+  it('배경 요청 표시는 자동 조회에만: 화면 진입·저장·새로 고침 요청에는 없다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const state: { status: Status; fail?: number } = { status: 'PENDING' };
+    const s = server(state);
+    renderQuotation(s, `/quotes/${QID}`);
+    await waitFor(() => expect(document.querySelector('[data-slot="lines-edit"] tbody input')).toBeTruthy());
+    const marked = () => s.base.calls.filter((c) => c.headers.has(BACKGROUND_REQUEST_HEADER));
+    expect(s.base.calls.length).toBeGreaterThan(0);
+    expect(marked()).toHaveLength(0);
+
+    await advance(3500);
+    await waitFor(() => expect(marked().length).toBeGreaterThan(0));
+    expect(marked().every((c) => c.method === 'GET' && c.path === `/quotations/${QID}`)).toBe(true);
+
+    const input = document.querySelector<HTMLInputElement>('[data-slot="lines-edit"] tbody input')!;
+    await user.clear(input);
+    await user.type(input, '7');
+    await user.click(screen.getByRole('button', { name: '임시 저장' }));
+    await waitFor(() => expect(callsOf(s.base, 'PUT', /\/lines$/)).toHaveLength(1));
+    expect(s.base.calls.filter((c) => c.method !== 'GET' && c.headers.has(BACKGROUND_REQUEST_HEADER))).toHaveLength(0);
+
+    state.fail = 403;
+    await advance(31_000);
+    await waitFor(() => expect(document.querySelector('[data-slot="erp-stopped"]')).toBeTruthy());
+    state.fail = undefined;
+    state.status = 'SUCCEEDED';
+    const before = s.base.calls.length;
+    await user.click(screen.getByRole('button', { name: '새로고침' }));
+    await waitFor(() => expect(document.querySelector('[data-chip="erp"]')?.getAttribute('data-erp-status')).toBe('SUCCEEDED'));
+    const clicked = s.base.calls.slice(before);
+    expect(clicked.length).toBeGreaterThan(0);
+    expect(clicked.filter((c) => c.headers.has(BACKGROUND_REQUEST_HEADER))).toHaveLength(0);
   });
 
   it('조회가 거부되면 멈추고 안내 + 새로 고침, 누르면 다시 조회해 안내가 사라진다', async () => {

@@ -27,6 +27,9 @@ export const API_BASE = '/api/v1';
 export const IF_MATCH = 'If-Match';
 export const IDEMPOTENCY_KEY = 'Idempotency-Key';
 export const CSRF_HEADER = 'X-CSRF-Token';
+/** 화면이 스스로 보내는 조회 표시 — 서버는 이 GET으로 유휴 만료를 연장하지 않는다(screen-spec §7.4) */
+export const BACKGROUND_REQUEST_HEADER = 'X-Background-Request';
+export const BACKGROUND_REQUEST_VALUE = '1';
 
 /** 낙관적 잠금 버전을 가진 것: 단건 응답 본문, 목록 항목(api §4 목록 항목에도 version) */
 export interface Versioned {
@@ -41,6 +44,8 @@ export interface RequestOptions {
   query?: QueryInput;
   signal?: AbortSignal;
   headers?: SafeHeaders;
+  /** 사용자 조작 없이 보내는 자동 조회. GET에만 적용한다(그 밖의 요청은 무시) */
+  background?: boolean;
 }
 
 export interface ApiResponse<T> {
@@ -262,6 +267,7 @@ export class ApiClient {
     for (const h of [IF_MATCH, IDEMPOTENCY_KEY, CSRF_HEADER]) headers.delete(h); // 타입을 우회해 넣은 값도 버린다
     headers.set('Accept', 'application/json, application/problem+json');
     if (o.body !== undefined) headers.set('Content-Type', 'application/json');
+    if (method === 'GET' && o.background) headers.set(BACKGROUND_REQUEST_HEADER, BACKGROUND_REQUEST_VALUE);
     if (method !== 'GET') {
       const csrf = this.getCsrfToken();
       if (csrf) headers.set(CSRF_HEADER, csrf);
