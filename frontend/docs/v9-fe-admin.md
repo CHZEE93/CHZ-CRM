@@ -58,7 +58,7 @@
 ### 결합 단계 확인 절차 (작성만, 미실행)
 
 1. Backend 최종 HEAD 병합 뒤 typecheck(지금 기준은 계약 커밋 182c9dc).
-2. `scripts/ci.sh`: `tests/live-roles.test.ts`를 `LIVE_SERIAL_TEST_FILE`에 더하고 `LIVE_MIN_PASSED`를 8 올린다. 순차 그룹에 파일이 둘 이상이면 `--no-file-parallelism`으로 겹치지 않게 한다. 역할은 지울 수 없어 빈 볼륨이 전제다.
+2. `scripts/ci.sh`: `tests/live-roles.test.ts`를 `LIVE_SERIAL_TEST_FILE`에 더하고 `LIVE_MIN_PASSED`를 10 올린다. 순차 그룹에 파일이 둘 이상이면 `--no-file-parallelism`으로 겹치지 않게 한다. 역할은 지울 수 없어 빈 볼륨이 전제다.
 3. 빈 볼륨의 자기 compose 프로젝트에서 `npm run live-roles-flow`(복사 → 새 사용자 → 권한 빼기 → 다음 요청 403·메뉴 갱신 → 넓힘 확인).
 4. `npm run admin-check`(역할 화면 5장면 + 키보드 흐름), 그 뒤 `ci.sh` 전체 1회.
 
@@ -87,7 +87,15 @@
 - 직접 고른 값만 기억하고 보이는 값·저장 본문·변경 요약은 매번 상한에 맞춰 계산한다(`roles.ts` `effectiveOf`). 함께 빠지거나 좁아진 권한은 상한이 돌아오면 고른 값으로 돌아온다(PM, 앞의 '되살리지 않는다'를 대체). 넓히는 방향으로는 바꾸지 않고, 서버 값부터 맞지 않던 행은 손대지 않는다.
 - 낭독은 값이 500ms 멈춘 뒤 한 번(`CASCADE_TIMING`). 눈으로 보는 목록은 바로 갱신하고 낭독 영역과 나눴다.
 - 입력은 **선택 칸 유지**: 라디오 묶음도 방향키가 곧바로 값을 바꿔 같은 성질이고, 공통 폼 부품은 `useAppForm` 칸용이라 표 칸에 맞는 라디오 부품이 없으며, 56행 × 3개는 390px에서 표가 넓어진다. 지나가며 잃는 것은 위 계산 방식으로 없앴다.
-- **가정(A3 계약에서 확인)**: `SAME`이 여러 권한에 묶이면 그 범위들이 서로 같을 때만 그 범위, 다르면 줄 수 없음.
+- 계약 8d6b10f: `scopeBoundBy`는 배열, `SAME`이 여러 권한에 묶이는 행은 없다(앞의 가정은 지웠다).
+
+## P6 FE-A3 화면 (비활성화·재활성화·기본값 복원, 2026-12-25)
+
+- `admin/RoleActionDialog.tsx`. 세 행위는 저장 안 한 편집이 있어도 누를 수 있고 먼저 알린다. 취소하면 편집이 남고, 성공하면 버린다.
+- 복원 뒤 권한은 `defaultGrants`(아직 생성 타입에 없음 — `roles.ts` `defaultGrantsOf`가 선택 필드로 읽는다, 병합 뒤 지운다).
+- 화면 안내는 묶는 권한의 **표시 이름**, 서버 422 문구는 권한 **코드**를 그대로 적는다(표기가 다르다). 서버 문구는 고치지 않고 보인다.
+- live: 복사해 만든 역할만 끄고 켠다. 시스템 역할의 기본값 복원은 거부되는 경우(ADMIN·새 역할)만 보내고 실제 복원은 넣지 않았다.
+- 결합 때: 최종 HEAD 병합 → `defaultGrantsOf` 정리 → `ci.sh` LIVE에 `tests/live-roles.test.ts`(순차, 10건) 추가.
 
 ## P6 FE-A2 완료 보고 (2026-12-25)
 
@@ -97,7 +105,7 @@
 - 결정: 복사 원본은 고른 역할(copy 가능 여부가 단건 응답에만 있음) · 비활성 역할도 목록에 표시 · 묶인 범위는 위 추가 결정을 따름 · 저장하지 않은 변경이 있으면 복사·이름 변경 차단 · 저장(PUT)에는 멱등 키 없음.
 - 있으면 편한 서버 정보(필수 아님): 목록 행의 `availableActions`, 범위 확대 여부.
 - 공통 파일: `api/errorCatalog.ts`(코드 2개), `styles/crm-ext.css`(`.c-perm` 계열 추가), `admin/PipelinePage.tsx`(이름 길이 검증을 `admin/names.ts`로), `admin/index.ts`, `tests/shell.test.tsx`(기존 실패인 `/admin/pipeline` 누락 보정 포함), `tests/auth-user-switch.test.tsx`, `package.json`(스크립트 1개), `scripts/admin-check.mjs`. `scripts/ci.sh`는 안 고침.
-- 미리 써 둔 live: `tests/live-roles.test.ts` 8건, `scripts/live-roles-flow.mjs`. 확인 절차는 위 '결합 단계 확인 절차'.
+- 미리 써 둔 live: `tests/live-roles.test.ts` 10건, `scripts/live-roles-flow.mjs`. 확인 절차는 위 '결합 단계 확인 절차'.
 
 ### 실행과 실패 수
 

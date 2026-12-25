@@ -6,7 +6,8 @@
 //
 // 흐름: 관리자가 화면에서 영업 담당자를 복사 → 새 사용자에게 배정(API) → 그 사용자가 Lead 화면을 봄 →
 //       관리자가 편집표에서 Lead 권한을 키보드로 모두 빼고 저장 → 그 사용자의 다음 조회가 403 → 메뉴에서 Lead가 빠짐 →
-//       관리자가 영업기회 조회를 기업 전체로 넓힘(확인 창) → 저장.
+//       관리자가 영업기회 조회를 기업 전체로 넓힘(확인 창) → 저장 → 사용 중인 역할의 비활성화 잠김 →
+//       배정 없는 복사본을 확인 창으로 비활성화 → 재활성화. 시스템 역할의 기본값 복원은 실행하지 않는다.
 // 시스템 역할은 복사 원본으로만 쓴다. 비밀번호는 환경 변수·난수로만 다루고 출력하지 않는다. 만든 사용자는 끝에 비활성화한다.
 // 결과: docs/admin-check/live-roles-flow.md.
 import { chromium } from '@playwright/test';
@@ -135,6 +136,25 @@ async function main() {
     ]);
     check(saved.status() === 200, `확인 뒤 저장(${saved.status()})`);
     await dialog.waitFor({ state: 'detached' });
+
+    // 사용 중이면 버튼 단계에서 잠기고 사유가 보인다
+    await admin.reload({ waitUntil: 'networkidle' });
+    check((await admin.locator('[data-action="deactivate"]').getAttribute('aria-disabled')) === 'true', '사용 중인 역할은 비활성화 잠김');
+    check(/구성원 1명에게 배정/.test(await admin.locator('[data-slot="blocked-reason"]').first().innerText()), '사유와 구성원 수');
+
+    await admin.getByRole('button', { name: '이 역할 복사' }).click();
+    await admin.getByLabel('새 역할 이름').fill(`${ROLE} 여분`);
+    await admin.getByRole('button', { name: '만들기' }).click();
+    await admin.getByRole('heading', { name: `${ROLE} 여분` }).waitFor();
+    for (const [action, toast] of [
+      ['deactivate', '역할을 비활성화했습니다.'],
+      ['reactivate', '역할을 다시 사용합니다.'],
+    ]) {
+      await admin.locator(`[data-action="${action}"]`).click();
+      await admin.locator('[data-action="role-action-confirm"]').click();
+      await admin.getByText(`'${ROLE} 여분' ${toast}`).waitFor();
+      check(true, `확인 창으로 ${action}`);
+    }
   } catch (e) {
     check(false, `흐름 중단: ${e.message.split('\n')[0]}`);
   } finally {

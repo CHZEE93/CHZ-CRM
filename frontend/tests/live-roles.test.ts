@@ -1,14 +1,15 @@
 /**
- * 실제 백엔드 — 역할·권한 (P6 FE-A2, 계약 182c9dc). **순차 그룹에서만 돌린다**(ci.sh의 LIVE_SERIAL_TEST_FILE):
+ * 실제 백엔드 — 역할·권한 (P6 FE-A2, 계약 8d6b10f). **순차 그룹에서만 돌린다**(ci.sh의 LIVE_SERIAL_TEST_FILE):
  * 새 역할은 지울 수 없어, `tests/live-admin.test.ts`의 '역할 4종' 대조가 끝난 뒤에 만들어야 한다. 빈 볼륨에서 시작하는 것이 전제다.
  * 바꾸는 것은 **자기가 복사해 만든 역할과 자기가 만든 사용자뿐**이다. 시스템 역할은 읽기·복사 원본으로만 쓴다(권한 교체를 보내지 않는다).
+ * 시스템 역할의 기본값 복원은 **거부되는 경우만** 보낸다 — 실제 복원은 다른 live 파일 사용자의 권한을 바꿀 수 있어 넣지 않았다.
  * 만든 사용자는 끝에 비활성화한다. 로그인은 관리자 세션 공유 1 + 만든 사용자 2.
  *
  *   CRM_LIVE_API=… CRM_LIVE_ADMIN_EMAIL=… CRM_LIVE_ADMIN_PASSWORD=… npx vitest run tests/live-roles.test.ts
  */
 import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { prepareCopyRole, prepareRenameRole, putPermissions, replacementOf, type RoleDetail, type RoleSummary } from '../src/admin/roles';
+import { prepareCopyRole, prepareRenameRole, prepareRoleAction, putPermissions, replacementOf, type RoleDetail, type RoleSummary } from '../src/admin/roles';
 import type { AdminRoleList, AdminUserOut, MeOut } from '../src/api/generated';
 import { PERMISSION_CATALOG } from '../src/auth/permissionCatalog';
 import { liveClient, liveSignIn } from './helpers/liveClient';
@@ -62,6 +63,7 @@ describe.skipIf(!base || !adminEmail || !adminPassword)('실제 백엔드 — �
     expect(res.data.permissions.map((p) => p.permission)).toEqual([...PERMISSION_CATALOG]);
     for (const p of res.data.permissions) {
       expect(Object.keys(p)).toEqual(expect.arrayContaining(['allowedScopes', 'editable', 'grants', 'lockedReason', 'lockedMessage', 'permission', 'scopeBoundBy', 'scopeBoundMode']));
+      expect(Array.isArray(p.scopeBoundBy)).toBe(true);
       expect(p.editable ? p.lockedMessage : typeof p.lockedMessage).toBe(p.editable ? null : 'string');
     }
     expect(res.version).toBe(res.data.version);
@@ -122,6 +124,27 @@ describe.skipIf(!base || !adminEmail || !adminPassword)('실제 백엔드 — �
     mine = res.data;
     expect((await failure(user.api.get('/leads'))).problem).toMatchObject({ status: 403, code: 'FORBIDDEN' });
     expect((await user.api.get<MeOut>('/auth/me')).data.permissions.map((p) => p.permission)).not.toContain('lead.read');
+  });
+
+  it('사용 중인 역할 비활성화는 409 ROLE_IN_USE + assignedCount, 시스템·새 역할의 잘못된 행위는 거부', async () => {
+    const used = await detail(mine.id);
+    const e = await failure(prepareRoleAction(admin.api, used, 'deactivate').send());
+    expect(e.problem).toMatchObject({ status: 409, code: 'ROLE_IN_USE' });
+    expect((e.problem as { body?: { assignedCount?: number } }).body?.assignedCount).toBe(1);
+    expect((await failure(prepareRoleAction(admin.api, used, 'restore-defaults').send())).problem).toMatchObject({ status: 409, code: 'INVALID_STATE_TRANSITION' });
+    expect((await failure(prepareRoleAction(admin.api, await detail(byCode('SALES_REP').id), 'deactivate').send())).problem).toMatchObject({ status: 409, code: 'SYSTEM_ROLE_PROTECTED' });
+    expect((await failure(prepareRoleAction(admin.api, await detail(byCode('ADMIN').id), 'restore-defaults').send())).problem).toMatchObject({ status: 409, code: 'SYSTEM_ROLE_PROTECTED' });
+  });
+
+  it('배정 없는 복사 역할: 비활성화 → 선택지에서 빠짐 → 재활성화, 낡은 If-Match 412', async () => {
+    const spare = (await prepareCopyRole(admin.api, { name: `대조여분 ${t}`, sourceRoleId: mine.id }).send()).data;
+    const choices = async () => (await admin.api.get<AdminRoleList>('/admin/roles')).data.items.map((r) => r.id);
+    const off = (await prepareRoleAction(admin.api, spare, 'deactivate').send()).data;
+    expect(off).toMatchObject({ isActive: false, version: spare.version + 1 });
+    expect(await choices()).not.toContain(spare.id);
+    expect((await failure(prepareRoleAction(admin.api, spare, 'reactivate').send())).problem).toMatchObject({ status: 412 });
+    expect((await prepareRoleAction(admin.api, off, 'reactivate').send()).data.isActive).toBe(true);
+    expect(await choices()).toContain(spare.id);
   });
 
   it('요청한 관리자가 배정받은 역할: 이름·권한 409 SELF_CHANGE_FORBIDDEN + availableActions 사유', async () => {

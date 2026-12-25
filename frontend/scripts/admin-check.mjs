@@ -4,7 +4,7 @@
 //
 // 사용: npm run admin-check            결과: docs/admin-check/summary.md, 스크린샷 docs/screenshots/admin-*.png
 //
-// 확인: 라이트·다크 × 1440·1100·1024·719·390 — 사용자 목록·서랍·등록 모달·역할 변경 모달·기업 설정·공통 코드(+편집 모달)·파이프라인 단계(+수정·비활성화 창)·역할·권한(+잠김·변경·확인 창·복사 창)·Audit Log 각각
+// 확인: 라이트·다크 × 1440·1100·1024·719·390 — 사용자 목록·서랍·등록 모달·역할 변경 모달·기업 설정·공통 코드(+편집 모달)·파이프라인 단계(+수정·비활성화 창)·역할·권한(+잠김·변경·확인 창·복사 창·비활성화·기본값 복원 창)·Audit Log 각각
 //       가로 스크롤 없음, 콘솔 오류·경고 0, 그려진 값 대비 전수(예외 제외 4.5:1).
 //       키보드만으로: 사용자 등록 → 역할 변경 → 비활성, 비활성 → 건수 안내 → 이관 대상 선택 → 이관하고 비활성화, 각 창을 닫은 뒤 초점 복귀.
 //       파이프라인 단계: 키보드로 순서 바꾸기 → 비활성화, 초점 확인.
@@ -73,12 +73,22 @@ const permissionRows = () =>
       // 지금 계약은 문자열, A3부터 배열 — 화면이 둘 다 받는다. 여기는 배열 모양
       scopeBoundBy: bound ? [pair] : [],
       scopeBoundMode: bound ? (permission === 'report.read' ? 'SAME' : 'AT_MOST') : null,
+      // 복원 확인 창: 시스템 역할의 기본값(가상). 넓어짐·추가·제거가 하나씩 있게
+      defaultGrants: permission === 'lead.read' ? [{ scope: 'COMPANY', accessLevel: 'FULL' }] : permission === 'activity.read' ? [{ scope: 'OWN', accessLevel: 'FULL' }] : permission === 'task.create' ? [] : grants,
     };
   });
 const roleActions = (r) => {
   const admin = r.code === 'ADMIN';
   const a = (action, reasonCode) => ({ action, enabled: !reasonCode, reasonCode });
-  return [a('update', r.isSystem ? 'SYSTEM_ROLE_PROTECTED' : null), a('update-permissions', admin ? 'SYSTEM_ROLE_PROTECTED' : null), a('copy', admin ? 'SYSTEM_ROLE_PROTECTED' : r.isActive ? null : 'INVALID_STATE_TRANSITION')];
+  const toggle = (on) => (r.isSystem ? 'SYSTEM_ROLE_PROTECTED' : r.isActive === on ? 'INVALID_STATE_TRANSITION' : null);
+  return [
+    a('update', r.isSystem ? 'SYSTEM_ROLE_PROTECTED' : null),
+    a('update-permissions', admin ? 'SYSTEM_ROLE_PROTECTED' : null),
+    a('copy', admin ? 'SYSTEM_ROLE_PROTECTED' : r.isActive ? null : 'INVALID_STATE_TRANSITION'),
+    a('deactivate', toggle(false)),
+    a('reactivate', toggle(true)),
+    ...(r.isSystem ? [a('restore-defaults', admin ? 'SYSTEM_ROLE_PROTECTED' : null)] : []),
+  ];
 };
 
 const OWNED = {
@@ -143,19 +153,22 @@ function fakeApi() {
 
     if (p === '/admin/roles' && method === 'GET') return reply(200, { items: url.searchParams.get('includeInactive') === 'true' ? roles : roles.filter((r) => r.isActive) });
     if (p.startsWith('/admin/roles')) {
-      const detail = (r, status = 200) => reply(status, { ...r, permissions: (tables[r.id] ??= permissionRows()), availableActions: roleActions(r) }, { ETag: `"${r.version}"` });
+      const rowsFor = (r) => (tables[r.id] ??= permissionRows()).map((row) => ({ ...row, defaultGrants: r.isSystem && r.code !== 'ADMIN' ? row.defaultGrants : null }));
+      const detail = (r, status = 200) => reply(status, { ...r, permissions: rowsFor(r), availableActions: roleActions(r) }, { ETag: `"${r.version}"` });
       if (p === '/admin/roles') {
         const created = mkRole(9, 'CUSTOM_3', body().name, { assignedCount: 0 });
         roles.push(created);
         return detail(created, 201);
       }
-      const [, rid, sub] = /^\/admin\/roles\/([^/]+)(\/permissions)?$/.exec(p) ?? [];
+      const [, rid, sub, action] = /^\/admin\/roles\/([^/]+)(\/permissions|\/actions\/(deactivate|reactivate|restore-defaults))?$/.exec(p) ?? [];
       const r = roles.find((x) => x.id === rid);
       if (!r) return reply(404, problemBody(404, 'NOT_FOUND'));
       if (method === 'GET') return detail(r);
       if (ifMatch !== `"${r.version}"`) return reply(412, problemBody(412, 'VERSION_CONFLICT', { currentVersion: r.version }));
       r.version += 1;
-      if (sub) {
+      if (action === 'restore-defaults') tables[rid] = (tables[rid] ??= permissionRows()).map((row) => ({ ...row, grants: row.defaultGrants }));
+      else if (action) r.isActive = action === 'reactivate';
+      else if (sub) {
         const sent = body().permissions;
         tables[rid] = (tables[rid] ??= permissionRows()).map((row) => (row.editable ? { ...row, grants: sent.filter((x) => x.permission === row.permission).map((x) => ({ scope: x.scope, accessLevel: 'FULL' })) } : row));
       } else r.name = body().name;
@@ -435,6 +448,18 @@ async function main() {
           await page.waitForSelector(`${dialogOpen} input[name="name"]`);
           await page.waitForTimeout(250);
         });
+        await page.goto(`${base}/admin/roles?role=${ID(55)}`, { waitUntil: 'networkidle' });
+        await page.locator('[data-action="deactivate"]').click();
+        await step('roles-deactivate', async () => {
+          await page.waitForSelector(`${dialogOpen} [data-slot="assigned-count"]`);
+          await page.waitForTimeout(250);
+        });
+        await page.goto(`${base}/admin/roles?role=${ID(53)}`, { waitUntil: 'networkidle' });
+        await page.locator('[data-action="restore-defaults"]').click();
+        await step('roles-restore', async () => {
+          await page.waitForSelector(`${dialogOpen} [data-slot="restore-summary"]`);
+          await page.waitForTimeout(250);
+        });
         // Audit Log
         await page.goto(`${base}/admin/audit-log`, { waitUntil: 'networkidle' });
         await step('audit', () => page.waitForSelector('tr[data-row-id]'));
@@ -583,7 +608,7 @@ async function main() {
 
     writeFileSync(
       path.join(OUT, 'summary.md'),
-      ['# 시스템 관리 브라우저 확인 (V9-FE)', '', '| 테마 | 폭 | 가로 스크롤 | 대비 검사 항목 수(사용자/역할 필터/서랍/본인 서랍/역할/이관/이관 상한/등록/기업/코드/코드편집/단계/단계 수정/단계 비활성화/역할/역할 잠김/역할 변경/넓힘 확인/역할 복사/Audit) |', '|---|---|---|---|', ...rows, '', '## 키보드 흐름', '', ...steps.map((s) => `- ${s}`), '', `## 콘솔 오류·경고: ${msgs.length}건`, ...msgs.map((m) => `- ${m}`), '', `## 실패: ${failures.length}건`, ...failures.map((f) => `- ${f}`), ''].join('\n'),
+      ['# 시스템 관리 브라우저 확인 (V9-FE)', '', '| 테마 | 폭 | 가로 스크롤 | 대비 검사 항목 수(사용자/역할 필터/서랍/본인 서랍/역할/이관/이관 상한/등록/기업/코드/코드편집/단계/단계 수정/단계 비활성화/역할/역할 잠김/역할 변경/넓힘 확인/역할 복사/역할 비활성화/기본값 복원/Audit) |', '|---|---|---|---|', ...rows, '', '## 키보드 흐름', '', ...steps.map((s) => `- ${s}`), '', `## 콘솔 오류·경고: ${msgs.length}건`, ...msgs.map((m) => `- ${m}`), '', `## 실패: ${failures.length}건`, ...failures.map((f) => `- ${f}`), ''].join('\n'),
     );
     for (const m of msgs) fail(`콘솔: ${m}`);
   } finally {
