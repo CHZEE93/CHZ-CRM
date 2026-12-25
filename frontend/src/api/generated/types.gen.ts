@@ -807,6 +807,72 @@ export type AdminCompanyOut = {
 };
 
 /**
+ * AdminPipelineOut
+ *
+ * `GET /admin/pipeline`과 모든 단계 변경의 응답. `version` = `If-Match`에 쓰는 파이프라인 버전(헤더 `ETag`).
+ */
+export type AdminPipelineOut = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Stages
+     */
+    stages: Array<AdminPipelineStageOut>;
+    /**
+     * Version
+     */
+    version: number;
+};
+
+/**
+ * AdminPipelineStageOut
+ */
+export type AdminPipelineStageOut = {
+    /**
+     * Allowsquotesend
+     */
+    allowsQuoteSend: boolean;
+    /**
+     * Availableactions
+     */
+    availableActions: Array<AvailableAction>;
+    /**
+     * Category
+     */
+    category: 'OPEN' | 'WON' | 'LOST';
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Isactive
+     */
+    isActive: boolean;
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Openopportunitycount
+     */
+    openOpportunityCount: number;
+    /**
+     * Sortorder
+     */
+    sortOrder: number;
+    /**
+     * Stagekey
+     */
+    stageKey: string;
+};
+
+/**
  * AdminRoleList
  *
  * 역할 선택지·목록(기본 활성만, `includeInactive=true`면 꺼진 역할 포함). 값 수가 작아 페이지 없음.
@@ -3101,7 +3167,7 @@ export type PipelineStageOut = {
     /**
      * Stagekey
      */
-    stageKey: 'QUALIFICATION' | 'PROPOSAL' | 'NEGOTIATION' | 'WON' | 'LOST';
+    stageKey: string;
 };
 
 /**
@@ -3149,7 +3215,7 @@ export type Problem = {
     /**
      * Code
      */
-    code: 'ACCOUNT_ARCHIVED' | 'ACCOUNT_HAS_OPEN_WORK' | 'ACCOUNT_LOCKED' | 'ALREADY_ACCEPTED' | 'ALREADY_CONVERTED' | 'BAD_REQUEST' | 'BASE_CURRENCY_LOCKED' | 'CODE_IN_USE' | 'CONTACT_NOT_IN_ACCOUNT' | 'CSRF_FAILED' | 'DUPLICATE_ACCOUNT' | 'DUPLICATE_REQUIRES_ADMIN' | 'EMAIL_ALREADY_REGISTERED' | 'FORBIDDEN' | 'HTTP_ERROR' | 'IDEMPOTENCY_IN_PROGRESS' | 'IDEMPOTENCY_KEY_REQUIRED' | 'IDEMPOTENCY_KEY_REUSED' | 'INACTIVE_ASSIGNEE' | 'INTEGRATION_NOT_RETRYABLE' | 'INTERNAL_ERROR' | 'INVALID_FILTER' | 'INVALID_SORT' | 'INVALID_STATE_TRANSITION' | 'LAST_ADMIN_REQUIRED' | 'LEAD_STEP_SKIPPED' | 'METHOD_NOT_ALLOWED' | 'NOT_ACCEPTABLE' | 'NOT_FOUND' | 'NOT_LATEST_REVISION' | 'OPEN_QUOTATION_EXISTS' | 'OPEN_RECORDS_OWNED' | 'PAGE_SIZE_EXCEEDED' | 'PASSWORD_CHANGE_REQUIRED' | 'PAYLOAD_TOO_LARGE' | 'PRECONDITION_REQUIRED' | 'QUOTATION_EXPIRED' | 'QUOTATION_INCOMPLETE' | 'QUOTATION_NOT_EDITABLE' | 'RATE_LIMITED' | 'SECOND_QUOTATION_LINEAGE' | 'SELF_CHANGE_FORBIDDEN' | 'SELF_DECISION_FORBIDDEN' | 'SERVICE_UNAVAILABLE' | 'SESSION_EXPIRED' | 'STAGE_NOT_ALLOWED' | 'SYSTEM_CODE_PROTECTED' | 'TASK_CLOSED' | 'TASK_TARGET_CLOSED' | 'UNAUTHENTICATED' | 'UNSUPPORTED_MEDIA_TYPE' | 'VALIDATION_ERROR' | 'VERSION_CONFLICT';
+    code: 'ACCOUNT_ARCHIVED' | 'ACCOUNT_HAS_OPEN_WORK' | 'ACCOUNT_LOCKED' | 'ALREADY_ACCEPTED' | 'ALREADY_CONVERTED' | 'BAD_REQUEST' | 'BASE_CURRENCY_LOCKED' | 'CODE_IN_USE' | 'CONTACT_NOT_IN_ACCOUNT' | 'CSRF_FAILED' | 'DUPLICATE_ACCOUNT' | 'DUPLICATE_REQUIRES_ADMIN' | 'EMAIL_ALREADY_REGISTERED' | 'FORBIDDEN' | 'HTTP_ERROR' | 'IDEMPOTENCY_IN_PROGRESS' | 'IDEMPOTENCY_KEY_REQUIRED' | 'IDEMPOTENCY_KEY_REUSED' | 'INACTIVE_ASSIGNEE' | 'INTEGRATION_NOT_RETRYABLE' | 'INTERNAL_ERROR' | 'INVALID_FILTER' | 'INVALID_SORT' | 'INVALID_STATE_TRANSITION' | 'LAST_ADMIN_REQUIRED' | 'LEAD_STEP_SKIPPED' | 'METHOD_NOT_ALLOWED' | 'NOT_ACCEPTABLE' | 'NOT_FOUND' | 'NOT_LATEST_REVISION' | 'OPEN_QUOTATION_EXISTS' | 'OPEN_RECORDS_OWNED' | 'OPEN_STAGE_REQUIRED' | 'PAGE_SIZE_EXCEEDED' | 'PASSWORD_CHANGE_REQUIRED' | 'PAYLOAD_TOO_LARGE' | 'PRECONDITION_REQUIRED' | 'QUOTATION_EXPIRED' | 'QUOTATION_INCOMPLETE' | 'QUOTATION_NOT_EDITABLE' | 'QUOTE_SEND_STAGE_REQUIRED' | 'RATE_LIMITED' | 'SECOND_QUOTATION_LINEAGE' | 'SELF_CHANGE_FORBIDDEN' | 'SELF_DECISION_FORBIDDEN' | 'SERVICE_UNAVAILABLE' | 'SESSION_EXPIRED' | 'STAGE_IN_USE' | 'STAGE_NOT_ALLOWED' | 'STAGE_PROTECTED' | 'SYSTEM_CODE_PROTECTED' | 'TASK_CLOSED' | 'TASK_TARGET_CLOSED' | 'UNAUTHENTICATED' | 'UNSUPPORTED_MEDIA_TYPE' | 'VALIDATION_ERROR' | 'VERSION_CONFLICT';
     /**
      * Detail
      */
@@ -4404,6 +4470,22 @@ export type RoleRefOut = {
 };
 
 /**
+ * StageCreateIn
+ *
+ * 진행 단계 추가: `category = OPEN`, 진행 단계의 맨 뒤. 키는 서버가 `CUSTOM_<n>`으로 만든다.
+ */
+export type StageCreateIn = {
+    /**
+     * Allowsquotesend
+     */
+    allowsQuoteSend?: boolean;
+    /**
+     * Label
+     */
+    label: string;
+};
+
+/**
  * StageHistoryEntry
  *
  * 단계·상태 전이와 이관 이력 한 건(시각 오름차순). 조회만으로는 생기지 않는다.
@@ -4452,6 +4534,16 @@ export type StageHistoryList = {
 };
 
 /**
+ * StageOrderIn
+ */
+export type StageOrderIn = {
+    /**
+     * Stageids
+     */
+    stageIds: Array<string>;
+};
+
+/**
  * StageOut
  */
 export type StageOut = {
@@ -4478,9 +4570,27 @@ export type StageOut = {
 };
 
 /**
+ * StagePatchIn
+ *
+ * 보낸 필드만 바꾼다(`null` 불가). 성공·실패 단계는 표시명만(발송 변경은 409 `STAGE_PROTECTED`).
+ */
+export type StagePatchIn = {
+    /**
+     * Allowsquotesend
+     */
+    allowsQuoteSend?: boolean | null;
+    /**
+     * Label
+     */
+    label?: string | null;
+};
+
+/**
  * StageRef
  *
  * 단계 참조 요약. 로직은 `category`에 건다 — 표시명(`label`)은 설정값(ADR-007).
+ *
+ * 표시명은 현재 값이다 — 이름을 바꾸면 과거 이력에도 새 이름이 보인다(바꾸기 전 이름은 감사에 남는다, P6 B-6).
  */
 export type StageRef = {
     /**
@@ -4492,13 +4602,17 @@ export type StageRef = {
      */
     id: string;
     /**
+     * Isactive
+     */
+    isActive: boolean;
+    /**
      * Label
      */
     label: string;
     /**
      * Stagekey
      */
-    stageKey: 'QUALIFICATION' | 'PROPOSAL' | 'NEGOTIATION' | 'WON' | 'LOST';
+    stageKey: string;
 };
 
 /**
@@ -6533,6 +6647,369 @@ export type UpdateCompanyApiV1AdminCompanyPatchResponses = {
 };
 
 export type UpdateCompanyApiV1AdminCompanyPatchResponse = UpdateCompanyApiV1AdminCompanyPatchResponses[keyof UpdateCompanyApiV1AdminCompanyPatchResponses];
+
+export type GetPipelineApiV1AdminPipelineGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/pipeline';
+};
+
+export type GetPipelineApiV1AdminPipelineGetErrors = {
+    /**
+     * 인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)
+     */
+    401: Problem;
+    /**
+     * 권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)
+     */
+    403: Problem;
+};
+
+export type GetPipelineApiV1AdminPipelineGetError = GetPipelineApiV1AdminPipelineGetErrors[keyof GetPipelineApiV1AdminPipelineGetErrors];
+
+export type GetPipelineApiV1AdminPipelineGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: AdminPipelineOut;
+};
+
+export type GetPipelineApiV1AdminPipelineGetResponse = GetPipelineApiV1AdminPipelineGetResponses[keyof GetPipelineApiV1AdminPipelineGetResponses];
+
+export type CreateStageApiV1AdminPipelineStagesPostData = {
+    body: StageCreateIn;
+    headers?: {
+        /**
+         * Idempotency-Key
+         *
+         * 전송 멱등 키(출력 가능한 ASCII 1~200자, 보통 UUID). 보내기마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송. 같은 키·같은 요청이면 첫 성공 응답을 재생, 같은 키·다른 요청이면 422 IDEMPOTENCY_KEY_REUSED, 앞 요청이 처리 중이면 409 IDEMPOTENCY_IN_PROGRESS.
+         */
+        'Idempotency-Key'?: string | null;
+        /**
+         * If-Match
+         *
+         * 낙관적 잠금 버전. 응답의 ETag 또는 본문 version을 `"3"` 형식으로 보낸다(`W/"3"`도 같은 버전으로 본다). 없으면 428, 버전이 다르면 412(currentVersion 포함), 형식 오류·`*`·여러 태그는 400.
+         */
+        'If-Match'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/pipeline/stages';
+};
+
+export type CreateStageApiV1AdminPipelineStagesPostErrors = {
+    /**
+     * 형식 오류·허용되지 않은 필터/정렬·페이지 크기 초과 (INVALID_FILTER, INVALID_SORT, PAGE_SIZE_EXCEEDED, …)
+     */
+    400: Problem;
+    /**
+     * 인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)
+     */
+    401: Problem;
+    /**
+     * 권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)
+     */
+    403: Problem;
+    /**
+     * If-Match 버전 불일치 (VERSION_CONFLICT, currentVersion 포함)
+     */
+    412: VersionConflictProblem;
+    /**
+     * 입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)
+     */
+    422: Problem;
+    /**
+     * If-Match 없음 (PRECONDITION_REQUIRED)
+     */
+    428: Problem;
+};
+
+export type CreateStageApiV1AdminPipelineStagesPostError = CreateStageApiV1AdminPipelineStagesPostErrors[keyof CreateStageApiV1AdminPipelineStagesPostErrors];
+
+export type CreateStageApiV1AdminPipelineStagesPostResponses = {
+    /**
+     * Successful Response
+     */
+    201: AdminPipelineOut;
+};
+
+export type CreateStageApiV1AdminPipelineStagesPostResponse = CreateStageApiV1AdminPipelineStagesPostResponses[keyof CreateStageApiV1AdminPipelineStagesPostResponses];
+
+export type ReorderStagesApiV1AdminPipelineStagesOrderPutData = {
+    body: StageOrderIn;
+    headers?: {
+        /**
+         * Idempotency-Key
+         *
+         * 전송 멱등 키(출력 가능한 ASCII 1~200자, 보통 UUID). 보내기마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송. 같은 키·같은 요청이면 첫 성공 응답을 재생, 같은 키·다른 요청이면 422 IDEMPOTENCY_KEY_REUSED, 앞 요청이 처리 중이면 409 IDEMPOTENCY_IN_PROGRESS.
+         */
+        'Idempotency-Key'?: string | null;
+        /**
+         * If-Match
+         *
+         * 낙관적 잠금 버전. 응답의 ETag 또는 본문 version을 `"3"` 형식으로 보낸다(`W/"3"`도 같은 버전으로 본다). 없으면 428, 버전이 다르면 412(currentVersion 포함), 형식 오류·`*`·여러 태그는 400.
+         */
+        'If-Match'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/pipeline/stages/order';
+};
+
+export type ReorderStagesApiV1AdminPipelineStagesOrderPutErrors = {
+    /**
+     * 형식 오류·허용되지 않은 필터/정렬·페이지 크기 초과 (INVALID_FILTER, INVALID_SORT, PAGE_SIZE_EXCEEDED, …)
+     */
+    400: Problem;
+    /**
+     * 인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)
+     */
+    401: Problem;
+    /**
+     * 권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)
+     */
+    403: Problem;
+    /**
+     * If-Match 버전 불일치 (VERSION_CONFLICT, currentVersion 포함)
+     */
+    412: VersionConflictProblem;
+    /**
+     * 입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)
+     */
+    422: Problem;
+    /**
+     * If-Match 없음 (PRECONDITION_REQUIRED)
+     */
+    428: Problem;
+};
+
+export type ReorderStagesApiV1AdminPipelineStagesOrderPutError = ReorderStagesApiV1AdminPipelineStagesOrderPutErrors[keyof ReorderStagesApiV1AdminPipelineStagesOrderPutErrors];
+
+export type ReorderStagesApiV1AdminPipelineStagesOrderPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: AdminPipelineOut;
+};
+
+export type ReorderStagesApiV1AdminPipelineStagesOrderPutResponse = ReorderStagesApiV1AdminPipelineStagesOrderPutResponses[keyof ReorderStagesApiV1AdminPipelineStagesOrderPutResponses];
+
+export type UpdateStageApiV1AdminPipelineStagesStageIdPatchData = {
+    body: StagePatchIn;
+    headers?: {
+        /**
+         * Idempotency-Key
+         *
+         * 전송 멱등 키(출력 가능한 ASCII 1~200자, 보통 UUID). 보내기마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송. 같은 키·같은 요청이면 첫 성공 응답을 재생, 같은 키·다른 요청이면 422 IDEMPOTENCY_KEY_REUSED, 앞 요청이 처리 중이면 409 IDEMPOTENCY_IN_PROGRESS.
+         */
+        'Idempotency-Key'?: string | null;
+        /**
+         * If-Match
+         *
+         * 낙관적 잠금 버전. 응답의 ETag 또는 본문 version을 `"3"` 형식으로 보낸다(`W/"3"`도 같은 버전으로 본다). 없으면 428, 버전이 다르면 412(currentVersion 포함), 형식 오류·`*`·여러 태그는 400.
+         */
+        'If-Match'?: string | null;
+    };
+    path: {
+        /**
+         * Stage Id
+         */
+        stage_id: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/pipeline/stages/{stage_id}';
+};
+
+export type UpdateStageApiV1AdminPipelineStagesStageIdPatchErrors = {
+    /**
+     * 형식 오류·허용되지 않은 필터/정렬·페이지 크기 초과 (INVALID_FILTER, INVALID_SORT, PAGE_SIZE_EXCEEDED, …)
+     */
+    400: Problem;
+    /**
+     * 인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)
+     */
+    401: Problem;
+    /**
+     * 권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)
+     */
+    403: Problem;
+    /**
+     * 없음 또는 범위 밖
+     */
+    404: Problem;
+    /**
+     * 업무 규칙 거부·멱등 처리 중 (IDEMPOTENCY_IN_PROGRESS, …)
+     */
+    409: Problem;
+    /**
+     * If-Match 버전 불일치 (VERSION_CONFLICT, currentVersion 포함)
+     */
+    412: VersionConflictProblem;
+    /**
+     * 입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)
+     */
+    422: Problem;
+    /**
+     * If-Match 없음 (PRECONDITION_REQUIRED)
+     */
+    428: Problem;
+};
+
+export type UpdateStageApiV1AdminPipelineStagesStageIdPatchError = UpdateStageApiV1AdminPipelineStagesStageIdPatchErrors[keyof UpdateStageApiV1AdminPipelineStagesStageIdPatchErrors];
+
+export type UpdateStageApiV1AdminPipelineStagesStageIdPatchResponses = {
+    /**
+     * Successful Response
+     */
+    200: AdminPipelineOut;
+};
+
+export type UpdateStageApiV1AdminPipelineStagesStageIdPatchResponse = UpdateStageApiV1AdminPipelineStagesStageIdPatchResponses[keyof UpdateStageApiV1AdminPipelineStagesStageIdPatchResponses];
+
+export type DeactivateStageApiV1AdminPipelineStagesStageIdActionsDeactivatePostData = {
+    body?: never;
+    headers?: {
+        /**
+         * Idempotency-Key
+         *
+         * 전송 멱등 키(출력 가능한 ASCII 1~200자, 보통 UUID). 보내기마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송. 같은 키·같은 요청이면 첫 성공 응답을 재생, 같은 키·다른 요청이면 422 IDEMPOTENCY_KEY_REUSED, 앞 요청이 처리 중이면 409 IDEMPOTENCY_IN_PROGRESS.
+         */
+        'Idempotency-Key'?: string | null;
+        /**
+         * If-Match
+         *
+         * 낙관적 잠금 버전. 응답의 ETag 또는 본문 version을 `"3"` 형식으로 보낸다(`W/"3"`도 같은 버전으로 본다). 없으면 428, 버전이 다르면 412(currentVersion 포함), 형식 오류·`*`·여러 태그는 400.
+         */
+        'If-Match'?: string | null;
+    };
+    path: {
+        /**
+         * Stage Id
+         */
+        stage_id: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/pipeline/stages/{stage_id}/actions/deactivate';
+};
+
+export type DeactivateStageApiV1AdminPipelineStagesStageIdActionsDeactivatePostErrors = {
+    /**
+     * 형식 오류·허용되지 않은 필터/정렬·페이지 크기 초과 (INVALID_FILTER, INVALID_SORT, PAGE_SIZE_EXCEEDED, …)
+     */
+    400: Problem;
+    /**
+     * 인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)
+     */
+    401: Problem;
+    /**
+     * 권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)
+     */
+    403: Problem;
+    /**
+     * 없음 또는 범위 밖
+     */
+    404: Problem;
+    /**
+     * 업무 규칙 거부·멱등 처리 중 (IDEMPOTENCY_IN_PROGRESS, …)
+     */
+    409: Problem;
+    /**
+     * If-Match 버전 불일치 (VERSION_CONFLICT, currentVersion 포함)
+     */
+    412: VersionConflictProblem;
+    /**
+     * 입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)
+     */
+    422: Problem;
+    /**
+     * If-Match 없음 (PRECONDITION_REQUIRED)
+     */
+    428: Problem;
+};
+
+export type DeactivateStageApiV1AdminPipelineStagesStageIdActionsDeactivatePostError = DeactivateStageApiV1AdminPipelineStagesStageIdActionsDeactivatePostErrors[keyof DeactivateStageApiV1AdminPipelineStagesStageIdActionsDeactivatePostErrors];
+
+export type DeactivateStageApiV1AdminPipelineStagesStageIdActionsDeactivatePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: AdminPipelineOut;
+};
+
+export type DeactivateStageApiV1AdminPipelineStagesStageIdActionsDeactivatePostResponse = DeactivateStageApiV1AdminPipelineStagesStageIdActionsDeactivatePostResponses[keyof DeactivateStageApiV1AdminPipelineStagesStageIdActionsDeactivatePostResponses];
+
+export type ReactivateStageApiV1AdminPipelineStagesStageIdActionsReactivatePostData = {
+    body?: never;
+    headers?: {
+        /**
+         * Idempotency-Key
+         *
+         * 전송 멱등 키(출력 가능한 ASCII 1~200자, 보통 UUID). 보내기마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송. 같은 키·같은 요청이면 첫 성공 응답을 재생, 같은 키·다른 요청이면 422 IDEMPOTENCY_KEY_REUSED, 앞 요청이 처리 중이면 409 IDEMPOTENCY_IN_PROGRESS.
+         */
+        'Idempotency-Key'?: string | null;
+        /**
+         * If-Match
+         *
+         * 낙관적 잠금 버전. 응답의 ETag 또는 본문 version을 `"3"` 형식으로 보낸다(`W/"3"`도 같은 버전으로 본다). 없으면 428, 버전이 다르면 412(currentVersion 포함), 형식 오류·`*`·여러 태그는 400.
+         */
+        'If-Match'?: string | null;
+    };
+    path: {
+        /**
+         * Stage Id
+         */
+        stage_id: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/pipeline/stages/{stage_id}/actions/reactivate';
+};
+
+export type ReactivateStageApiV1AdminPipelineStagesStageIdActionsReactivatePostErrors = {
+    /**
+     * 형식 오류·허용되지 않은 필터/정렬·페이지 크기 초과 (INVALID_FILTER, INVALID_SORT, PAGE_SIZE_EXCEEDED, …)
+     */
+    400: Problem;
+    /**
+     * 인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)
+     */
+    401: Problem;
+    /**
+     * 권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)
+     */
+    403: Problem;
+    /**
+     * 없음 또는 범위 밖
+     */
+    404: Problem;
+    /**
+     * 업무 규칙 거부·멱등 처리 중 (IDEMPOTENCY_IN_PROGRESS, …)
+     */
+    409: Problem;
+    /**
+     * If-Match 버전 불일치 (VERSION_CONFLICT, currentVersion 포함)
+     */
+    412: VersionConflictProblem;
+    /**
+     * 입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)
+     */
+    422: Problem;
+    /**
+     * If-Match 없음 (PRECONDITION_REQUIRED)
+     */
+    428: Problem;
+};
+
+export type ReactivateStageApiV1AdminPipelineStagesStageIdActionsReactivatePostError = ReactivateStageApiV1AdminPipelineStagesStageIdActionsReactivatePostErrors[keyof ReactivateStageApiV1AdminPipelineStagesStageIdActionsReactivatePostErrors];
+
+export type ReactivateStageApiV1AdminPipelineStagesStageIdActionsReactivatePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: AdminPipelineOut;
+};
+
+export type ReactivateStageApiV1AdminPipelineStagesStageIdActionsReactivatePostResponse = ReactivateStageApiV1AdminPipelineStagesStageIdActionsReactivatePostResponses[keyof ReactivateStageApiV1AdminPipelineStagesStageIdActionsReactivatePostResponses];
 
 export type ListRolesApiV1AdminRolesGetData = {
     body?: never;
