@@ -121,3 +121,22 @@
 | node --check(admin-check, live-roles-flow) | 통과 |
 
 - 미실행: 전체 vitest, `ci.sh`, compose, build, live 시험·흐름, 화면 점검(admin-check)과 모든 브라우저 확인. 스크린샷 없음.
+
+## P6 완료 보고 — 키보드 수정과 A3 화면 (2026-12-25)
+
+- 브랜치 `task/P6-FE-A2`(로컬, push 안 함). 키보드 수정 `121c554`, `8d6b10f` 병합 뒤 A3 화면과 점검 자료. `git diff 8d6b10f -- backend frontend/src/api/generated docs/architecture`는 비어 있음.
+- 묶임 해석의 최종 방식: 직접 고른 값만 기억하고 `effectiveOf`가 매번 계산한다. 상한은 묶는 권한의 **계산된** 범위라 연쇄(Lead 조회 → Task 조회 → Task 수정)를 따라간다.
+- 세 행위: 확인 창, 버튼은 `availableActions`만, 결정은 위 'P6 FE-A3 화면'. 복원 뒤 권한을 미리 알 방법은 계약 8d6b10f에는 **없다** — 예고된 `defaultGrants` 기준으로 먼저 만들었고 그 커밋 병합이 남았다. Backend 최종 HEAD 병합도 남았다.
+- 화면 안내는 권한 표시 이름, 서버 422 문구는 권한 코드라 표기가 다르다.
+
+| 실행 | 결과 |
+|---|---|
+| vitest roles-admin·auth-user-switch (키보드 수정) | 56건 중 1 실패(저장·되돌림 뒤 낭독 비우기) → 수정 후 56 통과 |
+| vitest 5파일(A3 구현) | 186 통과, 0 실패 |
+| vitest 7파일(시험 정리 뒤) | 215 통과, 0 실패 |
+| vitest live-roles·error-catalog(마지막) | 27 통과, 0 실패, 10 건너뜀(live) |
+| typecheck | 중간에 미사용 인자 1건 → 고친 뒤 통과 |
+| lint | 오류 0, 기존 경고 1 |
+| live-roles 시험 타입 검사, node --check(admin-check·live-roles-flow) | 통과 |
+
+- 미실행: 전체 vitest, `ci.sh`, build, compose, live 시험·흐름, admin-check와 모든 브라우저 확인(스크린샷 없음).
