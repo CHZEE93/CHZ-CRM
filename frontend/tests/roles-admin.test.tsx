@@ -1,0 +1,597 @@
+// @vitest-environment jsdom
+/**
+ * P6 FE-A2 역할·권한 화면. 가짜 서버(fetch 대역)는 이 파일 안(계약 v1.0.31 + 편집표의 `scopeBoundBy`·`scopeBoundMode`·
+ * `lockedMessage`), 값은 모두 가상 — **실서버 대조는 live 단계**. 가짜 서버는 권한 규칙을 판정하지 않는다:
+ * 화면이 응답의 값만 따르는지 보려고 값을 바꿔 가며 준다.
+ */
+import { QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter } from 'react-router';
+import { RouterProvider } from 'react-router/dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createQueryClient, setCsrfToken } from '../src/api';
+import type { MeOut } from '../src/api/generated';
+import { permissionLabel } from '../src/admin/permissionLabels';
+import { buildRoutes } from '../src/app/routes';
+import { AuthProvider } from '../src/auth/AuthProvider';
+import { FAKE_USERS } from '../src/auth/fakeUsers';
+import { PERMISSION_CATALOG } from '../src/auth/permissionCatalog';
+import { PERM, type CurrentUser } from '../src/auth/user';
+import { lookupKeys } from '../src/lookups/queries';
+import { renderAppAt, setupDom, type Handler } from './helpers/appEnv';
+import { json, problem } from './helpers/fakeFetch';
+import { grantsFor } from './helpers/permissionTable';
+
+const ADMIN: CurrentUser = FAKE_USERS.ADMIN;
+
+interface Row {
+  permission: string;
+  grants: { scope: string; accessLevel: 'FULL' | 'SUMMARY' }[];
+  allowedScopes: string[];
+  editable: boolean;
+  lockedReason: string | null;
+  lockedMessage: string | null;
+  scopeBoundBy: string | null;
+  scopeBoundMode: string | null;
+}
+type Action = { action: string; enabled: boolean; reasonCode: string | null };
+interface Role {
+  id: string;
+  code: string;
+  name: string;
+  isSystem: boolean;
+  isActive: boolean;
+  assignedCount: number;
+  version: number;
+  permissions: Row[];
+  availableActions: Action[];
+}
+
+const full = (scope: string) => ({ scope, accessLevel: 'FULL' as const });
+const row = (permission: string, scopes: string[] = [], over: Partial<Row> = {}): Row => ({
+  permission,
+  grants: scopes.map(full),
+  allowedScopes: ['OWN', 'COMPANY'],
+  editable: true,
+  lockedReason: null,
+  lockedMessage: null,
+  scopeBoundBy: null,
+  scopeBoundMode: null,
+  ...over,
+});
+const locked = (permission: string, message: string, grants: Row['grants'] = []): Row => row(permission, [], { grants, editable: false, allowedScopes: [], lockedReason: 'PERMISSION_NOT_ASSIGNABLE', lockedMessage: message });
+
+const table = (): Row[] => [
+  locked('account.read', '고객 조회 범위는 고정입니다(가상 문구).', [full('OWN'), { scope: 'COMPANY', accessLevel: 'SUMMARY' }]),
+  row('lead.read', ['OWN']),
+  row('lead.update', ['OWN'], { scopeBoundBy: 'lead.read', scopeBoundMode: 'AT_MOST' }),
+  row('opportunity.read', ['OWN']),
+  row('catalog.read', ['COMPANY'], { allowedScopes: ['COMPANY'] }),
+  row('report.read', ['OWN'], { scopeBoundBy: 'opportunity.read', scopeBoundMode: 'SAME' }),
+  locked('admin.role.manage', '관리자 권한은 줄 수 없습니다(가상 문구).'),
+];
+
+const actions = (over: Partial<Record<'update' | 'update-permissions' | 'copy', string | null>> = {}): Action[] =>
+  (['update', 'update-permissions', 'copy'] as const).map((action) => ({ action, enabled: !over[action], reasonCode: over[action] ?? null }));
+
+interface Call {
+  method: string;
+  path: string;
+  headers: Record<string, string>;
+  body: unknown;
+}
+
+function fakeServer() {
+  const calls: Call[] = [];
+  const role = (id: string, code: string, name: string, over: Partial<Role> = {}): Role => ({ id, code, name, isSystem: false, isActive: true, assignedCount: 3, version: 4, permissions: table(), availableActions: actions(), ...over });
+  const roles: Role[] = [
+    role('r-admin', 'ADMIN', '운영 관리자', { isSystem: true, assignedCount: 1, availableActions: actions({ update: 'SYSTEM_ROLE_PROTECTED', 'update-permissions': 'SYSTEM_ROLE_PROTECTED', copy: 'SYSTEM_ROLE_PROTECTED' }) }),
+    role('r-rep', 'SALES_REP', '영업 담당자', { isSystem: true, availableActions: actions({ update: 'SYSTEM_ROLE_PROTECTED' }) }),
+    role('r-custom', 'CUSTOM_1', '지원 담당'),
+    role('r-off', 'CUSTOM_2', '단기 지원', { isActive: false, assignedCount: 0, availableActions: actions({ copy: 'INVALID_STATE_TRANSITION' }) }),
+  ];
+  const mode = {
+    /** 다음 변경 요청 하나에 돌려줄 응답 */
+    next: null as null | (() => ReturnType<typeof reply>),
+    gate: null as null | Promise<void>,
+  };
+
+  /** `appEnv`의 응답 모양. Content-Type은 그쪽이 정한다 */
+  const reply = async (res: Response) => {
+    const headers = Object.fromEntries(res.headers);
+    delete headers['content-type'];
+    return { status: res.status, headers, body: await res.text() };
+  };
+  const summary = (r: Role) => Object.fromEntries(Object.entries(r).filter(([k]) => k !== 'permissions' && k !== 'availableActions'));
+  const detail = (r: Role, status = 200) => reply(json(r, status, { ETag: `"${r.version}"` }));
+
+  const handle: Handler = async (req) => {
+    const url = new URL(req.url, 'http://x');
+    const path = url.pathname.replace('/api/v1', '');
+    const body = req.body ? (JSON.parse(req.body) as Record<string, unknown>) : undefined;
+    calls.push({ method: req.method, path: path + url.search, headers: req.headers, body });
+    if (path === '/admin/roles' && req.method === 'GET') return reply(json({ items: roles.map(summary) }));
+    if (req.method !== 'GET') {
+      if (mode.gate) await mode.gate;
+      const next = mode.next;
+      mode.next = null;
+      if (next) return next();
+    }
+    if (path === '/admin/roles') {
+      const src = roles.find((r) => r.id === body!.sourceRoleId)!;
+      const made = role('r-new', 'CUSTOM_3', String(body!.name), { assignedCount: 0, version: 1, permissions: src.permissions });
+      roles.push(made);
+      return detail(made, 201);
+    }
+    const [, id, sub] = /^\/admin\/roles\/([^/]+)(\/permissions)?$/.exec(path) ?? [];
+    const r = roles.find((x) => x.id === id);
+    if (!r) return reply(problem(404, 'NOT_FOUND'));
+    if (req.method === 'GET') return detail(r);
+    if (req.headers['if-match'] !== `"${r.version}"`) return reply(problem(412, 'VERSION_CONFLICT', { currentVersion: r.version }));
+    r.version += 1;
+    if (sub) {
+      const sent = body!.permissions as { permission: string; scope: string }[];
+      r.permissions = r.permissions.map((p) => (p.editable ? { ...p, grants: sent.filter((s) => s.permission === p.permission).map((s) => full(s.scope)) } : p));
+    } else r.name = String(body!.name);
+    return detail(r);
+  };
+  const writes = () => calls.filter((c) => c.method !== 'GET');
+  const sentPermissions = () => (writes().at(-1)!.body as { permissions: { permission: string; scope: string }[] }).permissions.map((p) => `${p.permission}:${p.scope}`);
+  return { handle, calls, writes, sentPermissions, roles, mode, reply, role: (id: string) => roles.find((r) => r.id === id)! };
+}
+type Server = ReturnType<typeof fakeServer>;
+
+beforeEach(setupDom);
+afterEach(() => {
+  cleanup();
+  setCsrfToken(null);
+  vi.unstubAllGlobals();
+});
+
+const panel = () => document.querySelector<HTMLElement>('[data-record="role"]')!;
+const line = (permission: string) => document.querySelector<HTMLElement>(`tr[data-permission="${permission}"]`)!;
+const select = (permission: string) => line(permission).querySelector<HTMLSelectElement>('select')!;
+const options = (permission: string) => [...select(permission).options].map((o) => o.value);
+const saveButton = () => document.querySelector<HTMLButtonElement>('button[data-action="update-permissions"]')!;
+const summaryLines = () => [...document.querySelectorAll('[data-change]')].map((e) => e.textContent);
+
+async function openRole(srv: Server, id = 'r-custom') {
+  const user = userEvent.setup();
+  const app = renderAppAt(`/admin/roles?role=${id}`, srv.handle, ADMIN);
+  await waitFor(() => expect(document.querySelector('tr[data-permission]')).toBeTruthy());
+  return { user, ...app };
+}
+
+describe('목록과 편집표는 서버 응답대로', () => {
+  it('목록(꺼진 역할 포함)·서버 순서의 행·고정 행의 서버 문구', async () => {
+    const srv = fakeServer();
+    await openRole(srv);
+    const list = document.querySelector<HTMLElement>('[data-state-region="role-list"]')!;
+    expect(within(list).getAllByRole('link').map((a) => a.textContent)).toEqual(['운영 관리자 (1명) · 기본 역할', '영업 담당자 (3명) · 기본 역할', '지원 담당 (3명)', '단기 지원 (0명) · 비활성']);
+    expect(srv.calls[0]!.path).toBe('/admin/roles?includeInactive=true');
+    expect([...document.querySelectorAll('tr[data-permission]')].map((e) => e.getAttribute('data-permission'))).toEqual(table().map((r) => r.permission));
+    expect(line('account.read').querySelector('select')).toBeNull();
+    expect(line('account.read').querySelector('[data-slot="granted"]')!.textContent).toBe('본인, 기업 전체(요약만)');
+    expect(line('account.read').querySelector('[data-slot="locked"]')!.textContent).toBe('고객 조회 범위는 고정입니다(가상 문구).');
+    expect(line('admin.role.manage').querySelector('[data-slot="locked"]')!.textContent).toBe('관리자 권한은 줄 수 없습니다(가상 문구).');
+    expect(options('catalog.read')).toEqual(['', 'COMPANY']);
+    expect(saveButton().disabled).toBe(true);
+  });
+
+  it('응답의 editable·allowedScopes를 바꾸면 화면이 그대로 따라 바뀐다', async () => {
+    const srv = fakeServer();
+    srv.role('r-custom').permissions = [
+      row('admin.role.manage', [], { allowedScopes: ['OWN'] }),
+      row('lead.read', ['OWN'], { editable: false, lockedMessage: '가상 잠금' }),
+      row('catalog.read', [], { allowedScopes: ['OWN', 'COMPANY'] }),
+    ];
+    await openRole(srv);
+    expect(options('admin.role.manage')).toEqual(['', 'OWN']);
+    expect(line('lead.read').querySelector('select')).toBeNull();
+    expect(line('lead.read').textContent).toContain('가상 잠금');
+    expect(options('catalog.read')).toEqual(['', 'OWN', 'COMPANY']);
+  });
+
+  it('모르는 권한 코드·범위 값·mode, 서로 묶인 행이 와도 깨지지 않는다', async () => {
+    const srv = fakeServer();
+    srv.role('r-custom').permissions = [
+      row('future.thing', ['REGION'], { allowedScopes: ['REGION', 'COMPANY'] }),
+      row('lead.read', ['OWN'], { scopeBoundBy: 'lead.update', scopeBoundMode: 'AT_MOST' }),
+      row('lead.update', ['OWN'], { scopeBoundBy: 'lead.read', scopeBoundMode: 'AT_MOST' }),
+      row('task.read', ['OWN'], { scopeBoundBy: 'lead.read', scopeBoundMode: 'SOMETHING_NEW' }),
+      row('task.create', [], { scopeBoundBy: 'no.such', scopeBoundMode: 'SAME' }),
+    ];
+    srv.role('r-custom').availableActions = [...actions(), { action: 'deactivate', enabled: true, reasonCode: null }, { action: 'restore-defaults', enabled: false, reasonCode: 'SOMETHING' }];
+    await openRole(srv);
+    expect(line('future.thing').querySelector('b')!.textContent).toBe('future.thing');
+    expect([...select('future.thing').options].map((o) => o.textContent)).toEqual(['없음', 'REGION', '기업 전체']);
+    expect(options('task.read')).toEqual(['', 'OWN', 'COMPANY']);
+    expect(options('task.create')).toEqual(['', 'OWN', 'COMPANY']);
+    expect(options('lead.update')).toEqual(['', 'OWN']);
+    // 모르는 행위는 그리지 않는다
+    expect([...panel().querySelectorAll('[data-action]')].map((e) => e.getAttribute('data-action')).sort()).toEqual(['copy', 'update', 'update-permissions']);
+  });
+
+  it('권한 목록의 모든 권한에 표시 이름이 있다', () => {
+    expect(PERMISSION_CATALOG.filter((p) => permissionLabel(p) === p)).toEqual([]);
+  });
+});
+
+describe('다른 행에 묶인 범위(scopeBoundBy·scopeBoundMode)', () => {
+  it('AT_MOST는 묶는 행의 지금 선택 이하, SAME은 같은 범위만 — 묶는 행을 바꾸면 따라 바뀐다', async () => {
+    const srv = fakeServer();
+    const { user } = await openRole(srv);
+    expect(options('lead.update')).toEqual(['', 'OWN']);
+    expect(options('report.read')).toEqual(['', 'OWN']);
+    await user.selectOptions(select('lead.read'), 'COMPANY');
+    await user.selectOptions(select('opportunity.read'), 'COMPANY');
+    expect(options('lead.update')).toEqual(['', 'OWN', 'COMPANY']);
+    // SAME: 지금 값(본인)은 조용히 바꾸지 않고 남긴 채 무엇이 왜 맞지 않는지 보인다
+    expect(options('report.read')).toEqual(['', 'COMPANY', 'OWN']);
+    expect(select('report.read').value).toBe('OWN');
+    expect(line('report.read').querySelector('[data-slot="mismatch"]')!.textContent).toContain("'영업기회 조회' 범위(기업 전체)와 같아야 합니다.");
+    expect(document.querySelector('[data-slot="mismatch-count"]')!.textContent).toContain('1개');
+    await user.selectOptions(select('report.read'), 'COMPANY');
+    expect(line('report.read').querySelector('[data-slot="mismatch"]')).toBeNull();
+    expect(document.querySelector('[data-slot="mismatch-count"]')).toBeNull();
+  });
+
+  it('응답의 두 필드를 바꾸면 선택지가 따라 바뀐다', async () => {
+    const srv = fakeServer();
+    srv.role('r-custom').permissions = [
+      row('lead.read', ['COMPANY']),
+      row('lead.update', [], { scopeBoundBy: 'lead.read', scopeBoundMode: 'SAME' }),
+      row('task.read', ['OWN']),
+      row('task.create', [], { scopeBoundBy: 'task.read', scopeBoundMode: 'AT_MOST' }),
+      row('activity.create', [], { scopeBoundBy: null, scopeBoundMode: null }),
+    ];
+    await openRole(srv);
+    expect(options('lead.update')).toEqual(['', 'COMPANY']);
+    expect(options('task.create')).toEqual(['', 'OWN']);
+    expect(options('activity.create')).toEqual(['', 'OWN', 'COMPANY']);
+  });
+
+  it('묶는 권한을 끄면 선택 불가 — 가진 값은 해제하라고 알린다', async () => {
+    const srv = fakeServer();
+    const { user } = await openRole(srv);
+    await user.selectOptions(select('lead.read'), '');
+    expect(line('lead.update').querySelector('[data-slot="mismatch"]')!.textContent).toContain("'Lead 조회' 권한이 없어 줄 수 없습니다.");
+    await user.selectOptions(select('lead.update'), '');
+    expect(options('lead.update')).toEqual(['']);
+    expect(line('lead.update').querySelector('[data-slot="limited"]')!.textContent).toBe("'Lead 조회' 권한이 없어 줄 수 없습니다.");
+  });
+
+  it('묶는 행의 요약 부여는 상한으로 세지 않는다', async () => {
+    const srv = fakeServer();
+    srv.role('r-custom').permissions = [table()[0]!, row('account.update', [], { scopeBoundBy: 'account.read', scopeBoundMode: 'AT_MOST' })];
+    await openRole(srv);
+    expect(options('account.update')).toEqual(['', 'OWN']);
+  });
+});
+
+describe('저장 — 전체 교체', () => {
+  it('바꾸지 않은 권한까지 editable 행 전부를 If-Match = role.version으로 보낸다. 되돌리면 저장 불가', async () => {
+    const srv = fakeServer();
+    const { user } = await openRole(srv);
+    await user.selectOptions(select('lead.update'), '');
+    expect(summaryLines()).toEqual(['Lead 수정: 제거 (본인)']);
+    await user.selectOptions(select('lead.update'), 'OWN');
+    expect(saveButton().disabled).toBe(true);
+    expect(document.querySelector('[data-slot="change-summary"]')).toBeNull();
+
+    await user.selectOptions(select('lead.update'), '');
+    await user.click(saveButton());
+    await screen.findByText("'지원 담당' 역할의 권한을 저장했습니다.");
+    const put = srv.writes()[0]!;
+    expect([put.method, put.path, put.headers['if-match']]).toEqual(['PUT', '/admin/roles/r-custom/permissions', '"4"']);
+    expect(srv.sentPermissions()).toEqual(['lead.read:OWN', 'opportunity.read:OWN', 'catalog.read:COMPANY', 'report.read:OWN']);
+    expect(select('lead.update').value).toBe('');
+    expect(saveButton().disabled).toBe(true);
+    await waitFor(() => expect(document.activeElement?.id).toBe('role-name'));
+  });
+
+  it('이중 제출은 한 번만 나간다', async () => {
+    const srv = fakeServer();
+    const { user } = await openRole(srv);
+    let release!: () => void;
+    srv.mode.gate = new Promise<void>((r) => (release = r));
+    await user.selectOptions(select('lead.update'), '');
+    await user.dblClick(saveButton());
+    expect(saveButton().disabled).toBe(true);
+    release();
+    await screen.findByText("'지원 담당' 역할의 권한을 저장했습니다.");
+    expect(srv.writes()).toHaveLength(1);
+  });
+
+  it('넓히는 변경이 있으면 구성원 수와 대상 권한을 확인받고, 취소하면 보내지 않는다', async () => {
+    const srv = fakeServer();
+    const { user } = await openRole(srv);
+    await user.selectOptions(select('lead.read'), 'COMPANY');
+    await user.selectOptions(select('lead.update'), '');
+    await user.click(saveButton());
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.textContent).toContain('다른 담당자의 기록까지 볼 수 있게 됩니다.');
+    expect(dialog.textContent).toContain('구성원 3명');
+    expect([...dialog.querySelectorAll('[data-slot="widened"] li')].map((e) => e.textContent)).toEqual(['Lead 조회: 범위 변경 (본인 → 기업 전체)']);
+    await user.click(within(dialog).getByRole('button', { name: '취소' }));
+    expect(srv.writes()).toHaveLength(0);
+    expect(select('lead.read').value).toBe('COMPANY');
+
+    await user.click(saveButton());
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '저장' }));
+    await screen.findByText("'지원 담당' 역할의 권한을 저장했습니다.");
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(srv.writes()).toHaveLength(1);
+  });
+
+  it('좁히는 변경·본인 범위 추가·범위를 고를 수 없는 권한 추가만 있으면 확인 창이 없다', async () => {
+    const srv = fakeServer();
+    srv.role('r-custom').permissions = [row('lead.read', ['COMPANY']), row('task.read'), row('catalog.read', [], { allowedScopes: ['COMPANY'] })];
+    const { user } = await openRole(srv);
+    await user.selectOptions(select('lead.read'), 'OWN');
+    await user.selectOptions(select('task.read'), 'OWN');
+    await user.selectOptions(select('catalog.read'), 'COMPANY');
+    await user.click(saveButton());
+    await screen.findByText("'지원 담당' 역할의 권한을 저장했습니다.");
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('없던 권한을 기업 전체로 주는 것도 확인받는다', async () => {
+    const srv = fakeServer();
+    srv.role('r-custom').permissions = [row('task.read')];
+    const { user } = await openRole(srv);
+    await user.selectOptions(select('task.read'), 'COMPANY');
+    await user.click(saveButton());
+    expect((await screen.findByRole('dialog')).textContent).toContain('Task 조회: 추가 (기업 전체)');
+  });
+
+  it('412: 입력 유지 → 최신 내용을 불러와 비교 → 새 버전으로 저장', async () => {
+    const srv = fakeServer();
+    const { user } = await openRole(srv);
+    await user.selectOptions(select('lead.update'), '');
+    const r = srv.role('r-custom');
+    r.version = 9;
+    r.permissions = r.permissions.map((p) => (p.permission === 'opportunity.read' ? { ...p, grants: [full('COMPANY')] } : p));
+    await user.click(saveButton());
+    await user.click(await screen.findByRole('button', { name: '최신 내용 불러오기' }));
+    await screen.findByText(/최신 내용을 불러왔습니다/);
+    expect(select('opportunity.read').value).toBe('COMPANY');
+    expect(select('lead.update').value).toBe('');
+    expect(summaryLines()).toEqual(['Lead 수정: 제거 (본인)']);
+    expect(srv.writes()).toHaveLength(1);
+    await user.click(saveButton());
+    await screen.findByText("'지원 담당' 역할의 권한을 저장했습니다.");
+    expect(srv.writes()[1]!.headers['if-match']).toBe('"9"');
+    expect(srv.sentPermissions()).toContain('opportunity.read:COMPANY');
+  });
+
+  it.each([
+    ['SELF_CHANGE_FORBIDDEN', '자신에게 배정된 역할은 바꿀 수 없습니다. 다른 관리자에게 요청해 주세요.'],
+    ['SYSTEM_ROLE_PROTECTED', '운영 관리자 역할의 권한은 바꿀 수 없습니다.'],
+  ])('409 %s: 서버 문구를 보이고 입력 유지', async (code, detail) => {
+    const srv = fakeServer();
+    const { user } = await openRole(srv);
+    await user.selectOptions(select('lead.update'), '');
+    srv.mode.next = () => srv.reply(problem(409, code, { detail }));
+    await user.click(saveButton());
+    const banner = await waitFor(() => {
+      const el = panel().querySelector<HTMLElement>('[data-slot="form-banner"]');
+      expect(el).toBeTruthy();
+      return el!;
+    });
+    expect(banner.textContent).toContain(detail);
+    expect(document.activeElement).toBe(banner);
+    expect(select('lead.update').value).toBe('');
+  });
+
+  it('확인 창을 거친 저장의 409는 창 안에, 422는 창을 내리고 행에', async () => {
+    const srv = fakeServer();
+    const { user } = await openRole(srv);
+    await user.selectOptions(select('lead.read'), 'COMPANY');
+    srv.mode.next = () => srv.reply(problem(409, 'SELF_CHANGE_FORBIDDEN'));
+    await user.click(saveButton());
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(dialog.querySelector('[data-error-code="SELF_CHANGE_FORBIDDEN"]')).toBeTruthy());
+    await user.click(within(dialog).getByRole('button', { name: '취소' }));
+
+    srv.mode.next = () => srv.reply(problem(422, 'VALIDATION_ERROR', { errors: [{ field: 'permissions[0]', code: 'PERMISSION_NOT_ASSIGNABLE', message: '가상 거부' }] }));
+    await user.click(saveButton());
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(line('lead.read').querySelector('[data-field-error]')!.textContent).toBe('가상 거부');
+    await waitFor(() => expect(document.activeElement).toBe(select('lead.read')));
+  });
+
+  it('422 PERMISSION_NOT_ASSIGNABLE 여러 건: 보낸 순서의 행 옆에, 입력 유지. 그 행을 고치면 지워진다', async () => {
+    const srv = fakeServer();
+    const { user } = await openRole(srv);
+    await user.selectOptions(select('lead.read'), '');
+    // 보낸 본문: lead.update, opportunity.read, catalog.read, report.read
+    srv.mode.next = () =>
+      srv.reply(
+        problem(422, 'VALIDATION_ERROR', {
+          errors: [
+            { field: 'permissions[0]', code: 'PERMISSION_NOT_ASSIGNABLE', message: 'lead.read 권한(전체 보기)이 없어 이 권한을 줄 수 없습니다.' },
+            { field: 'permissions[3]', code: 'PERMISSION_NOT_ASSIGNABLE', message: '같은 범위로만 줄 수 있습니다.' },
+          ],
+        }),
+      );
+    await user.click(saveButton());
+    await waitFor(() => expect(line('lead.update').querySelector('[data-field-error]')).toBeTruthy());
+    expect(srv.sentPermissions()[0]).toBe('lead.update:OWN');
+    expect(line('lead.update').querySelector('[data-field-error]')!.textContent).toBe('lead.read 권한(전체 보기)이 없어 이 권한을 줄 수 없습니다.');
+    expect(line('report.read').querySelector('[data-field-error]')!.textContent).toBe('같은 범위로만 줄 수 있습니다.');
+    expect(select('report.read').getAttribute('aria-invalid')).toBe('true');
+    expect(panel().querySelector('[data-slot="form-banner"]')!.textContent).toContain('2개 항목을 확인해주세요.');
+    expect(panel().querySelectorAll('[data-slot="form-banner"] li')).toHaveLength(0);
+    expect(select('lead.read').value).toBe('');
+    await user.selectOptions(select('lead.update'), '');
+    expect(line('lead.update').querySelector('[data-field-error]')).toBeNull();
+    expect(line('report.read').querySelector('[data-field-error]')).toBeTruthy();
+  });
+
+  it('저장하지 않은 변경이 있으면 복사·이름 변경은 막고, 다른 역할로 옮길 때 확인한다', async () => {
+    const srv = fakeServer();
+    const { user } = await openRole(srv);
+    await user.selectOptions(select('lead.update'), '');
+    expect(panel().querySelector('button[data-action="copy"]')!.getAttribute('aria-disabled')).toBe('true');
+    expect(panel().querySelector('button[data-action="update"]')!.getAttribute('aria-disabled')).toBe('true');
+    await user.click(screen.getByRole('link', { name: /영업 담당자/ }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.textContent).toContain('입력한 내용이 사라집니다');
+    await user.click(within(dialog).getByRole('button', { name: '나가기' }));
+    await waitFor(() => expect(panel().querySelector('h2')!.textContent).toBe('영업 담당자'));
+    expect(saveButton().disabled).toBe(true);
+  });
+
+  it('잠긴 역할(availableActions): 읽기 전용 + 눌러 보기 전에 사유', async () => {
+    const srv = fakeServer();
+    const { user } = await openRole(srv, 'r-admin');
+    expect(panel().querySelector('select')).toBeNull();
+    const reasons = [...panel().querySelectorAll('[data-slot="blocked-reason"]')].map((e) => e.textContent);
+    expect(reasons).toEqual([
+      'ⓘ 이 역할 복사 불가: 운영 관리자 역할은 복사할 수 없습니다.',
+      'ⓘ 이름 변경 불가: 운영 관리자 역할과 기본 역할의 이름은 바꿀 수 없습니다.',
+      'ⓘ 권한 저장 불가: 운영 관리자 역할의 권한은 바꿀 수 없습니다.',
+    ]);
+    await user.click(saveButton());
+    await user.click(panel().querySelector<HTMLElement>('button[data-action="copy"]')!);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(srv.writes()).toHaveLength(0);
+  });
+});
+
+describe('복사와 이름 변경', () => {
+  it('복사: 자른 이름 + sourceRoleId → 새 역할의 편집표, 안내와 초점', async () => {
+    const srv = fakeServer();
+    const { user, router } = await openRole(srv, 'r-rep');
+    await user.click(screen.getByRole('button', { name: '이 역할 복사' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.textContent).toContain('사용자 배정은 복사되지 않으니');
+    await user.type(within(dialog).getByLabelText(/새 역할 이름/), '  현장 지원  ');
+    await user.click(within(dialog).getByRole('button', { name: '만들기' }));
+    await waitFor(() => expect(router.state.location.search).toBe('?role=r-new'));
+    await waitFor(() => expect(panel().querySelector('h2')!.textContent).toBe('현장 지원'));
+    expect(srv.writes()[0]!.body).toEqual({ name: '현장 지원', sourceRoleId: 'r-rep' });
+    expect(srv.writes()[0]!.headers['idempotency-key']).toBeTruthy();
+    await waitFor(() => expect(document.activeElement?.id).toBe('role-name'));
+    await screen.findByRole('link', { name: /현장 지원 \(0명\)/ });
+  });
+
+  it('복사의 422: name은 칸 아래, sourceRoleId는 배너. 101자는 보내지 않는다', async () => {
+    const srv = fakeServer();
+    const { user } = await openRole(srv);
+    await user.click(screen.getByRole('button', { name: '이 역할 복사' }));
+    const dialog = await screen.findByRole('dialog');
+    const input = within(dialog).getByLabelText(/새 역할 이름/);
+    await user.type(input, 'ㄱ'.repeat(101));
+    await user.click(within(dialog).getByRole('button', { name: '만들기' }));
+    expect(await within(dialog).findByText('100자까지 입력할 수 있습니다.')).toBeTruthy();
+    expect(srv.writes()).toHaveLength(0);
+    await user.clear(input);
+    await user.type(input, '지원 담당');
+    srv.mode.next = () =>
+      srv.reply(
+        problem(422, 'VALIDATION_ERROR', {
+          errors: [
+            { field: 'name', code: 'INVALID_VALUE', message: '같은 이름의 역할이 있습니다.' },
+            { field: 'sourceRoleId', code: 'INVALID_CHOICE', message: '복사할 수 없는 역할입니다.' },
+          ],
+        }),
+      );
+    await user.click(within(dialog).getByRole('button', { name: '만들기' }));
+    expect(await within(dialog).findByText('같은 이름의 역할이 있습니다.')).toBeTruthy();
+    expect(within(dialog).getByText('복사할 수 없는 역할입니다.')).toBeTruthy();
+    expect((input as HTMLInputElement).value).toBe('지원 담당');
+  });
+
+  it('이름 변경: If-Match, 그대로면 저장 불가, 412 뒤 불러와 새 버전으로. 역할·사용자·구성원 조회를 무효화한다', async () => {
+    const srv = fakeServer();
+    const { user, qc } = await openRole(srv);
+    const keys = [['admin/roles', 'choices'], ['admin/users', 'list'], lookupKeys.members] as const;
+    for (const k of keys) qc.setQueryData(k, []);
+    await user.click(screen.getByRole('button', { name: '이름 변경' }));
+    const dialog = await screen.findByRole('dialog');
+    const input = within(dialog).getByLabelText(/역할 이름/);
+    expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: '저장' }).disabled).toBe(true);
+    await user.clear(input);
+    await user.type(input, '지원 총괄');
+    srv.role('r-custom').version = 6;
+    await user.click(within(dialog).getByRole('button', { name: '저장' }));
+    await user.click(await within(dialog).findByRole('button', { name: '최신 내용 불러오기' }));
+    await user.click(within(dialog).getByRole('button', { name: '저장' }));
+    await screen.findByText("'지원 총괄' 역할의 이름을 저장했습니다.");
+    expect(srv.writes().map((c) => [c.method, c.headers['if-match']])).toEqual([
+      ['PATCH', '"4"'],
+      ['PATCH', '"6"'],
+    ]);
+    expect(keys.map((k) => qc.getQueryState(k)!.isInvalidated)).toEqual([true, true, true]);
+    await screen.findByRole('link', { name: /지원 총괄/ });
+  });
+});
+
+describe('권한 없음', () => {
+  it('admin.role.manage가 없으면 메뉴·조회 없이 권한 없음', async () => {
+    const srv = fakeServer();
+    const user = { ...ADMIN, permissions: ADMIN.permissions.filter((p) => p !== PERM.adminRoleManage) };
+    renderAppAt('/admin/roles', srv.handle, user);
+    expect(await screen.findByText('이 화면을 볼 권한이 없습니다.')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: '역할·권한' })).toBeNull();
+    expect(srv.calls).toEqual([]);
+  });
+
+  it('단건이 403이면 목록은 두고 편집표 자리에 권한 없음', async () => {
+    const srv = fakeServer();
+    const handle: Handler = (req) => (/\/admin\/roles\/r-/.test(req.url) ? srv.reply(problem(403, 'FORBIDDEN')) : srv.handle(req));
+    renderAppAt('/admin/roles', handle, ADMIN);
+    expect(await screen.findByText('이 화면을 볼 권한이 없습니다.')).toBeTruthy();
+    expect(document.querySelectorAll('[data-role-id]')).toHaveLength(4);
+    expect(document.querySelector('tr[data-permission]')).toBeNull();
+  });
+
+  it('다른 관리자가 내 역할에서 admin.role.manage를 뺀 뒤 저장 → 403 → /auth/me 재조회 → 메뉴에서 빠지고 권한 없음', async () => {
+    const srv = fakeServer();
+    const me: MeOut = {
+      user: { id: 'u-admin', email: 'admin@example.invalid', displayName: '서하린' },
+      company: { id: 'c-1', name: '테스트 기업' },
+      roles: ['ADMIN'],
+      roleRefs: [{ code: 'ADMIN', name: '운영 관리자' }],
+      permissions: grantsFor('ADMIN'),
+      companySettings: { baseCurrency: 'KRW', currencyMinorUnit: 0, timezone: 'Asia/Seoul', locale: 'ko-KR' },
+      stages: [],
+      csrfToken: 'csrf-1',
+      mustChangePassword: false,
+    };
+    let removed = false;
+    const paths: string[] = [];
+    vi.stubGlobal('fetch', (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      paths.push(`${method} ${new URL(url, 'http://x').pathname}`);
+      if (url.endsWith('/auth/me')) return json(removed ? { ...me, permissions: me.permissions.filter((p) => p.permission !== 'admin.role.manage') } : me);
+      if (removed) return problem(403, 'FORBIDDEN');
+      const res = await srv.handle({ method, url, headers: {}, body: typeof init?.body === 'string' ? init.body : undefined });
+      return new Response(res.body, { status: res.status, headers: res.headers });
+    }) as typeof fetch);
+    const user = userEvent.setup();
+    const router = createMemoryRouter(buildRoutes([], []), { initialEntries: ['/admin/roles?role=r-custom'] });
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <AuthProvider>
+          <RouterProvider router={router} />
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(document.querySelector('tr[data-permission]')).toBeTruthy());
+    await user.selectOptions(select('lead.update'), '');
+    removed = true;
+    await user.click(saveButton());
+    expect(await screen.findByText('이 화면을 볼 권한이 없습니다.')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('link', { name: '역할·권한' })).toBeNull());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(paths.filter((p) => p.endsWith('/auth/me'))).toHaveLength(2);
+    expect(paths.filter((p) => p.startsWith('PUT'))).toHaveLength(1);
+  });
+});
