@@ -36,7 +36,6 @@ import {
   changedRows,
   effectiveOf,
   grantsText,
-  noticeOf,
   prepareCopyRole,
   prepareRenameRole,
   putPermissions,
@@ -597,19 +596,18 @@ function PermissionLine({ row, rows, changes, picked, cascade, editable, disable
       : null;
   const together = cascade ? `${names(cascade.by)} 때문에 함께 ${cascade.to === '' ? '빠집니다' : '좁아졌습니다'}.` : null;
   const locked = !row.editable ? row.lockedMessage : null;
-  const notice = noticeOf(row);
-  const notes = [notice, together, mismatch, error, limited, locked].filter(Boolean);
+  const notes = [row.notice, together, mismatch, error, limited, locked].filter(Boolean);
   return (
     <tr data-permission={row.permission} data-changed={changes[row.permission] !== undefined || undefined} data-cascaded={cascade ? (cascade.to === '' ? 'removed' : 'narrowed') : undefined}>
       <td>
         <b>{name}</b> {name !== row.permission && <span className="p-hint">{row.permission}</span>}
         {notes.length > 0 && (
           <div id={noteId}>
-            {notice && (
+            {row.notice && (
               // 고르기 전에 읽는 안내 — 선택 칸의 설명으로도 이어진다
               <div className="p-hint" data-slot="notice">
                 <span aria-hidden="true">ⓘ </span>
-                {notice}
+                {row.notice}
               </div>
             )}
             {together && (
