@@ -108,15 +108,19 @@ def lock_roles(session: Session, role_ids: Iterable[UUID], mode: LockMode) -> li
 
 
 def _grants_of(session: Session, role_id: UUID) -> tuple[list[RolePermission], list[Grant]]:
-    rows = list(
+    """권한 행과 그 값. 같은 권한 안에서는 범위가 좁은 것부터(OWN → COMPANY, 문서 표의 `O + S` 순서)."""
+    rows = sorted(
         session.scalars(
             select(RolePermission)
             .where(RolePermission.role_id == role_id)
-            .order_by(RolePermission.permission, RolePermission.scope)
             .execution_options(populate_existing=True)
-        )
+        ),
+        key=lambda r: (r.permission, _SCOPE_ORDER.get(r.scope, 9), r.access_level),
     )
     return rows, [Grant(r.permission, Scope(r.scope), AccessLevel(r.access_level)) for r in rows]
+
+
+_SCOPE_ORDER = {Scope.OWN.value: 0, Scope.COMPANY.value: 1}
 
 
 def _assigned_count(session: Session, *, company_id: UUID, role_id: UUID) -> int:
