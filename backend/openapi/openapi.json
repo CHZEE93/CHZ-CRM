@@ -5706,7 +5706,7 @@
         "type": "object"
       },
       "MappingItem": {
-        "description": "고객·품목 마스터 한 건의 ERP 매핑 상태(목록 항목·단건 공용). 매핑이 없으면 `erpId` 등은 null, `version` 0.\n\n`version`은 `external_ref` 행에 버전 컬럼이 없어 마지막 변경 시각(`mappingUpdatedAt`)에서 만든 값이다\n(매핑 없음 = 0). `PUT`의 `If-Match`에 그대로 쓴다.",
+        "description": "고객·품목 마스터 한 건의 ERP 매핑 상태(목록 항목·단건 공용). 매핑이 없으면 `erpId` 등은 null, `version` 0.\n\n`version`은 매핑 행(`external_ref`)의 버전이다(등록 1, 정정마다 +1, 매핑 없음 = 0). `PUT`의 `If-Match`에 그대로\n쓴다.",
         "properties": {
           "erpId": {
             "anyOf": [
@@ -9667,6 +9667,20 @@
             "title": "Allowedscopes",
             "type": "array"
           },
+          "defaultGrants": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RoleGrantOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Defaultgrants"
+          },
           "editable": {
             "title": "Editable",
             "type": "boolean"
@@ -9736,6 +9750,7 @@
           "lockedReason",
           "scopeBoundBy",
           "scopeBoundMode",
+          "defaultGrants",
           "lockedMessage"
         ],
         "title": "RolePermissionRowOut",
@@ -27478,7 +27493,7 @@
     },
     "/api/v1/quotations/{quotation_id}/revisions/{revision_no}/actions/send": {
       "post": {
-        "description": "발송 기록(APPROVED → SENT). 영업기회 단계가 발송 허용(`allowsQuoteSend`, 제안·협상)이 아니면 409\n`STAGE_NOT_ALLOWED`. 만료 409 `QUOTATION_EXPIRED`. `sentAt` 범위 밖 422 `OUT_OF_RANGE`.",
+        "description": "발송 기록(APPROVED → SENT). 영업기회 단계가 발송 허용(`allowsQuoteSend`) 단계가 아니면 409\n`STAGE_NOT_ALLOWED`. 만료 409 `QUOTATION_EXPIRED`. `sentAt` 범위 밖 422 `OUT_OF_RANGE`.",
         "operationId": "send_api_v1_quotations__quotation_id__revisions__revision_no__actions_send_post",
         "parameters": [
           {

@@ -26,6 +26,7 @@ from typing import Literal
 from chz_crm.modules.iam.domain.rbac import (
     PERMISSION_ORDER,
     PERMISSIONS,
+    ROLE_GRANTS,
     AccessLevel,
     Grant,
     RoleCode,
@@ -192,14 +193,23 @@ def has_defaults(role: RoleFacts) -> bool:
     return role.is_system and role.code != RoleCode.ADMIN.value
 
 
+def defaults_of(role: RoleFacts) -> tuple[Grant, ...] | None:
+    """기본값 복원이 저장하는 표(시드 기본 권한표 `ROLE_GRANTS`). 복원 대상이 아니면(새 역할·ADMIN) None.
+    `restore_defaults`와 편집표 `defaultGrants`가 같은 함수를 쓴다."""
+    if not has_defaults(role):
+        return None
+    return ROLE_GRANTS[RoleCode(role.code)]
+
+
 def restore_defaults_block(role: RoleFacts) -> str | None:
-    """기본값 복원 불가 사유. ADMIN → 자기 역할 → 새 역할(기본값 없음 `INVALID_STATE_TRANSITION`)."""
+    """기본값 복원 불가 사유. ADMIN → 새 역할(기본값 없음 `INVALID_STATE_TRANSITION`) → 자기 역할.
+    역할 종류로 정해지는 사유를 행위자에 따른 사유보다 먼저 본다(새 역할에는 이 항목이 없다)."""
     if role.code == RoleCode.ADMIN.value:
         return SYSTEM_ROLE_PROTECTED
-    if role.held_by_actor:
-        return SELF_CHANGE_FORBIDDEN
     if not has_defaults(role):
         return INVALID_STATE_TRANSITION
+    if role.held_by_actor:
+        return SELF_CHANGE_FORBIDDEN
     return None
 
 

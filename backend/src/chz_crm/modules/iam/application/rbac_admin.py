@@ -22,6 +22,7 @@ from uuid import UUID
 from sqlalchemy import Connection, delete, func, select
 from sqlalchemy.orm import Session
 
+from chz_crm.modules.iam.application import role_admin
 from chz_crm.modules.iam.application.authorization import transfer_eligible_membership_ids
 from chz_crm.modules.iam.domain.rbac import (
     ROLE_GRANTS,
@@ -179,7 +180,12 @@ def assign_roles(
     )
     if membership is None:
         raise UnknownMembership(f"membership 없음: company={company_id} user={user_id}")
-    by_code = {r.code: r for r in session.scalars(select(Role).where(Role.is_active.is_(True)))}
+    # 잠금 순서 company_membership → role(P6 A-11): 줄 역할을 `FOR SHARE`로 잡고 **잠근 뒤의 값**으로 활성 여부를
+    # 판정한다. 역할 비활성화(`role FOR UPDATE`)가 먼저면 그 커밋을 기다렸다가 꺼진 역할로 거부하고, 이쪽이 먼저면
+    # 비활성화가 이 배정의 커밋을 기다렸다가 배정 수를 세어 409 `ROLE_IN_USE`로 끝난다. T-1: 역할 행은 갱신하지 않는다.
+    candidates = session.scalars(select(Role.id).where(Role.code.in_(wanted))).all()
+    locked = role_admin.lock_roles(session, candidates, LockMode.SHARE)
+    by_code = {r.code: r for r in locked if r.is_active}
     missing = wanted - set(by_code)
     if missing:
         raise UnknownRoleCodes(sorted(missing))

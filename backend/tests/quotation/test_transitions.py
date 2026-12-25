@@ -168,6 +168,10 @@ def test_full_flow_records_actors_and_reasons(env: Env) -> None:
     blocked = act(rep, quote, "send")
     assert blocked.status_code == 409 and blocked.json()["code"] == "STAGE_NOT_ALLOWED"
     assert blocked.json()["nextAction"] == "CHANGE_STAGE"
+    # 단계 이름을 적지 않는 문구(관리자가 단계 이름·발송 허용을 바꿀 수 있다, P6)
+    assert blocked.json()["detail"] == (
+        "지금 단계에서는 견적을 발송할 수 없습니다. 견적 발송이 허용된 단계로 옮긴 뒤 다시 시도하세요."
+    )
     assert actions_of(revision(rep, quote))["send"]["reasonCode"] == "STAGE_NOT_ALLOWED"
     current = rep.get(f"{OPPS}/{opp['id']}").json()
     moved = rep.post(

@@ -122,12 +122,18 @@ def self_decision() -> ApiError:
     )
 
 
+STAGE_NOT_ALLOWED_MESSAGE = (
+    "지금 단계에서는 견적을 발송할 수 없습니다. 견적 발송이 허용된 단계로 옮긴 뒤 다시 시도하세요."
+)
+
+
 def stage_not_allowed() -> ApiError:
     return ApiError(
         409,
         "STAGE_NOT_ALLOWED",
         "Conflict",
-        detail="영업기회를 제안 또는 협상 단계로 옮긴 뒤 발송해 주세요.",
+        # 단계 이름은 적지 않는다 — 관리자가 단계 이름·발송 허용 여부를 바꿀 수 있다(P6 B-5)
+        detail=STAGE_NOT_ALLOWED_MESSAGE,
         next_action="CHANGE_STAGE",
     )
 
