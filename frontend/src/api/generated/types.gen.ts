@@ -8166,10 +8166,6 @@ export type ListMappingsApiV1IntegrationMappingsGetData = {
     path?: never;
     query: {
         /**
-         * Request
-         */
-        request: unknown;
-        /**
          * 대상 종류
          */
         targetType: 'CUSTOMER' | 'PRODUCT';
@@ -8222,10 +8218,6 @@ export type ListMappingsApiV1IntegrationMappingsGetErrors = {
      * 권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)
      */
     403: Problem;
-    /**
-     * 입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)
-     */
-    422: Problem;
 };
 
 export type ListMappingsApiV1IntegrationMappingsGetError = ListMappingsApiV1IntegrationMappingsGetErrors[keyof ListMappingsApiV1IntegrationMappingsGetErrors];

@@ -13,12 +13,14 @@
 
 from __future__ import annotations
 
+import zlib
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 from uuid import UUID
 
+from fastapi import Request
 from sqlalchemy import ColumnElement, Select, and_, or_, select
 from sqlalchemy.orm import Session
 
@@ -50,11 +52,14 @@ _MILLISECOND = timedelta(milliseconds=1)
 _VERSION_SPAN = 2**31 - 2
 
 
-def mapping_version(updated_at: datetime | None) -> int:
-    """`If-Match`용 정수 버전. 매핑 없음 = 0, 있으면 마지막 변경 시각(밀리초)에서 만든 1 이상 `2^31-1` 이하의 값."""
+def mapping_version(updated_at: datetime | None, erp_id: str | None, erp_uom: str | None) -> int:
+    """`If-Match`용 정수 버전. 매핑 없음 = 0. 있으면 마지막 변경 시각(밀리초)과 값(ERP ID·단위)에서 만든
+    1 이상 `2^31-1` 이하의 값 — 같은 밀리초에 값이 바뀌어도 버전이 달라진다."""
     if updated_at is None:
         return 0
-    return 1 + (updated_at - _EPOCH) // _MILLISECOND % _VERSION_SPAN
+    millis = (updated_at - _EPOCH) // _MILLISECOND
+    content = zlib.crc32(f"{erp_id}\x00{erp_uom or ''}".encode())
+    return 1 + (millis + content) % _VERSION_SPAN
 
 
 # ---------------------------------------------------------------- 목록
@@ -174,7 +179,7 @@ def openapi_extra() -> dict[str, Any]:
     return extra
 
 
-def parse_request(request: Any) -> tuple[str, ListQuery]:
+def parse_request(request: Request) -> tuple[str, ListQuery]:
     """FastAPI 의존성: `targetType`(필수)을 떼어 그 대상의 `ListSpec`으로 해석한다."""
     items = list(request.query_params.multi_items())
     types = [v for k, v in items if k == "targetType"]
@@ -235,7 +240,7 @@ def _items(session: Session, entity_type: str, rows: Sequence[Any]) -> list[Mapp
                 if r.mapping_updated_by is not None
                 else None
             ),
-            version=mapping_version(r.mapping_updated_at),
+            version=mapping_version(r.mapping_updated_at, r.erp_id, r.erp_uom),
         )
         for r in rows
     ]
@@ -300,7 +305,9 @@ def update_mapping(
     now: datetime,
     actor: UUID,
 ) -> MappingItem:
-    erp_uom = body.erp_uom.strip() if body.erp_uom else None
+    if not body.erp_id.strip():
+        raise validation_errors([("erpId", "REQUIRED", "ERP ID를 입력해 주세요.")])
+    erp_uom = (body.erp_uom or "").strip() or None
     if entity_type == CUSTOMER and body.erp_uom is not None:
         raise validation_errors([("erpUom", "INVALID_VALUE", "고객 매핑에는 단위가 없습니다.")])
     change = mappings.MappingChange(entity_type, entity_id, body.erp_id.strip(), erp_uom, "erpId")

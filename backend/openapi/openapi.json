@@ -16574,14 +16574,6 @@
         "operationId": "list_mappings_api_v1_integration_mappings_get",
         "parameters": [
           {
-            "in": "query",
-            "name": "request",
-            "required": true,
-            "schema": {
-              "title": "Request"
-            }
-          },
-          {
             "description": "대상 종류",
             "in": "query",
             "name": "targetType",
@@ -16726,16 +16718,6 @@
               }
             },
             "description": "권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)"
           }
         },
         "summary": "List Mappings",

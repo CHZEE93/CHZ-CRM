@@ -1,6 +1,7 @@
 # CHZ CRM — API Conventions
 
 - **버전 1.0 · 2026-11-30 · 오너 결정 반영** (작성: Architect)
+- v1.0.25 · 2026-12-25 · P6-BE 홈 요약·ERP 매핑 목록 — §3(`/home/summary`·`/integration/mappings` 경로, 홈 요약은 인증만 필요 + 영역별 읽기 권한 판정), §10.1(홈 요약 응답·영역 규칙·`available`), §10.2(마스터 단위 ERP 매핑 목록·정정, `If-Match` 버전). 새 오류 코드·새 권한·마이그레이션 없음. 설계 이탈: `external_ref`에 `version` 컬럼이 없어 마스터 매핑의 `version`은 변경 시각·값에서 만든 정수(§10.2).
 - v1.0.24 · 2026-12-13 · 비밀번호 변경 현재 비밀번호 오입력 제한(보안 수정) — §6(429 `ACCOUNT_LOCKED`가 `POST /auth/password`에도 쓰임), §9(`POST /auth/password` 429·한도·키·검사 순서·보안 이벤트). 새 오류 코드·권한·마이그레이션 없음. 근거: 세션 탈취 시 현재 비밀번호 무제한 추측 가능. 설계 판단: 로그인 제한과 같은 설정값, 사용자 기준 별도 키(로그인 잠금과 비간섭), 기존 `ACCOUNT_LOCKED` 재사용.
 - v1.0.23 · 2026-12-13 · 첫 로그인 비밀번호 변경 강제(오너 결정 ②) — §3.3(사용자 생성 시 `mustChangePassword` 켜짐, 사용자 단건·목록 항목 `mustChangePassword` 읽기 전용), §6.1(403 `PASSWORD_CHANGE_REQUIRED` 신규), §8(검사 순서: 인증 단계 안에서 비밀번호 변경 강제 확인), §9(`POST /auth/password` 신규, `/auth/login`·`/auth/me` 응답 `mustChangePassword`, 허용 경로·해제 조건). 근거: P4 오너 결정 ②. 설계 판단: 새 `nextAction` 없음(`null`), 비밀번호 변경 API는 `If-Match`·`Idempotency-Key`를 받지 않음(인증 흐름 행위), 관리자용 비밀번호 재설정 API는 만들지 않음(CLI 재설정만 플래그를 켬 - 범위 결정 대기).
 - v1.0.22 · 2026-12-13 · P4 구성원 비활성화 가드(오너 결정 ①) — §3.3(비활성화 본문 `{ transferToUserId? }`·검사 순서·열린 소유 레코드 정의·`admin.user.manage`만으로 일괄 이관 = 운영 관리자가 영업 레코드 소유자를 바꾸는 유일한 경로·이관 대상 영업 역할·상한 500(PM 결정 — 1,000건 4.25s 측정 뒤 2,000에서 조정)·화면 흐름), §6.2(409 `OPEN_RECORDS_OWNED` 신규 + `openRecords`·`transferLimit`, `INACTIVE_ASSIGNEE` 이관 대상 포함). 근거: task/P4-deactivation-guard, Architect·Domain Expert 승인(2026-12-13). v1.0.16의 설계 이탈(이관 가드 없음)을 해소한다.
@@ -40,7 +41,7 @@
 
 ## 2. 명명
 
-- 리소스: 복수형 kebab-case. `/accounts`, `/contacts`, `/leads`, `/opportunities`, `/pipelines/{id}/stages`, `/activities`, `/tasks`, `/products`, `/quotations`, `/quotations/{id}/revisions`, `/admin/users`, `/admin/roles`, `/admin/code-sets`, `/integration/requests`, `/audit-logs`. (`/admin/custom-fields`는 P2)
+- 리소스: 복수형 kebab-case. `/accounts`, `/contacts`, `/leads`, `/opportunities`, `/pipelines/{id}/stages`, `/activities`, `/tasks`, `/products`, `/quotations`, `/quotations/{id}/revisions`, `/admin/users`, `/admin/roles`, `/admin/code-sets`, `/integration/requests`, `/integration/mappings`(v1.0.25), `/audit-logs`, 홈 요약 `/home/summary`(v1.0.25, 인증만 필요 — §10.1). (`/admin/custom-fields`는 P2)
 - 중첩은 소유 관계가 강할 때만 (`/quotations/{id}/revisions/{revNo}/lines`까지 허용). 그 외는 필터: `/activities?opportunityId=...`.
 - JSON 필드 camelCase, 열거값 `UPPER_SNAKE`, ID는 UUID 문자열, 사람이 읽는 번호는 별도 필드(`quoteNumber`).
 - **헬스 엔드포인트 `GET /api/v1/health`** (v1.0.2, F-01 구현 be72aac): 인증·CSRF·RBAC 밖. DB 연결(`SELECT 1`)까지 확인해 200 `{ "status": "ok", "database": "ok" }`, 실패하면 503 `SERVICE_UNAVAILABLE`(`application/problem+json`). 업무 데이터는 노출하지 않는다.
@@ -435,6 +436,34 @@ F-07 공통 모듈(`shared/error_codes.py`·`decimals.py`·`listing.py`·`concur
 - **집계 API는 해당 목록과 같은 필터 파라미터를 받는다**(범위, 담당자, 예상 수주일, 검색어 등 — Frontend §2.5-1). 서버는 목록과 같은 조회 함수로 집계해 열 머리 숫자와 카드가 어긋나지 않게 한다.
 - 응답에 `asOf`, 지표 정의 코드. 정의는 data-model §5.
 - (v1.0.15, V8-BE) **구현된 경로와 집계 정의.** 모두 읽기 전용 GET, 권한 `report.read`(영업 담당자 OWN·영업 관리자 COMPANY, 없으면 403), 행 범위는 기회·견적 목록과 같은 스코프 함수(담당자는 자기 소유만). 공통 쿼리 `from`·`to`(`YYYY-MM-DD`, 기업 시간대 날짜, **양끝 포함**, 둘 다 선택; 형식 오류·`from > to`는 422 필드 오류). 금액은 `Money`(통화 + 고정 자릿수 문자열) 목록으로 통화별 묶음이고 통화 간 합산이 없다(기회는 기업 기준 통화 한 묶음). `pipeline-summary`: 진행(OPEN) 기회의 현재 단계별 건수·`expectedAmount` 합, `from`/`to` = 예상 수주일(날짜가 있으면 예상 수주일이 없는 기회는 제외). `close-performance`: 종료일(`closedAt`)이 `[from 00:00, to 다음 날 00:00)`(기업 시간대)인 Won·Lost 건수와 금액(Won = `wonAmount`, Lost = `expectedAmount`), 성공률 = Won/(Won+Lost) 소수 4자리 문자열(분모 0이면 `null`), Lost 사유별 건수. `owner-performance`: 같은 기간의 Won 건수·금액을 종료 시 담당자(`closedOwnerUserId`) 기준으로, 진행 건수는 현재 소유자 기준(기간 무관). `quotation-summary`: 계보별 최신 개정의 유효 상태(`effectiveStatus`, 만료 반영 — 견적 목록과 같은 식·서버 Clock)별 건수, 날짜 필터 없음(현재 스냅샷), 모든 상태를 0 포함해 반환. 미구현: `customer-summary`(고객 현황), 기간 내 수락 수.
+
+### 10.1 홈 요약 `GET /home/summary` (v1.0.25, P6-BE)
+
+- **경로 근거**: `/reports/*`는 단일 권한 `report.read`로 전체를 막지만 홈은 영역마다 권한이 달라, 별도 경로 `/home/summary`로 두고 **인증만 필요**한 라우트로 선언한다(§3, `AUTHENTICATED_ROUTES`). 권한이 하나도 없어도 200(빈 요약), 미인증 401, `limit` 범위 밖(1~20)은 422.
+- 쿼리 `limit`(기본 5, 최대 20): 영역마다 돌려줄 항목 수. 건수는 항목 수와 무관한 전체 건수다.
+- 응답: `asOf`(서버 Clock), `asOfDate`(기업 시간대 기준 날짜), `timezone`, `limit`, 4개 영역 `today`·`overdue`·`pendingApproval`·`actionRequired`. 영역은 `{ available, count, items }`.
+  - **권한이 있는 영역**: `available: true`, `count`(전체 건수, 0일 수 있음), `items`(상위 N건, 빈 배열 가능).
+  - **권한이 없는 영역**: `available: false`, `count: null`, `items: null` — 건수 0과 구분된다(화면은 영역을 숨긴다).
+- 영역 정의(권한·행 범위·정렬 — 동률은 모두 `id` 오름차순):
+
+| 영역 | 대상 | 권한 | 행 범위 | 정렬 |
+|---|---|---|---|---|
+| `today` 오늘 할 일 | **내가 담당**인 열린 Task 중 기한이 아직 안 지난 오늘 구간(`dueBucket=TODAY`: `now < dueAt ≤ 기업 시간대 오늘 24:00`) | `task.read` | Task 목록과 같은 스코프 + 담당자 = 나(영업 관리자도 자기 담당만) | `dueAt` 오름차순 |
+| `overdue` 지난 할 일 | 내가 담당인 열린 Task 중 기한이 지난 것(`dueBucket=OVERDUE`: `dueAt ≤ now` = `isOverdue`) | `task.read` | 위와 같음 | `dueAt` 오름차순(가장 오래된 것부터) |
+| `pendingApproval` 승인 대기 | 견적의 `effectiveStatus = PENDING_APPROVAL`(만료 반영, 견적 목록·승인함과 같은 식). **제출자 본인 것도 포함**(승인함과 같다 — 승인하면 409 `SELF_DECISION_FORBIDDEN`) | `quotation.approve` + `quotation.read` | 견적 목록과 같은 스코프 함수 | 최신 개정 제출 시각 `submittedAt` 오름차순(오래 기다린 순) |
+| `actionRequired` 조치 필요 | 연동 요청 중 `status = ACTION_REQUIRED` | `integration.read` | 연동 요청 목록과 같은 스코프(COMPANY) | 요청 행 `updatedAt` 오름차순 |
+
+- 항목(링크에 필요한 최소 필드, `availableActions` 없음): Task `{ id, title, dueAt, dueDateOnly, dueDate, target? }`(`target` = `{ type: OPPORTUNITY|LEAD|ACCOUNT, id, label }`, 영업기회 > Lead > 고객 중 하나), 승인 `{ id, quoteNumber, accountId, accountName, submittedAt, expiresAt }`, 조치 `{ id, quoteNumber, customerName, actionCode, updatedAt }`. 링크는 화면이 `id`로 만든다(`/tasks/{id}` 서랍, `/quotations/{id}`, `/integration/requests/{id}`).
+- 영업 담당자에게 "내 견적의 ERP 조치 필요"는 **보여 주지 않는다**(명세에 없음 — 필요하면 별도 결정).
+- 요청당 쿼리 수는 행 수와 무관하게 고정이다(영역당 목록 쿼리 1개 — 건수는 윈도 집계 — + 참조 이름 일괄 조회).
+
+### 10.2 마스터 단위 ERP 매핑 `/integration/mappings` (v1.0.25, P6-BE)
+
+- 목적: 연동 운영자가 고객·품목별 ERP 매핑 상태(있음/없음)를 한곳에서 조회·검색하고 고친다. 요청 단위 `PUT /integration/requests/{id}/mappings`(integration-contract §5.3)와 **같은 매핑 테이블·같은 정정 규칙·같은 감사**(`integration.mapping.update`, 중복 ERP ID 422 `EXTERNAL_ID_ALREADY_LINKED`)를 쓴다. 매핑은 상업 스냅샷·해시 밖이라 정정해도 요청의 스냅샷·해시는 바뀌지 않고, 대기·조치 필요 요청의 다음 전달이 새 값을 읽는다.
+- `GET /integration/mappings` — 권한 `integration.read`. offset 목록(§4: `page`·`pageSize` → `items`·`page`·`pageSize`·`total`). 쿼리: `targetType`(**필수**, `CUSTOMER|PRODUCT`, 없거나 틀리면 400 `INVALID_FILTER`), `q`(번호·이름·ERP ID 부분 일치), `status`(고객 `ACTIVE|ARCHIVED`, 품목 `ACTIVE|INACTIVE`), `mappingStatus`(`MAPPED|UNMAPPED`), `sort`(`number|name|erpId|mappingUpdatedAt`, 기본 `number`, 마지막 기준 `id`). 매핑이 없는 마스터도 나온다. 행 범위는 기업 전체(연동 운영자 COMPANY).
+- 항목: `{ targetType, id, number, name, status, mappingStatus, erpId, erpUom, mappingUpdatedAt, mappingUpdatedBy, version }`. `number` = 고객 번호·품목 코드, `erpUom`은 품목만(고객은 null), 매핑이 없으면 `erpId` 등 null·`version` 0. 목록 항목에는 `availableActions`가 없다.
+- `PUT /integration/mappings/{targetType}/{targetId}` — 권한 `integration.mapping.manage`. 본문 `{ erpId, erpUom? }`(고객은 `erpUom` 불가 — 422 `INVALID_VALUE`, `erpId` 공백뿐 422 `REQUIRED`). `If-Match`(목록 항목의 `version`) 필수(428/412/400), `Idempotency-Key` 선택. 응답 = 항목 + `availableActions`(`update-mapping`) + `ETag`. 없는 고객·품목(다른 기업 포함)은 404, 다른 고객·품목에 이미 연결된 ERP ID는 422 `EXTERNAL_ID_ALREADY_LINKED`(필드 `erpId`). 매핑 삭제(해제)는 없다.
+- **`version`**: `external_ref`에 `version` 컬럼이 없고 이번 단위는 마이그레이션을 만들지 않아(설계 이탈), 마지막 변경 시각(밀리초)과 값(ERP ID·단위)에서 만든 정수(1 이상 2³¹−1 이하)다. 매핑이 없으면 0. 같은 밀리초에 값이 바뀌어도 달라지고, 변경은 대상 행 `FOR UPDATE`(없으면 기업·대상 어드바이저리 잠금) 아래에서 비교·쓰므로 동시 정정은 412다. 정식 `version` 컬럼은 후속 마이그레이션 결정 사항이다.
 
 ## 11. MVP에서 빼는 것
 
