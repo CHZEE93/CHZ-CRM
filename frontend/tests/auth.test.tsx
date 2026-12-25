@@ -20,6 +20,7 @@ import { safeReturnPath } from '../src/auth/LoginPage';
 import { formatRemaining, loginNotice, LOGIN_TEXT } from '../src/auth/loginForm';
 import { initialsOf, sessionFromMe } from '../src/auth/me';
 import { accessLevelOf, type RoleKey } from '../src/auth/user';
+import { HOME_LIMIT, HOME_RESOURCE } from '../src/home/api';
 import { fakeFetch, json, problem, type Recorded } from './helpers/fakeFetch';
 import { ROLES, grantsFor } from './helpers/permissionTable';
 
@@ -572,9 +573,27 @@ describe('세션 만료 → 로그인 모달 → 입력 유지', () => {
 
   it('다른 사용자로 다시 로그인하면 이전 사용자의 캐시를 비우고 홈으로 보낸다', async () => {
     const user = userEvent.setup();
-    const { srv, memo, router } = await openProbe();
-    qc.setQueryData(['accounts', 'list', []], { data: 'A의 데이터' });
-    srv.expire();
+    const base = expiringServer();
+    // 홈 요약은 사용자마다 다른 내용: 남아 있는 응답이 누구 것인지 데이터로 가른다
+    let owner = '이전사용자';
+    const summary = (who: string) => {
+      const none = { available: false, count: null, items: null };
+      const task = { id: `t-${who}`, title: `${who}의 할 일`, dueAt: '2026-12-25T15:00:00Z', dueDate: '2026-12-25', dueDateOnly: true, target: null };
+      return { asOf: '2026-12-25T03:00:00Z', asOfDate: '2026-12-25', timezone: 'Asia/Seoul', limit: 5, today: { available: true, count: 1, items: [task] }, overdue: none, pendingApproval: none, actionRequired: none };
+    };
+    const handler = (r: Recorded) => {
+      if (path(r) === '/api/v1/home/summary') return json(summary(owner));
+      if (path(r) === '/api/v1/auth/login') owner = '새사용자';
+      return base.handler(r);
+    };
+    const { memo, router, calls } = await openProbe({ ...base, handler });
+    qc.setQueryData([HOME_RESOURCE, HOME_LIMIT], { data: summary('이전사용자') });
+    qc.setQueryData(['accounts', 'list', []], { data: '이전사용자의 목록' });
+    qc.setQueryData(['opportunities', 'detail', 'o-1'], { data: '이전사용자의 상세' });
+    const before = new Set(qc.getQueryCache().getAll());
+    const clear = vi.spyOn(qc, 'clear');
+
+    base.expire();
     await user.type(memo, '내용');
     await user.click(screen.getByRole('button', { name: '요청 보내기' }));
     const dialog = await screen.findByRole('dialog');
@@ -583,9 +602,19 @@ describe('세션 만료 → 로그인 모달 → 입력 유지', () => {
     await user.type(email, 'other@example.invalid');
     await user.type(within(dialog).getByLabelText(/비밀번호/), 'pw-for-test-1');
     await user.click(within(dialog).getByRole('button', { name: '로그인' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(qc.getQueryCache().getAll()).toHaveLength(0);
-    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    // 새 사용자의 홈이 새 응답을 그린 뒤에 본다
+    await screen.findByText('새사용자의 할 일');
+    expect(router.state.location.pathname).toBe('/');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(clear).toHaveBeenCalledTimes(1);
+
+    const left = qc.getQueryCache().getAll();
+    // (가) 이전 사용자 때의 응답 데이터가 캐시 어디에도 없다
+    expect(JSON.stringify(left.map((q) => q.state.data ?? null))).not.toContain('이전사용자');
+    // (나) 남은 조회는 모두 로그인 뒤에 새로 만들어 요청한 것
+    expect(left.filter((q) => before.has(q))).toEqual([]);
+    const login = calls.findIndex((c) => path(c) === '/api/v1/auth/login');
+    expect(calls.slice(login + 1).filter((c) => path(c) === '/api/v1/home/summary')).toHaveLength(1);
   });
 
   it('인증 전(부트스트랩) 401은 모달을 띄우지 않는다', async () => {
