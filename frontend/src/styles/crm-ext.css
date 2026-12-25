@@ -120,6 +120,8 @@
 :root[data-theme="dark"] .p-app .p-seg button[aria-pressed="true"] { box-shadow: 0 0 0 1px var(--c-seg-shadow); }
 .p-app .p-toast { color: var(--c-toast-text); }
 .p-app .p-toast button { color: var(--c-toast-action); }
+/* 벤더의 고정 높이 44px·left:50%에서는 좁은 화면의 긴 문구가 화면 절반 폭에서 접혀 말풍선 밖으로 나간다 */
+.p-app .p-toast { width: max-content; height: auto; min-height: 44px; padding-block: 8px; }
 /* 돋보기: data URI SVG 안의 색은 변수로 못 바꾸므로 mask-image + 배경색으로 그린다. 입력은 .c-search-under 래퍼 안에서 ::before 로 (SearchInput, src/list/ListParts.tsx) */
 .p-app .p-input.under.c-search { background-image: none; }
 .c-search-under { position: relative; display: inline-block; width: 230px; }
@@ -423,7 +425,7 @@ a.p-btn { text-decoration: none; }
 .c-kv dd { margin: 0; min-width: 0; }
 .c-kv.c-narrow { grid-template-columns: 72px minmax(0, 1fr); padding: 0; }
 .c-kv.c-cols2 { grid-template-columns: 96px minmax(0, 1fr) 96px minmax(0, 1fr); }
-.c-tablewrap { overflow-x: auto; }
+.c-tablewrap { overflow-x: auto; position: relative; }   /* relative: 안의 .c-sr(absolute)이 스크롤 영역 밖으로 새지 않게 */
 .c-cap2 { font-size: 12px; color: var(--p-text-2); padding: 0 14px 10px; }
 .c-textarea { height: 72px; padding: 8px 10px; }
 
@@ -676,6 +678,8 @@ a.p-btn { text-decoration: none; }
 }
 .c-pathrow .c-lostnote { color: var(--p-text); }
 .c-hist-chg { white-space: normal; }
+.p-app .c-stage-name { overflow-wrap: anywhere; }   /* 공백 없는 100자 단계명이 행위 열을 화면 밖으로 밀지 않게 */
+.p-app .c-stage-actions { flex-wrap: nowrap; }   /* 긴 단계명 옆에서도 편집·전환·순서 버튼은 한 줄 */
 
 /* ---------- Lead 화면 (V2-FE) — 색은 토큰만 ---------- */
 .p-app .c-newdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--p-danger); vertical-align: middle; }

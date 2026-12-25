@@ -233,7 +233,7 @@ function Loaded({ api, pipeline }: { api: ApiClient; pipeline: Pipeline }) {
         <tr key={s.id} data-row-id={s.id} data-stage={s.stageKey} {...(sortable ? dragProps(s, i) : {})}>
           {sortable && <td className="num">{i + 1}</td>}
           <td className="c-hist-chg">
-            <b>{s.label}</b> <span className={`p-chip ${s.isActive ? 'success' : 'gray'}`}>{s.isActive ? '사용' : '비활성'}</span>{' '}
+            <b className="c-stage-name">{s.label}</b> <span className={`p-chip ${s.isActive ? 'success' : 'gray'}`}>{s.isActive ? '사용' : '비활성'}</span>{' '}
             <span className="p-chip line">{s.allowsQuoteSend ? '견적 발송 가능' : '견적 발송 불가'}</span>
             {blocked.map(({ key, label, action: a }) => (
               // 사유는 버튼에도 붙어 있다(보조 기술) — 여기는 눌러 보기 전에 눈으로 읽는 줄
@@ -248,7 +248,7 @@ function Loaded({ api, pipeline }: { api: ApiClient; pipeline: Pipeline }) {
             {s.openOpportunityCount}건
           </td>
           <td>
-            <div className="c-actions">
+            <div className="c-actions c-stage-actions">
               {actions.map((a) => (
                 <ActionButton key={a.action} action={a} onAction={(x) => openFor(s, x.action === 'update' ? 'edit' : 'toggle')} />
               ))}
