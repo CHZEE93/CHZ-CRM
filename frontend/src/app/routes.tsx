@@ -30,7 +30,9 @@ import { PasswordChangePage } from '../auth/PasswordChangePage';
 import { PASSWORD_CHANGE_PATH } from '../auth/paths';
 import { RequireAuth } from '../auth/RequireAuth';
 import { useCurrentUser } from '../auth/UserContext';
-import { canAny } from '../auth/user';
+import { hasHomeArea } from '../auth/user';
+import { isLanding } from '../auth/paths';
+import { HomePage } from '../home/HomePage';
 import {
   ApiErrorState,
   ForbiddenState,
@@ -57,19 +59,22 @@ import { RecordHeader } from '../shell/RecordHeader';
 import { listReturnHref, readListContext } from '../list/listContext';
 import { useCurrentHandle, type RouteHandle } from './handle';
 import { flattenMenu, visibleMenu } from './menu';
-import { NOT_FOUND_TITLE, SCREENS, listPathFor, type ScreenDef } from './screens';
+import { NOT_FOUND_TITLE, SCREENS, canView, listPathFor, type ScreenDef } from './screens';
 
 function ScreenPage() {
   const screen = useCurrentHandle()?.screen;
   const user = useCurrentUser();
   const params = useParams();
+  const location = useLocation();
   if (!screen) throw new Error('화면 정의(handle.screen)가 없는 경로입니다.');
-  if (!canAny(user, screen.perm)) {
-    if (screen.redirectIfForbidden) {
-      const first = flattenMenu(visibleMenu(user)).find((l) => l.to !== `/${screen.path}`);
+  if (!screen.open && !canView(user, screen)) return <ForbiddenState />;
+  if (screen.path === '') {
+    // 로그인 직후인데 홈에 볼 영역이 없으면 첫 메뉴로. 주소로 직접 들어오면 홈의 빈 안내를 그린다(screen-spec §2)
+    if (isLanding(location.state) && !hasHomeArea(user)) {
+      const first = flattenMenu(visibleMenu(user))[0];
       if (first) return <Navigate to={first.to} replace />;
     }
-    return <ForbiddenState />;
+    return <HomePage />;
   }
   const id = Object.entries(params).find(([k]) => k !== '*')?.[1];
   // 개인 환경설정은 FE-05에서 화면 테마만 둔 화면이다(다른 설정은 MVP 제외)

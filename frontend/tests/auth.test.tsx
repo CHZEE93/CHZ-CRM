@@ -48,7 +48,7 @@ const LABELS: Record<RoleKey, string[]> = {
   SALES_REP: ['홈', '대시보드', 'Lead', '영업기회', '고객사', '담당자', 'Task', '활동 기록', '견적 목록', '상품'],
   SALES_MANAGER: ['홈', '대시보드', 'Lead', '영업기회', '고객사', '담당자', 'Task', '활동 기록', '견적 목록', '승인함', '상품'],
   ADMIN: ['고객사', '담당자', '상품', '사용자', '역할·권한', '기업 설정', '공통 코드', '파이프라인 단계', 'Audit Log'],
-  INTEGRATION_OPERATOR: ['상품', 'ERP 연동 요청', 'ERP 매핑 점검'],
+  INTEGRATION_OPERATOR: ['홈', '상품', 'ERP 연동 요청', 'ERP 매핑 점검'],
 };
 
 const LOCK_DETAIL = '로그인 시도가 많아 잠시 잠겼습니다.';
@@ -275,9 +275,13 @@ describe('세션 부트스트랩', () => {
     await screen.findByText('이 화면을 볼 권한이 없습니다.');
   });
 
-  it('홈 권한이 없는 역할(운영 관리자)은 첫 허용 메뉴(고객사)로 간다', async () => {
-    const { router } = setup('/', () => json(meFor('ADMIN')));
-    await waitFor(() => expect(router.state.location.pathname).toBe('/accounts'));
+  it('볼 영역이 없는 사용자가 주소로 홈에 들어오면 튕기지 않고 빈 안내', async () => {
+    const none = { available: false, count: null, items: null };
+    const summary = { asOf: '2026-12-25T03:00:00Z', asOfDate: '2026-12-25', timezone: 'Asia/Seoul', limit: 5, today: none, overdue: none, pendingApproval: none, actionRequired: none };
+    const { router } = setup('/', (r) => json(path(r) === '/api/v1/auth/me' ? meFor('ADMIN') : summary));
+    await screen.findByText('홈에 표시할 업무가 없습니다.');
+    expect(router.state.location.pathname).toBe('/');
+    expect(navLabels()).not.toContain('홈');
   });
 
   it('연동 운영자: 상품 화면이 열린다(읽기 전용 메뉴), 고객사는 막힌다(요약 권한뿐)', async () => {
@@ -423,6 +427,45 @@ describe('로그인 화면', () => {
     const { router } = setup('/login', () => json(meFor('SALES_REP')));
     await screen.findByRole('navigation', { name: '주 메뉴' });
     expect(router.state.location.pathname).toBe('/');
+  });
+});
+
+// ---------------------------------------------------------------- 로그인 뒤 첫 화면(screen-spec §2) — 역할 이름이 아니라 영역 권한 조합
+
+describe('로그인 뒤 첫 화면: 볼 영역이 있으면 홈, 없으면 첫 메뉴', () => {
+  const grants = (perms: string[]) => perms.map((permission) => ({ permission, scope: 'COMPANY', accessLevel: 'FULL' }));
+  const none = { available: false, count: null, items: null };
+  const some = { available: true, count: 0, items: [] };
+  it.each<[string, string[], string, string[]]>([
+    ['전부', ['task.read', 'quotation.approve', 'quotation.read', 'integration.read', 'account.read'], '/', ['today', 'overdue', 'pendingApproval', 'actionRequired']],
+    ['조치 필요만', ['integration.read', 'account.read'], '/', ['actionRequired']],
+    ['승인 대기만', ['quotation.approve', 'quotation.read', 'account.read'], '/', ['pendingApproval']],
+    ['없음', ['account.read'], '/accounts', []],
+    ['승인 권한만 있고 견적 조회가 없으면 없음', ['quotation.approve', 'account.read'], '/accounts', []],
+  ])('%s', async (_name, perms, landing, areas) => {
+    const user = userEvent.setup({ delay: null });
+    const me = { ...meFor('SALES_REP'), permissions: grants(perms) } as MeOut;
+    const area = (k: string) => (areas.includes(k) ? some : none);
+    const summary = { asOf: '2026-12-25T03:00:00Z', asOfDate: '2026-12-25', timezone: 'Asia/Seoul', limit: 5, today: area('today'), overdue: area('overdue'), pendingApproval: area('pendingApproval'), actionRequired: area('actionRequired') };
+    let signedIn = false;
+    const { router } = setup('/login', (r) => {
+      const p = path(r);
+      if (p === '/api/v1/auth/me') return signedIn ? json(me) : unauth();
+      if (p === '/api/v1/auth/login') {
+        signedIn = true;
+        return json(me);
+      }
+      if (p === '/api/v1/home/summary') return json(summary);
+      return json({ items: [], page: 1, pageSize: 50, total: 0 });
+    });
+    await screen.findByRole('heading', { name: '로그인' });
+    await typeLogin(user, 'rep@example.invalid', 'pw-for-test-1');
+    await user.click(screen.getByRole('button', { name: '로그인' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(landing));
+    if (landing !== '/') return;
+    await waitFor(() => expect(document.querySelectorAll('[data-area]').length).toBe(areas.length));
+    expect([...document.querySelectorAll('[data-area]')].map((e) => e.getAttribute('data-area'))).toEqual(areas);
+    expect(navLabels()).toContain('홈');
   });
 });
 

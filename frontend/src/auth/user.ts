@@ -106,6 +106,15 @@ export const PERM = {
   auditRead: 'audit.read',
 } as const;
 
+/**
+ * 홈에 볼 영역이 하나라도 있는가(api-conventions §10.1의 영역 권한). 로그인 뒤 첫 화면과 홈 메뉴 노출에만 쓴다 —
+ * 홈 화면의 영역 표시는 서버의 `available`을 따른다.
+ */
+export function hasHomeArea(user: Pick<CurrentUser, 'permissions'>): boolean {
+  const has = (p: Permission) => user.permissions.includes(p);
+  return has(PERM.taskRead) || (has(PERM.quotationApprove) && has(PERM.quotationRead)) || has(PERM.integrationRead);
+}
+
 /** required 중 하나라도 있으면 허용. required가 비어 있으면 로그인 사용자 누구나. */
 export function canAny(user: Pick<CurrentUser, 'permissions'>, required: readonly Permission[] | undefined): boolean {
   if (!required || required.length === 0) return true;

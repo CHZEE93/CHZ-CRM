@@ -4,7 +4,7 @@
  * 실제 필터는 FE-03c가 useSearchParams로 만든다. 예: /opportunities?view=table|kanban, /quotes/:lineageId?rev=n.
  */
 import type { Params } from 'react-router';
-import { PERM, type Permission } from '../auth/user';
+import { PERM, canAny, hasHomeArea, type CurrentUser, type Permission } from '../auth/user';
 
 /** 브레드크럼 항목. 마지막 항목이 현재 위치(aria-current=page)이고 링크가 없다 */
 export interface Crumb {
@@ -18,8 +18,10 @@ export interface ScreenDef {
   title: string;
   /** 하나라도 있으면 볼 수 있다. 없으면 로그인 사용자 누구나 */
   perm?: readonly Permission[];
-  /** 권한이 없을 때 '권한 없음' 대신 볼 수 있는 첫 메뉴로 보낸다(홈 = 진입점) */
-  redirectIfForbidden?: boolean;
+  /** `perm`(하나라도)으로 나타낼 수 없는 메뉴 노출 조건. 있으면 `perm` 대신 쓴다 */
+  allow?: (user: Pick<CurrentUser, 'permissions'>) => boolean;
+  /** 권한으로 막지 않는 화면(홈 — 주소로 들어오면 항상 그린다) */
+  open?: boolean;
   /** 상세 화면이면 '목록으로'가 가리킬 목록 경로 */
   listPath?: string;
   /**
@@ -40,7 +42,8 @@ function detailCrumbs(listLabel: string, listPath: string): NonNullable<ScreenDe
 }
 
 export const SCREENS: readonly ScreenDef[] = [
-  { path: '', title: '홈', perm: [PERM.homeRead], redirectIfForbidden: true },
+  // 홈: 인증만(api-conventions §10.1). 메뉴 노출·로그인 뒤 첫 화면은 볼 영역이 있는 사용자(screen-spec §2)
+  { path: '', title: '홈', allow: hasHomeArea, open: true },
   { path: 'dashboard', title: '대시보드', perm: [PERM.dashboardRead] },
   { path: 'leads', title: 'Lead', perm: [PERM.leadRead] },
   { path: 'leads/:id', title: 'Lead', perm: [PERM.leadRead], listPath: '/leads', crumbs: detailCrumbs('Lead', '/leads'), recordNav: { noun: 'Lead' } },
@@ -67,6 +70,11 @@ export const SCREENS: readonly ScreenDef[] = [
   { path: 'admin/audit-log', title: 'Audit Log', perm: [PERM.auditRead] },
   { path: 'settings', title: '개인 환경설정' },
 ];
+
+/** 메뉴에 보이고 화면을 볼 수 있는가 */
+export function canView(user: Pick<CurrentUser, 'permissions'>, s: Pick<ScreenDef, 'perm' | 'allow'>): boolean {
+  return s.allow ? s.allow(user) : canAny(user, s.perm);
+}
 
 export const NOT_FOUND_TITLE = '찾을 수 없음';
 
