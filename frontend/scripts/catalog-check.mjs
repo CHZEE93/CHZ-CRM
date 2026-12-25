@@ -50,7 +50,7 @@ const mk = (n, over = {}) => ({
 });
 
 /** 서버가 단건·행위 응답에 싣는 availableActions(권한 catalog.manage가 없으면 빈 목록) */
-const withActions = (item, role) => ({ ...item, availableActions: role === 'ADMIN' ? [{ action: 'update', enabled: true, reasonCode: null }, { action: item.isActive ? 'deactivate' : 'activate', enabled: true, reasonCode: null }] : [] });
+const withActions = (item, role) => ({ ...item, availableActions: role === 'ADMIN' ? [{ action: 'update', enabled: true, reasonCode: null }, { action: 'activate', enabled: !item.isActive, reasonCode: item.isActive ? 'INVALID_STATE_TRANSITION' : null }, { action: 'deactivate', enabled: item.isActive, reasonCode: item.isActive ? null : 'INVALID_STATE_TRANSITION' }] : [] });
 
 function fakeApi(role = 'ADMIN') {
   const data = [1, 2, 3, 4].map((n) => mk(n));
@@ -189,6 +189,8 @@ async function main() {
         await page.waitForSelector('[role="dialog"]:not([hidden])', { state: 'detached' });
         await page.goto(`${base}/products/${ID(1)}`, { waitUntil: 'networkidle' });
         await page.waitForSelector('.c-rh-title h2');
+        if (await page.getByRole('button', { name: '활성으로 전환' }).count()) fail(`활성 상품에 '활성으로 전환' 버튼 ${label}`);
+        if (!(await page.getByRole('button', { name: '비활성', exact: true }).count())) fail(`활성 상품에 '비활성' 버튼 없음 ${label}`);
         // 비활성 확인 창
         await page.waitForSelector('[role="dialog"]:not([hidden])', { state: 'detached' });
         await page.getByRole('button', { name: '비활성', exact: true }).click();
@@ -199,6 +201,9 @@ async function main() {
         await page.goto(`${base}/products/${ID(3)}`, { waitUntil: 'networkidle' });
         await page.waitForSelector('.c-rh-title h2');
         const n5 = await scan(page, `${label} 비활성 상품 상세`);
+        // 지금 상태에서 뜻 없는 전환 버튼은 없다(활성·비활성 각각)
+        if (await page.getByRole('button', { name: '비활성', exact: true }).count()) fail(`비활성 상품에 '비활성' 버튼 ${label}`);
+        if (!(await page.getByRole('button', { name: '활성으로 전환' }).count())) fail(`비활성 상품에 '활성으로 전환' 버튼 없음 ${label}`);
         // 읽기 전용 역할 상세
         const r = await newPage(browser, theme, width, msgs, `${label}/reader`, 'SALES_REP');
         await r.page.goto(`${base}/products/${ID(1)}`, { waitUntil: 'networkidle' });

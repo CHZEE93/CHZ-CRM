@@ -94,7 +94,7 @@ function fakeServer() {
       if (!v) return problem(404, 'NOT_FOUND');
       const acts = [
         { action: 'update', enabled: true, reasonCode: null },
-        { action: v.isActive ? 'deactivate' : 'activate', enabled: true, reasonCode: null },
+        { action: 'activate', enabled: !v.isActive, reasonCode: v.isActive ? 'INVALID_STATE_TRANSITION' : null }, { action: 'deactivate', enabled: v.isActive, reasonCode: v.isActive ? null : 'INVALID_STATE_TRANSITION' },
         { action: 'delete', enabled: !v.isSystem && v.id !== mode.usedId, reasonCode: v.isSystem ? 'SYSTEM_CODE_PROTECTED' : v.id === mode.usedId ? 'CODE_IN_USE' : null },
       ];
       if (method === 'GET') return json({ ...v, availableActions: acts }, 200, { ETag: `"${v.version}"` });
@@ -293,7 +293,10 @@ describe('공통 코드', () => {
     const { user } = await open();
     await user.click(screen.getByRole('button', { name: '코드 편집: 코드 2' }));
     const dlg = await screen.findByRole('dialog', { name: /코드를 수정합니다/ });
-    await user.click(await within(dlg).findByRole('button', { name: '사용 안 함으로 바꾸기' }));
+    const off = await within(dlg).findByRole('button', { name: '사용 안 함으로 바꾸기' });
+    // 이미 사용 중이라 뜻 없는 `사용으로 바꾸기`는 없다
+    expect(within(dlg).queryByRole('button', { name: '사용으로 바꾸기' })).toBeNull();
+    await user.click(off);
     const confirm = await screen.findByRole('dialog', { name: /사용 안 함으로 바꿉니다/ });
     await user.click(within(confirm).getByRole('button', { name: '사용 안 함으로 바꾸기' }));
     await waitFor(() => expect(calls('POST', /actions\/deactivate$/)).toHaveLength(1));

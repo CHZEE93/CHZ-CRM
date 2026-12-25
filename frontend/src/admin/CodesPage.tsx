@@ -13,7 +13,7 @@ import type { ApiClient } from '../api/client';
 import { describeError } from '../api/errorCatalog';
 import { isApiErrorOf } from '../api/problem';
 import { useApi } from '../customer/api';
-import { ActionButton, resolveActions, type ActionSpec } from '../detail/actions';
+import { ActionButton, resolveActions, withoutRedundantToggle, type ActionSpec } from '../detail/actions';
 import { CheckboxField, ConfirmDialog, ModalForm, TextField, useAppForm, useModalFlow } from '../forms';
 import { ForbiddenState } from '../pages/states';
 import type { FocusTarget } from '../ui/focus';
@@ -276,7 +276,7 @@ function CodeValueModal(props: ModalProps) {
   useLayoutEffect(() => {
     if (fresh && latest.current && fresh.version > latest.current.version) latest.current = fresh;
   });
-  const actions = resolveActions(ACTION_SPECS, fresh?.availableActions);
+  const actions = resolveActions(ACTION_SPECS, withoutRedundantToggle(fresh?.availableActions, ['activate', 'deactivate']));
   const canUpdate = !edit || !fresh || fresh.availableActions.some((a) => a.action === 'update' && a.enabled);
   const locked = !!value?.isSystem;
 
