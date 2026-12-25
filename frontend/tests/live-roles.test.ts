@@ -9,7 +9,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { prepareCopyRole, prepareRenameRole, prepareRoleAction, putPermissions, replacementOf, type RoleDetail, type RoleSummary } from '../src/admin/roles';
+import { prepareCopyRole, prepareRenameRole, prepareRoleAction, putPermissions, effectiveOf, replacementOf, type RoleDetail, type RoleSummary } from '../src/admin/roles';
 import type { AdminRoleList, AdminUserOut, MeOut } from '../src/api/generated';
 import { PERMISSION_CATALOG } from '../src/auth/permissionCatalog';
 import { liveClient, liveSignIn } from './helpers/liveClient';
@@ -131,7 +131,8 @@ describe.skipIf(!base || !adminEmail || !adminPassword)('실제 백엔드 — �
     const user = await newUser('member', [mine.code]);
     expect((await user.api.get('/leads')).status).toBe(200);
     const gone = Object.fromEntries(mine.permissions.filter((p) => p.editable && p.permission.startsWith('lead.')).map((p) => [p.permission, '']));
-    const res = await putPermissions(admin.api, await detail(mine.id), replacementOf(mine.permissions, gone));
+    // 조회를 빼면 그것에 묶인 권한(활동·Task 조회 등)도 화면처럼 함께 빼야 서버가 받는다
+    const res = await putPermissions(admin.api, await detail(mine.id), replacementOf(mine.permissions, effectiveOf(mine.permissions, gone).changes));
     expect(res.data.version).toBeGreaterThan(mine.version);
     mine = res.data;
     expect((await failure(user.api.get('/leads'))).problem).toMatchObject({ status: 403, code: 'FORBIDDEN' });
