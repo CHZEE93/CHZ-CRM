@@ -235,6 +235,10 @@ def world(test_db_url: URL) -> Iterator[World]:
                 w,
                 [(w.member(ckey, "integration").company_id, w.member(ckey, "integration").user_id)],
             )
+            admin_records.seed_roles(
+                w,
+                [(w.member(ckey, "integration").company_id, w.member(ckey, "integration").user_id)],
+            )
             creator = w.member(ckey, "integration")
             for status in ("ACTIVE", "INACTIVE"):
                 w.records.append(insert_product(w, creator.company_id, creator.user_id, status))
