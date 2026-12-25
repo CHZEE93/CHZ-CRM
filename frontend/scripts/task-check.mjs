@@ -14,6 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, preview } from 'vite';
 import { contrastInPage } from './contrast-in-page.mjs';
+import { checkDisabled } from './disabled-in-page.mjs';
 import { mockAuth } from './mock-auth.mjs';
 import { hasOverflow } from './overflow-in-page.mjs';
 
@@ -221,6 +222,7 @@ async function main() {
         await page.goto(`${base}/tasks?scope=all&status=done&task=t-5`, { waitUntil: 'networkidle' });
         await page.waitForSelector('.c-drawer [data-slot="completed-at"]');
         const n5 = await scan(page, `${label} 완료 서랍`);
+        await checkDisabled(page, `${label} 완료 서랍`, fail, ['btn.primary', 'btn.danger']);
         if (width === 1440) await page.screenshot({ path: path.join(SHOTS, `task-drawer-done-${theme}-${width}.png`) });
         // 등록 모달
         await page.goto(`${base}/tasks`, { waitUntil: 'networkidle' });

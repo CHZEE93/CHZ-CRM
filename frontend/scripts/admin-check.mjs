@@ -16,6 +16,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, preview } from 'vite';
 import { contrastInPage } from './contrast-in-page.mjs';
+import { checkDisabled } from './disabled-in-page.mjs';
 import { mockAuth } from './mock-auth.mjs';
 import { hasOverflow } from './overflow-in-page.mjs';
 
@@ -278,6 +279,7 @@ async function main() {
           await page.mouse.move(2, 2);
           h = (await hscroll(page, `${label} ${name}`)) || h;
           counts.push(await scan(page, `${label} ${name}`));
+          await checkDisabled(page, `${label} ${name}`, fail, name === 'pipeline' ? ['btn.danger'] : []);
           await shot(page, name);
         };
         // 사용자 목록

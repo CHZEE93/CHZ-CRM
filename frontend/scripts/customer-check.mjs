@@ -18,6 +18,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build, preview } from 'vite';
 import { contrastInPage } from './contrast-in-page.mjs';
+import { checkDisabled } from './disabled-in-page.mjs';
 import { mockAuth } from './mock-auth.mjs';
 import { hasOverflow } from './overflow-in-page.mjs';
 
@@ -142,7 +143,7 @@ async function main() {
     for (const theme of THEMES) {
       for (const width of WIDTHS) {
         const label = `${theme}/${width}`;
-        const { ctx, page, allow } = await newPage(browser, fake, theme, width, consoleMsgs, label);
+        const { ctx, page, server, allow } = await newPage(browser, fake, theme, width, consoleMsgs, label);
         for (const s of SCREENS) {
           await open(page, base, s.url, s.ready);
           if (s.wait) await page.waitForSelector(s.wait, { timeout: 8000 });
@@ -224,6 +225,23 @@ async function main() {
         if (await hScroll(page)) fail(`${label} 담당자 상세(비활성): 페이지 가로 스크롤`);
         await scan(page, theme, `담당자 상세(비활성) @${width}`, contrast);
         if (width === 1440 || width === 390) await shot(page, `contact-inactive-${theme}-${width}`);
+
+        // ⋯ 메뉴의 막힌 위험 항목(보관) 표시 — 가짜 서버에는 이 상태가 없어 응답의 availableActions만 바꾼다
+        const blockArchive = async (route) => {
+          const res = await server.fetch(route.request().url(), { method: 'GET', headers: route.request().headers() });
+          const body = await res.json();
+          body.availableActions = body.availableActions.map((x) => (x.action === 'archive' ? { ...x, enabled: false, reasonCode: 'PERMISSION_DENIED' } : x));
+          await route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers.entries()), body: JSON.stringify(body) });
+        };
+        await page.route(/\/api\/v1\/accounts\/a-0031$/, blockArchive);
+        await open(page, base, '/accounts/a-0031', '.c-rh-title h2');
+        await page.locator('.c-rh-title').getByRole('button', { name: '더보기' }).click();
+        await page.waitForSelector('[role="menu"]');
+        await page.mouse.move(2, 2);
+        await checkDisabled(page, `${label} 막힌 보관 메뉴`, fail, ['menu.danger']);
+        if (width === 1440) await shot(page, `disabled-menu-${theme}-${width}`);
+        await page.keyboard.press('Escape');
+        await page.unroute(/\/api\/v1\/accounts\/a-0031$/);
 
         // 보관 확인 + 차단(열린 거래 링크)
         await open(page, base, '/accounts/a-0031', '.c-rh-title h2');
