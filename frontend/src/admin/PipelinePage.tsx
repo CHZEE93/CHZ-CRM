@@ -9,6 +9,7 @@
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLayoutEffect, useRef, useState, type DragEvent } from 'react';
+import { useWatch } from 'react-hook-form';
 import { Link } from 'react-router';
 import type { ApiClient } from '../api/client';
 import { describeError } from '../api/errorCatalog';
@@ -48,7 +49,6 @@ const SPECS: readonly ActionSpec[] = [
  * 두 버튼을 빼고 사유만 한 번 남긴다. 판단은 서버의 enabled·reasonCode만 쓴다.
  */
 function rowActions(s: AdminStage): { actions: ResolvedAction[]; blocked: { key: string; label: string | null; action: ResolvedAction }[] } {
-  // TODO(P6-FE-a 병합 뒤): detail/actions.tsx 의 withoutRedundantToggle(…, ['deactivate','reactivate']) 로 교체. 지금은 같은 결과를 낸다
   const available = s.availableActions.filter((a) => !((a.action === 'deactivate' || a.action === 'reactivate') && !a.enabled && a.reasonCode === 'INVALID_STATE_TRANSITION'));
   const all = resolveActions(SPECS, available).secondary;
   const off = all.find((a) => a.action === 'deactivate' && !a.enabled);
@@ -383,6 +383,10 @@ interface Values {
   allowsQuoteSend: boolean;
 }
 
+/** 서버는 앞뒤 공백을 자른 뒤 1~100자(글자 수)로 검사한다 — 화면도 자른 값으로 본다. 빈 값은 필수 안내가 맡는다 */
+const LABEL_MAX = 100;
+const labelTooLong = (v: unknown) => ([...String(v ?? '').trim()].length > LABEL_MAX ? `${LABEL_MAX}자까지 입력할 수 있습니다.` : null);
+
 function StageModal({
   api,
   pipeline,
@@ -423,6 +427,10 @@ function StageModal({
     },
   });
 
+  // 앞뒤 공백만 더한 것은 바뀐 것이 아니다(서버가 자른다)
+  const [label, quoteSend] = useWatch({ control: form.methods.control, name: ['label', 'allowsQuoteSend'] });
+  const unchanged = !!stage && (!form.dirty || (label.trim() === stage.label && quoteSend === stage.allowsQuoteSend));
+
   return (
     <ModalForm
       form={form}
@@ -431,10 +439,10 @@ function StageModal({
       pendingLabel="저장 중…"
       onClose={onClose}
       returnFocus={returnFocus}
-      blockedReason={stage && !form.dirty ? '변경한 내용이 없습니다.' : null}
+      blockedReason={unchanged ? '변경한 내용이 없습니다.' : null}
       intro={stage ? undefined : <p className="p-hint">새 단계는 진행 단계의 맨 뒤에 붙습니다.</p>}
     >
-      <TextField name="label" label="표시명" required maxLength={100} autoFocus />
+      <TextField name="label" label="표시명" required validate={labelTooLong} autoFocus />
       <CheckboxField name="allowsQuoteSend" label="이 단계에서 견적 발송 가능" disabled={locked} hint={locked ? '성공·실패 단계는 표시명만 바꿀 수 있습니다.' : undefined} />
     </ModalForm>
   );

@@ -335,6 +335,75 @@ describe('추가·수정', () => {
     expect((within(dialog()).getByLabelText(/표시명/) as HTMLInputElement).value).toBe('제안');
   });
 
+  const fill = (value: string) => fireEvent.change(within(dialog()).getByLabelText(/표시명/), { target: { value } });
+  const save = () => within(dialog()).getByRole<HTMLButtonElement>('button', { name: '저장' });
+  const openCreate = async (user: ReturnType<typeof userEvent.setup>) => {
+    renderPage();
+    await loaded();
+    await user.click(screen.getByRole('button', { name: /단계 추가/ }));
+  };
+
+  it.each([
+    ['100자', '가'.repeat(100)],
+    ['앞뒤 공백을 빼면 100자', `  ${'가'.repeat(100)}  `],
+    ['UTF-16 두 단위 글자 100자', '𠮷'.repeat(100)],
+  ])('표시명 %s: 자른 값을 보낸다', async (_, value) => {
+    const user = userEvent.setup();
+    await openCreate(user);
+    expect((within(dialog()).getByLabelText(/표시명/) as HTMLInputElement).maxLength).toBe(-1);
+    fill(value);
+    await user.click(save());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect((writes()[0]!.body as { label: string }).label).toBe(value.trim());
+    expect(document.querySelector('[data-row-id="s9"] b')!.textContent).toBe(value.trim());
+  });
+
+  it('표시명 101자는 칸 아래 안내, 보내지 않는다', async () => {
+    const user = userEvent.setup();
+    await openCreate(user);
+    fill(` ${'가'.repeat(101)} `);
+    await user.click(save());
+    expect(await within(dialog()).findByText('100자까지 입력할 수 있습니다.')).toBeTruthy();
+    expect(writes()).toHaveLength(0);
+  });
+
+  it('공백만이면 필수 안내, 보내지 않는다(Enter 포함)', async () => {
+    const user = userEvent.setup();
+    await openCreate(user);
+    fill('   ');
+    expect(save().disabled).toBe(true);
+    expect(dialog().querySelector('[data-slot="submit-reason"]')!.textContent).toContain('표시명');
+    await user.type(within(dialog()).getByLabelText(/표시명/), '{Enter}');
+    expect(writes()).toHaveLength(0);
+  });
+
+  it.each([
+    ['REQUIRED', '필수 항목입니다.'],
+    ['TOO_LONG', '100자까지 입력할 수 있습니다.'],
+    ['INVALID_VALUE', '같은 이름의 사용 중인 단계가 있습니다.'],
+  ])('서버의 422 label %s는 표시명 칸 아래', async (code, message) => {
+    const user = userEvent.setup();
+    await openCreate(user);
+    fill('계약 검토');
+    server.mode.next = () => problem(422, 'VALIDATION_ERROR', { errors: [{ field: 'label', code, message }] });
+    await user.click(save());
+    const input = within(dialog()).getByLabelText(/표시명/) as HTMLInputElement;
+    await waitFor(() => expect(input.getAttribute('aria-invalid')).toBe('true'));
+    const described = input.getAttribute('aria-describedby')!.split(' ').map((id) => document.getElementById(id)!.textContent).join(' ');
+    expect(described).toContain(message);
+    expect(input.value).toBe('계약 검토');
+  });
+
+  it('수정: 앞뒤 공백만 더한 것은 바뀐 것이 아니다', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await loaded();
+    await user.click(button('s2', 'update')!);
+    fill(`  ${server.find('s2').label}  `);
+    expect(save().disabled).toBe(true);
+    expect(writes()).toHaveLength(0);
+  });
+
   it('수정: 바꾼 필드만 PATCH, 412면 입력을 둔 채 최신 버전을 불러와 다시 저장', async () => {
     const user = userEvent.setup();
     renderPage();
