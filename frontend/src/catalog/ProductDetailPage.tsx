@@ -13,7 +13,7 @@ import { formatTaxRate } from '../lookups/catalog';
 import { describeError } from '../api/errorCatalog';
 import { isApiErrorOf } from '../api/problem';
 import { detailQuery, refetchAfterVersionConflict } from '../api/query';
-import { HeaderActions, resolveActions, type ActionSpec } from '../detail/actions';
+import { HeaderActions, resolveActions, withoutRedundantToggle, type ActionSpec } from '../detail/actions';
 import { HeaderError, InfoBanner } from '../detail/parts';
 import { ConfirmDialog, useModalFlow } from '../forms';
 import { useRecordNav } from '../list/useRecordNav';
@@ -76,7 +76,7 @@ function Loaded({ p, api, crumbs, recordNav }: { p: ProductDetail; api: ApiClien
   const [toggleError, setToggleError] = useState<unknown>(null);
   const [headerError, setHeaderError] = useState<unknown>(null);
 
-  const actions = resolveActions(SPECS, p.availableActions);
+  const actions = resolveActions(SPECS, withoutRedundantToggle(p.availableActions, ['activate', 'deactivate']));
   const refetchDetail = async () => (await qc.fetchQuery({ ...detailQuery<ProductDetail>(api, PRODUCT_RESOURCE, p.id), staleTime: 0 })).data;
   const refresh = () => qc.invalidateQueries({ queryKey: [PRODUCT_RESOURCE] });
 

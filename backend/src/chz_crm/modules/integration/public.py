@@ -25,6 +25,7 @@ from chz_crm.shared.config import Settings
 from chz_crm.shared.db import Database
 
 if TYPE_CHECKING:
+    from chz_crm.modules.integration.application.home import HomeActionRequired
     from chz_crm.modules.integration.application.jobs import IntegrationJobs
 
 
@@ -55,9 +56,17 @@ def delivery_jobs(database: Database, settings: Settings, clock: Clock) -> Integ
     return build_jobs(database, settings, clock)
 
 
+def home_action_required_provider() -> HomeActionRequired:
+    """`reporting.HOME_ACTION_REQUIRED_PROVIDER` 구현(홈 요약 "조치 필요" — 연동 요청 ACTION_REQUIRED, P6)."""
+    from chz_crm.modules.integration.application.home import HomeActionRequired
+
+    return HomeActionRequired()
+
+
 __all__ = [
     "customer_changed_handler",
     "delivery_jobs",
+    "home_action_required_provider",
     "quotation_accepted_handler",
     "sales_order_summary",
 ]

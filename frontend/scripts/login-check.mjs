@@ -9,6 +9,7 @@
 //     — 콘솔 오류·경고 0, 페이지 가로 스크롤 없음, 그려진 값 기준 대비 전수 검사(4.5:1, 승인 예외만 남는지)
 //  2. 키보드만으로 로그인(이메일 초점 → 입력 → Tab → 비밀번호 → Enter) → 원래 가려던 경로로 복귀
 //  3. 세션 만료: 입력 중이던 내용 유지, 초점이 비밀번호 칸, 키보드로 재로그인 → 모달 닫힘·입력 유지·초점 복귀, 원 요청 자동 재전송 없음
+//     다른 사용자로 재로그인하면 이탈 확인 없이 이전 화면·입력이 내려가고(프레임마다 확인) 뒤로 가기로도 돌아가지 않는다
 //  4. 로그인 화면(.p-app 밖)에도 대비 보정 규칙이 적용되는지(오류 글자·링크색)
 //  5. 비밀번호 변경 화면(P4-C-FE): mustChangePassword 세션이 어느 주소로 들어와도 변경 화면으로, 업무 API 호출 0, 키보드 통과(현재→새→확인→변경),
 //     422 다중 필드 안내·초점, 확인 칸 불일치, 성공 뒤 원래 경로 복귀 + 알림, 로그아웃. 스크린샷은 빈 칸 또는 가려진 상태만(가상 값)
@@ -197,6 +198,47 @@ async function main() {
           if (!(f2.tag === 'input' && f2.label.startsWith('제목'))) fail(`${label} 재로그인 뒤 초점이 열기 전 칸(제목)으로 돌아오지 않음: ${JSON.stringify(f2)}`);
           if (probe.calls !== 1) fail(`${label} 원 요청이 자동 재전송됨(호출 ${probe.calls}회)`);
           row('세션 만료 → 모달 → 키보드 재로그인 → 입력·초점 유지', theme, width, true, `probe ${probe.calls}회`);
+          await ctx.close();
+        }
+
+        // ---------------------------------------------- 3-2. 만료 모달에서 다른 사용자로 로그인 → 이전 화면·입력이 남지 않는다
+        {
+          const lbl = `${label}/switch`;
+          const { ctx, page, state } = await newPage(browser, theme, width, lbl, {});
+          await page.goto(base + FORMS, { waitUntil: 'networkidle' });
+          await page.waitForSelector('[data-dev-forms]', { timeout: 15000 });
+          await page.getByRole('button', { name: '활동 기록', exact: true }).click();
+          await page.waitForSelector('.p-modal');
+          await page.getByLabel('제목', { exact: true }).fill('이전 사용자의 입력');
+          await page.evaluate(() => window.__chzDevApi.get('/probe').catch(() => {}));
+          const dialog = page.getByRole('dialog', { name: '로그인이 필요합니다. 다시 로그인해주세요.' });
+          await dialog.waitFor();
+          state.role = 'SALES_MANAGER'; // 로그인 응답의 사용자 id가 달라진다
+          await page.keyboard.type(PASSWORD);
+          // 만료 창이 내려간 뒤의 모든 프레임에서 이전 사용자의 입력이 그려졌는지 본다
+          await page.evaluate(() => {
+            window.__switch = { frames: 0, leaked: 0 };
+            const look = () => {
+              if (!document.querySelector('[data-slot="session-expired-form"]')) {
+                window.__switch.frames += 1;
+                if ([...document.querySelectorAll('input,textarea')].some((i) => i.value.includes('이전 사용자의 입력'))) window.__switch.leaked += 1;
+              }
+              if (window.__switch.frames < 60) requestAnimationFrame(look);
+            };
+            requestAnimationFrame(look);
+          });
+          await page.keyboard.press('Enter');
+          await dialog.waitFor({ state: 'detached' });
+          await page.waitForFunction(() => window.__switch.frames >= 60);
+          const seen = await page.evaluate(() => window.__switch);
+          const at = new URL(page.url()).pathname;
+          const modals = await page.locator('.p-modal').count();
+          if (seen.leaked) fail(`${lbl} 다른 사용자에게 이전 입력이 ${seen.leaked}프레임 보임`);
+          if (at !== '/') fail(`${lbl} 다른 사용자 로그인 뒤 경로가 /가 아님: ${at}`);
+          if (modals) fail(`${lbl} 다른 사용자 로그인 뒤 창이 남음(${modals}개)`);
+          await page.goBack();
+          await page.waitForFunction(() => location.pathname === '/', null, { timeout: 5000 }).catch(() => fail(`${lbl} 뒤로 가기로 이전 사용자의 주소에 머묾: ${page.url()}`));
+          row('세션 만료 → 다른 사용자 로그인 → 이전 화면·입력 없음, 뒤로 가기 차단', theme, width, !seen.leaked && at === '/' && !modals, `${seen.frames}프레임 중 노출 ${seen.leaked}`);
           await ctx.close();
         }
 

@@ -15,7 +15,8 @@ import type { ListPage } from '../list/useListQuery';
 import { ErrorContent, LoadingBox, stateAttrs } from '../ui/states';
 import { QUOTATION_RESOURCE, revisionListQuery, quotationHref, useApi, type QuotationItem } from './api';
 import { QuotationStatusChip, amountText } from './lists';
-import { ErpStatusChip, useCanOpenIntegration } from '../quotation-accept/ErpStatus';
+import { ErpRefreshNotice, ErpStatusChip, useCanOpenIntegration } from '../quotation-accept/ErpStatus';
+import type { ErpStatusRefresh } from '../quotation-accept/useErpStatusRefresh';
 import type { IntegrationSummary } from '../api/generated';
 
 export function useOpportunityQuotation(opportunityId: string, enabled: boolean) {
@@ -43,7 +44,7 @@ export function CreateQuotationButton({ onCreate, label = '＋ 견적 작성' }:
 }
 
 /** 관련 패널의 견적 요약 */
-export function OpportunityQuotationPanel({ opportunityId, count, actions, onCreate, integration }: { opportunityId: string; count: number; actions: readonly AvailableAction[]; onCreate: () => void; integration?: IntegrationSummary | null }) {
+export function OpportunityQuotationPanel({ opportunityId, count, actions, onCreate, integration, erp }: { opportunityId: string; count: number; actions: readonly AvailableAction[]; onCreate: () => void; integration?: IntegrationSummary | null; erp?: ErpStatusRefresh }) {
   const canOpenIntegration = useCanOpenIntegration();
   const q = useOpportunityQuotation(opportunityId, true);
   const lineage = q.data ?? null;
@@ -72,6 +73,7 @@ export function OpportunityQuotationPanel({ opportunityId, count, actions, onCre
             </Link>{' '}
             <span className="p-hint">개정 {lineage.latestRevisionNo}</span> <QuotationStatusChip status={lineage.effectiveStatus} />{' '}
             <ErpStatusChip integration={integration} canOpenIntegration={canOpenIntegration} />
+            {integration && erp && <ErpRefreshNotice stopped={erp.stopped} onRefresh={erp.resume} />}
             <p className="p-hint">
               공급가액 {amountText(lineage.latestSubtotal, lineage.currency)} · 합계 {amountText(lineage.latestGrandTotal, lineage.currency)} · 유효 기한 {lineage.validUntil}
             </p>

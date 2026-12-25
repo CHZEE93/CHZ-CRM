@@ -4,9 +4,10 @@
  * 서랍(상태별 표시·조치 사유·시도 이력·availableActions 경우별), 재개(사유 필수·멱등 키·If-Match·409·412), 매핑 정정(고객·행·422·409·412).
  * 응답은 계약(c202731) 기준 가짜 응답 계층 — **실서버 대조 아님**. `EXTERNAL_ID_ALREADY_LINKED`는 PM 확정 코드(생성 타입 열거에는 아직 없다).
  */
+import { QueryClient } from '@tanstack/react-query';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createIntegrationFake, TRACE } from '../scripts/integration-fake.mjs';
 import { calls, renderIntegrations, setupDom } from './helpers/integrationEnv';
 
@@ -280,5 +281,21 @@ describe('매핑 정정', () => {
     await u.click(within(dlg).getByRole('button', { name: '매핑 등록' }));
     expect(await within(dlg).findByText(/지금은 재시도할 수 없는 요청입니다/)).toBeTruthy();
     expect(putCalls(fake).map((r) => r.headers.ifMatch)).toEqual(['"4"', '"6"']);
+  });
+});
+
+describe('ERP 매핑 점검 화면과의 캐시 연동', () => {
+  it('서랍에서 매핑을 저장하면 매핑 목록 캐시(integration/mappings)를 무효화한다', async () => {
+    const spy = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
+    const u = user();
+    await open('ir-31');
+    await u.click(document.querySelector<HTMLButtonElement>('[data-focus-key="map-line-2"]')!);
+    const d = await screen.findByRole('dialog', { name: /품목 매핑을/ });
+    await u.type(within(d).getByRole('textbox', { name: /대상 Item/ }), 'ERP-I-EA-0042');
+    const uom = within(d).getByRole('textbox', { name: /동등 단위/ });
+    await u.clear(uom);
+    await u.type(uom, 'EA{Enter}');
+    await waitFor(() => expect(spy).toHaveBeenCalledWith({ queryKey: ['integration/mappings'] }));
+    spy.mockRestore();
   });
 });

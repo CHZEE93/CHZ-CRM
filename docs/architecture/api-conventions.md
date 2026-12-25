@@ -1,8 +1,10 @@
 # CHZ CRM — API Conventions
 
 - **버전 1.0 · 2026-11-30 · 오너 결정 반영** (작성: Architect)
-- v1.0.26 · 2026-12-25 · P6 BE-A1 보완(추가형) — §3(`GET /lookups/assignable-members` 항목에 필수 boolean `transferEligible` 추가: 일괄 이관 대상 검사와 같은 판정). 새 오류 코드·권한 없음. 근거: PM 승인(Frontend가 역할 코드 대신 판단할 값 필요).
-- v1.0.25 · 2026-12-25 · P6 BE-A1 역할 코드 문자열화 — §3.3(`GET /admin/roles` 응답 확장 `id`·`isSystem`·`isActive`·`assignedCount`·`version` + `includeInactive`, 역할 코드를 열거형에서 문자열로: 사용자 `roles[]`·`?role=`·`/lookups/assignable-members` 역할, 없는 코드·꺼진 역할 422 `roles`·`INVALID_CHOICE`, 이관 대상 = `lead.read`·`opportunity.read` FULL 보유자(역할 코드 아님)). 새 오류 코드·권한 없음. 근거: docs/project/tasks/P6-roles-stages.md A-2(오너 승인 2026-12-25).
+- v1.0.28 · 2026-12-25 · P6 BE-A1 보완(추가형) — §3(`GET /lookups/assignable-members` 항목에 필수 boolean `transferEligible` 추가: 일괄 이관 대상 검사와 같은 판정). 새 오류 코드·권한 없음. 근거: PM 승인(Frontend가 역할 코드 대신 판단할 값 필요).
+- v1.0.27 · 2026-12-25 · P6 BE-A1 역할 코드 문자열화 — §3.3(`GET /admin/roles` 응답 확장 `id`·`isSystem`·`isActive`·`assignedCount`·`version` + `includeInactive`, 역할 코드를 열거형에서 문자열로: 사용자 `roles[]`·`?role=`·`/lookups/assignable-members` 역할, 없는 코드·꺼진 역할 422 `roles`·`INVALID_CHOICE`, 이관 대상 = `lead.read`·`opportunity.read` FULL 보유자(역할 코드 아님)). 새 오류 코드·권한 없음. 근거: docs/project/tasks/P6-roles-stages.md A-2(오너 승인 2026-12-25).
+- v1.0.26 · 2026-12-25 · P6-BE 자동 조회 헤더 — §9(`X-Background-Request: 1` GET은 세션을 검증하되 유휴 만료를 갱신하지 않음), 모든 GET 작업에 선택 헤더 매개변수로 OpenAPI 선언. 새 오류 코드·권한·마이그레이션 없음.
+- v1.0.25 · 2026-12-25 · P6-BE 홈 요약·ERP 매핑 목록 — §3(`/home/summary`·`/integration/mappings` 경로, 홈 요약은 인증만 필요 + 영역별 읽기 권한 판정), §10.1(홈 요약 응답·영역 규칙·`available`), §10.2(마스터 단위 ERP 매핑 목록·정정, `If-Match` 버전). 새 오류 코드·새 권한·마이그레이션 없음. 설계 이탈: `external_ref`에 `version` 컬럼이 없어 마스터 매핑의 `version`은 변경 시각·값에서 만든 정수(§10.2).
 - v1.0.24 · 2026-12-13 · 비밀번호 변경 현재 비밀번호 오입력 제한(보안 수정) — §6(429 `ACCOUNT_LOCKED`가 `POST /auth/password`에도 쓰임), §9(`POST /auth/password` 429·한도·키·검사 순서·보안 이벤트). 새 오류 코드·권한·마이그레이션 없음. 근거: 세션 탈취 시 현재 비밀번호 무제한 추측 가능. 설계 판단: 로그인 제한과 같은 설정값, 사용자 기준 별도 키(로그인 잠금과 비간섭), 기존 `ACCOUNT_LOCKED` 재사용.
 - v1.0.23 · 2026-12-13 · 첫 로그인 비밀번호 변경 강제(오너 결정 ②) — §3.3(사용자 생성 시 `mustChangePassword` 켜짐, 사용자 단건·목록 항목 `mustChangePassword` 읽기 전용), §6.1(403 `PASSWORD_CHANGE_REQUIRED` 신규), §8(검사 순서: 인증 단계 안에서 비밀번호 변경 강제 확인), §9(`POST /auth/password` 신규, `/auth/login`·`/auth/me` 응답 `mustChangePassword`, 허용 경로·해제 조건). 근거: P4 오너 결정 ②. 설계 판단: 새 `nextAction` 없음(`null`), 비밀번호 변경 API는 `If-Match`·`Idempotency-Key`를 받지 않음(인증 흐름 행위), 관리자용 비밀번호 재설정 API는 만들지 않음(CLI 재설정만 플래그를 켬 - 범위 결정 대기).
 - v1.0.22 · 2026-12-13 · P4 구성원 비활성화 가드(오너 결정 ①) — §3.3(비활성화 본문 `{ transferToUserId? }`·검사 순서·열린 소유 레코드 정의·`admin.user.manage`만으로 일괄 이관 = 운영 관리자가 영업 레코드 소유자를 바꾸는 유일한 경로·이관 대상 영업 역할·상한 500(PM 결정 — 1,000건 4.25s 측정 뒤 2,000에서 조정)·화면 흐름), §6.2(409 `OPEN_RECORDS_OWNED` 신규 + `openRecords`·`transferLimit`, `INACTIVE_ASSIGNEE` 이관 대상 포함). 근거: task/P4-deactivation-guard, Architect·Domain Expert 승인(2026-12-13). v1.0.16의 설계 이탈(이관 가드 없음)을 해소한다.
@@ -42,7 +44,7 @@
 
 ## 2. 명명
 
-- 리소스: 복수형 kebab-case. `/accounts`, `/contacts`, `/leads`, `/opportunities`, `/pipelines/{id}/stages`, `/activities`, `/tasks`, `/products`, `/quotations`, `/quotations/{id}/revisions`, `/admin/users`, `/admin/roles`, `/admin/code-sets`, `/integration/requests`, `/audit-logs`. (`/admin/custom-fields`는 P2)
+- 리소스: 복수형 kebab-case. `/accounts`, `/contacts`, `/leads`, `/opportunities`, `/pipelines/{id}/stages`, `/activities`, `/tasks`, `/products`, `/quotations`, `/quotations/{id}/revisions`, `/admin/users`, `/admin/roles`, `/admin/code-sets`, `/integration/requests`, `/integration/mappings`(v1.0.25), `/audit-logs`, 홈 요약 `/home/summary`(v1.0.25, 인증만 필요 — §10.1). (`/admin/custom-fields`는 P2)
 - 중첩은 소유 관계가 강할 때만 (`/quotations/{id}/revisions/{revNo}/lines`까지 허용). 그 외는 필터: `/activities?opportunityId=...`.
 - JSON 필드 camelCase, 열거값 `UPPER_SNAKE`, ID는 UUID 문자열, 사람이 읽는 번호는 별도 필드(`quoteNumber`).
 - **헬스 엔드포인트 `GET /api/v1/health`** (v1.0.2, F-01 구현 be72aac): 인증·CSRF·RBAC 밖. DB 연결(`SELECT 1`)까지 확인해 200 `{ "status": "ok", "database": "ok" }`, 실패하면 503 `SERVICE_UNAVAILABLE`(`application/problem+json`). 업무 데이터는 노출하지 않는다.
@@ -74,7 +76,7 @@
   - 연동: `PUT /integration/requests/{id}/mappings`(권한 `integration.mapping.manage`), `POST /integration/requests/{id}/actions/retry`(권한 `integration.retry`). 재개 본문 `{ reason }`(필수, 422 `REASON_REQUIRED`). 단건 `availableActions`: `retry`·`update-mappings`(v1.0.18). **기본 역할 중 두 권한을 가진 역할은 연동 운영자(`INTEGRATION_OPERATOR`)뿐**이다. 영업 역할·운영 관리자는 기본으로 갖지 않는다 (integration-contract §5.3).
   - 시스템 관리 사용자(구성원): `POST /admin/users/{id}/actions/deactivate`·`reactivate`(권한 `admin.user.manage`, `If-Match` = membership `version`). 사용자 `PATCH`는 표시명만 받고 상태를 바꾸지 않는다(선언 밖 필드는 422 `UNKNOWN_FIELD`). 비활성화는 세션 폐기와 같은 서비스 함수(`auth_service.deactivate_membership`)를 쓴다. 상세는 §3.3(v1.0.21, V9-BE 구현 기준).
 - 물리 삭제 `DELETE`는 쓰지 않는다(라인은 일괄 교체로 처리).
-- 조회용 참조 값 경로(`GET /lookups/assignable-members`·`/lookups/code-sets/{code}/values`·`/lookups/units-of-measure`·`/lookups/tax-rates`)는 인증만 필요하다(권한 없음, 모든 역할이 읽는다). 같은 기업 값만 나가며 구성원 항목은 사용자 id·표시 이름·역할(코드·이름)·`transferEligible`뿐이다(v1.0.10, V1-BE-b). `transferEligible`(필수 boolean, v1.0.26) = 활성 역할로 `lead.read`·`opportunity.read`를 FULL로 가졌는가 — 비활성화 일괄 이관의 대상 검사와 같은 판정(꺼진 역할의 권한은 세지 않음). 화면이 이관 후보를 거르는 데 쓴다. 목록에서 사람을 빼지는 않는다(단건 이관·담당자 지정은 역할을 보지 않는다). 파이프라인 단계 조회 `GET /pipeline-stages`(기본 파이프라인 단계, 정렬 순·비활성 포함 — Kanban 열과 단계 이동·재개 대상 `stageId`)도 같이 인증만 필요하다(v1.0.14, V3-BE).
+- 조회용 참조 값 경로(`GET /lookups/assignable-members`·`/lookups/code-sets/{code}/values`·`/lookups/units-of-measure`·`/lookups/tax-rates`)는 인증만 필요하다(권한 없음, 모든 역할이 읽는다). 같은 기업 값만 나가며 구성원 항목은 사용자 id·표시 이름·역할(코드·이름)·`transferEligible`뿐이다(v1.0.10, V1-BE-b). `transferEligible`(필수 boolean, v1.0.28) = 활성 역할로 `lead.read`·`opportunity.read`를 FULL로 가졌는가 — 비활성화 일괄 이관의 대상 검사와 같은 판정(꺼진 역할의 권한은 세지 않음). 화면이 이관 후보를 거르는 데 쓴다. 목록에서 사람을 빼지는 않는다(단건 이관·담당자 지정은 역할을 보지 않는다). 파이프라인 단계 조회 `GET /pipeline-stages`(기본 파이프라인 단계, 정렬 순·비활성 포함 — Kanban 열과 단계 이동·재개 대상 `stageId`)도 같이 인증만 필요하다(v1.0.14, V3-BE).
 
 ### 3.1 `availableActions` (Frontend §3)
 
@@ -164,7 +166,7 @@
 
 | 리소스 | 경로 | 권한 | 비고 |
 |---|---|---|---|
-| 역할 목록·선택지 | `GET /admin/roles?includeInactive=` | `admin.user.manage` | `{ items: [{ id, code, name, isSystem, isActive, assignedCount, version }] }`(v1.0.25, P6). 기본은 활성 역할만(사용자 생성·역할 배정 폼의 선택지 그대로), `includeInactive=true`면 꺼진 역할 포함. 정렬: 시스템 역할 4종(`ADMIN`·`SALES_MANAGER`·`SALES_REP`·`INTEGRATION_OPERATOR`) → 새 역할(`CUSTOM_<n>`, 코드 순). `assignedCount` = 그 역할을 가진 **활성** 구성원 수. **역할 코드는 열거형이 아니라 문자열이다**: 사용자 `roles[]`(응답·생성·배정)·`GET /admin/users?role=`·`GET /lookups/assignable-members`의 `roles[].code`가 모두 문자열이고, 없는 코드·꺼진 역할을 보내면 422 `roles`·`INVALID_CHOICE`. 사용자 한 명의 역할 수 상한은 50(이전 4). 꺼진 역할은 권한을 주지 않는다(`/auth/me`·권한 검사 모두) |
+| 역할 목록·선택지 | `GET /admin/roles?includeInactive=` | `admin.user.manage` | `{ items: [{ id, code, name, isSystem, isActive, assignedCount, version }] }`(v1.0.27, P6). 기본은 활성 역할만(사용자 생성·역할 배정 폼의 선택지 그대로), `includeInactive=true`면 꺼진 역할 포함. 정렬: 시스템 역할 4종(`ADMIN`·`SALES_MANAGER`·`SALES_REP`·`INTEGRATION_OPERATOR`) → 새 역할(`CUSTOM_<n>`, 코드 순). `assignedCount` = 그 역할을 가진 **활성** 구성원 수. **역할 코드는 열거형이 아니라 문자열이다**: 사용자 `roles[]`(응답·생성·배정)·`GET /admin/users?role=`·`GET /lookups/assignable-members`의 `roles[].code`가 모두 문자열이고, 없는 코드·꺼진 역할을 보내면 422 `roles`·`INVALID_CHOICE`. 사용자 한 명의 역할 수 상한은 50(이전 4). 꺼진 역할은 권한을 주지 않는다(`/auth/me`·권한 검사 모두) |
 | 사용자 | `GET /admin/users`(`q`·`status`·`role`·`sort`=`displayName`\|`email`\|`createdAt`(키 하나, 허용 밖은 400 `INVALID_SORT` — v1.0.20)·`page`·`pageSize`) · `GET /admin/users/{id}` | `admin.user.manage` | `id` = 사용자 id, `version` = membership 버전. 응답에 비밀번호·해시 없음. 항목·단건에 `mustChangePassword`(boolean, 읽기 전용 — 생성·CLI 재설정 뒤 본인이 아직 안 바꿈, v1.0.22) |
 | 사용자 생성 | `POST /admin/users` `{ email, displayName, password, roles[] }` → 201 | `admin.user.manage` | **관리자 직접 생성**(초대 흐름 없음, v1.0.21): 관리자가 정한 초기 비밀번호(최소 12자)를 Argon2id 해시로만 저장하고 응답·감사·로그·예외에 남기지 않는다. **첫 로그인 때 비밀번호 변경을 강제한다**(v1.0.23): 생성된 사용자는 `mustChangePassword = true`로 시작하고(§9), 본인이 `POST /auth/password`로 바꾸면 꺼진다. 이미 있는 이메일은 409 `EMAIL_ALREADY_REGISTERED` |
 | 사용자 수정 | `PATCH /admin/users/{id}` `{ displayName? }` | `admin.user.manage` | 상태·역할은 PATCH로 바꾸지 않는다 |
@@ -421,6 +423,7 @@ F-07 공통 모듈(`shared/error_codes.py`·`decimals.py`·`listing.py`·`concur
   - 사용자 생성 감사(`membership.create`)의 `changes`에 `mustChange: [null, true]`가 남는다.
 - `/auth/me` 응답 (Frontend §2.4-3): 사용자, 현재 기업, 권한(행위·범위), **기업 설정 요약 `{ baseCurrency, currencyMinorUnit, timezone, locale }`**, 단계 목록(`stageKey, label, category, allowsQuoteSend, sortOrder`), CSRF 토큰. 메뉴·버튼 노출용이며 최종 판단은 서버.
 - 응답 헤더 `X-Trace-Id`(오류 본문 `traceId`와 같은 값, 32자리 16진). 요청 헤더 `X-Trace-Id`는 무시하고 서버가 새로 만든다(§6, v1.0.2).
+- **자동 조회 헤더 `X-Background-Request: 1`** (v1.0.26): 사용자 조작이 아닌 자동 조회(폴링 등)의 **GET**에 붙이면 세션은 그대로 검증하되(만료 시 401 `SESSION_EXPIRED`) `user_session.last_seen_at`·`idle_expires_at`을 **갱신하지 않는다**(UPDATE도 내지 않음). 값은 정확히 `1`만 인정하고(그 밖·빈 값은 헤더 없음), GET 외 메서드는 헤더가 있어도 항상 갱신한다. 절대 만료(12시간)·비밀번호 변경 강제·CSRF·권한 검사는 그대로다. 인증 직후 한 곳(`iam.api.guards`)에서만 판정하며 엔드포인트별 분기는 없다. OpenAPI에는 모든 GET 작업의 선택 헤더 매개변수로 선언한다. 같은 출처 요청이라 CORS 허용 헤더 변경은 없다.
 - `GET /api/v1/health`는 이 절의 세션·CSRF 검사 밖이다(§2).
 - **v1.0.8 (F-04·F-05 검수 판단)**:
   - CSRF 토큰은 **세션 토큰에서 단방향으로 유도**한다(dm §3.1). `POST /auth/login`은 세션이 없으므로 **CSRF 검사에서 제외**하고, 대신 **`Origin`(없으면 `Referer`)이 자기 출처인지 확인**한다(권고, F-04 구현 반영).
@@ -437,6 +440,34 @@ F-07 공통 모듈(`shared/error_codes.py`·`decimals.py`·`listing.py`·`concur
 - **집계 API는 해당 목록과 같은 필터 파라미터를 받는다**(범위, 담당자, 예상 수주일, 검색어 등 — Frontend §2.5-1). 서버는 목록과 같은 조회 함수로 집계해 열 머리 숫자와 카드가 어긋나지 않게 한다.
 - 응답에 `asOf`, 지표 정의 코드. 정의는 data-model §5.
 - (v1.0.15, V8-BE) **구현된 경로와 집계 정의.** 모두 읽기 전용 GET, 권한 `report.read`(영업 담당자 OWN·영업 관리자 COMPANY, 없으면 403), 행 범위는 기회·견적 목록과 같은 스코프 함수(담당자는 자기 소유만). 공통 쿼리 `from`·`to`(`YYYY-MM-DD`, 기업 시간대 날짜, **양끝 포함**, 둘 다 선택; 형식 오류·`from > to`는 422 필드 오류). 금액은 `Money`(통화 + 고정 자릿수 문자열) 목록으로 통화별 묶음이고 통화 간 합산이 없다(기회는 기업 기준 통화 한 묶음). `pipeline-summary`: 진행(OPEN) 기회의 현재 단계별 건수·`expectedAmount` 합, `from`/`to` = 예상 수주일(날짜가 있으면 예상 수주일이 없는 기회는 제외). `close-performance`: 종료일(`closedAt`)이 `[from 00:00, to 다음 날 00:00)`(기업 시간대)인 Won·Lost 건수와 금액(Won = `wonAmount`, Lost = `expectedAmount`), 성공률 = Won/(Won+Lost) 소수 4자리 문자열(분모 0이면 `null`), Lost 사유별 건수. `owner-performance`: 같은 기간의 Won 건수·금액을 종료 시 담당자(`closedOwnerUserId`) 기준으로, 진행 건수는 현재 소유자 기준(기간 무관). `quotation-summary`: 계보별 최신 개정의 유효 상태(`effectiveStatus`, 만료 반영 — 견적 목록과 같은 식·서버 Clock)별 건수, 날짜 필터 없음(현재 스냅샷), 모든 상태를 0 포함해 반환. 미구현: `customer-summary`(고객 현황), 기간 내 수락 수.
+
+### 10.1 홈 요약 `GET /home/summary` (v1.0.25, P6-BE)
+
+- **경로 근거**: `/reports/*`는 단일 권한 `report.read`로 전체를 막지만 홈은 영역마다 권한이 달라, 별도 경로 `/home/summary`로 두고 **인증만 필요**한 라우트로 선언한다(§3, `AUTHENTICATED_ROUTES`). 권한이 하나도 없어도 200(빈 요약), 미인증 401, `limit` 범위 밖(1~20)은 422.
+- 쿼리 `limit`(기본 5, 최대 20): 영역마다 돌려줄 항목 수. 건수는 항목 수와 무관한 전체 건수다.
+- 응답: `asOf`(서버 Clock), `asOfDate`(기업 시간대 기준 날짜), `timezone`, `limit`, 4개 영역 `today`·`overdue`·`pendingApproval`·`actionRequired`. 영역은 `{ available, count, items }`.
+  - **권한이 있는 영역**: `available: true`, `count`(전체 건수, 0일 수 있음), `items`(상위 N건, 빈 배열 가능).
+  - **권한이 없는 영역**: `available: false`, `count: null`, `items: null` — 건수 0과 구분된다(화면은 영역을 숨긴다).
+- 영역 정의(권한·행 범위·정렬 — 동률은 모두 `id` 오름차순):
+
+| 영역 | 대상 | 권한 | 행 범위 | 정렬 |
+|---|---|---|---|---|
+| `today` 오늘 할 일 | **내가 담당**인 열린 Task 중 기한이 아직 안 지난 오늘 구간(`dueBucket=TODAY`: `now < dueAt ≤ 기업 시간대 오늘 24:00`) | `task.read` | Task 목록과 같은 스코프 + 담당자 = 나(영업 관리자도 자기 담당만) | `dueAt` 오름차순 |
+| `overdue` 지난 할 일 | 내가 담당인 열린 Task 중 기한이 지난 것(`dueBucket=OVERDUE`: `dueAt ≤ now` = `isOverdue`) | `task.read` | 위와 같음 | `dueAt` 오름차순(가장 오래된 것부터) |
+| `pendingApproval` 승인 대기 | 견적의 `effectiveStatus = PENDING_APPROVAL`(만료 반영, 견적 목록·승인함과 같은 식). **제출자 본인 것도 포함**(승인함과 같다 — 승인하면 409 `SELF_DECISION_FORBIDDEN`) | `quotation.approve` + `quotation.read` | 견적 목록과 같은 스코프 함수 | 최신 개정 제출 시각 `submittedAt` 오름차순(오래 기다린 순) |
+| `actionRequired` 조치 필요 | 연동 요청 중 `status = ACTION_REQUIRED` | `integration.read` | 연동 요청 목록과 같은 스코프(COMPANY) | 요청 행 `updatedAt` 오름차순 |
+
+- 항목(링크에 필요한 최소 필드, `availableActions` 없음): Task `{ id, title, dueAt, dueDateOnly, dueDate, target? }`(`target` = `{ type: OPPORTUNITY|LEAD|ACCOUNT, id, label }`, 영업기회 > Lead > 고객 중 하나), 승인 `{ id, quoteNumber, accountId, accountName, submittedAt, expiresAt }`, 조치 `{ id, quoteNumber, customerName, actionCode, updatedAt }`. 링크는 화면이 `id`로 만든다(`/tasks/{id}` 서랍, `/quotations/{id}`, `/integration/requests/{id}`).
+- 영업 담당자에게 "내 견적의 ERP 조치 필요"는 **보여 주지 않는다**(명세에 없음 — 필요하면 별도 결정).
+- 요청당 쿼리 수는 행 수와 무관하게 고정이다(영역당 목록 쿼리 1개 — 건수는 윈도 집계 — + 참조 이름 일괄 조회).
+
+### 10.2 마스터 단위 ERP 매핑 `/integration/mappings` (v1.0.25, P6-BE)
+
+- 목적: 연동 운영자가 고객·품목별 ERP 매핑 상태(있음/없음)를 한곳에서 조회·검색하고 고친다. 요청 단위 `PUT /integration/requests/{id}/mappings`(integration-contract §5.3)와 **같은 매핑 테이블·같은 정정 규칙·같은 감사**(`integration.mapping.update`, 중복 ERP ID 422 `EXTERNAL_ID_ALREADY_LINKED`)를 쓴다. 매핑은 상업 스냅샷·해시 밖이라 정정해도 요청의 스냅샷·해시는 바뀌지 않고, 대기·조치 필요 요청의 다음 전달이 새 값을 읽는다.
+- `GET /integration/mappings` — 권한 `integration.read`. offset 목록(§4: `page`·`pageSize` → `items`·`page`·`pageSize`·`total`). 쿼리: `targetType`(**필수**, `CUSTOMER|PRODUCT`, 없거나 틀리면 400 `INVALID_FILTER`), `q`(번호·이름·ERP ID 부분 일치), `status`(고객 `ACTIVE|ARCHIVED`, 품목 `ACTIVE|INACTIVE`), `mappingStatus`(`MAPPED|UNMAPPED`), `sort`(`number|name|erpId|mappingUpdatedAt`, 기본 `number`, 마지막 기준 `id`). 매핑이 없는 마스터도 나온다. 행 범위는 기업 전체(연동 운영자 COMPANY).
+- 항목: `{ targetType, id, number, name, status, mappingStatus, erpId, erpUom, mappingUpdatedAt, mappingUpdatedBy, version }`. `number` = 고객 번호·품목 코드, `erpUom`은 품목만(고객은 null), 매핑이 없으면 `erpId` 등 null·`version` 0. 목록 항목에는 `availableActions`가 없다.
+- `PUT /integration/mappings/{targetType}/{targetId}` — 권한 `integration.mapping.manage`. 본문 `{ erpId, erpUom? }`(고객은 `erpUom` 불가 — 422 `INVALID_VALUE`, `erpId` 공백뿐 422 `REQUIRED`). `If-Match`(목록 항목의 `version`) 필수(428/412/400), `Idempotency-Key` 선택. 응답 = 항목 + `availableActions`(`update-mapping`) + `ETag`. 없는 고객·품목(다른 기업 포함)은 404, 다른 고객·품목에 이미 연결된 ERP ID는 422 `EXTERNAL_ID_ALREADY_LINKED`(필드 `erpId`). 매핑 삭제(해제)는 없다.
+- **`version`**: `external_ref`에 `version` 컬럼이 없고 이번 단위는 마이그레이션을 만들지 않아(설계 이탈), 마지막 변경 시각(밀리초)과 값(ERP ID·단위)에서 만든 정수(1 이상 2³¹−1 이하)다. 매핑이 없으면 0. 같은 밀리초에 값이 바뀌어도 달라지고, 변경은 대상 행 `FOR UPDATE`(없으면 기업·대상 어드바이저리 잠금) 아래에서 비교·쓰므로 동시 정정은 412다. 정식 `version` 컬럼은 후속 마이그레이션 결정 사항이다.
 
 ## 11. MVP에서 빼는 것
 

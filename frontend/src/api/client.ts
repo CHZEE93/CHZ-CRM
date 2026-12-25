@@ -27,6 +27,9 @@ export const API_BASE = '/api/v1';
 export const IF_MATCH = 'If-Match';
 export const IDEMPOTENCY_KEY = 'Idempotency-Key';
 export const CSRF_HEADER = 'X-CSRF-Token';
+/** 화면이 스스로 보내는 조회 표시 — 서버는 이 GET으로 유휴 만료를 연장하지 않는다(screen-spec §7.4) */
+export const BACKGROUND_REQUEST_HEADER = 'X-Background-Request';
+export const BACKGROUND_REQUEST_VALUE = '1';
 
 /** 낙관적 잠금 버전을 가진 것: 단건 응답 본문, 목록 항목(api §4 목록 항목에도 version) */
 export interface Versioned {
@@ -41,6 +44,8 @@ export interface RequestOptions {
   query?: QueryInput;
   signal?: AbortSignal;
   headers?: SafeHeaders;
+  /** 사용자 조작 없이 보내는 자동 조회. GET에만 적용한다(그 밖의 요청은 무시) */
+  background?: boolean;
 }
 
 export interface ApiResponse<T> {
@@ -106,7 +111,7 @@ export type SubmissionState = 'ready' | 'sending' | 'succeeded' | 'failed';
  */
 export class Submission<T> {
   readonly key: string;
-  readonly method: 'POST';
+  readonly method: 'POST' | 'PUT';
   readonly path: string;
   /** 고정된 본문(JSON 문자열) */
   readonly body: string | undefined;
@@ -118,11 +123,11 @@ export class Submission<T> {
 
   /** @internal ApiClient.prepareCreate / prepareAction 으로 만든다 */
   constructor(
-    init: { key: string; path: string; body: string | undefined; ifMatch: string | null },
+    init: { key: string; path: string; body: string | undefined; ifMatch: string | null; method?: 'PUT' },
     exec: (s: Submission<T>, signal?: AbortSignal) => Promise<ApiResponse<T>>,
   ) {
     this.key = init.key;
-    this.method = 'POST';
+    this.method = init.method ?? 'POST';
     this.path = init.path;
     this.body = init.body;
     this.ifMatch = init.ifMatch;
@@ -237,11 +242,16 @@ export class ApiClient {
     return this.submission<T>(path, body, ifMatchValue(target), options);
   }
 
-  private submission<T>(path: string, body: unknown, ifMatch: string | null, options: Omit<RequestOptions, 'signal'>): Submission<T> {
+  /** 멱등 키를 받는 PUT(마스터 ERP 매핑) 한 번 — `If-Match` 필수 + 새 키, 같은 제출의 재전송만 같은 키 */
+  preparePut<T>(path: string, target: Versioned, body: unknown, options: Omit<RequestOptions, 'signal'> = {}): Submission<T> {
+    return this.submission<T>(path, body, ifMatchValue(target), options, 'PUT');
+  }
+
+  private submission<T>(path: string, body: unknown, ifMatch: string | null, options: Omit<RequestOptions, 'signal'>, method?: 'PUT'): Submission<T> {
     const key = this.newKey();
     const frozen = body === undefined ? undefined : JSON.stringify(body);
-    return new Submission<T>({ key, path, body: frozen, ifMatch }, (s, signal) =>
-      this.request<T>('POST', s.path, { ...options, signal, body: s.body, ifMatch: s.ifMatch, idempotencyKey: s.key }),
+    return new Submission<T>({ key, path, body: frozen, ifMatch, method }, (s, signal) =>
+      this.request<T>(s.method, s.path, { ...options, signal, body: s.body, ifMatch: s.ifMatch, idempotencyKey: s.key }),
     );
   }
 
@@ -262,6 +272,7 @@ export class ApiClient {
     for (const h of [IF_MATCH, IDEMPOTENCY_KEY, CSRF_HEADER]) headers.delete(h); // 타입을 우회해 넣은 값도 버린다
     headers.set('Accept', 'application/json, application/problem+json');
     if (o.body !== undefined) headers.set('Content-Type', 'application/json');
+    if (method === 'GET' && o.background) headers.set(BACKGROUND_REQUEST_HEADER, BACKGROUND_REQUEST_VALUE);
     if (method !== 'GET') {
       const csrf = this.getCsrfToken();
       if (csrf) headers.set(CSRF_HEADER, csrf);
