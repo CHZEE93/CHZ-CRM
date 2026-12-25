@@ -1,6 +1,6 @@
 # 시스템 관리 실서버 브라우저 흐름 (V9-FE)
 
-실행 2026-12-13T05:25:33.867Z · API http://127.0.0.1:18181
+실행 2026-12-25T04:45:52.590Z · API http://127.0.0.1:18261
 
 - 확인: 운영 관리자 로그인
 - 확인: 사용자 목록 8건
@@ -31,12 +31,12 @@
 - 확인: 비활성 사용자의 로그인은 거부되어 로그인 화면에 머문다
 - 확인: 재활성 → 서랍 칩 활성
 - 확인: 열린 레코드 건수 안내: "고객사 1건"
-- 확인: 이관 대상은 영업 역할 보유자만, 자기 제외(4명)
+- 확인: 이관 대상은 transferEligible(시드의 영업 역할)만, 자기 제외(4명)
 - 확인: 이관하고 비활성화 → 서랍 칩 비활성
-- 확인: 이관된 고객사의 담당자: 대조 수정 mxlegmvr4161 (선택 대조 수정 mxlegmvr4161)
+- 확인: 이관된 고객사의 담당자: 대조 수정 my2ibnzi279 (선택 대조 수정 my2ibnzi279)
 - 확인: 목록의 비활성 필터에 이관·비활성화한 사용자가 보인다
 - 확인: 본인 서랍: 역할 변경 막힘 + 사유 "자기 자신의 역할과 상태는 바꿀 수 없습니다. 다른 운영 관리자에게 요청해주세요."
-- 확인: 코드 값 추가: FLMXLEGQ36
+- 확인: 코드 값 추가: FLMY2IBV63
 - 확인: 코드 값 사용 안 함 → 표 칩 사용 안 함
 - 확인: 기업명 수정 저장
 - 확인: 기업명 원래대로
@@ -59,6 +59,6 @@
 - [error] Failed to load resource: the server responded with a status of 401 (Unauthorized)
 - [http 409] POST /api/v1/admin/users
 - [error] Failed to load resource: the server responded with a status of 409 (Conflict)
-- [http 409] POST /api/v1/admin/users/01a26ddc-cf1b-704e-b8f7-6e212c1f8e29/actions/deactivate
+- [http 409] POST /api/v1/admin/users/01a2ab84-bec9-7533-a3db-fae6c8ea84f5/actions/deactivate
 - [error] Failed to load resource: the server responded with a status of 409 (Conflict)
 - rep [error] Failed to load resource: the server responded with a status of 401 (Unauthorized)
