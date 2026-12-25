@@ -33,6 +33,8 @@ export interface CurrentUser {
   companyName: string;
   /** 서버 역할 키(`SALES_REP` …). 모르는 키도 그대로 둔다 */
   roles: readonly string[];
+  /** `/auth/me`·로그인 응답의 `roleRefs`(활성 역할의 DB 이름). 서버가 안 주면 없다. 표시용 — 권한 판단에는 쓰지 않는다 */
+  roleRefs?: readonly { code: string; name: string }[];
   /**
    * 메뉴·화면을 여는 권한 문자열 — `accessLevel`이 FULL인 행만. 요약(SUMMARY)만 가진 권한(예: 연동 운영자의 고객 조회)은
    * 목록 메뉴·화면을 열지 않는다(ui-sitemap §2.3). 전체 행은 `grants`.
@@ -42,7 +44,7 @@ export interface CurrentUser {
   grants?: readonly PermissionGrant[];
 }
 
-/** 새 역할(`CUSTOM_n`)의 이름은 `/auth/me`에 없다(역할 조회는 운영 관리자 전용) — 코드 대신 일반 표현 */
+/** `roleRefs`가 없는 응답에서 새 역할(`CUSTOM_n`)의 이름은 알 수 없다(역할 조회는 운영 관리자 전용) — 코드 대신 일반 표현 */
 export const CUSTOM_ROLE_LABEL = '사용자 정의 역할';
 
 export function roleLabel(role: string): string {
@@ -113,4 +115,9 @@ export const PERM = {
 export function canAny(user: Pick<CurrentUser, 'permissions'>, required: readonly Permission[] | undefined): boolean {
   if (!required || required.length === 0) return true;
   return required.some((p) => user.permissions.includes(p));
+}
+
+/** 화면에 보일 역할 이름: `roleRefs`가 있으면 서버 이름, 없으면 코드에서(시스템 4종 이름·그 밖 일반 표현) */
+export function roleNamesOf(user: Pick<CurrentUser, 'roles' | 'roleRefs'>): string[] {
+  return [...new Set(user.roleRefs ? user.roleRefs.map((r) => r.name) : user.roles.map(roleLabel))];
 }

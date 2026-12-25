@@ -732,3 +732,32 @@ describe('403 FORBIDDEN 뒤 /auth/me 다시 읽기', () => {
     expect(document.querySelector('[data-action="new-user"]')).toBeNull();
   });
 });
+
+// ---------------------------------------------------------------- P6: 헤더 사용자 메뉴의 역할 이름(roleRefs)
+
+describe('사용자 메뉴의 역할 이름', () => {
+  async function menuText(me: MeOut & { roleRefs?: { code: string; name: string }[] }) {
+    const user = userEvent.setup();
+    setup('/probe-screen', (req) => (path(req).endsWith('/auth/me') ? json(me) : problem(404, 'NOT_FOUND')));
+    await user.click(await screen.findByRole('button', { name: /사용자 메뉴/ }));
+    return screen.getByRole('dialog', { name: '사용자 메뉴' }).querySelector('.c-who .p-hint')!.textContent;
+  }
+
+  it('roleRefs가 있으면 새 역할과 이름이 바뀐 시스템 역할을 서버 이름으로', async () => {
+    const roleRefs = [
+      { code: 'SALES_REP', name: '국내 영업' },
+      { code: 'CUSTOM_1', name: '지역 영업' },
+    ];
+    expect(await menuText({ ...meFor('SALES_REP'), roles: ['SALES_REP', 'CUSTOM_1'], roleRefs })).toBe('국내 영업, 지역 영업 · 테스트 기업');
+  });
+
+  it('roleRefs가 없으면 시스템 역할은 기존 이름, 그 밖은 사용자 정의 역할(한 번만)', async () => {
+    expect(await menuText({ ...meFor('SALES_REP'), roles: ['SALES_REP', 'CUSTOM_1', 'CUSTOM_2'] })).toBe('영업 담당자, 사용자 정의 역할 · 테스트 기업');
+  });
+
+  it('roleRefs·roles는 메뉴 권한에 영향이 없다', () => {
+    const base = sessionFromMe(meFor('SALES_REP'));
+    const renamed = sessionFromMe({ ...meFor('SALES_REP'), roles: ['ADMIN'], roleRefs: [{ code: 'ADMIN', name: '운영 관리자' }] } as MeOut);
+    expect(renamed.user.permissions).toEqual(base.user.permissions);
+  });
+});
