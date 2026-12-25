@@ -1,8 +1,9 @@
 """역할 시드·역할 배정·소유자 지정 검사 (F-05).
 
 - `seed_company_roles`: 기업 생성 시드(`provisioning.ROLE_SEEDERS`). 기본 역할 4종과 권한표(`domain.rbac`)를
-  그 기업에 복사한다. 멱등 — 없는 역할·권한 행만 넣고 기존 행은 덮어쓰지 않는다. 시드 경로(`crm_owner` +
-  기업 컨텍스트) 전용.
+  그 기업에 복사한다. 멱등 — 없는 역할은 권한까지 만들고, **이미 있는 역할은 고치지 않는다**(관리자가 수정한
+  이름·권한이 재실행으로 되살아나지 않게, P6 A-9). 예외: ADMIN은 빠진 권한 행만 채운다. 시드 경로
+  (`crm_owner` + 기업 컨텍스트) 전용.
 - `assign_roles`: membership의 역할을 바꾼다(호출하는 쪽 트랜잭션). 바뀌면 그 membership 세션을 즉시 무효화한다
   (`revoke_membership_sessions`, `ROLES_CHANGED`). 권한은 요청마다 다시 읽으므로 세션에 남은 권한은 없다.
 - `grant_role_on_seed`: 시드 경로에서 역할 하나를 붙인다(최초 관리자 ADMIN).
@@ -13,17 +14,20 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import Connection, delete, select
+from sqlalchemy import Connection, delete, func, select
 from sqlalchemy.orm import Session
 
+from chz_crm.modules.iam.application.authorization import transfer_eligible_membership_ids
 from chz_crm.modules.iam.domain.rbac import (
     ROLE_GRANTS,
     ROLE_NAMES,
     RoleCode,
+    role_sort_key,
     validate_grant,
 )
 from chz_crm.modules.iam.infrastructure import identity_repository as repo
@@ -40,6 +44,23 @@ INACTIVE_ASSIGNEE = "INACTIVE_ASSIGNEE"
 
 class UnknownMembership(LookupError):
     """그 기업에 membership이 없다."""
+
+
+class UnknownRoleCodes(LookupError):
+    """그 기업에 없거나 꺼진 역할 코드를 배정하려 했다. 호출하는 쪽이 422 `roles`·`INVALID_CHOICE`로 바꾼다."""
+
+    def __init__(self, codes: Sequence[str]) -> None:
+        super().__init__(f"없거나 꺼진 역할: {list(codes)}")
+        self.codes = tuple(codes)
+
+
+def invalid_role_codes(session: Session, codes: Iterable[str]) -> list[str]:
+    """`codes` 중 이 기업에 없거나 꺼진 역할 코드(코드 순). 읽기만 한다 — 422를 만들기 전 검사용."""
+    wanted = {str(c) for c in codes}
+    active = set(
+        session.scalars(select(Role.code).where(Role.code.in_(wanted), Role.is_active.is_(True)))
+    )
+    return sorted(wanted - active)
 
 
 # ---------------------------------------------------------------- 시드 (crm_owner + 기업 컨텍스트)
@@ -69,6 +90,10 @@ def seed_company_roles(
             role = Role(code=code.value, name=ROLE_NAMES[code], is_system=True, **audit)
             session.add(role)
             session.flush()
+        elif code is not RoleCode.ADMIN:
+            # 이미 있는 역할은 관리자가 고친 것일 수 있다 — 이름·권한 모두 덮지 않는다(P6 A-9).
+            # ADMIN만 예외: 수정할 수 없는 역할이라 빠진 행만 채운다(새 `admin.*` 권한을 받는 유일한 길).
+            continue
         existing = {
             (p.permission, p.scope)
             for p in session.scalars(
@@ -139,24 +164,25 @@ def assign_roles(
     *,
     company_id: UUID,
     user_id: UUID,
-    roles: Iterable[RoleCode],
+    roles: Iterable[str],
     now: datetime,
 ) -> bool:
-    """membership의 역할을 `roles`로 바꾼다. 바뀌었으면 그 membership 세션을 모두 무효화하고 True.
+    """membership의 역할을 `roles`(역할 코드 문자열)로 바꾼다. 바뀌었으면 그 membership 세션을 모두 무효화하고 True.
 
     `company_membership`을 `FOR UPDATE`로 잠근다(rules §3.1 잠금 순서 첫 자리, 비활성화와 같은 잠금).
-    기본 역할(`is_system`)만 배정할 수 있다(MVP 고정 세트). 감사 컬럼은 Unit of Work가 채운다.
+    그 기업의 **활성 역할**만 배정할 수 있다(시스템 역할 4종·새 역할). 없는 코드·꺼진 역할은 `UnknownRoleCodes`.
+    감사 컬럼은 Unit of Work가 채운다.
     """
-    wanted = {RoleCode(r).value for r in roles}
+    wanted = {str(r) for r in roles}
     membership = repo.get_membership(
         session, company_id=company_id, user_id=user_id, for_update=True
     )
     if membership is None:
         raise UnknownMembership(f"membership 없음: company={company_id} user={user_id}")
-    by_code = {r.code: r for r in session.scalars(select(Role).where(Role.is_system.is_(True)))}
+    by_code = {r.code: r for r in session.scalars(select(Role).where(Role.is_active.is_(True)))}
     missing = wanted - set(by_code)
     if missing:
-        raise LookupError(f"기업에 역할이 시드되지 않았다: {sorted(missing)}")
+        raise UnknownRoleCodes(sorted(missing))
     current = {
         mr.role_id: mr
         for mr in session.scalars(
@@ -231,3 +257,59 @@ def lock_assignable_members(
     locked = lock_rows(session, model, [m.id for m in memberships], LockMode.SHARE)
     if len(locked) != len(memberships) or any(m.status != ACTIVE for m in locked):
         raise inactive_assignee()
+
+
+# ---------------------------------------------------------------- 역할 목록·이관 대상 판정 (P6 BE-A1)
+
+
+@dataclass(frozen=True)
+class RoleListItem:
+    id: UUID
+    code: str
+    name: str
+    is_system: bool
+    is_active: bool
+    #: 이 역할을 가진 **활성** 구성원 수(비활성 구성원은 세지 않는다 — 역할 끄기 판정과 같은 기준)
+    assigned_count: int
+    version: int
+
+
+def list_roles(
+    session: Session, *, company_id: UUID, include_inactive: bool = False
+) -> list[RoleListItem]:
+    """기업의 역할 목록(시스템 4종 → 새 역할). 기본은 활성만(역할 배정 폼이 그대로 쓴다)."""
+    stmt = select(Role).where(Role.company_id == company_id)
+    if not include_inactive:
+        stmt = stmt.where(Role.is_active.is_(True))
+    roles = sorted(session.scalars(stmt), key=lambda r: role_sort_key(r.code))
+    active_ids = repo.active_membership_ids(session, company_id=company_id)
+    count_rows = (
+        session.execute(
+            select(MembershipRole.role_id, func.count())
+            .where(MembershipRole.membership_id.in_(active_ids))
+            .group_by(MembershipRole.role_id)
+        ).all()
+        if active_ids
+        else []
+    )
+    counts = {row[0]: row[1] for row in count_rows}
+    return [
+        RoleListItem(
+            id=r.id,
+            code=r.code,
+            name=r.name,
+            is_system=r.is_system,
+            is_active=r.is_active,
+            assigned_count=counts.get(r.id, 0),
+            version=r.version,
+        )
+        for r in roles
+    ]
+
+
+def can_take_ownership(session: Session, *, company_id: UUID, membership_id: UUID) -> bool:
+    """이관 대상 검사(`admin_users._check_transfer_target`)용 단건 판정. 판정 로직은 `lookups`의 `transferEligible`과
+    같은 함수(`authorization.transfer_eligible_membership_ids`)다."""
+    return membership_id in transfer_eligible_membership_ids(
+        session, company_id=company_id, membership_ids=[membership_id]
+    )

@@ -38,6 +38,7 @@ export function sessionFromMe(me: MeOut): AuthSession {
       email: me.user.email,
       companyName: me.company.name,
       roles: [...me.roles],
+      roleRefs: me.roleRefs.map((r) => ({ code: r.code, name: r.name })),
       permissions: full,
       grants,
     },

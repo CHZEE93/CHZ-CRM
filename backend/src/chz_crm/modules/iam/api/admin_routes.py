@@ -36,10 +36,10 @@ from chz_crm.modules.iam.api.admin_dto import (
     UserPatchIn,
     UserRolesIn,
 )
-from chz_crm.modules.iam.application import admin_codes, admin_company, admin_users
+from chz_crm.modules.iam.application import admin_codes, admin_company, admin_users, rbac_admin
 from chz_crm.modules.iam.application.permissions import Permission, context_authorization
 from chz_crm.modules.iam.domain.owned_records import OwnedRecordKind
-from chz_crm.modules.iam.domain.rbac import ROLE_NAMES, Authorization, RoleCode
+from chz_crm.modules.iam.domain.rbac import Authorization
 from chz_crm.shared.api_model import AvailableAction
 from chz_crm.shared.command import (
     Command,
@@ -205,9 +205,39 @@ def build_router() -> APIRouter:
     # ============================================================ 역할·사용자
 
     @router.get("/admin/roles", response_model=AdminRoleList, responses=problem_responses(401, 403))
-    def list_roles(_auth: Annotated[Authorization, Depends(USER_MANAGE)]) -> AdminRoleList:
-        """역할 선택지(MVP 고정 4종)."""
-        return AdminRoleList(items=[AdminRoleOut(code=c, name=ROLE_NAMES[c]) for c in RoleCode])
+    def list_roles(
+        _auth: Annotated[Authorization, Depends(USER_MANAGE)],
+        uow: UnitOfWorkDep,
+        include_inactive: Annotated[
+            bool,
+            Query(
+                alias="includeInactive",
+                description="true면 꺼진 역할도 포함(기본 false = 활성만, 배정 폼이 그대로 쓴다).",
+            ),
+        ] = False,
+    ) -> AdminRoleList:
+        """역할 목록(시스템 4종 → 새 역할). `assignedCount` = 그 역할을 가진 활성 구성원 수."""
+
+        def fn(s: Session) -> AdminRoleList:
+            items = rbac_admin.list_roles(
+                s, company_id=_auth.company_id, include_inactive=include_inactive
+            )
+            return AdminRoleList(
+                items=[
+                    AdminRoleOut(
+                        id=i.id,
+                        code=i.code,
+                        name=i.name,
+                        is_system=i.is_system,
+                        is_active=i.is_active,
+                        assigned_count=i.assigned_count,
+                        version=i.version,
+                    )
+                    for i in items
+                ]
+            )
+
+        return uow.run(fn)
 
     @router.get(
         USERS, response_model=AdminUserPage, responses=problem_responses(400, 401, 403, 422)
@@ -219,7 +249,7 @@ def build_router() -> APIRouter:
             str | None, Query(max_length=100, description="이메일·표시명 부분 일치")
         ] = None,
         status: Annotated[admin_users.StatusFilter | None, Query()] = None,
-        role: Annotated[RoleCode | None, Query()] = None,
+        role: Annotated[str | None, Query(max_length=50, description="역할 코드")] = None,
         sort: Annotated[
             str,
             Query(
@@ -403,7 +433,7 @@ def build_router() -> APIRouter:
         """비활성화(세션 즉시 폐기). 검사 순서: 이미 비활성 409 `INVALID_STATE_TRANSITION` → 자기 자신 409
         `SELF_CHANGE_FORBIDDEN` → 마지막 활성 관리자 409 `LAST_ADMIN_REQUIRED` → 열린 소유 레코드가 있는데
         `transferToUserId`가 없으면 409 `OPEN_RECORDS_OWNED`(`openRecords` 종류별 건수, 상한 초과면 `transferLimit`)
-        → 이관 대상이 없음·다른 기업·비활성이면 409 `INACTIVE_ASSIGNEE`, 자기 자신·영업 역할 없음이면 422
+        → 이관 대상이 없음·다른 기업·비활성이면 409 `INACTIVE_ASSIGNEE`, 자기 자신·이관 자격 없음이면 422
         (`transferToUserId`·`INVALID_VALUE`) → 같은 트랜잭션에서 이관 + 비활성화. 운영 관리자가 영업 레코드 소유자를
         바꿀 수 있는 유일한 경로다(`*.transfer` 권한·행 범위 검사 없음, 레코드마다 기존 이관 감사)."""
         transfer_to = body.transfer_to_user_id if body is not None else None

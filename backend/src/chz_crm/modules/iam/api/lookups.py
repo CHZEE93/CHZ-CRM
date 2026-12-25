@@ -19,7 +19,6 @@ from fastapi import APIRouter, Path
 from sqlalchemy.orm import Session
 
 from chz_crm.modules.iam.application import lookups
-from chz_crm.modules.iam.domain.rbac import ROLE_NAMES, RoleCode
 from chz_crm.shared.api_model import ApiModel
 from chz_crm.shared.command import AuthenticatedTenant
 from chz_crm.shared.decimals import Rate
@@ -29,7 +28,7 @@ from chz_crm.shared.uow import UnitOfWorkDep
 
 
 class RoleRefOut(ApiModel):
-    code: RoleCode
+    code: str
     name: str
 
 
@@ -37,6 +36,9 @@ class AssignableMemberOut(ApiModel):
     user_id: UUID
     display_name: str
     roles: list[RoleRefOut]
+    #: 비활성화 일괄 이관을 받을 수 있는가: 활성 역할로 `lead.read`·`opportunity.read` FULL 보유(서버 이관 검사와
+    #: 같은 판정). 목록에서 빼지는 않는다 — 단건 이관·담당자 지정은 역할을 보지 않는다
+    transfer_eligible: bool
 
 
 class AssignableMemberList(ApiModel):
@@ -103,9 +105,8 @@ def list_assignable_members(
                 AssignableMemberOut(
                     user_id=m.user_id,
                     display_name=m.display_name,
-                    roles=[
-                        RoleRefOut(code=RoleCode(r), name=ROLE_NAMES[RoleCode(r)]) for r in m.roles
-                    ],
+                    roles=[RoleRefOut(code=code, name=role_name) for code, role_name in m.roles],
+                    transfer_eligible=m.transfer_eligible,
                 )
                 for m in members
             ]

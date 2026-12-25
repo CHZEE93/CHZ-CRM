@@ -17,7 +17,7 @@ import { api, createQueryClient, setCsrfToken } from '../src/api';
 import type { MeOut } from '../src/api/generated';
 import { buildRoutes } from '../src/app/routes';
 import { AuthProvider } from '../src/auth/AuthProvider';
-import type { RoleKey } from '../src/auth/user';
+import { ROLE_LABEL, type RoleKey } from '../src/auth/user';
 import { createFakeCustomerServer } from '../src/dev/customer/fakeCustomerServer';
 import { createFakeTaskServer } from '../src/dev/task/fakeTaskServer';
 import { json, problem } from './helpers/fakeFetch';
@@ -53,6 +53,7 @@ function server({ role = 'SALES_REP', otherRole, otherMustChange = false }: Opts
       user: { id: who === 'A' ? 'u-eunsol' : 'user-b', email: `${who.toLowerCase()}@example.invalid`, displayName: who === 'A' ? `${MARK}사용자` : '나새로' },
       company: { id: 'c-1', name: '테스트 기업' },
       roles: [r],
+      roleRefs: [{ code: r, name: ROLE_LABEL[r] }],
       permissions: grantsFor(r),
       companySettings: { baseCurrency: 'KRW', currencyMinorUnit: 0, timezone: 'Asia/Seoul', locale: 'ko-KR' },
       stages: [{ stageKey: 'PROPOSAL', label: '제안', category: 'OPEN', allowsQuoteSend: true, sortOrder: 20 }],

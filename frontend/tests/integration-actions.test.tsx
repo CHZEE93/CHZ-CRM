@@ -203,6 +203,7 @@ describe('매핑 정정', () => {
     expect(within(dlg).getByText('이 매핑은 이후 다른 요청에도 적용됩니다.')).toBeTruthy();
     expect(within(dlg).getByText(/수량 환산이 필요한 매핑은 여기서 처리할 수 없습니다/)).toBeTruthy();
     expect(within(dlg).getByText(/계약 단위 SET/)).toBeTruthy();
+    expect(within(dlg).getByText('요청 키·상업 스냅샷·금액은 바뀌지 않습니다.')).toBeTruthy();
     const save = () => within(dlg).getByRole('button', { name: '매핑 등록' }) as HTMLButtonElement;
     expect(save().disabled).toBe(true);
     await u.type(within(dlg).getByLabelText(/대상 Item/), 'ITM-2');

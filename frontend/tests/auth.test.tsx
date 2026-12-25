@@ -19,8 +19,9 @@ import { AuthProvider } from '../src/auth/AuthProvider';
 import { safeReturnPath } from '../src/auth/LoginPage';
 import { formatRemaining, loginNotice, LOGIN_TEXT } from '../src/auth/loginForm';
 import { initialsOf, sessionFromMe } from '../src/auth/me';
-import { accessLevelOf, type RoleKey } from '../src/auth/user';
+import { accessLevelOf, ROLE_LABEL, type RoleKey } from '../src/auth/user';
 import { HOME_LIMIT, HOME_RESOURCE } from '../src/home/api';
+import { PERMISSION_REFRESH_FAILED } from '../src/shell/AppShell';
 import { fakeFetch, json, problem, type Recorded } from './helpers/fakeFetch';
 import { ROLES, grantsFor } from './helpers/permissionTable';
 
@@ -34,6 +35,7 @@ function meFor(role: RoleKey, csrf = 'csrf-1', userId = `user-${role}`): MeOut {
     user: { id: userId, email: `${role.toLowerCase()}@example.invalid`, displayName: NAMES[role] },
     company: COMPANY,
     roles: [role],
+    roleRefs: [{ code: role, name: ROLE_LABEL[role] }],
     permissions: grantsFor(role),
     companySettings: { baseCurrency: 'KRW', currencyMinorUnit: 0, timezone: 'Asia/Seoul', locale: 'ko-KR' },
     stages: [
@@ -719,5 +721,201 @@ describe('가짜 사용자 전환은 실제 세션 아래에 없다', () => {
     expect(screen.getByText('다른 역할로 보려면 로그아웃 후 해당 계정으로 로그인하세요.')).toBeTruthy();
     expect(navLabels()).toEqual(before);
     expect(within(nav()).queryByRole('button', { name: '관리' })).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------- P6 A-6: 403 뒤 /auth/me 다시 읽기
+
+describe('403 FORBIDDEN 뒤 /auth/me 다시 읽기', () => {
+  const without = (me: MeOut, ...gone: string[]): MeOut => ({ ...me, permissions: me.permissions.filter((p) => !gone.includes(p.permission)) });
+
+  /** ADMIN으로 시작. `state.me`가 지금 서버의 권한, `/probe`는 `state.probe` 코드의 403 */
+  function server(at = '/probe-screen') {
+    const state = { me: meFor('ADMIN'), probe: 'FORBIDDEN' };
+    const utils = setup(at, (req) => {
+      const p = path(req);
+      if (p.endsWith('/auth/me')) return json(state.me);
+      if (p.endsWith('/probe')) return problem(403, state.probe);
+      return problem(403, 'FORBIDDEN');
+    });
+    const meCalls = () => utils.calls.filter((c) => path(c).endsWith('/auth/me')).length;
+    return { state, meCalls, ...utils };
+  }
+  const send = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(screen.getByRole('button', { name: '요청 보내기' }));
+    await waitFor(() => expect(probeOutput()).toMatch(/^실패/));
+  };
+
+  it('메뉴가 새 권한으로 바뀌고, 최소 간격 안의 403은 다시 읽지 않는다. 입력은 그대로', async () => {
+    const user = userEvent.setup();
+    const { state, meCalls } = server();
+    await screen.findByRole('textbox', { name: '메모' });
+    expect(navLabels()).toContain('사용자');
+    await user.type(screen.getByRole('textbox', { name: '메모' }), '작성 중');
+    state.me = without(meFor('ADMIN'), 'admin.user.manage');
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    await send(user);
+    await waitFor(() => expect(navLabels()).not.toContain('사용자'));
+    expect(meCalls()).toBe(2);
+    await send(user);
+    await send(user);
+    expect(meCalls()).toBe(2);
+    expect((screen.getByRole('textbox', { name: '메모' }) as HTMLTextAreaElement).value).toBe('작성 중');
+    clock.mockReturnValue(1_000_000 + 10_000);
+    await send(user);
+    await waitFor(() => expect(meCalls()).toBe(3));
+    clock.mockRestore();
+  });
+
+  it('다른 403(PASSWORD_CHANGE_REQUIRED 제외한 CSRF_FAILED)은 다시 읽지 않는다', async () => {
+    const user = userEvent.setup();
+    const { state, meCalls } = server();
+    await screen.findByRole('textbox', { name: '메모' });
+    state.probe = 'CSRF_FAILED';
+    await send(user);
+    expect(meCalls()).toBe(1);
+  });
+
+  it('권한이 줄었을 때만 조회 캐시를 비운다', async () => {
+    const user = userEvent.setup();
+    const { state, meCalls } = server();
+    await screen.findByRole('textbox', { name: '메모' });
+    qc.setQueryData(['cached'], 1);
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    await send(user); // 권한 그대로
+    await waitFor(() => expect(meCalls()).toBe(2));
+    expect(qc.getQueryData(['cached'])).toBe(1);
+    state.me = without(meFor('ADMIN'), 'audit.read');
+    clock.mockReturnValue(1_000_000 + 20_000);
+    await send(user);
+    await waitFor(() => expect(qc.getQueryData(['cached'])).toBeUndefined());
+    clock.mockRestore();
+  });
+
+  it('화면 조회가 403이면: /auth/me 한 번 → 메뉴가 빠지고 그 화면은 권한 없음 안내(반복 없음)', async () => {
+    const state = { me: meFor('ADMIN') };
+    const utils = setup('/admin/users', (req) => {
+      if (path(req).endsWith('/auth/me')) {
+        const res = json(state.me);
+        state.me = without(meFor('ADMIN'), 'admin.user.manage'); // 첫 응답 직후 권한이 빠진다
+        return res;
+      }
+      return problem(403, 'FORBIDDEN');
+    });
+    expect(await screen.findByText(/권한이 없습니다/)).toBeTruthy();
+    await waitFor(() => expect(navLabels()).not.toContain('사용자'));
+    expect(utils.calls.filter((c) => path(c).endsWith('/auth/me'))).toHaveLength(2);
+    expect(document.querySelector('[data-action="new-user"]')).toBeNull();
+  });
+});
+
+describe('403 뒤 다시 읽기의 결과별 동작', () => {
+  /** ADMIN(u-first)으로 시작. 첫 응답 뒤의 `/auth/me`는 `state.again`이 정한다. `/probe`는 403 FORBIDDEN */
+  function server(again: () => Response) {
+    const state = { again, first: true };
+    const utils = setup('/probe-screen', (req) => {
+      const p = path(req);
+      if (p.endsWith('/auth/me')) {
+        if (!state.first) return state.again();
+        state.first = false;
+        return json(meFor('ADMIN', 'csrf-1', 'u-first'));
+      }
+      if (p.endsWith('/probe')) return problem(403, 'FORBIDDEN');
+      return problem(404, 'NOT_FOUND');
+    });
+    const count = (tail: string) => utils.calls.filter((c) => path(c).endsWith(tail)).length;
+    return { state, count, ...utils };
+  }
+  async function start(utils: ReturnType<typeof server>) {
+    const user = userEvent.setup();
+    await user.type(await screen.findByRole('textbox', { name: '메모' }), '작성 중');
+    qc.setQueryData(['cached'], 1);
+    await user.click(screen.getByRole('button', { name: '요청 보내기' }));
+    return { user, ...utils };
+  }
+  const memo = () => screen.queryByRole('textbox', { name: '메모' }) as HTMLTextAreaElement | null;
+
+  it.each([
+    { role: 'SALES_REP' as const, landing: '/' },
+    { role: 'ADMIN' as const, landing: '/accounts' },
+  ])('다른 사용자($role): 이전 화면·캐시를 내리고 $landing 로 간다', async ({ role, landing }) => {
+    const { router } = await start(server(() => json(meFor(role, 'csrf-2', 'u-second'))));
+    await waitFor(() => expect(router.state.location.pathname).toBe(landing));
+    expect(memo()).toBeNull();
+    expect(qc.getQueryData(['cached'])).toBeUndefined();
+    expect(document.querySelector('[data-state-region="toast"]')?.textContent ?? '').toBe('');
+  });
+
+  it('다른 사용자이고 권한이 더 적어도 홈 조회는 한 번(캐시 정리가 겹치지 않는다)', async () => {
+    const { router, count } = await start(server(() => json(meFor('SALES_REP', 'csrf-2', 'u-second'))));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    await waitFor(() => expect(count('/home/summary')).toBe(1));
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(count('/home/summary')).toBe(1);
+  });
+
+  it('401: 화면을 내리고 로그인 화면으로', async () => {
+    const { router } = await start(server(() => unauth('SESSION_EXPIRED')));
+    expect(await screen.findByRole('heading', { name: '로그인' })).toBeTruthy();
+    expect(router.state.location.pathname).toBe('/login');
+    expect(memo()).toBeNull();
+    expect(document.querySelector('[data-slot="session-expired-form"]')).toBeNull();
+  });
+
+  it.each([
+    { name: '500', fail: () => problem(500, 'INTERNAL_ERROR') },
+    { name: '504 시간 초과', fail: () => problem(504, 'GATEWAY_TIMEOUT') },
+    {
+      name: '네트워크 오류',
+      fail: (): Response => {
+        throw new TypeError('Failed to fetch');
+      },
+    },
+  ])('$name: 화면·권한·캐시는 그대로 두고 알리며, 최소 간격 뒤의 403에서 다시 읽는다', async ({ fail }) => {
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    const utils = server(fail);
+    const { user, router, state, count } = await start(utils);
+    expect(await screen.findByText(PERMISSION_REFRESH_FAILED)).toBeTruthy();
+    expect(probeOutput()).toBe('실패 FORBIDDEN');
+    expect(router.state.location.pathname).toBe('/probe-screen');
+    expect(memo()!.value).toBe('작성 중');
+    expect(navLabels()).toContain('사용자');
+    expect(qc.getQueryData(['cached'])).toBe(1);
+
+    await user.click(screen.getByRole('button', { name: '요청 보내기' }));
+    expect(count('/auth/me')).toBe(2);
+
+    state.again = () => json({ ...meFor('ADMIN', 'csrf-1', 'u-first'), permissions: grantsFor('ADMIN').filter((g) => g.permission !== 'admin.user.manage') });
+    clock.mockReturnValue(1_000_000 + 10_000);
+    await user.click(screen.getByRole('button', { name: '요청 보내기' }));
+    await waitFor(() => expect(navLabels()).not.toContain('사용자'));
+    expect(count('/auth/me')).toBe(3);
+    expect(memo()!.value).toBe('작성 중');
+    clock.mockRestore();
+  });
+});
+
+// ---------------------------------------------------------------- P6: 헤더 사용자 메뉴의 역할 이름(roleRefs)
+
+describe('사용자 메뉴의 역할 이름', () => {
+  async function menuText(me: MeOut) {
+    const user = userEvent.setup();
+    setup('/probe-screen', (req) => (path(req).endsWith('/auth/me') ? json(me) : problem(404, 'NOT_FOUND')));
+    await user.click(await screen.findByRole('button', { name: /사용자 메뉴/ }));
+    return screen.getByRole('dialog', { name: '사용자 메뉴' }).querySelector('.c-who .p-hint')!.textContent;
+  }
+
+  it('새 역할과 이름이 바뀐 시스템 역할을 서버 이름으로', async () => {
+    const roleRefs = [
+      { code: 'SALES_REP', name: '국내 영업' },
+      { code: 'CUSTOM_1', name: '지역 영업' },
+    ];
+    expect(await menuText({ ...meFor('SALES_REP'), roles: ['SALES_REP', 'CUSTOM_1'], roleRefs })).toBe('국내 영업, 지역 영업 · 테스트 기업');
+  });
+
+  it('roleRefs·roles는 메뉴 권한에 영향이 없다', () => {
+    const base = sessionFromMe(meFor('SALES_REP'));
+    const renamed = sessionFromMe({ ...meFor('SALES_REP'), roles: ['ADMIN'], roleRefs: [{ code: 'ADMIN', name: '운영 관리자' }] });
+    expect(renamed.user.permissions).toEqual(base.user.permissions);
   });
 });

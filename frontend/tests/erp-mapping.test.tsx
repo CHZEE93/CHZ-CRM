@@ -114,6 +114,8 @@ describe('등록·정정', () => {
     const { fake } = await open();
     await u.click(rowButton('P-0002'));
     const d = await dialog();
+    expect(within(d).getByText('이 매핑은 이후 다른 요청에도 적용됩니다.')).toBeTruthy();
+    expect(within(d).queryByText(/요청 키·상업 스냅샷·금액/)).toBeNull();
     expect(within(d).getByRole('button', { name: '매핑 등록' })).toHaveProperty('disabled', true);
     await u.type(within(d).getByRole('textbox', { name: /대상 Item/ }), ' ERP-I-EA-0002 ');
     await u.click(within(d).getByRole('button', { name: '매핑 등록' }));

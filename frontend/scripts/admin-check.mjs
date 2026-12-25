@@ -32,11 +32,15 @@ const rows = [];
 const TRACE = '4bf92f3577b34da6a3ce929d0e0e4736';
 const ID = (n) => `00000000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`;
 const PW = 'x'.repeat(12); // 가상 자리 표시 값
+const mkRole = (n, code, name, over = {}) => ({ id: ID(50 + n), code, name, isSystem: !code.startsWith('CUSTOM_'), isActive: true, assignedCount: 1, version: 1, ...over });
 const ROLES = [
-  { code: 'ADMIN', name: '운영 관리자' },
-  { code: 'SALES_MANAGER', name: '영업 관리자' },
-  { code: 'SALES_REP', name: '영업 담당자' },
-  { code: 'INTEGRATION_OPERATOR', name: '연동 운영자' },
+  mkRole(1, 'ADMIN', '운영 관리자'),
+  mkRole(2, 'SALES_MANAGER', '영업 관리자'),
+  mkRole(3, 'SALES_REP', '영업 담당자'),
+  mkRole(4, 'INTEGRATION_OPERATOR', '연동 운영자'),
+  // 새 역할(긴 이름 — 넘침 확인)과 꺼진 역할
+  mkRole(5, 'CUSTOM_1', '수도권 동남부 산업용 장비 특수 거래처 전담 영업 지원 담당(가상의 긴 역할 이름)'),
+  mkRole(6, 'CUSTOM_2', '단기 지원', { isActive: false }),
 ];
 
 const mkUser = (id, n, over = {}) => ({ id, email: `user${n}@example.invalid`, displayName: ['', '서하린', '다른 관리자', '지은솔', '한도윤'][n] ?? `사용자 ${n}`, status: 'ACTIVE', roles: ['SALES_REP'], lastLoginAt: '2026-12-01T01:30:00Z', createdAt: '2026-11-01T00:00:00Z', deactivatedAt: null, version: 1, ...over });
@@ -49,7 +53,7 @@ const OWNED = {
 
 function fakeApi() {
   // 로그인한 관리자 본인의 id는 mock-auth의 `u-admin`
-  const users = [mkUser('u-admin', 1, { roles: ['ADMIN'] }), mkUser(ID(2), 2, { roles: ['ADMIN'] }), mkUser(ID(3), 3), mkUser(ID(4), 4, { roles: ['SALES_MANAGER'] }), mkUser(ID(5), 5, { status: 'INACTIVE', deactivatedAt: '2026-12-02T00:00:00Z' })];
+  const users = [mkUser('u-admin', 1, { roles: ['ADMIN'] }), mkUser(ID(2), 2, { roles: ['ADMIN'] }), mkUser(ID(3), 3, { roles: ['SALES_REP', 'CUSTOM_1', 'CUSTOM_2'] }), mkUser(ID(4), 4, { roles: ['SALES_MANAGER'] }), mkUser(ID(5), 5, { status: 'INACTIVE', deactivatedAt: '2026-12-02T00:00:00Z' })];
   const values = [1, 2, 3, 4].map((n) => mkVal(n));
   const company = { id: ID(1), name: '데모 기업(가상)', baseCurrency: 'KRW', baseCurrencyMinorUnit: 0, timezone: 'Asia/Seoul', locale: 'ko-KR', settings: {}, version: 1 };
   const audit = [
@@ -75,16 +79,17 @@ function fakeApi() {
     const body = () => JSON.parse(req.postData() ?? '{}');
     const ifMatch = req.headers()['if-match'];
 
-    if (p === '/admin/roles') return reply(200, { items: ROLES });
+    if (p === '/admin/roles') return reply(200, { items: url.searchParams.get('includeInactive') === 'true' ? ROLES : ROLES.filter((r) => r.isActive) });
     if (p === '/lookups/assignable-members') {
       const role = (code) => ({ code, name: ROLES.find((r) => r.code === code).name });
+      const member = (userId, displayName, code, transferEligible) => ({ userId, displayName, roles: [role(code)], transferEligible });
       return reply(200, {
         items: [
-          { userId: 'u-admin', displayName: '서하린', roles: [role('ADMIN')] },
-          { userId: ID(2), displayName: '다른 관리자', roles: [role('ADMIN')] },
-          { userId: ID(3), displayName: '지은솔', roles: [role('SALES_REP')] },
-          { userId: ID(4), displayName: '한도윤', roles: [role('SALES_MANAGER')] },
-          { userId: ID(6), displayName: '박서연', roles: [role('SALES_REP')] },
+          member('u-admin', '서하린', 'ADMIN', false),
+          member(ID(2), '다른 관리자', 'ADMIN', false),
+          member(ID(3), '지은솔', 'SALES_REP', true),
+          member(ID(4), '한도윤', 'SALES_MANAGER', true),
+          member(ID(6), '박서연', 'CUSTOM_1', true),
         ],
       });
     }
@@ -238,6 +243,10 @@ async function main() {
         // 사용자 목록
         await page.goto(`${base}/admin/users`, { waitUntil: 'networkidle' });
         await step('users', () => page.waitForSelector('tr[data-row-id]'));
+        // 역할 필터(새 역할·꺼진 역할 이름)
+        await page.getByRole('button', { name: /^역할/ }).click();
+        await step('users-role-filter', () => page.waitForSelector('[role="menuitemradio"]:has-text("(비활성)")'));
+        await page.keyboard.press('Escape');
         // 서랍(다른 사용자) · 자기 자신(막힌 버튼 + 사유)
         await page.goto(`${base}/admin/users?user=${ID(3)}`, { waitUntil: 'networkidle' });
         await step('user-drawer', () => page.waitForSelector('.c-drawer [data-slot="email"]'));
@@ -249,6 +258,7 @@ async function main() {
         await page.getByRole('button', { name: '역할 변경' }).click();
         await step('user-roles', async () => {
           await page.waitForSelector(`${dialogOpen} [data-role]`);
+          await page.waitForSelector(`${dialogOpen} [data-slot="inactive-roles-notice"]`);
           await page.waitForTimeout(250);
         });
         // 비활성화 → 열린 레코드 이관 단계(한도윤) · 상한 초과(지은솔)
@@ -397,7 +407,7 @@ async function main() {
 
     writeFileSync(
       path.join(OUT, 'summary.md'),
-      ['# 시스템 관리 브라우저 확인 (V9-FE)', '', '| 테마 | 폭 | 가로 스크롤 | 대비 검사 항목 수(사용자/서랍/본인 서랍/역할/이관/이관 상한/등록/기업/코드/코드편집/Audit) |', '|---|---|---|---|', ...rows, '', '## 키보드 흐름', '', ...steps.map((s) => `- ${s}`), '', `## 콘솔 오류·경고: ${msgs.length}건`, ...msgs.map((m) => `- ${m}`), '', `## 실패: ${failures.length}건`, ...failures.map((f) => `- ${f}`), ''].join('\n'),
+      ['# 시스템 관리 브라우저 확인 (V9-FE)', '', '| 테마 | 폭 | 가로 스크롤 | 대비 검사 항목 수(사용자/역할 필터/서랍/본인 서랍/역할/이관/이관 상한/등록/기업/코드/코드편집/Audit) |', '|---|---|---|---|', ...rows, '', '## 키보드 흐름', '', ...steps.map((s) => `- ${s}`), '', `## 콘솔 오류·경고: ${msgs.length}건`, ...msgs.map((m) => `- ${m}`), '', `## 실패: ${failures.length}건`, ...failures.map((f) => `- ${f}`), ''].join('\n'),
     );
     for (const m of msgs) fail(`콘솔: ${m}`);
   } finally {

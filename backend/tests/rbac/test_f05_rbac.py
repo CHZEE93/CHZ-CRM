@@ -18,7 +18,7 @@ from chz_crm.main import AUTHENTICATED_ROUTES, DOC_ROUTES, public_routes
 from chz_crm.modules.iam import public as iam
 from chz_crm.modules.iam.application import seed_admin as seed_module
 from chz_crm.provisioning import ROLE_SEEDERS, prepare_company, provision_company, seed_company
-from chz_crm.shared.db_roles import APP_ROLE
+from chz_crm.shared.db_roles import APP_ROLE, WORKER_ROLE
 from chz_crm.shared.model import new_id
 from chz_crm.shared.tenancy import TenantContext, set_db_company_context
 from tests.conftest import T0, role_url
@@ -180,10 +180,12 @@ def test_company_provisioning_seeds_four_roles_and_the_table(owner_engine: Engin
     assert _role_rows(owner_engine, company) == rows
 
 
-def test_roles_are_company_scoped_and_read_only_for_runtime(world: World, test_db_url: URL) -> None:
-    engine = create_engine(role_url(test_db_url, APP_ROLE), poolclass=NullPool)
+def test_roles_are_company_scoped_and_read_only_for_worker(world: World, test_db_url: URL) -> None:
+    """P6 0023: `crm_app`은 역할 정의에 쓸 수 있다(역할 수정 API). 쓰기가 없는 쪽은 `crm_worker`다."""
+    app_engine = create_engine(role_url(test_db_url, APP_ROLE), poolclass=NullPool)
+    engine = create_engine(role_url(test_db_url, WORKER_ROLE), poolclass=NullPool)
     try:
-        with engine.begin() as conn:
+        with app_engine.begin() as conn:
             set_db_company_context(conn, world.companies["A"])
             ids = set(conn.execute(text("SELECT DISTINCT company_id FROM role")).scalars())
             assert ids == {world.companies["A"]}  # RLS: 다른 기업 역할은 보이지 않는다
@@ -198,6 +200,7 @@ def test_roles_are_company_scoped_and_read_only_for_runtime(world: World, test_d
                 conn.execute(text(stmt), {"c": world.companies["A"], "u": world.system_user_id})
     finally:
         engine.dispose()
+        app_engine.dispose()
 
 
 # ---------------------------------------------------------------- 6. F-04 연결: /auth/me·최초 관리자·역할 변경
@@ -504,10 +507,10 @@ def test_visibility_check_catches_a_scope_that_ignores_ownership(
     )
 
 
-def test_runtime_role_can_write_membership_role_but_not_role_tables(
+def test_runtime_role_can_write_membership_role_but_worker_cannot_write_role_tables(
     world: World, test_db_url: URL
 ) -> None:
-    """회수는 role·role_permission에만: crm_app은 기업 컨텍스트 안에서 membership_role을 쓴다(실제 접속)."""
+    """P6 0023: `crm_app`은 membership_role·역할 정의를 쓴다. 역할 정의 쓰기가 없는 쪽은 `crm_worker`다."""
     company = world.companies["A"]
     engine = create_engine(role_url(test_db_url, APP_ROLE), poolclass=NullPool)
     try:
@@ -534,9 +537,16 @@ def test_runtime_role_can_write_membership_role_but_not_role_tables(
             )
             deleted = conn.execute(text("DELETE FROM membership_role WHERE id = :i"), {"i": row_id})
             assert deleted.rowcount == 1
-        for stmt in ("UPDATE role SET name = name", "DELETE FROM role_permission"):
-            with pytest.raises(ProgrammingError, match="permission denied"), engine.begin() as conn:
-                set_db_company_context(conn, company)
-                conn.execute(text(stmt))
+        worker = create_engine(role_url(test_db_url, WORKER_ROLE), poolclass=NullPool)
+        try:
+            for stmt in ("UPDATE role SET name = name", "DELETE FROM role_permission"):
+                with (
+                    pytest.raises(ProgrammingError, match="permission denied"),
+                    worker.begin() as conn,
+                ):
+                    set_db_company_context(conn, company)
+                    conn.execute(text(stmt))
+        finally:
+            worker.dispose()
     finally:
         engine.dispose()

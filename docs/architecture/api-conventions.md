@@ -1,6 +1,9 @@
 # CHZ CRM — API Conventions
 
 - **버전 1.0 · 2026-11-30 · 오너 결정 반영** (작성: Architect)
+- v1.0.29 · 2026-12-25 · P6 BE-A1 후속(추가형) — §9 `/auth/me`·로그인 응답에 필수 배열 `roleRefs: [{ code, name }]`(활성 역할만, `roles`와 같은 집합·순서). 일괄 이관 대상 자격 없음 422의 메시지 문구만 변경("Lead와 영업기회를 볼 수 있는 사용자에게만 이관할 수 있습니다.", 코드·필드 불변). 새 오류 코드·권한 없음. 근거: PM 승인.
+- v1.0.28 · 2026-12-25 · P6 BE-A1 보완(추가형) — §3(`GET /lookups/assignable-members` 항목에 필수 boolean `transferEligible` 추가: 일괄 이관 대상 검사와 같은 판정). 새 오류 코드·권한 없음. 근거: PM 승인(Frontend가 역할 코드 대신 판단할 값 필요).
+- v1.0.27 · 2026-12-25 · P6 BE-A1 역할 코드 문자열화 — §3.3(`GET /admin/roles` 응답 확장 `id`·`isSystem`·`isActive`·`assignedCount`·`version` + `includeInactive`, 역할 코드를 열거형에서 문자열로: 사용자 `roles[]`·`?role=`·`/lookups/assignable-members` 역할, 없는 코드·꺼진 역할 422 `roles`·`INVALID_CHOICE`, 이관 대상 = `lead.read`·`opportunity.read` FULL 보유자(역할 코드 아님)). 새 오류 코드·권한 없음. 근거: docs/project/tasks/P6-roles-stages.md A-2(오너 승인 2026-12-25).
 - v1.0.26 · 2026-12-25 · P6-BE 자동 조회 헤더 — §9(`X-Background-Request: 1` GET은 세션을 검증하되 유휴 만료를 갱신하지 않음), 모든 GET 작업에 선택 헤더 매개변수로 OpenAPI 선언. 새 오류 코드·권한·마이그레이션 없음.
 - v1.0.25 · 2026-12-25 · P6-BE 홈 요약·ERP 매핑 목록 — §3(`/home/summary`·`/integration/mappings` 경로, 홈 요약은 인증만 필요 + 영역별 읽기 권한 판정), §10.1(홈 요약 응답·영역 규칙·`available`), §10.2(마스터 단위 ERP 매핑 목록·정정, `If-Match` 버전). 새 오류 코드·새 권한·마이그레이션 없음. 설계 이탈: `external_ref`에 `version` 컬럼이 없어 마스터 매핑의 `version`은 변경 시각·값에서 만든 정수(§10.2).
 - v1.0.24 · 2026-12-13 · 비밀번호 변경 현재 비밀번호 오입력 제한(보안 수정) — §6(429 `ACCOUNT_LOCKED`가 `POST /auth/password`에도 쓰임), §9(`POST /auth/password` 429·한도·키·검사 순서·보안 이벤트). 새 오류 코드·권한·마이그레이션 없음. 근거: 세션 탈취 시 현재 비밀번호 무제한 추측 가능. 설계 판단: 로그인 제한과 같은 설정값, 사용자 기준 별도 키(로그인 잠금과 비간섭), 기존 `ACCOUNT_LOCKED` 재사용.
@@ -74,7 +77,7 @@
   - 연동: `PUT /integration/requests/{id}/mappings`(권한 `integration.mapping.manage`), `POST /integration/requests/{id}/actions/retry`(권한 `integration.retry`). 재개 본문 `{ reason }`(필수, 422 `REASON_REQUIRED`). 단건 `availableActions`: `retry`·`update-mappings`(v1.0.18). **기본 역할 중 두 권한을 가진 역할은 연동 운영자(`INTEGRATION_OPERATOR`)뿐**이다. 영업 역할·운영 관리자는 기본으로 갖지 않는다 (integration-contract §5.3).
   - 시스템 관리 사용자(구성원): `POST /admin/users/{id}/actions/deactivate`·`reactivate`(권한 `admin.user.manage`, `If-Match` = membership `version`). 사용자 `PATCH`는 표시명만 받고 상태를 바꾸지 않는다(선언 밖 필드는 422 `UNKNOWN_FIELD`). 비활성화는 세션 폐기와 같은 서비스 함수(`auth_service.deactivate_membership`)를 쓴다. 상세는 §3.3(v1.0.21, V9-BE 구현 기준).
 - 물리 삭제 `DELETE`는 쓰지 않는다(라인은 일괄 교체로 처리).
-- 조회용 참조 값 경로(`GET /lookups/assignable-members`·`/lookups/code-sets/{code}/values`·`/lookups/units-of-measure`·`/lookups/tax-rates`)는 인증만 필요하다(권한 없음, 모든 역할이 읽는다). 같은 기업 값만 나가며 구성원 항목은 사용자 id·표시 이름·역할뿐이다(v1.0.10, V1-BE-b). 파이프라인 단계 조회 `GET /pipeline-stages`(기본 파이프라인 단계, 정렬 순·비활성 포함 — Kanban 열과 단계 이동·재개 대상 `stageId`)도 같이 인증만 필요하다(v1.0.14, V3-BE).
+- 조회용 참조 값 경로(`GET /lookups/assignable-members`·`/lookups/code-sets/{code}/values`·`/lookups/units-of-measure`·`/lookups/tax-rates`)는 인증만 필요하다(권한 없음, 모든 역할이 읽는다). 같은 기업 값만 나가며 구성원 항목은 사용자 id·표시 이름·역할(코드·이름)·`transferEligible`뿐이다(v1.0.10, V1-BE-b). `transferEligible`(필수 boolean, v1.0.28) = 활성 역할로 `lead.read`·`opportunity.read`를 FULL로 가졌는가 — 비활성화 일괄 이관의 대상 검사와 같은 판정(꺼진 역할의 권한은 세지 않음). 화면이 이관 후보를 거르는 데 쓴다. 목록에서 사람을 빼지는 않는다(단건 이관·담당자 지정은 역할을 보지 않는다). 파이프라인 단계 조회 `GET /pipeline-stages`(기본 파이프라인 단계, 정렬 순·비활성 포함 — Kanban 열과 단계 이동·재개 대상 `stageId`)도 같이 인증만 필요하다(v1.0.14, V3-BE).
 
 ### 3.1 `availableActions` (Frontend §3)
 
@@ -164,7 +167,7 @@
 
 | 리소스 | 경로 | 권한 | 비고 |
 |---|---|---|---|
-| 역할 선택지 | `GET /admin/roles` | `admin.user.manage` | MVP 고정 4종 `{ items: [{ code, name }] }` — 사용자 생성·역할 배정 폼의 조회(lookup) 경로 |
+| 역할 목록·선택지 | `GET /admin/roles?includeInactive=` | `admin.user.manage` | `{ items: [{ id, code, name, isSystem, isActive, assignedCount, version }] }`(v1.0.27, P6). 기본은 활성 역할만(사용자 생성·역할 배정 폼의 선택지 그대로), `includeInactive=true`면 꺼진 역할 포함. 정렬: 시스템 역할 4종(`ADMIN`·`SALES_MANAGER`·`SALES_REP`·`INTEGRATION_OPERATOR`) → 새 역할(`CUSTOM_<n>`, 코드 순). `assignedCount` = 그 역할을 가진 **활성** 구성원 수. **역할 코드는 열거형이 아니라 문자열이다**: 사용자 `roles[]`(응답·생성·배정)·`GET /admin/users?role=`·`GET /lookups/assignable-members`의 `roles[].code`가 모두 문자열이고, 없는 코드·꺼진 역할을 보내면 422 `roles`·`INVALID_CHOICE`. 사용자 한 명의 역할 수 상한은 50(이전 4). 꺼진 역할은 권한을 주지 않는다(`/auth/me`·권한 검사 모두) |
 | 사용자 | `GET /admin/users`(`q`·`status`·`role`·`sort`=`displayName`\|`email`\|`createdAt`(키 하나, 허용 밖은 400 `INVALID_SORT` — v1.0.20)·`page`·`pageSize`) · `GET /admin/users/{id}` | `admin.user.manage` | `id` = 사용자 id, `version` = membership 버전. 응답에 비밀번호·해시 없음. 항목·단건에 `mustChangePassword`(boolean, 읽기 전용 — 생성·CLI 재설정 뒤 본인이 아직 안 바꿈, v1.0.22) |
 | 사용자 생성 | `POST /admin/users` `{ email, displayName, password, roles[] }` → 201 | `admin.user.manage` | **관리자 직접 생성**(초대 흐름 없음, v1.0.21): 관리자가 정한 초기 비밀번호(최소 12자)를 Argon2id 해시로만 저장하고 응답·감사·로그·예외에 남기지 않는다. **첫 로그인 때 비밀번호 변경을 강제한다**(v1.0.23): 생성된 사용자는 `mustChangePassword = true`로 시작하고(§9), 본인이 `POST /auth/password`로 바꾸면 꺼진다. 이미 있는 이메일은 409 `EMAIL_ALREADY_REGISTERED` |
 | 사용자 수정 | `PATCH /admin/users/{id}` `{ displayName? }` | `admin.user.manage` | 상태·역할은 PATCH로 바꾸지 않는다 |
@@ -420,6 +423,7 @@ F-07 공통 모듈(`shared/error_codes.py`·`decimals.py`·`listing.py`·`concur
   - **현재 비밀번호 오입력 제한**(v1.0.24): 로그인 실패 제한과 **같은 한도·창·잠금 시간**(설정 `login_max_failures`·`login_lock_seconds`·`login_throttle_stale_hours`)을 쓰되 **사용자 기준 별도 키**(`login_throttle` 테이블의 다른 이름공간 — 로그인 잠금과 서로 영향 없음)로 센다. 현재 비밀번호가 틀린 시도만 센다(스키마 오류·새 비밀번호가 현재와 같음은 세지 않음). 24시간 창 안 연속 20회 실패 → 1분 잠금: 20번째까지 422, 그다음 요청은 **429 `ACCOUNT_LOCKED` + `Retry-After`(남은 초) + `nextAction` `RETRY_LATER`**. 잠긴 동안에는 올바른 현재 비밀번호도 429. 성공하면 카운터 초기화. 한도에 닿아도 다른 세션은 폐기하지 않는다. 검사 순서: 인증(변경 강제 가드 허용 경로) → CSRF → 제한 확인 → 스키마 검증 → 현재 비밀번호 확인. 보안 이벤트: 오입력 `PASSWORD_CHANGE_FAILED`(`WRONG_PASSWORD`), 한도 도달 `ACCOUNT_LOCKED`(`TOO_MANY_FAILURES`, `detail.scope = PASSWORD_CHANGE`), 잠금 중 거부 `PASSWORD_CHANGE_FAILED`(`ACCOUNT_LOCKED`).
   - 사용자 생성 감사(`membership.create`)의 `changes`에 `mustChange: [null, true]`가 남는다.
 - `/auth/me` 응답 (Frontend §2.4-3): 사용자, 현재 기업, 권한(행위·범위), **기업 설정 요약 `{ baseCurrency, currencyMinorUnit, timezone, locale }`**, 단계 목록(`stageKey, label, category, allowsQuoteSend, sortOrder`), CSRF 토큰. 메뉴·버튼 노출용이며 최종 판단은 서버.
+  - **`roleRefs`(필수 배열, v1.0.29)**: `POST /auth/login`·`GET /auth/me` 응답에 `roles`(코드 배열, 그대로)와 함께 `roleRefs: [{ code, name }]`. **사용 중(`isActive`)인 역할만**, `roles`와 같은 집합·순서, 이름은 그 기업의 DB 값(새 역할 포함, 다른 기업 역할은 섞이지 않는다). 화면의 역할 이름 표시용.
 - 응답 헤더 `X-Trace-Id`(오류 본문 `traceId`와 같은 값, 32자리 16진). 요청 헤더 `X-Trace-Id`는 무시하고 서버가 새로 만든다(§6, v1.0.2).
 - **자동 조회 헤더 `X-Background-Request: 1`** (v1.0.26): 사용자 조작이 아닌 자동 조회(폴링 등)의 **GET**에 붙이면 세션은 그대로 검증하되(만료 시 401 `SESSION_EXPIRED`) `user_session.last_seen_at`·`idle_expires_at`을 **갱신하지 않는다**(UPDATE도 내지 않음). 값은 정확히 `1`만 인정하고(그 밖·빈 값은 헤더 없음), GET 외 메서드는 헤더가 있어도 항상 갱신한다. 절대 만료(12시간)·비밀번호 변경 강제·CSRF·권한 검사는 그대로다. 인증 직후 한 곳(`iam.api.guards`)에서만 판정하며 엔드포인트별 분기는 없다. OpenAPI에는 모든 GET 작업의 선택 헤더 매개변수로 선언한다. 같은 출처 요청이라 CORS 허용 헤더 변경은 없다.
 - `GET /api/v1/health`는 이 절의 세션·CSRF 검사 밖이다(§2).

@@ -7,11 +7,13 @@
  *  - 다시 로그인해 **같은 사용자**면 화면을 그대로 이어 간다. **다른 사용자**면 이전 사용자의 화면·입력값·보던 위치·검색어를 이어 주지 않는다.
  *    세션을 받아들이는 곳은 `accept` 하나(부트스트랩·로그인·재조회)이며, 사용자 id가 바뀌었으면 캐시와 목록 복귀 위치를 지우고
  *    `handover`를 켠다. RequireAuth가 옛 화면 전체를 내리고 `/`로 옮긴다. 화면마다 따로 처리하지 않는다.
+ *  - 403 `FORBIDDEN` 뒤의 재조회(P6 A-6)도 `accept`를 지난다. 401이면 미인증(→ /login), 그 밖의 실패는 화면·권한을 그대로 두고 알린다.
  *  - 로그아웃: 서버 세션 종료 요청(실패해도 계속) → CSRF 토큰·TanStack Query 캐시·목록 복귀 위치·사용자 상태 정리 → 미인증(→ /login).
  */
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { isApiError, onPasswordChangeRequired, onSessionExpired, setCsrfToken } from '../api';
+import { notifyPermissionRefreshFailed, onForbidden } from '../api/session';
 import { clearListPositions } from '../list/listContext';
 import { fetchMe, postLogin, postLogout, type AuthSession } from './me';
 import { historyIndex, readOwner, writeOwner } from './owner';
@@ -46,6 +48,14 @@ export interface AuthContextValue {
    * 401이면 미인증으로, 그 밖의 실패는 던진다(기존 세션은 그대로). 동시에 여러 번 불려도 요청은 하나.
    */
   refresh: () => Promise<void>;
+}
+
+/** 403 `FORBIDDEN` 뒤 `/auth/me`를 다시 읽는 최소 간격(P6 A-6) — 다시 읽은 권한으로도 403이면 화면의 안내만 남는다 */
+export const FORBIDDEN_REFRESH_INTERVAL_MS = 10_000;
+
+/** 권한 행 비교용 키. 하나라도 사라졌으면 "권한이 줄었다" */
+function grantKeys(s: AuthSession): string[] {
+  return s.user.grants ? s.user.grants.map((g) => `${g.permission}:${g.scope}:${g.accessLevel}`) : [...s.user.permissions];
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -156,6 +166,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }),
     [refresh],
   );
+
+  // 로그인 뒤 권한이 바뀐 경우(P6 A-6): 403 FORBIDDEN이면 다시 읽어 메뉴·버튼을 맞춘다
+  const forbiddenAt = useRef(-Infinity);
+  useEffect(
+    () =>
+      onForbidden(() => {
+        if (statusRef.current !== 'authenticated') return;
+        const now = Date.now();
+        if (now - forbiddenAt.current < FORBIDDEN_REFRESH_INTERVAL_MS) return;
+        forbiddenAt.current = now;
+        // 401은 refresh가 처리한다. 그 밖의 실패는 지금 화면·권한을 그대로 두고 알린다 — 다음 403 때 다시 읽는다
+        void refresh().catch(() => notifyPermissionRefreshFailed());
+      }),
+    [refresh],
+  );
+
+  // 같은 사용자의 권한이 줄면 이미 받은 조회 결과를 버린다. 커밋 뒤(effect)라 닫힌 화면의 조회는 비활성 상태다
+  const granted = useRef<{ userId: string; keys: string[] } | null>(null);
+  useEffect(() => {
+    if (!session) return;
+    const prev = granted.current;
+    const next = { userId: session.user.id, keys: grantKeys(session) };
+    granted.current = next;
+    if (!prev || prev.userId !== next.userId) return;
+    const now = new Set(next.keys);
+    if (prev.keys.every((k) => now.has(k))) return;
+    qc.removeQueries({ type: 'inactive' });
+    void qc.resetQueries({ type: 'active' });
+  }, [session, qc]);
 
   const login = useCallback(
     async (email: string, password: string) => {

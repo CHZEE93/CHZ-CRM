@@ -1678,7 +1678,7 @@
         "type": "object"
       },
       "AdminRoleList": {
-        "description": "사용자 등록·역할 배정 폼의 역할 선택지(MVP 고정 세트 4종, 값 수가 작아 페이지 없음).",
+        "description": "역할 선택지·목록(기본 활성만, `includeInactive=true`면 꺼진 역할 포함). 값 수가 작아 페이지 없음.\n정렬: 시스템 역할 4종 → 새 역할(코드 순).",
         "properties": {
           "items": {
             "items": {
@@ -1696,17 +1696,44 @@
       },
       "AdminRoleOut": {
         "properties": {
+          "assignedCount": {
+            "title": "Assignedcount",
+            "type": "integer"
+          },
           "code": {
-            "$ref": "#/components/schemas/RoleCode"
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "isActive": {
+            "title": "Isactive",
+            "type": "boolean"
+          },
+          "isSystem": {
+            "title": "Issystem",
+            "type": "boolean"
           },
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
           }
         },
         "required": [
+          "version",
+          "id",
           "code",
-          "name"
+          "name",
+          "isSystem",
+          "isActive",
+          "assignedCount"
         ],
         "title": "AdminRoleOut",
         "type": "object"
@@ -1761,7 +1788,7 @@
           },
           "roles": {
             "items": {
-              "$ref": "#/components/schemas/RoleCode"
+              "type": "string"
             },
             "title": "Roles",
             "type": "array"
@@ -1852,7 +1879,7 @@
           },
           "roles": {
             "items": {
-              "$ref": "#/components/schemas/RoleCode"
+              "type": "string"
             },
             "title": "Roles",
             "type": "array"
@@ -1946,6 +1973,10 @@
             "title": "Roles",
             "type": "array"
           },
+          "transferEligible": {
+            "title": "Transfereligible",
+            "type": "boolean"
+          },
           "userId": {
             "format": "uuid",
             "title": "Userid",
@@ -1955,7 +1986,8 @@
         "required": [
           "userId",
           "displayName",
-          "roles"
+          "roles",
+          "transferEligible"
         ],
         "title": "AssignableMemberOut",
         "type": "object"
@@ -5689,6 +5721,13 @@
             "title": "Permissions",
             "type": "array"
           },
+          "roleRefs": {
+            "items": {
+              "$ref": "#/components/schemas/RoleRefOut"
+            },
+            "title": "Rolerefs",
+            "type": "array"
+          },
           "roles": {
             "items": {
               "type": "string"
@@ -5711,6 +5750,7 @@
           "user",
           "company",
           "roles",
+          "roleRefs",
           "permissions",
           "companySettings",
           "stages",
@@ -9350,20 +9390,11 @@
         "title": "ReviseIn",
         "type": "object"
       },
-      "RoleCode": {
-        "enum": [
-          "ADMIN",
-          "SALES_MANAGER",
-          "SALES_REP",
-          "INTEGRATION_OPERATOR"
-        ],
-        "title": "RoleCode",
-        "type": "string"
-      },
       "RoleRefOut": {
         "properties": {
           "code": {
-            "$ref": "#/components/schemas/RoleCode"
+            "title": "Code",
+            "type": "string"
           },
           "name": {
             "title": "Name",
@@ -10530,9 +10561,11 @@
           },
           "roles": {
             "items": {
-              "$ref": "#/components/schemas/RoleCode"
+              "maxLength": 50,
+              "minLength": 1,
+              "type": "string"
             },
-            "maxItems": 4,
+            "maxItems": 50,
             "minItems": 1,
             "title": "Roles",
             "type": "array"
@@ -10549,7 +10582,7 @@
       },
       "UserDeactivateIn": {
         "additionalProperties": false,
-        "description": "비활성화 요청 본문(선택). 본문이 없거나 `{}`이면 이관 없이 비활성화한다.\n\n대상 사용자에게 열린 소유 레코드(Lead·고객·담당자·영업기회·Task, 견적은 영업기회를 따름)가 있으면\n`transferToUserId`(같은 기업의 활성 구성원, 영업 역할 보유 — `GET /lookups/assignable-members`)에게 같은\n트랜잭션에서 모두 이관한 뒤 비활성화한다. 열린 레코드가 없으면 이 값은 무시한다.",
+        "description": "비활성화 요청 본문(선택). 본문이 없거나 `{}`이면 이관 없이 비활성화한다.\n\n대상 사용자에게 열린 소유 레코드(Lead·고객·담당자·영업기회·Task, 견적은 영업기회를 따름)가 있으면\n`transferToUserId`(같은 기업의 활성 구성원, 이관 자격 보유 — `GET /lookups/assignable-members`의\n`transferEligible`)에게 같은\n트랜잭션에서 모두 이관한 뒤 비활성화한다. 열린 레코드가 없으면 이 값은 무시한다.",
         "properties": {
           "transferToUserId": {
             "anyOf": [
@@ -10621,9 +10654,11 @@
         "properties": {
           "roles": {
             "items": {
-              "$ref": "#/components/schemas/RoleCode"
+              "maxLength": 50,
+              "minLength": 1,
+              "type": "string"
             },
-            "maxItems": 4,
+            "maxItems": 50,
             "minItems": 1,
             "title": "Roles",
             "type": "array"
@@ -13938,9 +13973,21 @@
     },
     "/api/v1/admin/roles": {
       "get": {
-        "description": "역할 선택지(MVP 고정 4종).",
+        "description": "역할 목록(시스템 4종 → 새 역할). `assignedCount` = 그 역할을 가진 활성 구성원 수.",
         "operationId": "list_roles_api_v1_admin_roles_get",
         "parameters": [
+          {
+            "description": "true면 꺼진 역할도 포함(기본 false = 활성만, 배정 폼이 그대로 쓴다).",
+            "in": "query",
+            "name": "includeInactive",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "true면 꺼진 역할도 포함(기본 false = 활성만, 배정 폼이 그대로 쓴다).",
+              "title": "Includeinactive",
+              "type": "boolean"
+            }
+          },
           {
             "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
             "in": "header",
@@ -13984,6 +14031,16 @@
               }
             },
             "description": "권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)"
           }
         },
         "summary": "List Roles",
@@ -14037,18 +14094,21 @@
             }
           },
           {
+            "description": "역할 코드",
             "in": "query",
             "name": "role",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "$ref": "#/components/schemas/RoleCode"
+                  "maxLength": 50,
+                  "type": "string"
                 },
                 {
                   "type": "null"
                 }
               ],
+              "description": "역할 코드",
               "title": "Role"
             }
           },
@@ -14463,7 +14523,7 @@
     },
     "/api/v1/admin/users/{user_id}/actions/deactivate": {
       "post": {
-        "description": "비활성화(세션 즉시 폐기). 검사 순서: 이미 비활성 409 `INVALID_STATE_TRANSITION` → 자기 자신 409\n`SELF_CHANGE_FORBIDDEN` → 마지막 활성 관리자 409 `LAST_ADMIN_REQUIRED` → 열린 소유 레코드가 있는데\n`transferToUserId`가 없으면 409 `OPEN_RECORDS_OWNED`(`openRecords` 종류별 건수, 상한 초과면 `transferLimit`)\n→ 이관 대상이 없음·다른 기업·비활성이면 409 `INACTIVE_ASSIGNEE`, 자기 자신·영업 역할 없음이면 422\n(`transferToUserId`·`INVALID_VALUE`) → 같은 트랜잭션에서 이관 + 비활성화. 운영 관리자가 영업 레코드 소유자를\n바꿀 수 있는 유일한 경로다(`*.transfer` 권한·행 범위 검사 없음, 레코드마다 기존 이관 감사).",
+        "description": "비활성화(세션 즉시 폐기). 검사 순서: 이미 비활성 409 `INVALID_STATE_TRANSITION` → 자기 자신 409\n`SELF_CHANGE_FORBIDDEN` → 마지막 활성 관리자 409 `LAST_ADMIN_REQUIRED` → 열린 소유 레코드가 있는데\n`transferToUserId`가 없으면 409 `OPEN_RECORDS_OWNED`(`openRecords` 종류별 건수, 상한 초과면 `transferLimit`)\n→ 이관 대상이 없음·다른 기업·비활성이면 409 `INACTIVE_ASSIGNEE`, 자기 자신·이관 자격 없음이면 422\n(`transferToUserId`·`INVALID_VALUE`) → 같은 트랜잭션에서 이관 + 비활성화. 운영 관리자가 영업 레코드 소유자를\n바꿀 수 있는 유일한 경로다(`*.transfer` 권한·행 범위 검사 없음, 레코드마다 기존 이관 감사).",
         "operationId": "deactivate_user_api_v1_admin_users__user_id__actions_deactivate_post",
         "parameters": [
           {

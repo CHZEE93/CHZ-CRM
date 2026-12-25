@@ -12,6 +12,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from chz_crm.modules.iam.application.authorization import transfer_eligible_membership_ids
 from chz_crm.modules.iam.infrastructure import identity_repository as repo
 from chz_crm.modules.iam.infrastructure.rbac_models import MembershipRole, Role
 from chz_crm.modules.iam.infrastructure.reference_models import (
@@ -74,8 +75,10 @@ def code_values(session: Session, ids: Iterable[UUID]) -> dict[UUID, CodeValueRe
 class AssignableMember:
     user_id: UUID
     display_name: str
-    #: `RoleCode` 값(코드 순)
-    roles: tuple[str, ...]
+    #: (역할 코드, 역할 이름) — 활성 역할만, 코드 순. 이름은 DB 값(관리자가 바꾼 새 역할 이름 포함, P6)
+    roles: tuple[tuple[str, str], ...]
+    #: 비활성화 일괄 이관을 받을 수 있는가(`transfer_eligible_membership_ids` — 이관 대상 검사와 같은 판정)
+    transfer_eligible: bool
 
 
 def assignable_members(session: Session, *, company_id: UUID) -> list[AssignableMember]:
@@ -84,21 +87,25 @@ def assignable_members(session: Session, *, company_id: UUID) -> list[Assignable
     rows = repo.active_member_rows(session, company_id=company_id)
     if not rows:
         return []
-    roles: dict[UUID, list[str]] = {}
-    for membership_id, code in session.execute(
-        select(MembershipRole.membership_id, Role.code)
+    eligible = transfer_eligible_membership_ids(
+        session, company_id=company_id, membership_ids=[m for m, _, _ in rows]
+    )
+    roles: dict[UUID, list[tuple[str, str]]] = {}
+    for membership_id, code, role_name in session.execute(
+        select(MembershipRole.membership_id, Role.code, Role.name)
         .join(
             Role,
             (Role.company_id == MembershipRole.company_id) & (Role.id == MembershipRole.role_id),
         )
-        .where(MembershipRole.membership_id.in_([m for m, _, _ in rows]))
+        .where(MembershipRole.membership_id.in_([m for m, _, _ in rows]), Role.is_active.is_(True))
     ):
-        roles.setdefault(membership_id, []).append(code)
+        roles.setdefault(membership_id, []).append((code, role_name))
     return [
         AssignableMember(
             user_id=user_id,
             display_name=name,
             roles=tuple(sorted(roles.get(membership_id, ()))),
+            transfer_eligible=membership_id in eligible,
         )
         for membership_id, user_id, name in rows
     ]
