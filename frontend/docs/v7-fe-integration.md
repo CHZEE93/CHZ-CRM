@@ -30,7 +30,10 @@
 
 - `quotation-accept/ErpStatus.tsx`의 `ErpStatusChip`·`ErpActionBanner`가 견적 헤더(`QuotationDetailPage`)와 영업기회 상세의 견적 패널(`OpportunityQuotations`)에서 쓰인다. 링크는 `integrationRequestPath(integration.requestId)` = `/admin/integrations?request=<requestId>`이고 **`integration.read`가 있을 때만 활성**(`useCanOpenIntegration`), 없으면 글자 칩이다(권한 없는 사용자가 그 주소를 열면 화면·API 모두 403).
 - 배너의 `(요청 참조 …)`는 그 화면의 견적 번호 + 개정 번호(예: `Q-2026-000009 개정 1`). 조치 사유는 요약의 `actionCode`를 integration-contract §5.0 표의 한 줄(`ACTION_SUMMARY`)로 보인다 — 표에 없는 코드는 `수주 요청에 조치가 필요합니다. (코드)`. 연동 권한이 없으면 `연동 운영자에게 문의해주세요.`를 덧붙인다(영업 담당자는 요약만 본다, §7.4).
-- **갱신**: 명세에 자동 갱신 규정이 없어 폴링을 만들지 않았다. 열어 둔 화면은 창에 다시 초점이 올 때(조회 기본값)·화면 재진입·새로고침(↻는 연동 요청 목록, 견적 화면은 다시 열기)에서 서버 값으로 바뀐다.
+- **갱신** (P6, screen-spec §7.4 "자동 갱신"): `quotation-accept/useErpStatusRefresh` 하나를 견적 화면과 영업기회 상세가 쓴다. 연동 요청 목록·서랍은 대상이 아니다(↻).
+  - 조회는 화면의 단건 GET(영업 담당자는 연동 리소스 권한이 없어 요약이 여기에만 있다). 캐시에는 `integration`만 덮어쓰고 `dataUpdatedAt`은 그대로 둔다 — version·ETag·폼은 그대로.
+  - 간격 3·3·5·5·10·15·30초: 전달 Worker가 보통 수 초 안에 처리하고, 자동 재시도는 1·5·15분 뒤라 30초면 충분하다. 상한 10분(보이는 동안): 앞의 두 재시도(1·5분)를 덮고, 조회가 서버의 유휴 만료(30분)를 늘리는 시간도 그만큼으로 묶는다. 서버의 속도 제한은 로그인·비밀번호 변경에만 있다(429는 `Retry-After`를 지킨다).
+  - TanStack `refetchInterval` 대신 훅 안 타이머: 단건 캐시 전체를 다시 덮어쓰지 않고 상한·연속 실패·숨은 탭 규칙을 한 곳에 두기 위해서다.
 - 연동 운영자 서랍·목록의 링크는 연동 화면 안으로만 간다(견적 본문·증빙·영업 메모 링크 없음).
 
 ## 실서버 대조 (ci.sh live 단계 = api + 전달 Worker + db)
