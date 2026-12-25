@@ -424,6 +424,13 @@ a.p-btn { text-decoration: none; }
 .c-kv.c-narrow { grid-template-columns: 72px minmax(0, 1fr); padding: 0; }
 .c-kv.c-cols2 { grid-template-columns: 96px minmax(0, 1fr) 96px minmax(0, 1fr); }
 .c-tablewrap { overflow-x: auto; }
+/* 권한 편집표(P6): 표 안에서 스크롤해 머리를 고정한다. 긴 권한 이름·안내는 줄바꿈, 묶음 머리는 고정하지 않는다 */
+.c-gridbody.c-perm { max-height: 65vh; }
+.c-gridbody.c-perm .p-table td { white-space: normal; padding-block: 6px; overflow-wrap: anywhere; }
+.c-gridbody.c-perm .p-table tbody tr { cursor: default; }
+.c-gridbody.c-perm .p-table tbody th { position: static; color: var(--p-text); }
+.c-perm-note { padding: 0 14px 6px; margin: 0; }
+.c-perm-h { font-size: 13px; font-weight: 600; margin: 0 0 4px; }
 .c-cap2 { font-size: 12px; color: var(--p-text-2); padding: 0 14px 10px; }
 .c-textarea { height: 72px; padding: 8px 10px; }
 
