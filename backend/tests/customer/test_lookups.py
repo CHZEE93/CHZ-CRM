@@ -295,7 +295,7 @@ def test_lookup_ids_are_accepted_by_the_product_form(env: Env) -> None:
     assert res.json()["uomId"] == uom["id"] and res.json()["defaultTaxRateId"] == rate["id"]
 
 
-# ---------------------------------------------------------------- 새 권한 시드 (이미 있는 기업은 자동 반영하지 않는다, P6 A-9)
+# ---------------------------------------------------------------- 새 권한 시드: 기존 기업에 자동 반영 안 함 (P6 A-9)
 
 
 def test_provisioning_rerun_does_not_restore_deleted_permissions_of_existing_roles(
@@ -329,7 +329,9 @@ def test_provisioning_rerun_does_not_restore_deleted_permissions_of_existing_rol
         before = rows(conn)
         saved = [
             dict(r._mapping)
-            for r in conn.execute(select(RolePermission).where(RolePermission.permission.in_(names)))
+            for r in conn.execute(
+                select(RolePermission).where(RolePermission.permission.in_(names))
+            )
         ]
         conn.execute(delete(RolePermission).where(RolePermission.permission.in_(names)))
         assert rows(conn) == set()
