@@ -92,7 +92,7 @@ class RolePermissionRowOut(ApiModel):
     #: `AT_MOST` = 그 조회 권한의 FULL 범위 이하로만, `SAME` = 같은 범위로만(`report.read`).
     #: `scopeBoundBy`가 null이면 null
     scope_bound_mode: BoundMode | None
-    #: `editable = false` 행의 사용자 문구 — 그 권한을 보냈을 때 422 문구와 같다. 편집할 수 있으면 null
+    #: `editable = false` 행의 화면 문구 — 그 권한을 보냈을 때 422 문구가 이 문장으로 시작한다. 편집할 수 있으면 null
     locked_message: str | None
 
 

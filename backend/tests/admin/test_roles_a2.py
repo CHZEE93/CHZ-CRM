@@ -197,7 +197,8 @@ def test_scope_bound_matches_check_replacement_for_every_permission() -> None:
 
     - 묶인 행: 묶는 조회가 FULL로 없으면 거부. 있으면 AT_MOST는 그 범위 이하만, SAME은 같은 범위만 통과.
     - 묶이지 않은 편집 행: 혼자 보내도 허용 범위 전부 통과(다른 권한이 묶지 않는다).
-    - 편집할 수 없는 행: 묶임 없음, 422 문구 = `lockedMessage`."""
+    - 편집할 수 없는 행: 묶임 없음, 422 문구는 `lockedMessage`(화면 문구)로 시작한다
+      (고정 권한은 API 설명이 뒤에 붙는다)."""
     rank = {Scope.OWN: 0, Scope.COMPANY: 1}
     bound_rows = 0
     for permission in PERMISSION_ORDER:
@@ -208,11 +209,12 @@ def test_scope_bound_matches_check_replacement_for_every_permission() -> None:
             assert message is not None, permission
             for scope in ("OWN", "COMPANY"):
                 _, violations = role_rules.check_replacement([(permission, scope)], [])
-                assert [(v.code, v.message) for v in violations] == [
-                    (role_rules.PERMISSION_NOT_ASSIGNABLE, message)
-                ], permission
+                assert [v.code for v in violations] == [role_rules.PERMISSION_NOT_ASSIGNABLE]
+                assert violations[0].message.startswith(message), permission
+                assert violations[0].message == role_rules.locked_violation_message(permission)
             continue
         assert role_rules.locked_message(permission) is None, permission
+        assert role_rules.locked_violation_message(permission) is None, permission
         if bound is None:
             for scope in role_rules.allowed_scopes(permission):
                 result, violations = role_rules.check_replacement([(permission, scope.value)], [])
@@ -584,11 +586,15 @@ def test_rule_violations_are_one_422_with_every_field_and_nothing_changes(env: E
         ("permissions[13]", "INVALID_VALUE"),
     ]
     assert res.json()["detail"] == "13개 항목을 확인해 주세요."
-    # 편집할 수 없는 권한의 422 문구 = 편집표 lockedMessage
+    # 편집할 수 없는 권한의 422 문구는 편집표 lockedMessage(화면 문구)로 시작한다
     messages = {e["field"]: e["message"] for e in res.json()["errors"]}
     rows = {r["permission"]: r for r in role["permissions"]}
-    for i in (0, 1, 2):
+    for i in (0, 1):
         assert messages[f"permissions[{i}]"] == rows[body[i][0]]["lockedMessage"], i
+    assert rows["account.read"]["lockedMessage"] == "고객·담당자 조회 권한은 바꿀 수 없습니다."
+    assert messages["permissions[2]"] == (
+        "고객·담당자 조회 권한은 바꿀 수 없습니다. 보내지 않으면 지금 값을 유지합니다."
+    )
     after = detail(admin, role["id"])
     assert after["version"] == role["version"] and grants(after) == grants(role)
     assert audit_rows(admin, role["id"], "role.update_permissions") == []
