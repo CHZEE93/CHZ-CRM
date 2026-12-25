@@ -22,8 +22,8 @@ from chz_crm.shared.model import new_id
 from chz_crm.shared.tenancy import set_db_company_context
 from tests.conftest import T0, role_url
 from tests.customer.conftest import Env, User, if_match
-from tests.lead.conftest import convert_body, key, qualified_lead
 from tests.lead.conftest import act as lead_act
+from tests.lead.conftest import convert_body, key, qualified_lead
 from tests.sales.conftest import code_id
 from tests.sales.pipeline_support import (
     OPPS,

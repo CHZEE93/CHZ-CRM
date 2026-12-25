@@ -16,7 +16,7 @@ from sqlalchemy import select
 from chz_crm.composition import build_hook_registry
 from chz_crm.modules.iam.infrastructure.reference_models import CodeSet, CodeValue
 from chz_crm.modules.sales import public as sales
-from chz_crm.modules.sales.application import opportunities
+from chz_crm.modules.sales.application import opportunities, pipeline_admin
 from chz_crm.modules.sales.application.opportunity_dto import (
     ChangeStageIn,
     LoseIn,
@@ -24,7 +24,6 @@ from chz_crm.modules.sales.application.opportunity_dto import (
     OpportunityPatchIn,
     ReopenIn,
 )
-from chz_crm.modules.sales.application import pipeline_admin
 from chz_crm.modules.sales.infrastructure.models import PipelineStage
 from chz_crm.shared.model import new_id
 from tests.conftest import T0
