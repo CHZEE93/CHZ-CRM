@@ -4,7 +4,7 @@
 //
 // 사용: npm run admin-check            결과: docs/admin-check/summary.md, 스크린샷 docs/screenshots/admin-*.png
 //
-// 확인: 라이트·다크 × 1440·1100·1024·719·390 — 사용자 목록·서랍·등록 모달·역할 변경 모달·기업 설정·공통 코드(+편집 모달)·파이프라인 단계(+수정·비활성화 창)·Audit Log 각각
+// 확인: 라이트·다크 × 1440·1100·1024·719·390 — 사용자 목록·서랍·등록 모달·역할 변경 모달·기업 설정·공통 코드(+편집 모달)·파이프라인 단계(+수정·비활성화 창)·역할·권한(+잠김·변경·확인 창·복사 창)·Audit Log 각각
 //       가로 스크롤 없음, 콘솔 오류·경고 0, 그려진 값 대비 전수(예외 제외 4.5:1).
 //       키보드만으로: 사용자 등록 → 역할 변경 → 비활성, 비활성 → 건수 안내 → 이관 대상 선택 → 이관하고 비활성화, 각 창을 닫은 뒤 초점 복귀.
 //       파이프라인 단계: 키보드로 순서 바꾸기 → 비활성화, 초점 확인.
@@ -48,6 +48,38 @@ const ROLES = [
 const mkUser = (id, n, over = {}) => ({ id, email: `user${n}@example.invalid`, displayName: ['', '서하린', '다른 관리자', '지은솔', '한도윤'][n] ?? `사용자 ${n}`, status: 'ACTIVE', roles: ['SALES_REP'], lastLoginAt: '2026-12-01T01:30:00Z', createdAt: '2026-11-01T00:00:00Z', deactivatedAt: null, version: 1, ...over });
 const mkVal = (n, over = {}) => ({ id: ID(30 + n), codeSetId: ID(20), code: `C${n}`, label: ['', '가격 이견', '경쟁사 선택', '예산 부족', '기타'][n] ?? `코드 ${n}`, isActive: n !== 3, isSystem: n === 1, requiresNote: n === 4, sortOrder: n * 10, version: 1, ...over });
 
+// 역할 권한 편집표(계약 v1.0.31 + scopeBoundBy·scopeBoundMode·lockedMessage). 문구·규칙은 가짜 값 — 화면은 받은 대로 그린다
+const PERMISSIONS = (
+  'account.read account.create account.update account.archive account.reactivate account.transfer contact.read contact.create contact.update contact.transfer contact.deactivate contact.reactivate ' +
+  'lead.read lead.create lead.update lead.transition lead.reopen lead.convert lead.transfer opportunity.read opportunity.create opportunity.update opportunity.change_stage opportunity.lose opportunity.reopen opportunity.transfer ' +
+  'activity.read activity.create activity.update task.read task.create task.update task.complete task.cancel task.change_due task.reassign quotation.read quotation.create quotation.submit quotation.withdraw quotation.approve quotation.send quotation.accept quotation.evidence.read ' +
+  'catalog.read catalog.manage report.read integration.read integration.retry integration.mapping.manage audit.read admin.user.manage admin.role.manage admin.company.manage admin.code.manage admin.pipeline.manage'
+).split(' ');
+const permissionRows = () =>
+  PERMISSIONS.map((permission) => {
+    const [resource] = permission.split('.');
+    const locked = resource === 'admin' || resource === 'audit' || permission === 'account.read' || permission === 'contact.read';
+    const allowedScopes = locked ? [] : resource === 'catalog' || resource === 'integration' ? ['COMPANY'] : ['OWN', 'COMPANY'];
+    const grants = permission === 'account.read' || permission === 'contact.read' ? [{ scope: 'OWN', accessLevel: 'FULL' }, { scope: 'COMPANY', accessLevel: 'SUMMARY' }] : /^(lead|opportunity|task)\.(read|create|update)$/.test(permission) ? [{ scope: 'OWN', accessLevel: 'FULL' }] : [];
+    const pair = permission === 'report.read' ? 'opportunity.read' : `${resource}.read`;
+    const bound = !locked && pair !== permission && resource !== 'catalog' && resource !== 'integration';
+    return {
+      permission,
+      grants,
+      allowedScopes,
+      editable: !locked,
+      lockedReason: locked ? 'PERMISSION_NOT_ASSIGNABLE' : null,
+      lockedMessage: locked ? '이 권한은 다른 역할에 주거나 바꿀 수 없습니다(가상 안내).' : null,
+      scopeBoundBy: bound ? pair : null,
+      scopeBoundMode: bound ? (permission === 'report.read' ? 'SAME' : 'AT_MOST') : null,
+    };
+  });
+const roleActions = (r) => {
+  const admin = r.code === 'ADMIN';
+  const a = (action, reasonCode) => ({ action, enabled: !reasonCode, reasonCode });
+  return [a('update', r.isSystem ? 'SYSTEM_ROLE_PROTECTED' : null), a('update-permissions', admin ? 'SYSTEM_ROLE_PROTECTED' : null), a('copy', admin ? 'SYSTEM_ROLE_PROTECTED' : r.isActive ? null : 'INVALID_STATE_TRANSITION')];
+};
+
 const OWNED = {
   [ID(4)]: { counts: { leads: 3, accounts: 2, contacts: 0, opportunities: 4, quotations: 5, tasks: 7 } },
   [ID(3)]: { counts: { leads: 900, accounts: 400, contacts: 300, opportunities: 250, quotations: 80, tasks: 300 }, limit: 500 },
@@ -57,6 +89,8 @@ function fakeApi() {
   // 로그인한 관리자 본인의 id는 mock-auth의 `u-admin`
   const users = [mkUser('u-admin', 1, { roles: ['ADMIN'] }), mkUser(ID(2), 2, { roles: ['ADMIN'] }), mkUser(ID(3), 3, { roles: ['SALES_REP', 'CUSTOM_1', 'CUSTOM_2'] }), mkUser(ID(4), 4, { roles: ['SALES_MANAGER'] }), mkUser(ID(5), 5, { status: 'INACTIVE', deactivatedAt: '2026-12-02T00:00:00Z' })];
   const values = [1, 2, 3, 4].map((n) => mkVal(n));
+  const roles = structuredClone(ROLES);
+  const tables = {};
   const company = { id: ID(1), name: '데모 기업(가상)', baseCurrency: 'KRW', baseCurrencyMinorUnit: 0, timezone: 'Asia/Seoul', locale: 'ko-KR', settings: {}, version: 1 };
   const audit = [
     { id: ID(60), occurredAt: '2026-12-05T01:00:00Z', actor: { id: ID(2), name: '다른 관리자' }, actorType: 'USER', action: 'account.update', entityType: 'account', entityId: ID(70), changes: { name: ['가 회사', '나 회사'], businessEmail: ['***', '***'] }, reason: '등록번호 정정', requestRef: 'req-demo-0001', traceId: TRACE },
@@ -106,7 +140,26 @@ function fakeApi() {
     const body = () => JSON.parse(req.postData() ?? '{}');
     const ifMatch = req.headers()['if-match'];
 
-    if (p === '/admin/roles') return reply(200, { items: url.searchParams.get('includeInactive') === 'true' ? ROLES : ROLES.filter((r) => r.isActive) });
+    if (p === '/admin/roles' && method === 'GET') return reply(200, { items: url.searchParams.get('includeInactive') === 'true' ? roles : roles.filter((r) => r.isActive) });
+    if (p.startsWith('/admin/roles')) {
+      const detail = (r, status = 200) => reply(status, { ...r, permissions: (tables[r.id] ??= permissionRows()), availableActions: roleActions(r) }, { ETag: `"${r.version}"` });
+      if (p === '/admin/roles') {
+        const created = mkRole(9, 'CUSTOM_3', body().name, { assignedCount: 0 });
+        roles.push(created);
+        return detail(created, 201);
+      }
+      const [, rid, sub] = /^\/admin\/roles\/([^/]+)(\/permissions)?$/.exec(p) ?? [];
+      const r = roles.find((x) => x.id === rid);
+      if (!r) return reply(404, problemBody(404, 'NOT_FOUND'));
+      if (method === 'GET') return detail(r);
+      if (ifMatch !== `"${r.version}"`) return reply(412, problemBody(412, 'VERSION_CONFLICT', { currentVersion: r.version }));
+      r.version += 1;
+      if (sub) {
+        const sent = body().permissions;
+        tables[rid] = (tables[rid] ??= permissionRows()).map((row) => (row.editable ? { ...row, grants: sent.filter((x) => x.permission === row.permission).map((x) => ({ scope: x.scope, accessLevel: 'FULL' })) } : row));
+      } else r.name = body().name;
+      return detail(r);
+    }
     if (p === '/lookups/assignable-members') {
       const role = (code) => ({ code, name: ROLES.find((r) => r.code === code).name });
       const member = (userId, displayName, code, transferEligible) => ({ userId, displayName, roles: [role(code)], transferEligible });
@@ -356,6 +409,31 @@ async function main() {
           await page.waitForSelector(`${dialogOpen} [data-action="toggle-confirm"]`);
           await page.waitForTimeout(250);
         });
+        // 역할·권한: 편집표(긴 이름 역할) · 잠긴 역할 · 고친 상태(맞지 않는 범위 + 변경 요약) · 넓힘 확인 창 · 복사 창
+        await page.goto(`${base}/admin/roles?role=${ID(55)}`, { waitUntil: 'networkidle' });
+        await step('roles', () => page.waitForSelector('tr[data-permission]'));
+        await page.goto(`${base}/admin/roles?role=${ID(51)}`, { waitUntil: 'networkidle' });
+        await step('roles-locked', () => page.waitForSelector('[data-slot="blocked-reason"]'));
+        await page.goto(`${base}/admin/roles?role=${ID(55)}`, { waitUntil: 'networkidle' });
+        await page.waitForSelector('tr[data-permission]');
+        await page.locator('tr[data-permission="lead.read"] select').selectOption('');
+        await step('roles-changed', async () => {
+          await page.waitForSelector('[data-slot="mismatch"]');
+          await page.locator('[data-slot="change-summary"]').scrollIntoViewIfNeeded();
+        });
+        await page.locator('tr[data-permission="lead.read"] select').selectOption('COMPANY');
+        await page.getByRole('button', { name: '권한 저장' }).click();
+        await step('roles-widen', async () => {
+          await page.waitForSelector(`${dialogOpen} [data-slot="widened"]`);
+          await page.waitForTimeout(250);
+        });
+        await page.locator(`${dialogOpen} [data-action="widen-cancel"]`).click();
+        await page.locator('[data-action="discard"]').click();
+        await page.getByRole('button', { name: '이 역할 복사' }).click();
+        await step('roles-copy', async () => {
+          await page.waitForSelector(`${dialogOpen} input[name="name"]`);
+          await page.waitForTimeout(250);
+        });
         // Audit Log
         await page.goto(`${base}/admin/audit-log`, { waitUntil: 'networkidle' });
         await step('audit', () => page.waitForSelector('tr[data-row-id]'));
@@ -481,11 +559,30 @@ async function main() {
     await page.waitForSelector(`tr[data-row-id="${ID(82)}"] [data-action="reactivate"]`);
     await page.waitForFunction(() => document.activeElement?.getAttribute('data-action') === 'reactivate');
     steps.push(`비활성화 뒤 초점: ${await active(page)}`);
+    // 역할·권한: 키보드만으로 권한 선택 → 넓힘 확인 → 저장 → 초점
+    await page.goto(`${base}/admin/roles?role=${ID(55)}`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('tr[data-permission]');
+    const r5 = await tabTo(page, () => document.activeElement?.getAttribute('aria-label') === 'Lead 조회 범위');
+    steps.push(`Tab으로 'Lead 조회 범위' 도달: ${r5}`);
+    if (!r5) fail('키보드(역할): 권한 선택에 닿지 못함');
+    await page.keyboard.press('End'); // 마지막 선택지 = 기업 전체
+    await page.keyboard.press('Tab');
+    const chosen = await page.locator('tr[data-permission="lead.read"] select').inputValue();
+    if (chosen !== 'COMPANY') fail(`키보드(역할): 선택이 바뀌지 않음(${chosen})`);
+    await page.getByRole('button', { name: '권한 저장' }).focus();
+    await page.keyboard.press('Enter');
+    await page.waitForSelector(`${dialogOpen} [data-slot="widened"]`);
+    steps.push(`넓힘 확인 창 첫 초점: ${await active(page)}`);
+    await page.locator(`${dialogOpen} [data-action="widen-confirm"]`).focus();
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('.p-toast:has-text("권한을 저장했습니다")');
+    await page.waitForFunction(() => document.activeElement?.id === 'role-name');
+    steps.push(`저장 뒤 초점: ${await active(page)}`);
     await ctx.close();
 
     writeFileSync(
       path.join(OUT, 'summary.md'),
-      ['# 시스템 관리 브라우저 확인 (V9-FE)', '', '| 테마 | 폭 | 가로 스크롤 | 대비 검사 항목 수(사용자/역할 필터/서랍/본인 서랍/역할/이관/이관 상한/등록/기업/코드/코드편집/단계/단계 수정/단계 비활성화/Audit) |', '|---|---|---|---|', ...rows, '', '## 키보드 흐름', '', ...steps.map((s) => `- ${s}`), '', `## 콘솔 오류·경고: ${msgs.length}건`, ...msgs.map((m) => `- ${m}`), '', `## 실패: ${failures.length}건`, ...failures.map((f) => `- ${f}`), ''].join('\n'),
+      ['# 시스템 관리 브라우저 확인 (V9-FE)', '', '| 테마 | 폭 | 가로 스크롤 | 대비 검사 항목 수(사용자/역할 필터/서랍/본인 서랍/역할/이관/이관 상한/등록/기업/코드/코드편집/단계/단계 수정/단계 비활성화/역할/역할 잠김/역할 변경/넓힘 확인/역할 복사/Audit) |', '|---|---|---|---|', ...rows, '', '## 키보드 흐름', '', ...steps.map((s) => `- ${s}`), '', `## 콘솔 오류·경고: ${msgs.length}건`, ...msgs.map((m) => `- ${m}`), '', `## 실패: ${failures.length}건`, ...failures.map((f) => `- ${f}`), ''].join('\n'),
     );
     for (const m of msgs) fail(`콘솔: ${m}`);
   } finally {

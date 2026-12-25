@@ -1,0 +1,131 @@
+/**
+ * 실제 백엔드 — 역할·권한 (P6 FE-A2, 계약 d89e72d). **순차 그룹에서만 돌린다**(ci.sh의 LIVE_SERIAL_TEST_FILE):
+ * 새 역할은 지울 수 없어, `tests/live-admin.test.ts`의 '역할 4종' 대조가 끝난 뒤에 만들어야 한다. 빈 볼륨에서 시작하는 것이 전제다.
+ * 바꾸는 것은 **자기가 복사해 만든 역할과 자기가 만든 사용자뿐**이다. 시스템 역할은 읽기·복사 원본으로만 쓴다(권한 교체를 보내지 않는다).
+ * 만든 사용자는 끝에 비활성화한다. 로그인은 관리자 세션 공유 1 + 만든 사용자 2.
+ *
+ *   CRM_LIVE_API=… CRM_LIVE_ADMIN_EMAIL=… CRM_LIVE_ADMIN_PASSWORD=… npx vitest run tests/live-roles.test.ts
+ */
+import { randomBytes } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { prepareCopyRole, prepareRenameRole, putPermissions, replacementOf, type RoleDetail, type RoleSummary } from '../src/admin/roles';
+import type { AdminRoleList, AdminUserOut, MeOut } from '../src/api/generated';
+import { PERMISSION_CATALOG } from '../src/auth/permissionCatalog';
+import { liveClient, liveSignIn } from './helpers/liveClient';
+import { failure, fieldsOf, tagOf } from './helpers/liveRecords';
+
+const base = process.env.CRM_LIVE_API;
+const adminEmail = process.env.CRM_LIVE_ADMIN_EMAIL;
+const adminPassword = process.env.CRM_LIVE_ADMIN_PASSWORD;
+
+type Client = Awaited<ReturnType<typeof liveSignIn>>;
+
+describe.skipIf(!base || !adminEmail || !adminPassword)('실제 백엔드 — 역할·권한 (P6 FE-A2)', () => {
+  const t = tagOf();
+  let admin: Client;
+  let system: RoleSummary[];
+  let mine: RoleDetail; // 이 파일이 복사해 만든 역할
+  const made: string[] = []; // 만든 사용자 id
+
+  const list = async () => (await admin.api.get<AdminRoleList>('/admin/roles', { query: { includeInactive: true } })).data.items;
+  const detail = async (id: string, c: Client = admin) => (await c.api.get<RoleDetail>(`/admin/roles/${id}`)).data;
+  const byCode = (code: string) => system.find((r) => r.code === code)!;
+
+  /** 사용자를 만들고 첫 비밀번호 변경까지 마친 세션 */
+  async function newUser(suffix: string, roles: string[]) {
+    const email = `roles-${suffix}-${t}@example.invalid`.toLowerCase();
+    const first = randomBytes(12).toString('hex');
+    const second = randomBytes(12).toString('hex');
+    const u = (await admin.api.prepareCreate<AdminUserOut>('/admin/users', { email, displayName: `역할대조 ${suffix} ${t}`, password: first, roles }).send()).data;
+    made.push(u.id);
+    const c = liveClient(base!);
+    c.setCsrf((await c.api.post<MeOut>('/auth/login', { email, password: first })).data.csrfToken);
+    await c.api.post('/auth/password', { currentPassword: first, newPassword: second });
+    c.setCsrf((await c.api.get<MeOut>('/auth/me')).data.csrfToken);
+    return c;
+  }
+
+  beforeAll(async () => {
+    admin = await liveSignIn(base!, adminEmail!, adminPassword!);
+    system = (await list()).filter((r) => r.isSystem);
+  });
+
+  afterAll(async () => {
+    for (const id of made) {
+      const u = (await admin.api.get<AdminUserOut>(`/admin/users/${id}`)).data;
+      if (u.status === 'ACTIVE') await admin.api.prepareAction(`/admin/users/${id}/actions/deactivate`, u).send();
+    }
+  });
+
+  it('편집표: 권한 목록 전체가 표 순서, 행의 필드, ETag = version', async () => {
+    const res = await admin.api.get<RoleDetail>(`/admin/roles/${byCode('SALES_REP').id}`);
+    expect(res.data.permissions.map((p) => p.permission)).toEqual([...PERMISSION_CATALOG]);
+    for (const p of res.data.permissions) {
+      expect(Object.keys(p)).toEqual(expect.arrayContaining(['allowedScopes', 'editable', 'grants', 'lockedReason', 'lockedMessage', 'permission', 'scopeBoundBy', 'scopeBoundMode']));
+      expect(p.editable ? p.lockedMessage : typeof p.lockedMessage).toBe(p.editable ? null : 'string');
+    }
+    expect(res.version).toBe(res.data.version);
+  });
+
+  it('시스템 역할의 행위: 운영 관리자는 셋 다 잠김, 영업 담당자는 이름만 잠김', async () => {
+    const actions = (r: RoleDetail) => Object.fromEntries(r.availableActions.map((a) => [a.action, a.reasonCode ?? null]));
+    expect(actions(await detail(byCode('ADMIN').id))).toMatchObject({ update: 'SYSTEM_ROLE_PROTECTED', 'update-permissions': 'SYSTEM_ROLE_PROTECTED', copy: 'SYSTEM_ROLE_PROTECTED' });
+    expect(actions(await detail(byCode('SALES_REP').id))).toMatchObject({ update: 'SYSTEM_ROLE_PROTECTED', 'update-permissions': null, copy: null });
+  });
+
+  it('복사: 201·새 코드·원본과 같은 권한·배정 0, 같은 이름 422 name, 운영 관리자 원본 422 sourceRoleId', async () => {
+    const source = await detail(byCode('SALES_REP').id);
+    const res = await prepareCopyRole(admin.api, { name: `대조역할 ${t}`, sourceRoleId: source.id }).send();
+    expect(res.status).toBe(201);
+    mine = res.data;
+    expect(mine).toMatchObject({ name: `대조역할 ${t}`, isSystem: false, isActive: true, assignedCount: 0 });
+    expect(mine.code).toMatch(/^CUSTOM_\d+$/);
+    expect(mine.permissions.map((p) => p.grants)).toEqual(source.permissions.map((p) => p.grants));
+    expect(fieldsOf(await failure(prepareCopyRole(admin.api, { name: ` 대조역할 ${t} `, sourceRoleId: source.id }).send()))).toEqual(['name:INVALID_VALUE']);
+    expect(fieldsOf(await failure(prepareCopyRole(admin.api, { name: `대조불가 ${t}`, sourceRoleId: byCode('ADMIN').id }).send()))).toEqual(['sourceRoleId:INVALID_CHOICE']);
+  });
+
+  it('이름 변경: 낡은 If-Match 412, 바뀌면 version +1, 같은 이름은 그대로. 시스템 역할 409', async () => {
+    const old = mine;
+    mine = (await prepareRenameRole(admin.api, mine, `대조역할 ${t} 고침`).send()).data;
+    expect(mine.version).toBe(old.version + 1);
+    expect((await failure(prepareRenameRole(admin.api, old, `대조역할 ${t} 낡음`).send())).problem).toMatchObject({ status: 412 });
+    expect((await prepareRenameRole(admin.api, mine, mine.name).send()).data.version).toBe(mine.version);
+    const rep = await detail(byCode('SALES_REP').id);
+    expect((await failure(prepareRenameRole(admin.api, rep, `대조 ${t}`).send())).problem).toMatchObject({ status: 409, code: 'SYSTEM_ROLE_PROTECTED' });
+  });
+
+  it('고치지 않은 편집표를 그대로 보내면 받아들여지고 version이 오르지 않는다', async () => {
+    const res = await putPermissions(admin.api, mine, replacementOf(mine.permissions, {}));
+    expect(res.data.version).toBe(mine.version);
+  });
+
+  it('규칙 위반은 422 permissions[n]에 한 번에', async () => {
+    const body = replacementOf(mine.permissions, { 'lead.update': 'COMPANY', 'task.create': 'COMPANY' });
+    const e = await failure(putPermissions(admin.api, mine, body));
+    expect(e.problem.status).toBe(422);
+    const want = ['lead.update', 'task.create'].map((p) => `permissions[${body.findIndex((x) => x.permission === p)}]:PERMISSION_NOT_ASSIGNABLE`);
+    expect(fieldsOf(e).sort()).toEqual(want.sort());
+  });
+
+  it('권한을 빼면 그 사용자의 다음 요청부터 403(같은 세션), /auth/me에서도 빠진다', async () => {
+    const user = await newUser('member', [mine.code]);
+    expect((await user.api.get('/leads')).status).toBe(200);
+    const gone = Object.fromEntries(mine.permissions.filter((p) => p.editable && p.permission.startsWith('lead.')).map((p) => [p.permission, '']));
+    const res = await putPermissions(admin.api, await detail(mine.id), replacementOf(mine.permissions, gone));
+    expect(res.data.version).toBeGreaterThan(mine.version);
+    mine = res.data;
+    expect((await failure(user.api.get('/leads'))).problem).toMatchObject({ status: 403, code: 'FORBIDDEN' });
+    expect((await user.api.get<MeOut>('/auth/me')).data.permissions.map((p) => p.permission)).not.toContain('lead.read');
+  });
+
+  it('요청한 관리자가 배정받은 역할: 이름·권한 409 SELF_CHANGE_FORBIDDEN + availableActions 사유', async () => {
+    const other = await newUser('admin', ['ADMIN', mine.code]);
+    const seen = await detail(mine.id, other);
+    const actions = Object.fromEntries(seen.availableActions.map((a) => [a.action, a.reasonCode ?? null]));
+    expect(actions).toMatchObject({ update: 'SELF_CHANGE_FORBIDDEN', 'update-permissions': 'SELF_CHANGE_FORBIDDEN', copy: null });
+    expect((await failure(prepareRenameRole(other.api, seen, `대조 ${t} 자기`).send())).problem).toMatchObject({ status: 409, code: 'SELF_CHANGE_FORBIDDEN' });
+    expect((await failure(putPermissions(other.api, seen, replacementOf(seen.permissions, {})))).problem).toMatchObject({ status: 409, code: 'SELF_CHANGE_FORBIDDEN' });
+    expect((await detail(mine.id)).assignedCount).toBe(2);
+  });
+});
