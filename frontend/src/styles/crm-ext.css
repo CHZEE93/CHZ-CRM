@@ -463,8 +463,8 @@ a.p-btn { text-decoration: none; }
 
 /* 글자색 보정(§11.2) — 상세에서 새로 쓰는 위험 행위·보조 글자. .p-app 범위, 모양·테두리는 스킬 원본 */
 .p-app .p-btn.danger { color: var(--c-text-danger-action); }
-/* 비활성 위험 버튼은 다른 비활성 버튼과 같게(흐린 글자·기본 테두리) — 위 글자색 규칙과 스킬의 빨강 테두리가 비활성 표현을 덮는다 */
-.p-app .p-btn.danger[aria-disabled="true"], .p-app .p-btn.danger:disabled { color: var(--p-text-3); border-color: var(--p-line); }
+/* 색 테두리·글자를 가진 버튼도 비활성이면 다른 비활성 버튼과 같게(흐린 글자·기본 테두리). :disabled Primary·strong은 스킬의 흐린 Primary 그대로 */
+.p-app .p-btn:is(.primary, .strong, .outline, .danger)[aria-disabled="true"], .p-app .p-btn:is(.outline, .danger):disabled { color: var(--p-text-3); border-color: var(--p-line); }
 .p-app .p-link.danger { color: var(--c-text-danger-action); }
 .p-app .p-link.danger::before { content: "⚠" / ""; color: var(--p-danger); margin-right: 6px; }
 .p-app .p-card-h .p-count { color: var(--p-text-2); }
