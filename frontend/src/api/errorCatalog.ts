@@ -195,6 +195,7 @@ export const RESPONSE_CODES: Readonly<Record<string, CodeDef>> = {
   SELF_CHANGE_FORBIDDEN: { status: 409, display: 'banner', messageKey: 'error.selfChangeForbidden' },
   // P6 역할 관리(api §6.2 v1.0.31) — 문구가 행위마다 달라 서버 문구를 쓴다(availableActions 사유는 역할 화면이 정한다)
   SYSTEM_ROLE_PROTECTED: { status: 409, display: 'banner', messageKey: null },
+  ROLE_IN_USE: { status: 409, display: 'banner', messageKey: null }, // 서버 문구 + 본문의 assignedCount
   SYSTEM_CODE_PROTECTED: { status: 409, display: 'banner', messageKey: 'error.systemCodeProtected' },
   CODE_IN_USE: { status: 409, display: 'banner', messageKey: 'error.codeInUse' },
   BASE_CURRENCY_LOCKED: { status: 409, display: 'banner', messageKey: 'error.baseCurrencyLocked' },

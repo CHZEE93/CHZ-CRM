@@ -17,7 +17,7 @@ import { isApiError, isApiErrorOf } from '../api/problem';
 import { canAny, PERM } from '../auth/user';
 import { useCurrentUser } from '../auth/UserContext';
 import { useApi } from '../customer/api';
-import { ActionButton, resolveActions, withoutRedundantToggle, type ActionSpec, type ResolvedAction } from '../detail/actions';
+import { ActionButton, collapseBlockedPair, resolveActions, withoutRedundantToggle, type ActionSpec } from '../detail/actions';
 import { CheckboxField, ConfirmDialog, ErrorBanner, ModalForm, TextField, useAppForm, useModalFlow } from '../forms';
 import { refreshStageData } from '../opportunity/api';
 import { ForbiddenState } from '../pages/states';
@@ -45,20 +45,10 @@ const SPECS: readonly ActionSpec[] = [
   { action: 'reactivate', label: '재활성화', placement: 'secondary' },
 ];
 
-/**
- * 그릴 버튼과 사유 줄. 이미 그 상태라 뜻이 없는 전환은 뺀다. 비활성화·재활성화가 둘 다 비활성이고 사유 코드가 같으면
- * 두 버튼을 빼고 사유만 한 번 남긴다. 판단은 서버의 enabled·reasonCode만 쓴다.
- */
-function rowActions(s: AdminStage): { actions: ResolvedAction[]; blocked: { key: string; label: string | null; action: ResolvedAction }[] } {
+/** 그릴 버튼과 사유 줄. 이미 그 상태라 뜻이 없는 전환은 뺀다 */
+function rowActions(s: AdminStage) {
   const available = withoutRedundantToggle(s.availableActions, ['deactivate', 'reactivate']);
-  const all = resolveActions(SPECS, available).secondary;
-  const off = all.find((a) => a.action === 'deactivate' && !a.enabled);
-  const on = all.find((a) => a.action === 'reactivate' && !a.enabled);
-  const same = off && on && off.source?.reasonCode === on.source?.reasonCode ? off : null;
-  const actions = same ? all.filter((a) => a.action !== 'deactivate' && a.action !== 'reactivate') : all;
-  const blocked = actions.filter((a) => !a.enabled).map((a) => ({ key: a.action, label: a.label as string | null, action: a }));
-  if (same) blocked.push({ key: 'toggle', label: null, action: same });
-  return { actions, blocked };
+  return collapseBlockedPair(resolveActions(SPECS, available).secondary, ['deactivate', 'reactivate']);
 }
 
 type Flow = 'create' | 'edit' | 'toggle';

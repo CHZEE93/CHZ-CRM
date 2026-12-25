@@ -6,18 +6,19 @@
  *   편집표      서버가 준 순서 그대로. 편집 가능 여부·선택지·잠금 문구는 서버 값(`roles.ts` 머리말)
  *   묶인 권한    직접 고른 값을 기억하고 보이는 값은 매번 묶임 상한에 맞춰 계산한다(`effectiveOf`) — 상한이 돌아오면 값도 돌아온다
  *   저장        `update-permissions`가 허용할 때 전체 교체(If-Match). 저장 전 변경 요약, 넓히는 변경이 있으면 확인 창
+ *   상태·복원    `deactivate`·`reactivate`·`restore-defaults` — `RoleActionDialog`
  */
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import type { ApiClient } from '../api/client';
-import { describeError, type ErrorDisplay } from '../api/errorCatalog';
+import { describeError } from '../api/errorCatalog';
 import { isApiError, isApiErrorOf } from '../api/problem';
 import { detailQuery, queryKeys } from '../api/query';
 import { useAuthOptional } from '../auth/AuthProvider';
 import { useApi } from '../customer/api';
-import { ActionButton, resolveActions, type ActionSpec, type ResolvedAction } from '../detail/actions';
-import { ConfirmDialog, ErrorBanner, LeaveGuard, ModalForm, TextField, useAppForm, useModalFlow, validationSummary } from '../forms';
+import { ActionButton, collapseBlockedPair, resolveActions, withoutRedundantToggle, type ActionSpec } from '../detail/actions';
+import { ConfirmDialog, DISCARD_TEXT, ErrorBanner, LeaveGuard, ModalForm, TextField, useAppForm, useModalFlow, validationSummary } from '../forms';
 import { lookupKeys } from '../lookups/queries';
 import { ForbiddenState } from '../pages/states';
 import type { FocusTarget } from '../ui/focus';
@@ -25,6 +26,9 @@ import { EmptyContent, ErrorContent, LoadingBox, stateAttrs } from '../ui/states
 import { useToast } from '../ui/toast';
 import { useSettleFocus } from '../ui/useSettleFocus';
 import { trimmedTooLong } from './names';
+import { RoleActionDialog } from './RoleActionDialog';
+import { ChangeList, WidenedNotice } from './RoleChanges';
+import { ROLES_TEXT, names, roleErrorDisplay, withReason } from './roleText';
 import { permissionLabel, resourceLabel, resourceOf } from './permissionLabels';
 import {
   NONE_LABEL,
@@ -45,20 +49,11 @@ import {
   type Cascade,
   type Changes,
   type PermissionRow,
+  type RoleAction,
   type RoleDetail,
   type RoleSummary,
 } from './roles';
 import { INACTIVE_ROLE_LABEL, ROLES_RESOURCE, USER_RESOURCE } from './users';
-
-export const ROLES_TEXT = {
-  system: '기본 역할',
-  copyHint: '권한만 복사합니다. 사용자 배정은 복사되지 않으니 사용자 화면에서 역할을 지정해 주세요.',
-  menuHint: '권한을 늘리면 해당 사용자는 새로 고침하거나 다시 로그인한 뒤에 메뉴가 보입니다.',
-  widen: '다른 담당자의 기록까지 볼 수 있게 됩니다.',
-  dirty: '저장하지 않은 권한 변경이 있습니다. 저장하거나 되돌린 뒤 사용해 주세요.',
-  reloaded: '최신 내용을 불러왔습니다. 입력은 그대로이며, 변경 요약은 최신 내용과 비교한 것입니다.',
-  restored: '함께 바뀌었던 권한이 고른 값으로 돌아왔습니다.',
-} as const;
 
 /** 함께 바뀐 권한의 낭독은 값이 정해진 뒤 한 번 — 방향키로 지나가는 동안에는 읽지 않는다 */
 export const CASCADE_TIMING = { announceMs: 500 };
@@ -66,24 +61,18 @@ export const CASCADE_TIMING = { announceMs: 500 };
 const SPECS: readonly ActionSpec[] = [
   { action: 'copy', label: '이 역할 복사', placement: 'secondary' },
   { action: 'update', label: '이름 변경', placement: 'secondary' },
+  { action: 'restore-defaults', label: '기본값 복원', placement: 'secondary' },
+  { action: 'deactivate', label: '비활성화', placement: 'secondary', danger: true },
+  { action: 'reactivate', label: '재활성화', placement: 'secondary' },
   { action: 'update-permissions', label: '권한 저장', placement: 'primary' },
 ];
+/** 누르면 저장하지 않은 편집을 잃는 행위 — 막지 않고 먼저 알린다 */
+const ROLE_ACTIONS: readonly string[] = ['restore-defaults', 'deactivate', 'reactivate'];
 
-/** 사유 코드 → 이 화면의 문구(계약 §3.3·§6.2의 서버 문구). 없는 코드는 공용 문구 */
-const REASONS: Readonly<Record<string, Record<string, string>>> = {
-  SYSTEM_ROLE_PROTECTED: {
-    copy: '운영 관리자 역할은 복사할 수 없습니다.',
-    update: '운영 관리자 역할과 기본 역할의 이름은 바꿀 수 없습니다.',
-    'update-permissions': '운영 관리자 역할의 권한은 바꿀 수 없습니다.',
-  },
-  SELF_CHANGE_FORBIDDEN: {
-    update: '자신에게 배정된 역할은 바꿀 수 없습니다. 다른 관리자에게 요청해 주세요.',
-    'update-permissions': '자신에게 배정된 역할은 바꿀 수 없습니다. 다른 관리자에게 요청해 주세요.',
-  },
-  INVALID_STATE_TRANSITION: { copy: '사용하지 않는 역할은 복사할 수 없습니다.' },
-};
-
-const withReason = (a: ResolvedAction): ResolvedAction => (a.enabled ? a : { ...a, reason: REASONS[a.source?.reasonCode ?? '']?.[a.action] ?? a.reason });
+const CASCADE_GROUPS = [
+  { key: 'cascade-removed', title: '함께 빠지는 권한', removed: true },
+  { key: 'cascade-narrowed', title: '함께 좁아지는 권한', removed: false },
+] as const;
 
 /** 역할 이름·권한이 바뀌면 옛 값을 보일 수 있는 조회: 역할(선택지·목록·단건), 사용자(이름·필터), 구성원 선택지(역할·이관 자격) */
 function refreshRoleData(qc: QueryClient) {
@@ -209,7 +198,8 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
   const qc = useQueryClient();
   const toast = useToast();
   const auth = useAuthOptional();
-  const flow = useModalFlow<'rename' | 'widen'>();
+  const flow = useModalFlow<'rename' | 'widen' | 'guard' | RoleAction>();
+  const [asked, setAsked] = useState<RoleAction>('deactivate');
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
   const inflight = useRef(false);
@@ -230,12 +220,26 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
   const dirty = changed.length > 0;
   const mismatched = changed.length === 0 ? [] : rows.filter((r) => r.editable && mismatchOf(r, boundOf(r, rows, changes), changes));
 
-  const settle = useSettleFocus({ open: flow.key !== null, version: role.version, find: () => document.getElementById('role-name') });
+  // 성공 뒤: 반대 전환 버튼이 생겼으면 그리로, 아니면 역할 이름
+  const next = useRef<string>('');
+  const settle = useSettleFocus({ open: flow.key !== null, version: role.version, find: () => document.querySelector<HTMLElement>(`[data-record="role"] [data-action="${next.current}"]`) ?? document.getElementById('role-name') });
 
-  const resolved = resolveActions(SPECS, view.availableActions);
-  const save = resolved.primary ? withReason(resolved.primary) : null;
+  // 버튼·사유는 최신 응답 기준
+  const resolved = resolveActions(SPECS, withoutRedundantToggle(role.availableActions, ['deactivate', 'reactivate']));
+  const save = resolved.primary ? withReason(resolved.primary, role.assignedCount) : null;
   const canEdit = !!save?.enabled;
-  const headActions = resolved.secondary.map(withReason).map((a) => (dirty && a.enabled ? { ...a, enabled: false, reason: ROLES_TEXT.dirty } : a));
+  const { actions: headActions, blocked } = collapseBlockedPair(
+    resolved.secondary.map((a) => withReason(a, role.assignedCount)).map((a) => (dirty && a.enabled && !ROLE_ACTIONS.includes(a.action) ? { ...a, enabled: false, reason: ROLES_TEXT.dirty } : a)),
+    ['deactivate', 'reactivate'],
+  );
+  if (save && !save.enabled) blocked.push({ key: save.action, label: save.label, action: save });
+
+  const press = (action: string) => {
+    if (action === 'copy') return onCopy(view);
+    if (action === 'update') return flow.open('rename');
+    setAsked(action as RoleAction);
+    flow.open(dirty ? 'guard' : (action as RoleAction));
+  };
 
   // 저장이 거부되면 첫 오류 행의 선택, 없으면 배너로
   useEffect(() => {
@@ -268,7 +272,7 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
     document.getElementById('role-name')?.focus();
   };
 
-  const latest = async (): Promise<RoleDetail> => (await qc.fetchQuery({ ...detailQuery<RoleDetail>(api, ROLES_RESOURCE, view.id), staleTime: 0 })).data;
+  const latest = async (): Promise<RoleDetail> => (await qc.fetchQuery({ ...detailQuery<RoleDetail>(api, ROLES_RESOURCE, role.id), staleTime: 0 })).data;
 
   /** 412: 입력은 두고 최신 값을 비교 기준·If-Match로 바꾼다 */
   const reload = () =>
@@ -339,17 +343,18 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
         <span className="c-spacer" />
         <div className="c-actions" data-slot="record-actions">
           {headActions.map((a) => (
-            <ActionButton key={a.action} action={a} onAction={(x) => (x.action === 'copy' ? onCopy(view) : flow.open('rename'))} />
+            <ActionButton key={a.action} action={a} onAction={(x) => press(x.action)} />
           ))}
         </div>
       </div>
-      {[...headActions, ...(save ? [save] : [])]
-        .filter((a) => !a.enabled && a.reason !== ROLES_TEXT.dirty)
-        .map((a) => (
+      {blocked
+        .filter((b) => b.action.reason !== ROLES_TEXT.dirty)
+        .map(({ key, label, action: a }) => (
           // 사유는 버튼에도 붙어 있다(보조 기술) — 여기는 눌러 보기 전에 눈으로 읽는 줄
-          <p className="p-hint c-perm-note" key={a.action} data-slot="blocked-reason" data-reason={a.source?.reasonCode ?? undefined}>
+          <p className="p-hint c-perm-note" key={key} data-slot="blocked-reason" data-reason={a.source?.reasonCode ?? undefined}>
             <span aria-hidden="true">ⓘ </span>
-            {a.label} 불가: {a.reason}
+            {label && `${label} 불가: `}
+            {a.reason}
           </p>
         ))}
       {/* 낭독용(늘 있는 영역) — 눈으로 보는 목록은 아래 */}
@@ -468,18 +473,8 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
         <ConfirmDialog
           icon
           title={ROLES_TEXT.widen}
-          body={
-            <>
-              <p>
-                '{view.name}' 역할을 가진 구성원 {view.assignedCount}명에게 다음 권한의 범위가 넓어집니다.
-              </p>
-              <ul className="c-banner-list" data-slot="widened">
-                {widened.map((r) => (
-                  <li key={r.permission}>{changeText(r, changes)}</li>
-                ))}
-              </ul>
-            </>
-          }
+          body={<WidenedNotice name={view.name} count={view.assignedCount} rows={widened} changes={changes} />}
+          describe={roleErrorDisplay}
           confirmLabel="저장"
           pendingLabel="저장 중…"
           busy={busy}
@@ -492,6 +487,53 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
           }}
           returnFocus={flow.returnFocus}
           actions={{ confirm: 'widen-confirm', cancel: 'widen-cancel' }}
+        />
+      )}
+      {flow.key === 'guard' && (
+        <ConfirmDialog
+          icon
+          title="저장하지 않은 권한 변경이 사라집니다."
+          confirmLabel="계속"
+          cancelLabel={DISCARD_TEXT.keep}
+          onConfirm={() => flow.replace(asked)}
+          onCancel={flow.close}
+          returnFocus={flow.returnFocus}
+          actions={{ confirm: 'guard-confirm', cancel: 'guard-cancel' }}
+        />
+      )}
+      {(flow.key === 'deactivate' || flow.key === 'reactivate' || flow.key === 'restore-defaults') && (
+        <RoleActionDialog
+          api={api}
+          role={role}
+          action={flow.key}
+          latest={latest}
+          returnFocus={flow.returnFocus}
+          onCancel={flow.close}
+          onDone={(res, before) => {
+            const done = flow.key as RoleAction;
+            qc.setQueryData(queryKeys.detail(ROLES_RESOURCE, res.data.id), res);
+            setDraft(null);
+            resetAnnouncement();
+            clearErrors();
+            refreshRoleData(qc);
+            void auth?.refresh().catch(() => undefined);
+            // 이미 기본값이면 version이 그대로다 — 연 버튼이 남아 있으므로 거기로 돌아간다
+            if (res.data.version === before) flow.close();
+            else {
+              next.current = done === 'deactivate' ? 'reactivate' : done === 'reactivate' ? 'deactivate' : done;
+              settle();
+              flow.closeSettled();
+            }
+            toast(
+              done === 'deactivate'
+                ? `'${res.data.name}' 역할을 비활성화했습니다.`
+                : done === 'reactivate'
+                  ? `'${res.data.name}' 역할을 다시 사용합니다.`
+                  : res.data.version === before
+                    ? `'${res.data.name}' 역할은 이미 기본값입니다.`
+                    : `'${res.data.name}' 역할의 권한을 기본값으로 되돌렸습니다.`,
+            );
+          }}
         />
       )}
       {flow.key === 'rename' && (
@@ -515,13 +557,6 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
   );
 }
 
-/** 409의 문구는 이 요청에 대해 서버가 말한 것을 쓴다(공용 문구는 사용자 화면의 것) */
-function roleErrorDisplay(error: unknown): ErrorDisplay {
-  const d = describeError(error);
-  if ((d.code === 'SELF_CHANGE_FORBIDDEN' || d.code === 'SYSTEM_ROLE_PROTECTED') && isApiError(error) && error.problem.detail) return { ...d, message: error.problem.detail };
-  return d;
-}
-
 /** 서버 순서를 유지한 채 이어지는 같은 리소스끼리 묶는다 */
 function groupsOf(rows: readonly PermissionRow[]): PermissionRow[][] {
   const out: PermissionRow[][] = [];
@@ -533,38 +568,9 @@ function groupsOf(rows: readonly PermissionRow[]): PermissionRow[][] {
   return out;
 }
 
-const CASCADE_GROUPS = [
-  { key: 'cascade-removed', title: '함께 빠지는 권한', removed: true },
-  { key: 'cascade-narrowed', title: '함께 좁아지는 권한', removed: false },
-] as const;
-
-const names = (permissions: readonly string[]) => permissions.map((p) => `'${permissionLabel(p)}'`).join(', ');
-
-function ChangeList({ rows, changes, cascaded }: { rows: readonly PermissionRow[]; changes: Changes; cascaded?: Readonly<Record<string, Cascade>> }) {
-  return (
-    <ul className="c-banner-list">
-      {rows.map((r) => (
-        <li key={r.permission} data-change={r.permission}>
-          {changeText(r, changes)}
-          {cascaded?.[r.permission] && ` — ${names(cascaded[r.permission]!.by)} 때문`}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function changeText(row: PermissionRow, changes: Changes): string {
-  const name = permissionLabel(row.permission);
-  const after = changes[row.permission]!;
-  if (after === '') return `${name}: 제거 (${grantsText(row)})`;
-  if (row.grants.length === 0) return `${name}: 추가 (${scopeLabel(after)})`;
-  return `${name}: 범위 변경 (${grantsText(row)} → ${scopeLabel(after)})`;
-}
-
 /** 지금 선택이 묶인 범위 밖이면 무엇이 왜 맞지 않는지 */
 function mismatchOf(row: PermissionRow, bound: Bound | null, changes: Changes): string | null {
   if (!bound || scopesOf(row, changes).every(bound.allows)) return null;
-  if (bound.blocked === 'differ') return `${names(bound.by)} 범위가 서로 달라 줄 수 없습니다. 같게 맞춰 주세요.`;
   if (bound.limit === null) return `${names(bound.by)} 권한(전체 보기)이 없어 줄 수 없습니다. 해제하거나 ${names(bound.by)} 권한을 먼저 주세요.`;
   if (bound.mode === 'SAME') return `${names(bound.by)} 범위(${scopeLabel(bound.limit)})와 같아야 합니다. 범위를 바꿔 주세요.`;
   return `${names(bound.by)} 범위(${scopeLabel(bound.limit)})보다 넓습니다. 범위를 바꿔 주세요.`;
@@ -584,11 +590,9 @@ function PermissionLine({ row, rows, changes, picked, cascade, editable, disable
   const unselectable = options.length === 0 && !picked;
   const limited =
     !mismatch && bound && allowed.length < row.allowedScopes.length
-      ? bound.blocked === 'differ'
-        ? `${names(bound.by)} 범위가 서로 달라 줄 수 없습니다.`
-        : bound.limit === null
-          ? `${names(bound.by)} 권한(전체 보기)이 없어 줄 수 없습니다.`
-          : `${names(bound.by)} 범위(${scopeLabel(bound.limit)})에 맞는 선택지만 보입니다.`
+      ? bound.limit === null
+        ? `${names(bound.by)} 권한(전체 보기)이 없어 줄 수 없습니다.`
+        : `${names(bound.by)} 범위(${scopeLabel(bound.limit)})에 맞는 선택지만 보입니다.`
       : null;
   const together = cascade ? `${names(cascade.by)} 때문에 함께 ${cascade.to === '' ? '빠집니다' : '좁아졌습니다'}.` : null;
   const locked = !row.editable ? row.lockedMessage : null;

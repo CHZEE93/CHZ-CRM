@@ -29,6 +29,30 @@ export function prepareRenameRole(api: ApiClient, target: { id: string; version:
   return { send, resend: send, canResend: false };
 }
 
+export type RoleAction = 'deactivate' | 'reactivate' | 'restore-defaults';
+
+export const prepareRoleAction = (api: ApiClient, target: { id: string; version: number }, action: RoleAction) => api.prepareAction<RoleDetail>(`${rolePath(target.id)}/actions/${action}`, target);
+
+/**
+ * 이 행의 기본값. 계약 병합 뒤 지울 자리: `defaultGrants`는 아직 생성 타입에 없어 선택 필드로 좁혀 읽는다
+ * (`null` = 되돌릴 기본값이 없는 역할).
+ */
+export function defaultGrantsOf(row: PermissionRow): PermissionRow['grants'] | null {
+  return (row as PermissionRow & { defaultGrants?: PermissionRow['grants'] | null }).defaultGrants ?? null;
+}
+
+/** 복원이 바꾸는 것(저장 전 변경과 같은 모양). 기본값을 알 수 없는 행이 하나라도 있으면 null */
+export function restoreChanges(rows: readonly PermissionRow[]): Changes | null {
+  const out: Record<string, string> = {};
+  for (const row of rows) {
+    const next = defaultGrantsOf(row);
+    if (next === null) return null;
+    const scope = next[0]?.scope ?? '';
+    if (row.editable && !sameAsServer(row, scope)) out[row.permission] = scope;
+  }
+  return out;
+}
+
 /** 권한 전체 교체 */
 export const putPermissions = (api: ApiClient, target: { id: string; version: number }, permissions: RolePermissionIn[]) => api.put<RoleDetail>(`${rolePath(target.id)}/permissions`, target, { permissions });
 
@@ -71,38 +95,26 @@ export function replacementOf(rows: readonly PermissionRow[], changes: Changes):
 
 // ---------------------------------------------------------------- 다른 행에 묶인 범위
 
-/**
- * 이 행을 묶는 조회 권한들. 계약 병합 뒤 지울 자리: 지금 생성 타입은 문자열 하나이고 A3부터 배열이라 둘 다 받는다
- * (배열 타입이 들어오면 `row.scopeBoundBy ?? []`만 남긴다).
- */
-export function boundByOf(row: PermissionRow): readonly string[] {
-  const v = row.scopeBoundBy as string | readonly string[] | null | undefined;
-  return !v ? [] : typeof v === 'string' ? [v] : v;
-}
-
 export interface Bound {
   mode: 'AT_MOST' | 'SAME';
   /** 상한이 되는 범위. null = 이 행은 줄 수 없다 */
   limit: string | null;
   /** 사유에 이름을 댈 권한: 부여가 없는 것, 있으면 가장 좁은 것 */
   by: readonly string[];
-  /** 줄 수 없는 이유: `missing` = FULL 부여 없음, `differ` = SAME인데 서로 다른 범위 */
-  blocked: 'missing' | 'differ' | null;
   allows: (scope: string) => boolean;
 }
 
 /**
- * `scopeBoundBy`·`scopeBoundMode` 해석. 묶는 행의 **지금 선택**(고치지 않았으면 서버의 FULL 부여)만 읽고 따라가지 않으므로
- * 서로 묶어도 돌지 않는다. `AT_MOST`는 묶는 권한들 중 가장 좁은 범위 이하, 하나라도 FULL 부여가 없으면 줄 수 없다.
- * `SAME`이 여럿이면 범위가 서로 같을 때만 그 범위(**가정** — A3 계약에서 확인). 모르는 mode, 표에 없는 권한,
- * 순서를 모르는 범위는 제한에 넣지 않는다.
+ * `scopeBoundBy`(배열)·`scopeBoundMode` 해석. 묶는 행의 **지금 값**(`changes` — 화면에서는 상한에 맞춰 계산한 값,
+ * 고치지 않았으면 서버의 FULL 부여)만 읽는다. 묶는 권한들 중 가장 좁은 범위가 상한이고(`SAME`은 그 범위 그대로),
+ * 하나라도 FULL 부여가 없으면 줄 수 없다. 모르는 mode, 표에 없는 권한, 순서를 모르는 범위는 제한에 넣지 않는다.
  */
 export function boundOf(row: PermissionRow, rows: readonly PermissionRow[], changes: Changes): Bound | null {
   const mode = row.scopeBoundMode;
   if (mode !== 'AT_MOST' && mode !== 'SAME') return null;
   const missing: string[] = [];
   const found: { permission: string; scope: string }[] = [];
-  for (const id of boundByOf(row)) {
+  for (const id of row.scopeBoundBy) {
     const by = rows.find((r) => r.permission === id);
     if (!by) continue;
     // 잠긴 행에 남은 옛 편집값(최신 내용을 불러온 뒤)은 읽지 않는다
@@ -111,20 +123,13 @@ export function boundOf(row: PermissionRow, rows: readonly PermissionRow[], chan
     if (scopes.length === 0) missing.push(id);
     else if (scopes.every((s) => RANK[s] !== undefined)) found.push({ permission: id, scope: scopes.reduce((a, b) => (RANK[b]! > RANK[a]! ? b : a)) });
   }
-  const none = (by: readonly string[], blocked: 'missing' | 'differ'): Bound => ({ mode, limit: null, by, blocked, allows: () => false });
-  if (missing.length) return none(missing, 'missing');
+  if (missing.length) return { mode, limit: null, by: missing, allows: () => false };
   if (found.length === 0) return null;
-  if (mode === 'SAME' && found.some((f) => f.scope !== found[0]!.scope))
-    return none(
-      found.map((f) => f.permission),
-      'differ',
-    );
   const limit = found.reduce((a, b) => (RANK[b.scope]! < RANK[a]! ? b.scope : a), found[0]!.scope);
   return {
     mode,
     limit,
     by: found.filter((f) => f.scope === limit).map((f) => f.permission),
-    blocked: null,
     allows: (s) => RANK[s] === undefined || (mode === 'SAME' ? s === limit : RANK[s]! <= RANK[limit]!),
   };
 }

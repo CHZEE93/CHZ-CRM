@@ -32,8 +32,9 @@ interface Row {
   editable: boolean;
   lockedReason: string | null;
   lockedMessage: string | null;
-  scopeBoundBy: string | string[] | null;
+  scopeBoundBy: string[];
   scopeBoundMode: string | null;
+  defaultGrants?: Row['grants'] | null;
 }
 type Action = { action: string; enabled: boolean; reasonCode: string | null };
 interface Role {
@@ -56,7 +57,7 @@ const row = (permission: string, scopes: string[] = [], over: Partial<Row> = {})
   editable: true,
   lockedReason: null,
   lockedMessage: null,
-  scopeBoundBy: null,
+  scopeBoundBy: [],
   scopeBoundMode: null,
   ...over,
 });
@@ -65,10 +66,10 @@ const locked = (permission: string, message: string, grants: Row['grants'] = [])
 const table = (): Row[] => [
   locked('account.read', '고객 조회 범위는 고정입니다(가상 문구).', [full('OWN'), { scope: 'COMPANY', accessLevel: 'SUMMARY' }]),
   row('lead.read', ['OWN']),
-  row('lead.update', ['OWN'], { scopeBoundBy: 'lead.read', scopeBoundMode: 'AT_MOST' }),
+  row('lead.update', ['OWN'], { scopeBoundBy: ['lead.read'], scopeBoundMode: 'AT_MOST' }),
   row('opportunity.read', ['OWN']),
   row('catalog.read', ['COMPANY'], { allowedScopes: ['COMPANY'] }),
-  row('report.read', ['OWN'], { scopeBoundBy: 'opportunity.read', scopeBoundMode: 'SAME' }),
+  row('report.read', ['OWN'], { scopeBoundBy: ['opportunity.read'], scopeBoundMode: 'SAME' }),
   locked('admin.role.manage', '관리자 권한은 줄 수 없습니다(가상 문구).'),
 ];
 
@@ -197,12 +198,12 @@ describe('목록과 편집표는 서버 응답대로', () => {
     const srv = fakeServer();
     srv.role('r-custom').permissions = [
       row('future.thing', ['REGION'], { allowedScopes: ['REGION', 'COMPANY'] }),
-      row('lead.read', ['OWN'], { scopeBoundBy: 'lead.update', scopeBoundMode: 'AT_MOST' }),
-      row('lead.update', ['OWN'], { scopeBoundBy: 'lead.read', scopeBoundMode: 'AT_MOST' }),
-      row('task.read', ['OWN'], { scopeBoundBy: 'lead.read', scopeBoundMode: 'SOMETHING_NEW' }),
-      row('task.create', [], { scopeBoundBy: 'no.such', scopeBoundMode: 'SAME' }),
+      row('lead.read', ['OWN'], { scopeBoundBy: ['lead.update'], scopeBoundMode: 'AT_MOST' }),
+      row('lead.update', ['OWN'], { scopeBoundBy: ['lead.read'], scopeBoundMode: 'AT_MOST' }),
+      row('task.read', ['OWN'], { scopeBoundBy: ['lead.read'], scopeBoundMode: 'SOMETHING_NEW' }),
+      row('task.create', [], { scopeBoundBy: ['no.such'], scopeBoundMode: 'SAME' }),
     ];
-    srv.role('r-custom').availableActions = [...actions(), { action: 'deactivate', enabled: true, reasonCode: null }, { action: 'restore-defaults', enabled: false, reasonCode: 'SOMETHING' }];
+    srv.role('r-custom').availableActions = [...actions(), { action: 'archive', enabled: true, reasonCode: null }, { action: 'purge', enabled: false, reasonCode: 'SOMETHING' }];
     await openRole(srv);
     expect(line('future.thing').querySelector('b')!.textContent).toBe('future.thing');
     expect([...select('future.thing').options].map((o) => o.textContent)).toEqual(['없음', 'REGION', '기업 전체']);
@@ -241,10 +242,10 @@ describe('다른 행에 묶인 범위(scopeBoundBy·scopeBoundMode)', () => {
     const srv = fakeServer();
     srv.role('r-custom').permissions = [
       row('lead.read', ['COMPANY']),
-      row('lead.update', [], { scopeBoundBy: 'lead.read', scopeBoundMode: 'SAME' }),
+      row('lead.update', [], { scopeBoundBy: ['lead.read'], scopeBoundMode: 'SAME' }),
       row('task.read', ['OWN']),
-      row('task.create', [], { scopeBoundBy: 'task.read', scopeBoundMode: 'AT_MOST' }),
-      row('activity.create', [], { scopeBoundBy: null, scopeBoundMode: null }),
+      row('task.create', [], { scopeBoundBy: ['task.read'], scopeBoundMode: 'AT_MOST' }),
+      row('activity.create', [], { scopeBoundBy: [], scopeBoundMode: null }),
     ];
     await openRole(srv);
     expect(options('lead.update')).toEqual(['', 'COMPANY']);
@@ -354,6 +355,23 @@ describe('다른 행에 묶인 범위(scopeBoundBy·scopeBoundMode)', () => {
     expect(srv.sentPermissions()).toEqual(['lead.create:OWN']);
   });
 
+  it('세 단계 연쇄: 조회가 좁아지면 그 조회에 묶인 조회, 다시 거기에 묶인 행위까지 계산된 범위를 따른다', async () => {
+    const srv = fakeServer();
+    srv.role('r-custom').permissions = [
+      row('lead.read', ['COMPANY']),
+      row('opportunity.read', ['COMPANY']),
+      row('task.read', ['COMPANY'], { scopeBoundBy: ['lead.read', 'opportunity.read'], scopeBoundMode: 'AT_MOST' }),
+      row('task.update', ['COMPANY'], { scopeBoundBy: ['task.read'], scopeBoundMode: 'AT_MOST' }),
+    ];
+    const { user } = await openRole(srv);
+    await user.selectOptions(select('lead.read'), 'OWN');
+    expect(values('task.read', 'task.update')).toEqual(['OWN', 'OWN']);
+    expect(options('task.update')).toEqual(['', 'OWN']);
+    await user.selectOptions(select('lead.read'), 'COMPANY');
+    expect(values('task.read', 'task.update')).toEqual(['COMPANY', 'COMPANY']);
+    expect(saveButton().disabled).toBe(true);
+  });
+
   it('둘에 묶인 권한: 둘 다 충분해야 돌아온다', async () => {
     const srv = fakeServer();
     const bound = { scopeBoundBy: ['opportunity.read', 'lead.read'], scopeBoundMode: 'AT_MOST' };
@@ -392,22 +410,18 @@ describe('다른 행에 묶인 범위(scopeBoundBy·scopeBoundMode)', () => {
     expect(document.querySelector('[data-cascaded]')).toBeNull();
   });
 
-  it('둘에 묶인 권한은 하나만 없어도 줄 수 없고, 사유는 없는 쪽을 댄다. SAME이 여럿이면 같을 때만', async () => {
+  it('둘에 묶인 권한은 하나만 없어도 줄 수 없고, 사유는 없는 쪽을 댄다', async () => {
     const srv = fakeServer();
     srv.role('r-custom').permissions = [
       row('opportunity.read', ['OWN']),
       row('lead.read'),
       row('task.read', [], { scopeBoundBy: ['opportunity.read', 'lead.read'], scopeBoundMode: 'AT_MOST' }),
-      row('report.read', [], { scopeBoundBy: ['opportunity.read', 'lead.read'], scopeBoundMode: 'SAME' }),
     ];
     const { user } = await openRole(srv);
     expect(select('task.read').disabled).toBe(true);
     expect(line('task.read').querySelector('[data-slot="limited"]')!.textContent).toBe("'Lead 조회' 권한(전체 보기)이 없어 줄 수 없습니다.");
     await user.selectOptions(select('lead.read'), 'COMPANY');
     expect(options('task.read')).toEqual(['', 'OWN']);
-    expect(line('report.read').querySelector('[data-slot="limited"]')!.textContent).toContain('범위가 서로 달라');
-    await user.selectOptions(select('lead.read'), 'OWN');
-    expect(options('report.read')).toEqual(['', 'OWN']);
   });
 
   it('요약 부여만 있는 역할(연동 운영자 복사본 모양): 접근 수준까지 표시, 묶인 행은 선택 불가, 본문에 잠긴 행 없음', async () => {
@@ -415,7 +429,7 @@ describe('다른 행에 묶인 범위(scopeBoundBy·scopeBoundMode)', () => {
     const summaryOf = (scope: string) => ({ scope, accessLevel: 'SUMMARY' as const });
     srv.role('r-custom').permissions = [
       locked('account.read', '가상 고정', [summaryOf('COMPANY')]),
-      row('account.update', [], { scopeBoundBy: 'account.read', scopeBoundMode: 'AT_MOST' }),
+      row('account.update', [], { scopeBoundBy: ['account.read'], scopeBoundMode: 'AT_MOST' }),
       locked('contact.read', '가상 고정', [full('OWN'), summaryOf('COMPANY')]),
       row('catalog.read', ['COMPANY'], { allowedScopes: ['COMPANY'] }),
       row('task.read'),
@@ -440,7 +454,7 @@ describe('다른 행에 묶인 범위(scopeBoundBy·scopeBoundMode)', () => {
 
   it('묶는 행의 요약 부여는 상한으로 세지 않는다', async () => {
     const srv = fakeServer();
-    srv.role('r-custom').permissions = [table()[0]!, row('account.update', [], { scopeBoundBy: 'account.read', scopeBoundMode: 'AT_MOST' })];
+    srv.role('r-custom').permissions = [table()[0]!, row('account.update', [], { scopeBoundBy: ['account.read'], scopeBoundMode: 'AT_MOST' })];
     await openRole(srv);
     expect(options('account.update')).toEqual(['', 'OWN']);
   });
@@ -715,6 +729,209 @@ describe('복사와 이름 변경', () => {
     ]);
     expect(keys.map((k) => qc.getQueryState(k)!.isInvalidated)).toEqual([true, true, true]);
     await screen.findByRole('link', { name: /지원 총괄/ });
+  });
+});
+
+describe('비활성화·재활성화·기본값 복원', () => {
+  const act = (action: string, reasonCode: string | null = null): Action => ({ action, enabled: !reasonCode, reasonCode });
+  const toggles = (off: string | null, on: string | null, restore?: string | null): Action[] => [...actions(), act('deactivate', off), act('reactivate', on), ...(restore === undefined ? [] : [act('restore-defaults', restore)])];
+  const button = (action: string) => panel().querySelector<HTMLButtonElement>(`button[data-action="${action}"]`);
+  const reasons = () => [...panel().querySelectorAll('[data-slot="blocked-reason"]')].map((e) => e.textContent);
+  const dialog = () => screen.findByRole('dialog');
+  const confirm = async (user: ReturnType<typeof userEvent.setup>) => user.click((await dialog()).querySelector<HTMLElement>('[data-action="role-action-confirm"]')!);
+  const POST = /\/actions\//;
+
+  /** 행위 응답: If-Match를 보고 역할을 바꿔 돌려준다. `refuse`가 있으면 그 거부 */
+  function withActions(srv: Server, apply: (r: Role) => void) {
+    const sent: { path: string; headers: Record<string, string> }[] = [];
+    const ctl = { refuse: null as null | Response };
+    const handle: Handler = (req) => {
+      if (!POST.test(req.url)) return srv.handle(req);
+      sent.push({ path: new URL(req.url, 'http://x').pathname.replace('/api/v1', ''), headers: req.headers });
+      if (ctl.refuse) {
+        const res = ctl.refuse;
+        ctl.refuse = null;
+        return srv.reply(res);
+      }
+      const r = srv.role(sent.at(-1)!.path.split('/')[3]!);
+      if (req.headers['if-match'] !== `"${r.version}"`) return srv.reply(problem(412, 'VERSION_CONFLICT', { currentVersion: r.version }));
+      apply(r);
+      return srv.reply(json(r, 200, { ETag: `"${r.version}"` }));
+    };
+    return { handle, sent, ctl };
+  }
+  async function open(handle: Handler, id = 'r-custom') {
+    const user = userEvent.setup();
+    const app = renderAppAt(`/admin/roles?role=${id}`, handle, ADMIN);
+    await waitFor(() => expect(document.querySelector('tr[data-permission]')).toBeTruthy());
+    return { user, ...app };
+  }
+  const off = (r: Role) => {
+    r.isActive = false;
+    r.version += 1;
+    r.availableActions = toggles('INVALID_STATE_TRANSITION', null);
+  };
+
+  it.each([
+    ['새 역할(복원 항목 없음, 켜진 상태)', toggles(null, 'INVALID_STATE_TRANSITION'), { copy: false, update: false, deactivate: false }, []],
+    ['꺼진 역할', toggles('INVALID_STATE_TRANSITION', null), { copy: false, update: false, reactivate: false }, []],
+    ['기본 역할(두 전환이 같은 사유)', toggles('SYSTEM_ROLE_PROTECTED', 'SYSTEM_ROLE_PROTECTED', null), { copy: false, update: false, 'restore-defaults': false }, ['ⓘ 기본 역할은 비활성화하거나 다시 켤 수 없습니다.']],
+    ['사용 중', toggles('ROLE_IN_USE', 'INVALID_STATE_TRANSITION'), { copy: false, update: false, deactivate: true }, ['ⓘ 비활성화 불가: 구성원 3명에게 배정돼 있어 비활성화할 수 없습니다.']],
+    ['복원이 막힌 채 온 경우', toggles(null, 'INVALID_STATE_TRANSITION', 'INVALID_STATE_TRANSITION'), { copy: false, update: false, 'restore-defaults': true, deactivate: false }, ['ⓘ 기본값 복원 불가: 새 역할은 기본값이 없어 되돌릴 수 없습니다.']],
+  ])('버튼은 availableActions대로 — %s', async (_n, available, buttons, lines) => {
+    const srv = fakeServer();
+    srv.role('r-custom').availableActions = available;
+    await openRole(srv);
+    const shown = Object.fromEntries([...panel().querySelectorAll('[data-slot="record-actions"] button')].map((b) => [b.getAttribute('data-action'), b.getAttribute('aria-disabled') === 'true']));
+    expect(shown).toEqual(buttons);
+    expect(reasons()).toEqual(lines);
+  });
+
+  it('비활성화: 구성원 수 확인 → If-Match·멱등 키 → 화면 갱신, 다른 조회 무효화, 초점은 재활성화', async () => {
+    const srv = fakeServer();
+    srv.role('r-custom').availableActions = toggles(null, 'INVALID_STATE_TRANSITION');
+    const fake = withActions(srv, off);
+    const { user, qc } = await open(fake.handle);
+    const keys = [['admin/roles', 'choices'], ['admin/users', 'list'], lookupKeys.members] as const;
+    for (const k of keys) qc.setQueryData(k, []);
+    await user.click(button('deactivate')!);
+    expect((await dialog()).querySelector('[data-slot="assigned-count"]')!.textContent).toBe('배정된 구성원 3명');
+    await confirm(user);
+    await screen.findByText("'지원 담당' 역할을 비활성화했습니다.");
+    expect(fake.sent.map((s) => [s.path, s.headers['if-match']])).toEqual([['/admin/roles/r-custom/actions/deactivate', '"4"']]);
+    expect(fake.sent[0]!.headers['idempotency-key']).toBeTruthy();
+    expect(button('deactivate')).toBeNull();
+    expect(keys.map((k) => qc.getQueryState(k)!.isInvalidated)).toEqual([true, true, true]);
+    await waitFor(() => expect(document.activeElement).toBe(button('reactivate')));
+    await screen.findByRole('link', { name: /지원 담당 \(3명\) · 비활성/ });
+  });
+
+  it('재활성화: 다시 권한을 준다는 것과 구성원 수를 확인받는다', async () => {
+    const srv = fakeServer();
+    srv.role('r-off').availableActions = toggles('INVALID_STATE_TRANSITION', null);
+    const fake = withActions(srv, (r) => {
+      r.isActive = true;
+      r.version += 1;
+      r.availableActions = toggles(null, 'INVALID_STATE_TRANSITION');
+    });
+    const { user } = await open(fake.handle, 'r-off');
+    await user.click(button('reactivate')!);
+    expect((await dialog()).textContent).toContain('이 역할이 다시 권한을 줍니다.');
+    expect((await dialog()).textContent).toContain('배정된 구성원 0명');
+    await confirm(user);
+    await screen.findByText("'단기 지원' 역할을 다시 사용합니다.");
+    await waitFor(() => expect(document.activeElement).toBe(button('deactivate')));
+  });
+
+  it.each([
+    ['ROLE_IN_USE', '이 역할을 가진 구성원이 있어 비활성화할 수 없습니다.(가상 서버 문구)', { assignedCount: 7 }],
+    ['SYSTEM_ROLE_PROTECTED', '기본 역할은 바꿀 수 없습니다.(가상 서버 문구)', {}],
+    ['SELF_CHANGE_FORBIDDEN', '배정받은 역할입니다.(가상 서버 문구)', {}],
+    ['INVALID_STATE_TRANSITION', '이미 비활성 상태입니다.(가상 서버 문구)', {}],
+  ])('409 %s: 창 안에 서버 문구, 역할을 다시 읽는다', async (code, detail, extra) => {
+    const srv = fakeServer();
+    srv.role('r-custom').availableActions = toggles(null, 'INVALID_STATE_TRANSITION');
+    const fake = withActions(srv, off);
+    const { user } = await open(fake.handle);
+    await user.click(button('deactivate')!);
+    fake.ctl.refuse = problem(409, code, { detail, ...extra });
+    const reads = () => srv.calls.filter((c) => c.method === 'GET' && c.path === '/admin/roles/r-custom').length;
+    const before = reads();
+    await confirm(user);
+    await waitFor(() => expect(screen.getByRole('dialog').querySelector('[data-slot="form-banner"]')!.textContent).toContain(detail));
+    expect(screen.getByRole('dialog').querySelector('[data-slot="in-use"]')?.textContent).toBe(code === 'ROLE_IN_USE' ? '사용 중인 구성원 7명' : undefined);
+    await waitFor(() => expect(reads()).toBe(before + 1));
+  });
+
+  it('412: 최신 내용을 불러온 뒤 새 버전으로. 이중 제출은 한 번만', async () => {
+    const srv = fakeServer();
+    srv.role('r-custom').availableActions = toggles(null, 'INVALID_STATE_TRANSITION');
+    const fake = withActions(srv, off);
+    const { user } = await open(fake.handle);
+    await user.click(button('deactivate')!);
+    srv.role('r-custom').version = 9;
+    await confirm(user);
+    await user.click(await within(screen.getByRole('dialog')).findByRole('button', { name: '최신 내용 불러오기' }));
+    await waitFor(() => expect(screen.getByRole('dialog').querySelector('[data-slot="form-banner"]')).toBeNull());
+    await user.dblClick(screen.getByRole('dialog').querySelector<HTMLElement>('[data-action="role-action-confirm"]')!);
+    await screen.findByText("'지원 담당' 역할을 비활성화했습니다.");
+    expect(fake.sent.map((s) => s.headers['if-match'])).toEqual(['"4"', '"9"']);
+  });
+
+  it('저장하지 않은 편집이 있으면 먼저 알린다 — 계속하지 않으면 편집이 남는다', async () => {
+    const srv = fakeServer();
+    srv.role('r-custom').availableActions = toggles(null, 'INVALID_STATE_TRANSITION');
+    const fake = withActions(srv, off);
+    const { user } = await open(fake.handle);
+    await user.selectOptions(select('lead.update'), '');
+    await user.click(button('deactivate')!);
+    expect((await dialog()).textContent).toContain('저장하지 않은 권한 변경이 사라집니다.');
+    await user.click((await dialog()).querySelector<HTMLElement>('[data-action="guard-cancel"]')!);
+    expect(select('lead.update').value).toBe('');
+    expect(fake.sent).toHaveLength(0);
+    await user.click(button('deactivate')!);
+    await user.click((await dialog()).querySelector<HTMLElement>('[data-action="guard-confirm"]')!);
+    await confirm(user);
+    await screen.findByText("'지원 담당' 역할을 비활성화했습니다.");
+    expect(select('lead.update').value).toBe('OWN');
+    expect(document.querySelector('[data-slot="change-summary"]')).toBeNull();
+  });
+
+  const full1 = (scope: string) => [full(scope)];
+  const restorable = (defaults: Record<string, Row['grants']>) => (srv: Server) => {
+    const r = srv.role('r-rep');
+    r.availableActions = toggles('SYSTEM_ROLE_PROTECTED', 'SYSTEM_ROLE_PROTECTED', null);
+    r.permissions = [row('lead.read', ['OWN']), row('task.read'), row('lead.update', ['COMPANY']), row('catalog.read', ['COMPANY'], { allowedScopes: ['COMPANY'] })].map((p) => ({ ...p, defaultGrants: defaults[p.permission] ?? p.grants }));
+  };
+  const restored = (r: Role) => {
+    const changed = r.permissions.some((p) => JSON.stringify(p.grants) !== JSON.stringify(p.defaultGrants));
+    r.permissions = r.permissions.map((p) => ({ ...p, grants: p.defaultGrants! }));
+    if (changed) r.version += 1;
+  };
+
+  it.each([
+    ['넓어지고 좁아지고 빠짐', { 'lead.read': full1('COMPANY'), 'task.read': full1('COMPANY'), 'lead.update': full1('OWN'), 'catalog.read': [] }, ['Lead 조회: 범위 변경 (본인 → 기업 전체)', 'Task 조회: 추가 (기업 전체)'], 4],
+    ['defaultGrants를 바꾸면 목록이 따라 바뀜', { 'lead.read': full1('COMPANY') }, ['Lead 조회: 범위 변경 (본인 → 기업 전체)'], 1],
+    ['좁아지기만 함', { 'lead.update': full1('OWN') }, [], 1],
+  ])('복원 확인: %s', async (_n, defaults, widened, total) => {
+    const srv = fakeServer();
+    restorable(defaults as Record<string, Row['grants']>)(srv);
+    const fake = withActions(srv, restored);
+    const { user } = await open(fake.handle, 'r-rep');
+    await user.click(button('restore-defaults')!);
+    const d = await dialog();
+    expect([...d.querySelectorAll('[data-slot="widened"] li')].map((e) => e.textContent)).toEqual(widened);
+    expect(d.textContent!.includes('다른 담당자의 기록까지 볼 수 있게 됩니다.')).toBe(widened.length > 0);
+    expect(d.querySelectorAll('[data-slot="restore-summary"] li')).toHaveLength(total);
+    expect(d.textContent).toContain('배정된 구성원 3명');
+    await confirm(user);
+    await screen.findByText("'영업 담당자' 역할의 권한을 기본값으로 되돌렸습니다.");
+    expect(fake.sent[0]!.path).toBe('/admin/roles/r-rep/actions/restore-defaults');
+  });
+
+  it('이미 기본값: 그렇다고 알리고, version이 그대로인 200에도 화면이 유지된다', async () => {
+    const srv = fakeServer();
+    restorable({})(srv);
+    const fake = withActions(srv, restored);
+    const { user } = await open(fake.handle, 'r-rep');
+    await user.click(button('restore-defaults')!);
+    expect((await dialog()).textContent).toContain('이미 기본값과 같습니다.');
+    expect(screen.getByRole('dialog').querySelector('[data-slot="restore-summary"]')).toBeNull();
+    await confirm(user);
+    await screen.findByText("'영업 담당자' 역할은 이미 기본값입니다.");
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(button('restore-defaults')));
+  });
+
+  it('defaultGrants가 없는데 복원 항목이 오면 일반 안내', async () => {
+    const srv = fakeServer();
+    srv.role('r-rep').availableActions = toggles('SYSTEM_ROLE_PROTECTED', 'SYSTEM_ROLE_PROTECTED', null);
+    srv.role('r-rep').permissions = [row('lead.read', ['OWN'], { defaultGrants: null })];
+    const { user } = await openRole(srv, 'r-rep');
+    await user.click(button('restore-defaults')!);
+    const d = await dialog();
+    expect(d.querySelector('[data-slot="restore-unknown"]')!.textContent).toBe('되돌리면 조회 범위가 넓어질 수 있습니다.');
+    expect(d.querySelector('[data-slot="widened"]')).toBeNull();
   });
 });
 
