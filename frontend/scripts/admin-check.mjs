@@ -137,7 +137,7 @@ function fakeApi() {
       if (!v) return reply(404, problemBody(404, 'NOT_FOUND'));
       const acts = [
         { action: 'update', enabled: true, reasonCode: null },
-        { action: v.isActive ? 'deactivate' : 'activate', enabled: true, reasonCode: null },
+        { action: 'activate', enabled: !v.isActive, reasonCode: v.isActive ? 'INVALID_STATE_TRANSITION' : null }, { action: 'deactivate', enabled: v.isActive, reasonCode: v.isActive ? null : 'INVALID_STATE_TRANSITION' },
         { action: 'delete', enabled: !v.isSystem, reasonCode: v.isSystem ? 'SYSTEM_CODE_PROTECTED' : null },
       ];
       if (method === 'GET') return reply(200, { ...v, availableActions: acts }, { ETag: `"${v.version}"` });

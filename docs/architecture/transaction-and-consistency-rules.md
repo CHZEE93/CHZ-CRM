@@ -2,6 +2,7 @@
 
 - **버전 1.0 · 2026-11-30 · 오너 결정 반영** (작성: Architect, v0.3 2026-11-29 신규)
 - v1.0.23 · 2026-12-13 · §7(검사 순서의 인증 단계에 비밀번호 변경 강제 확인 포함 — 첫 로그인 비밀번호 변경 강제, 오너 결정 ②). 근거: P4 오너 결정 ②.
+- v1.0.23 · 2026-12-25 · P6-BE — §4(동기 훅 `reporting.public.HomeActionRequiredProvider` 추가: 홈 요약 조치 필요 영역을 연동이 구현, 읽기 전용).
 - v1.0.22 · 2026-12-13 · P4 구성원 비활성화 가드 — §3.2(비활성 membership 배정 금지 행: 비활성화 쪽 잠금 단계), §4(`MembershipDeactivationGuard` → 읽기 `OwnedRecordCounter`·쓰기 `OwnedRecordTransfer` 두 자리(필수 + 필수 구현 모듈 목록), `OpportunityOwnerChangedHook.owners_changed` 묶음 메서드). 근거: task/P4-deactivation-guard, Architect 승인(2026-12-13, 말단 contact를 기회·견적 뒤 LEAF 단계로 수정).
 - v1.0.21 · 2026-12-13 · 문서 묶음 p4-batch-3 — §4(`MembershipDeactivationGuard` 미구현·후속 백로그 표기), §9(수주 요청 점유 토큰 = 요청 `version`, Worker 결과 조건부 기록). 근거: V7-BE·V9-BE 구현 — 구현된 내용 기재.
 - v1.0.9 · 2026-12-05 · P3-0a 상세 패널 API·대비 예외 — §3.2(견적 계보 파생 값을 바꾸는 명령은 `quotation FOR UPDATE`, dm §3.3). 근거: P3-0a.
@@ -150,6 +151,7 @@ architecture §4.3의 "하류 → 상류만 의존" 규칙은 유지한다. 그�
 | `iam.public.OwnedRecordTransfer` (v1.0.22, 쓰기 쪽) | Customer(ACCOUNT·LEAF), Sales(LEAD·OPPORTUNITY), Activity(LEAF) | **필수**(필수 구현 모듈 3개). 비활성화 트랜잭션 안에서 열린 소유 레코드를 이관 대상에게 일괄 이관. iam이 단계 `TransferPhase` = LEAD → ACCOUNT → OPPORTUNITY → LEAF 순으로 부르고(§3.1·§3.2 잠금표 행), 구현은 대상 키를 먼저 고른 뒤 id 오름차순으로 잠그고 기존 단건 이관 함수·감사를 쓴다. 영업기회 단계는 기회 전체를 잠근 뒤 `OpportunityOwnerChangedHook.owners_changed`로 견적을 한 번에 동기화한다 |
 | `quotation.public.QuotationAcceptedHandler` (v1.0.5) | Integration | **필수.** 도메인 이벤트 `QuotationAccepted`(수락 버전 ID, 상업 스냅샷 생성에 필요한 값)를 받아 **같은 트랜잭션에서** `integration_request`(상업 스냅샷·`event_id` 고정)와 Outbox `crm.quotation.accepted`를 삽입 (dm §3.3 수락 트랜잭션, ic §2) |
 | `customer.public.CustomerChangedHandler` (v1.0.5) | Integration | **필수.** Customer 생성·연동 대상 변경·비활성화 사실을 받아 **같은 트랜잭션에서** Outbox `crm.customer.*` 기록 (ic §3) |
+| `reporting.public.HomeActionRequiredProvider` (v1.0.23, P6) | Integration | **필수**(필수 구현 모듈 `integration`). 홈 요약 "조치 필요" 영역(ACTION_REQUIRED 연동 요청의 건수·상위 N건, 권한 `integration.read`, 없으면 None). reporting은 integration을 import할 수 없어(그래프) 훅으로 받는다. 읽기 전용이라 잠금 없음. 값 타입은 `shared.home_summary` |
 | `iam.public.SECURITY_EVENT_RECORDER` (v1.0.8, F-06) | Audit | 보안 이벤트를 `security_event`에 기록(iam → audit import 금지라 iam이 선언하고 audit가 구현, §5) |
 | `iam.public.CODE_USAGE_GUARD` (v1.0.8, F-08 구현 기록) | PHASE 3에서 코드를 쓰는 모듈(Lead·Opportunity 등) | 사용 중인 공통 코드 삭제 거부(비활성화만). 지금은 자리와 테스트 대역. **선택 훅** — 필수화 여부에 대한 Architect 판단 기록 없음 |
 | `iam.public.BASE_CURRENCY_CHANGE_GUARD` (v1.0.8, F-08 구현 기록) | PHASE 3 견적·기회 모듈 | 거래 데이터가 있으면 기업 기준 통화 변경 거부. 지금은 자리와 테스트 대역. **선택 훅** — 필수화 여부에 대한 Architect 판단 기록 없음 |

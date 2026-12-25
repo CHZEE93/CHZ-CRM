@@ -7,11 +7,14 @@
  *   링크           칩은 연동 운영 권한(`integration.read`)이 있을 때만 `ERP 연동 요청` 화면으로 가는 링크다(`canOpenIntegration`). 없으면 글자 칩(영업 담당자는 요약만 본다).
  * 값은 서버가 준 것만 쓴다 — 상태를 화면에서 추측하지 않는다. `요청 참조`는 견적 번호 + 개정 번호(PM 결정) — 호출부가 `requestRef`로 넘긴다. 링크는 요약의 `requestId`로 그 요청을 연다.
  */
+import { useRef } from 'react';
 import { Link } from 'react-router';
 import { useCurrentUser } from '../auth/UserContext';
 import { PERM } from '../auth/user';
 import { integrationRequestPath } from '../integration/api';
+import { RefreshButton } from '../list/ListParts';
 import type { IntegrationStatus, IntegrationSummary } from './api';
+import type { ErpStopReason } from './useErpStatusRefresh';
 
 /** 연동 요청 화면 목록 경로(요청 id를 모를 때). 요약에 `requestId`가 있으면 `integrationRequestPath(id)`로 그 요청의 서랍을 연다 */
 export const INTEGRATION_PATH = '/admin/integrations';
@@ -47,6 +50,8 @@ export const ERP_TEXT = {
   actionReason: '조치 사유',
   contactOperator: '연동 운영자에게 문의해주세요.',
   openLabel: 'ERP 연동 요청 화면에서 확인',
+  stoppedLimit: 'ERP 상태 자동 확인을 멈췄습니다. 새로 고침으로 확인해주세요.',
+  stoppedError: 'ERP 상태를 확인하지 못해 자동 확인을 멈췄습니다. 새로 고침으로 다시 시도해주세요.',
 } as const;
 
 /** 칩 모양 — 색만으로 구분하지 않는다(글자가 상태를 말한다). 스킬 칩 클래스를 그대로 쓴다 */
@@ -102,6 +107,28 @@ export function ErpStatusChip({ integration, canOpenIntegration = false }: ErpSt
         <span className="p-hint" data-slot="erp-retry-note">
           {ERP_TEXT.retry}
         </span>
+      )}
+    </span>
+  );
+}
+
+/** 자동 확인을 멈췄을 때(상한·실패)만 안내 + 새로 고침(screen-spec §7.4). 누른 뒤 버튼이 사라져도 초점이 갈 곳이 있게 틀은 남는다 */
+export function ErpRefreshNotice({ stopped, onRefresh }: { stopped: ErpStopReason | null; onRefresh: () => void }) {
+  const box = useRef<HTMLSpanElement>(null);
+  return (
+    <span className="c-erp-status" data-slot="erp-live" tabIndex={-1} ref={box}>
+      {stopped && (
+        <>
+          <span className="p-hint" data-slot="erp-stopped" data-reason={stopped}>
+            {stopped === 'limit' ? ERP_TEXT.stoppedLimit : ERP_TEXT.stoppedError}
+          </span>
+          <RefreshButton
+            onRefresh={() => {
+              box.current?.focus();
+              onRefresh();
+            }}
+          />
+        </>
       )}
     </span>
   );

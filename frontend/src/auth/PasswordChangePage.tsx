@@ -18,6 +18,7 @@ import { LoadingBox } from '../ui/states';
 import { useAuth } from './AuthProvider';
 import { queueFlashToast } from './flash';
 import { safeReturnPath } from './LoginPage';
+import { LANDING_STATE } from './paths';
 import { Countdown, errorId } from './loginForm';
 import { postChangePassword } from './me';
 
@@ -78,7 +79,7 @@ export function PasswordChangePage() {
       return;
     }
     queueFlashToast(PASSWORD_CHANGE_TEXT.done);
-    navigate(from, { replace: true });
+    navigate(from, { replace: true, state: LANDING_STATE });
   };
 
   const form = useAppForm<PasswordValues, null>({
@@ -133,7 +134,7 @@ export function PasswordChangePage() {
     return <Navigate to="/login" replace state={auth.loggedOut ? undefined : { from }} />;
   }
   // 변경이 필요 없는 세션이다(이미 바꿨거나 강제 대상 아님) → 원래 경로·홈. 방금 이 화면에서 제출 중(form.busy)에는 제출 처리(finish)가 이동한다.
-  if (!auth.session.mustChangePassword && !form.busy && refreshError === null) return <Navigate to={from} replace />;
+  if (!auth.session.mustChangePassword && !form.busy && refreshError === null) return <Navigate to={from} replace state={LANDING_STATE} />;
 
   return (
     <div className="p-app c-login-app">

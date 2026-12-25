@@ -1312,3 +1312,34 @@ INTEGRATION_ENDPOINTS: list[Endpoint] = [
 ]
 
 ENDPOINTS.extend(INTEGRATION_ENDPOINTS)
+
+# ---------------------------------------------------------------- P6 홈 요약·마스터 단위 ERP 매핑
+# 홈 요약: 인증만(영역별 읽기 권한 판정, 값은 tests/activity/test_home_tasks.py·tests/integration/test_home_summary.py).
+# 매핑: 조회 integration.read, 정정 integration.mapping.manage(연동 운영자만, COMPANY). 정정은 마스터 id가 대상이고
+# 소유자 없는 리소스라 권한 검사(403)만 하고, 없는 고객 id의 404가 "허용"이다(값 검증은 tests/integration).
+P6_MAPPING_FIXED_ID = "00000000-0000-4000-8000-0000000000a1"
+
+P6_ENDPOINTS: list[Endpoint] = [
+    Endpoint("GET", "/api/v1/home/summary", AUTHENTICATED, Kind.OTHER),
+    Endpoint(
+        "GET",
+        "/api/v1/integration/mappings",
+        "integration.read",
+        Kind.OTHER,
+        build=lambda w, m, r: Call(params={"targetType": "CUSTOMER"}),
+    ),
+    Endpoint(
+        "PUT",
+        "/api/v1/integration/mappings/{target_type}/{target_id}",
+        "integration.mapping.manage",
+        Kind.OTHER,
+        build=lambda w, m, r: Call(
+            json={"erpId": f"ERP-RB-{new_id().hex[-10:]}"}, headers={"If-Match": '"0"'}
+        ),
+        ok=404,
+        path_fill="CUSTOMER",
+        fills={"target_id": P6_MAPPING_FIXED_ID},
+    ),
+]
+
+ENDPOINTS.extend(P6_ENDPOINTS)

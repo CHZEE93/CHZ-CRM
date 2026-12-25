@@ -57,6 +57,10 @@ function fakeServer(opts: { mustChange: boolean; authenticated?: boolean }) {
       return new Response(null, { status: 204 });
     }
     if (s.mustChange) return problem(403, 'PASSWORD_CHANGE_REQUIRED', { detail: '비밀번호를 먼저 바꿔야 합니다.' });
+    if (p.endsWith('/home/summary')) {
+      const area = { available: true, count: 0, items: [] };
+      return json({ asOf: '2026-12-25T03:00:00Z', asOfDate: '2026-12-25', timezone: 'Asia/Seoul', limit: 5, today: area, overdue: area, pendingApproval: area, actionRequired: area });
+    }
     return json({ items: [], page: 1, pageSize: 50, total: 0 });
   };
   return { s, handler };

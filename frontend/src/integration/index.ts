@@ -3,3 +3,6 @@ export * from './api';
 export * from './IntegrationListPage';
 export * from './IntegrationDrawer';
 export * from './dialogs';
+export * from './mappingApi';
+export * from './MappingForm';
+export * from './MappingPage';

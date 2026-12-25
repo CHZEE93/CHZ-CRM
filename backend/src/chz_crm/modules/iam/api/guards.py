@@ -5,6 +5,8 @@
 
 - 인증: 쿠키의 세션 토큰 → `user_session`(해시) 조회 → 무효·만료·비활성 판정 → `request.state.principal`,
   `request.state.tenant = TenantContext(company_id, user_id)`. 한 요청에서 두 번 불려도 DB는 한 번만 본다.
+  GET이고 `X-Background-Request: 1`이면 세션은 검증하되 유휴 만료를 갱신하지 않는다
+  (`shared.background_request`, api §9).
   없음·무효는 401 `UNAUTHENTICATED`, 만료는 401 `SESSION_EXPIRED`(쿠키 삭제 헤더 포함).
 - 비밀번호 변경 강제: `must_change_password`가 켜진 세션은 인증 직후
   `PASSWORD_CHANGE_ALLOWED_ROUTES`(`/auth/me`·`/auth/password`·`/auth/logout`) 밖의 요청을
@@ -19,6 +21,7 @@ from fastapi import Request
 
 from chz_crm.modules.iam.application import auth_service, tokens
 from chz_crm.modules.iam.public import Principal
+from chz_crm.shared.background_request import is_background_request
 from chz_crm.shared.command import RequestGuards
 from chz_crm.shared.config import Settings
 from chz_crm.shared.db import Database
@@ -82,6 +85,7 @@ def authenticate_request(request: Request, *, prefix: str = "") -> TenantContext
             auth_service.policy_from_settings(settings).session,
             token=token,
             now=request.state.business_now,
+            refresh=not is_background_request(request.method, request.headers),
         )
     except auth_service.SessionRejected as exc:
         raise ApiError(

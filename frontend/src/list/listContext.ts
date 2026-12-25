@@ -70,6 +70,15 @@ export function readListPosition(path: string): ListPosition | null {
   }
 }
 
+/** 모든 목록의 복귀 위치·검색 조건을 지운다(로그아웃·사용자 전환) */
+export function clearListPositions(): void {
+  try {
+    for (const key of Object.keys(sessionStorage)) if (key.startsWith(RETURN_KEY)) sessionStorage.removeItem(key);
+  } catch {
+    /* 저장소를 쓸 수 없으면 남긴 것도 없다 */
+  }
+}
+
 /** `#r=<id>` 복귀 행 */
 export function returnRowId(hash: string): string | null {
   const m = /^#r=(.+)$/.exec(hash);

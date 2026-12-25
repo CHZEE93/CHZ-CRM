@@ -289,6 +289,8 @@
 .c-gridbody .p-table tbody tr.c-loading-row { cursor: default; }
 .c-gridbody .p-table td a.c-rowlink { color: inherit; text-decoration: none; font-weight: 600; }
 .c-gridbody .p-table td a.c-rowlink:hover { text-decoration: underline; }
+.c-gridbody .p-table td button.c-rowlink { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: inherit; text-align: left; cursor: pointer; }
+.c-gridbody .p-table td button.c-rowlink:hover { text-decoration: underline; }
 .c-gridbody .p-table td.c-more-cell, .c-gridbody .p-table th.c-more-cell { width: 44px; padding: 0 6px; text-align: right; }
 .c-gridbody .p-table tbody tr.c-flash { animation: p-flash 1.2s ease 2; }
 .c-gridbody .p-table th button.c-sortbtn { border: 0; background: none; padding: 0; font: inherit; color: inherit; display: inline-flex; gap: 2px; align-items: center; height: 28px; }
@@ -399,6 +401,14 @@ a.p-btn { text-decoration: none; }
 /* 레코드 본문: 탭 본문 + 오른쪽 관련 패널 320 */
 .c-rec-cols { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; align-items: start; margin-top: 12px; min-width: 0; }
 .c-rec-main { min-width: 0; }
+
+/* 왼쪽 트리 300 + 편집기 720 (screen-spec §9.6 공통 코드, 원칙 §3.4). 트리 항목은 내비 항목과 같은 톤 */
+.c-tree-cols { display: grid; grid-template-columns: 300px minmax(0, 720px); gap: 12px; align-items: start; min-width: 0; }
+.c-tree { min-width: 0; }
+.c-tree ul { list-style: none; margin: 0; padding: 0 8px 8px; display: grid; gap: 2px; }
+.p-app .c-tree a { display: flex; align-items: center; min-height: 34px; padding: 4px 10px; border-radius: var(--p-r-ctl); color: var(--p-text); text-decoration: none; font-weight: 500; overflow-wrap: anywhere; }
+.p-app .c-tree a:hover { background: var(--p-surface-box); }
+.p-app .c-tree a[aria-current="page"] { background: var(--p-tint); color: var(--c-text-selected); }
 .c-tabs { display: flex; gap: 20px; padding: 0 16px; border-bottom: 1px solid var(--p-line); overflow-x: auto; }
 .c-tabs [role="tab"] { border: 0; background: none; height: 42px; padding: 0; color: var(--p-text); font-weight: 600; border-bottom: 2px solid var(--c-clear); white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
 .c-tabs [role="tab"][aria-selected="true"] { color: var(--c-text-selected); border-bottom-color: var(--p-primary); }
@@ -469,7 +479,8 @@ a.p-btn { text-decoration: none; }
 
 /* 폭 구간 (screen-spec §11) — ≥1100 본문 + 패널 320 / 720–1099 패널이 본문 아래(묶음 가로, 좁아지면 세로) / <720 한 열 */
 @media (max-width: 1099px) {
-  .c-rec-cols { grid-template-columns: minmax(0, 1fr); }
+  .c-rec-cols, .c-tree-cols { grid-template-columns: minmax(0, 1fr); }
+  .c-tree ul { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
   .c-related { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
   .c-related .c-rel { border-top: 0; border-left: 1px solid var(--p-line); }
   .c-related .c-rel:first-child { border-left: 0; }
@@ -822,6 +833,7 @@ a.p-btn { text-decoration: none; }
  * 영역: 기간 필터 · 파이프라인 · 성공·실패 · 담당자별 · 견적 현황. 좁은 폭(1100 미만)은 한 열.
  * ---------------------------------------------------------------------------------------------- */
 .c-dash { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.p-app .c-dash > .c-home-none { grid-column: 1 / -1; }
 .p-app .c-dash > .c-dash-filter, .p-app .c-dash > [data-area="dashboard-pipeline"] { grid-column: 1 / -1; }
 .p-app .c-dash-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 10px 14px; }
 .p-app .c-dash-step { display: inline-flex; align-items: center; gap: 8px; }
