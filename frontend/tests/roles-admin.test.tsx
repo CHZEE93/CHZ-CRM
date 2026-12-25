@@ -35,6 +35,7 @@ interface Row {
   scopeBoundBy: string[];
   scopeBoundMode: string | null;
   defaultGrants: Row['grants'] | null;
+  notice: string | null;
 }
 type Action = { action: string; enabled: boolean; reasonCode: string | null };
 interface Role {
@@ -60,6 +61,7 @@ const row = (permission: string, scopes: string[] = [], over: Partial<Row> = {})
   scopeBoundBy: [],
   scopeBoundMode: null,
   defaultGrants: null,
+  notice: null,
   ...over,
 });
 const locked = (permission: string, message: string, grants: Row['grants'] = []): Row => row(permission, [], { grants, editable: false, allowedScopes: [], lockedReason: 'PERMISSION_NOT_ASSIGNABLE', lockedMessage: message });
@@ -373,6 +375,26 @@ describe('다른 행에 묶인 범위(scopeBoundBy·scopeBoundMode)', () => {
     expect(saveButton().disabled).toBe(true);
   });
 
+  it('네 단계 연쇄: 영업기회 조회 → 견적 조회 → 견적 행위 → 그 행위에 묶인 행(가상)', async () => {
+    const srv = fakeServer();
+    const by = (p: string) => ({ scopeBoundBy: [p], scopeBoundMode: 'AT_MOST' });
+    srv.role('r-custom').permissions = [
+      row('opportunity.read', ['COMPANY']),
+      row('quotation.read', ['COMPANY'], by('opportunity.read')),
+      row('quotation.create', ['COMPANY'], by('quotation.read')),
+      row('quotation.submit', ['COMPANY'], by('quotation.create')),
+    ];
+    const { user } = await openRole(srv);
+    const chain = ['quotation.read', 'quotation.create', 'quotation.submit'];
+    await user.selectOptions(select('opportunity.read'), 'OWN');
+    expect(values(...chain)).toEqual(['OWN', 'OWN', 'OWN']);
+    await user.selectOptions(select('opportunity.read'), '');
+    expect(values(...chain)).toEqual(['', '', '']);
+    await user.selectOptions(select('opportunity.read'), 'COMPANY');
+    expect(values(...chain)).toEqual(['COMPANY', 'COMPANY', 'COMPANY']);
+    expect(saveButton().disabled).toBe(true);
+  });
+
   it('둘에 묶인 권한: 둘 다 충분해야 돌아온다', async () => {
     const srv = fakeServer();
     const bound = { scopeBoundBy: ['opportunity.read', 'lead.read'], scopeBoundMode: 'AT_MOST' };
@@ -458,6 +480,42 @@ describe('다른 행에 묶인 범위(scopeBoundBy·scopeBoundMode)', () => {
     srv.role('r-custom').permissions = [table()[0]!, row('account.update', [], { scopeBoundBy: ['account.read'], scopeBoundMode: 'AT_MOST' })];
     await openRole(srv);
     expect(options('account.update')).toEqual(['', 'OWN']);
+  });
+});
+
+describe('행의 서버 안내(notice)', () => {
+  const NOTICE = '가상 안내: 이 권한을 주면 금액이 보입니다.';
+  const notices = () => [...document.querySelectorAll('tr[data-permission] [data-slot="notice"]')].map((e) => [e.closest('tr')!.getAttribute('data-permission'), e.textContent]);
+
+  it.each([['integration.read'], ['task.read']])('notice가 온 행에만 보이고 선택 칸의 설명으로 이어진다 — 이름으로 고르지 않는다(%s)', async (permission) => {
+    const srv = fakeServer();
+    srv.role('r-custom').permissions = ['integration.read', 'task.read', 'lead.read'].map((p) => row(p, [], p === permission ? { notice: NOTICE } : {}));
+    await openRole(srv);
+    expect(notices()).toEqual([[permission, `ⓘ ${NOTICE}`]]);
+    const described = select(permission).getAttribute('aria-describedby')!;
+    expect(document.getElementById(described)!.textContent).toContain(NOTICE);
+    expect(select('lead.read').getAttribute('aria-describedby')).toBeNull();
+  });
+
+  it('잠긴 행은 안내와 잠금 문구를 둘 다 보인다', async () => {
+    const srv = fakeServer();
+    srv.role('r-custom').permissions = [{ ...locked('audit.read', '가상 잠금'), notice: NOTICE }];
+    await openRole(srv);
+    expect(line('audit.read').querySelector('[data-slot="notice"]')!.textContent).toContain(NOTICE);
+    expect(line('audit.read').querySelector('[data-slot="locked"]')!.textContent).toBe('가상 잠금');
+  });
+
+  it('새로 켜는 변경은 변경 요약에 안내를 함께 — 이미 가진 권한의 범위 변경에는 없다. 확인 창 목록에는 넣지 않는다', async () => {
+    const srv = fakeServer();
+    srv.role('r-custom').permissions = [row('task.read', [], { notice: NOTICE }), row('lead.read', ['OWN'], { notice: '가상 다른 안내' })];
+    const { user } = await openRole(srv);
+    const shown = () => [...document.querySelectorAll('[data-slot="change-notice"]')].map((e) => [e.closest('[data-change]')!.getAttribute('data-change'), e.textContent]);
+    await user.selectOptions(select('lead.read'), 'COMPANY');
+    expect(shown()).toEqual([]);
+    await user.selectOptions(select('task.read'), 'COMPANY');
+    expect(shown()).toEqual([['task.read', NOTICE]]);
+    await user.click(saveButton());
+    expect((await screen.findByRole('dialog')).textContent).not.toContain(NOTICE);
   });
 });
 

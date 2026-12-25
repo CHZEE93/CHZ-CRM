@@ -61,7 +61,8 @@ const permissionRows = () =>
     const locked = resource === 'admin' || resource === 'audit' || permission === 'account.read' || permission === 'contact.read';
     const allowedScopes = locked ? [] : resource === 'catalog' || resource === 'integration' ? ['COMPANY'] : ['OWN', 'COMPANY'];
     const grants = permission === 'account.read' || permission === 'contact.read' ? [{ scope: 'OWN', accessLevel: 'FULL' }, { scope: 'COMPANY', accessLevel: 'SUMMARY' }] : /^(lead|opportunity|task)\.(read|create|update)$/.test(permission) ? [{ scope: 'OWN', accessLevel: 'FULL' }] : [];
-    const pair = permission === 'report.read' ? 'opportunity.read' : `${resource}.read`;
+    // 견적 조회·증빙 조회는 영업기회 조회에 묶인다
+    const pair = ['report.read', 'quotation.read', 'quotation.evidence.read'].includes(permission) ? 'opportunity.read' : `${resource}.read`;
     const bound = !locked && pair !== permission && resource !== 'catalog' && resource !== 'integration';
     return {
       permission,
@@ -73,6 +74,7 @@ const permissionRows = () =>
       // 지금 계약은 문자열, A3부터 배열 — 화면이 둘 다 받는다. 여기는 배열 모양
       scopeBoundBy: bound ? [pair] : [],
       scopeBoundMode: bound ? (permission === 'report.read' ? 'SAME' : 'AT_MOST') : null,
+      notice: permission === 'integration.read' ? '회사 전체 연동 요청의 견적 내용(고객, 금액, 단가)이 보입니다.' : null,
       // 복원 확인 창: 시스템 역할의 기본값(가상). 넓어짐·추가·제거가 하나씩 있게
       defaultGrants: permission === 'lead.read' ? [{ scope: 'COMPANY', accessLevel: 'FULL' }] : permission === 'activity.read' ? [{ scope: 'OWN', accessLevel: 'FULL' }] : permission === 'task.create' ? [] : grants,
     };

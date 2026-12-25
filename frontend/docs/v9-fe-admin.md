@@ -97,6 +97,11 @@
 - live: 복사해 만든 역할만 끄고 켠다. 시스템 역할의 기본값 복원은 거부되는 경우(ADMIN·새 역할)만 보내고 실제 복원은 넣지 않았다.
 - 결합 때: 최종 HEAD 병합 → `ci.sh` LIVE에 `tests/live-roles.test.ts`(순차, 11건) 추가.
 
+## P6 A3 추가 — 행 안내와 견적 조회 묶음 (2026-12-25)
+
+- `notice`는 아직 생성 타입에 없다 — `roles.ts` `noticeOf`가 선택 필드로 읽는다(계약 병합 뒤 지우고, live 시험의 행 필드 목록에 `notice`를 더한다).
+- 견적 조회·증빙 조회가 영업기회 조회에 묶이는 것은 `scopeBoundBy` 값만 달라져 화면 코드 변경이 없었다.
+
 ## P6 FE-A2 완료 보고 (2026-12-25)
 
 - 브랜치 `task/P6-FE-A2`. 기준: FE-B1 `cb4063b`, Backend `d89e72d` 병합 뒤 `182c9dc` 병합. `git diff 182c9dc -- backend frontend/src/api/generated docs/architecture`는 비어 있음.

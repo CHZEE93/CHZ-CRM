@@ -1,7 +1,7 @@
-/** 권한 변경의 표시 — 저장 전 요약·넓힘 확인·기본값 복원이 같은 표현을 쓴다 (P6 FE-A2) */
+/** 권한 변경의 표시 — 저장 전 요약·넓힘 확인·기본값 복원이 같은 표현을 쓴다 (P6 FE-A2). 새로 켜는 권한의 `notice`는 요약에 함께 */
 import { permissionLabel } from './permissionLabels';
 import { names } from './roleText';
-import { grantsText, scopeLabel, type Cascade, type Changes, type PermissionRow } from './roles';
+import { grantsText, noticeOf, scopeLabel, type Cascade, type Changes, type PermissionRow } from './roles';
 
 export function changeText(row: PermissionRow, changes: Changes): string {
   const name = permissionLabel(row.permission);
@@ -18,6 +18,11 @@ export function ChangeList({ rows, changes, cascaded }: { rows: readonly Permiss
         <li key={r.permission} data-change={r.permission}>
           {changeText(r, changes)}
           {cascaded?.[r.permission] && ` — ${names(cascaded[r.permission]!.by)} 때문`}
+          {r.grants.length === 0 && changes[r.permission] !== '' && noticeOf(r) && (
+            <div className="p-hint" data-slot="change-notice">
+              {noticeOf(r)}
+            </div>
+          )}
         </li>
       ))}
     </ul>

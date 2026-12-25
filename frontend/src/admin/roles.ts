@@ -14,6 +14,14 @@ export type PermissionRow = RolePermissionRowOut;
 export type RoleDetail = AdminRoleDetailOut;
 export type RoleSummary = AdminRoleOut;
 
+/**
+ * 이 권한을 주면 무엇이 보이게 되는지에 대한 서버 안내(화면은 권한 이름으로 문구를 고르지 않는다).
+ * 계약 병합 뒤 지울 자리: `notice`는 아직 생성 타입에 없어 선택 필드로 좁혀 읽는다.
+ */
+export function noticeOf(row: PermissionRow): string | null {
+  return (row as PermissionRow & { notice?: string | null }).notice ?? null;
+}
+
 const rolePath = (id: string) => `/${ROLES_RESOURCE}/${encodeURIComponent(id)}`;
 
 /** 관리 화면 목록 — 꺼진 역할 포함 */
