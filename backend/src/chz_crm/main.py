@@ -27,6 +27,9 @@ from chz_crm.modules.reporting.api.home_routes import build_router as build_home
 from chz_crm.modules.reporting.api.routes import build_router as build_reporting_router
 from chz_crm.modules.sales.api.lead_routes import build_router as build_lead_router
 from chz_crm.modules.sales.api.opportunity_routes import build_router as build_opportunity_router
+from chz_crm.modules.sales.api.pipeline_admin_routes import (
+    build_router as build_pipeline_admin_router,
+)
 from chz_crm.ops import health
 from chz_crm.shared.clock import Clock, SystemClock
 from chz_crm.shared.concurrency import install_concurrency_handlers
@@ -147,6 +150,7 @@ def create_app(
     app.include_router(build_home_router(), prefix=API_PREFIX)  # P6 홈 요약
     app.include_router(build_integration_router(), prefix=API_PREFIX)  # V7 ERP 연동 (C-11·C-12)
     app.include_router(build_admin_router(), prefix=API_PREFIX)  # V9 시스템 관리 (C-14)
+    app.include_router(build_pipeline_admin_router(), prefix=API_PREFIX)  # P6 파이프라인 단계 관리
     app.include_router(build_audit_router(), prefix=API_PREFIX)  # V9 감사 기록 조회
     app.include_router(
         lookup_router, prefix=API_PREFIX

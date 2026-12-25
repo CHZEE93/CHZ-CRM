@@ -809,6 +809,30 @@ describe('403 FORBIDDEN 뒤 /auth/me 다시 읽기', () => {
   });
 });
 
+describe('403 뒤: 단계 관리 화면', () => {
+  it('다른 관리자가 admin.pipeline.manage를 뺀 뒤 저장 → 403 → 재조회 → 메뉴에서 빠지고 권한 없음 안내', async () => {
+    const user = userEvent.setup();
+    const state = { me: meFor('ADMIN') };
+    const stage = { id: 's1', stageKey: 'PROPOSAL', label: '제안', category: 'OPEN', sortOrder: 10, allowsQuoteSend: true, isActive: true, openOpportunityCount: 0, availableActions: [{ action: 'update', enabled: true, reasonCode: null }] };
+    const utils = setup('/admin/pipeline', (req) => {
+      if (path(req).endsWith('/auth/me')) return json(state.me);
+      if (path(req).endsWith('/admin/pipeline')) return json({ id: 'pl-1', name: '기본', version: 1, stages: [stage] });
+      return problem(403, 'FORBIDDEN');
+    });
+    await user.click(await screen.findByRole('button', { name: '편집' }));
+    expect(navLabels()).toContain('파이프라인 단계');
+    const input = await screen.findByLabelText(/표시명/);
+    await user.type(input, ' 수정');
+    state.me = { ...state.me, permissions: state.me.permissions.filter((p) => p.permission !== 'admin.pipeline.manage') };
+    await user.click(screen.getByRole('button', { name: '저장' }));
+    expect(await screen.findByText('이 화면을 볼 권한이 없습니다.')).toBeTruthy();
+    await waitFor(() => expect(navLabels()).not.toContain('파이프라인 단계'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(utils.calls.filter((c) => path(c).endsWith('/auth/me'))).toHaveLength(2);
+    expect(utils.calls.filter((c) => c.method === 'PATCH')).toHaveLength(1);
+  });
+});
+
 describe('403 뒤 다시 읽기의 결과별 동작', () => {
   /** ADMIN(u-first)으로 시작. 첫 응답 뒤의 `/auth/me`는 `state.again`이 정한다. `/probe`는 403 FORBIDDEN */
   function server(again: () => Response) {

@@ -25,11 +25,13 @@ logger = logging.getLogger("chz_crm.locking")
 LOCK_TRACKER_KEY = "crm.lock_tracker"
 
 #: rules §3.1 전역 잠금 순서. 앞쪽부터 잠근다. 채번(`number_sequence`)은 항상 마지막.
+#: `pipeline`(P6 B-7): 단계 설정 변경은 `FOR UPDATE`, 기회를 진행 단계에 놓는 명령은 기회·고객 뒤 `FOR SHARE`.
 GLOBAL_LOCK_ORDER: tuple[str, ...] = (
     "company_membership",
     "lead",
     "account",
     "opportunity",
+    "pipeline",
     "quotation",
     "quotation_revision",
     "integration_request",

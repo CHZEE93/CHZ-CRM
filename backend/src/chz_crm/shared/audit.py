@@ -221,6 +221,26 @@ AUDIT_ACTIONS: tuple[AuditAction, ...] = (
     AuditAction(
         "opportunity.win", "opportunity", "영업기회 성공(Won, 견적 수락)", owner_module="sales"
     ),
+    # P6 파이프라인 단계 관리 (B-9). 이름 변경 전 표시명은 changes의 label [이전, 이후]로 남는다
+    AuditAction("pipeline_stage.create", "pipeline_stage", "진행 단계 추가", owner_module="sales"),
+    AuditAction(
+        "pipeline_stage.update",
+        "pipeline_stage",
+        "단계 표시명·견적 발송 여부 수정",
+        owner_module="sales",
+    ),
+    AuditAction(
+        "pipeline_stage.deactivate", "pipeline_stage", "진행 단계 비활성화", owner_module="sales"
+    ),
+    AuditAction(
+        "pipeline_stage.reactivate", "pipeline_stage", "진행 단계 재활성화", owner_module="sales"
+    ),
+    AuditAction(
+        "pipeline.reorder_stages",
+        "pipeline",
+        "진행 단계 순서 변경(stageOrder [이전 키 순서, 새 키 순서])",
+        owner_module="sales",
+    ),
     # V5 카탈로그 (E1)
     AuditAction("product.create", "product", "상품 생성", owner_module="catalog"),
     AuditAction("product.update", "product", "상품 수정", owner_module="catalog"),

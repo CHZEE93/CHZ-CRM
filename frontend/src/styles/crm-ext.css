@@ -120,6 +120,8 @@
 :root[data-theme="dark"] .p-app .p-seg button[aria-pressed="true"] { box-shadow: 0 0 0 1px var(--c-seg-shadow); }
 .p-app .p-toast { color: var(--c-toast-text); }
 .p-app .p-toast button { color: var(--c-toast-action); }
+/* 벤더의 고정 높이 44px·left:50%에서는 좁은 화면의 긴 문구가 화면 절반 폭에서 접혀 말풍선 밖으로 나간다 */
+.p-app .p-toast { width: max-content; height: auto; min-height: 44px; padding-block: 8px; }
 /* 돋보기: data URI SVG 안의 색은 변수로 못 바꾸므로 mask-image + 배경색으로 그린다. 입력은 .c-search-under 래퍼 안에서 ::before 로 (SearchInput, src/list/ListParts.tsx) */
 .p-app .p-input.under.c-search { background-image: none; }
 .c-search-under { position: relative; display: inline-block; width: 230px; }
@@ -329,6 +331,7 @@ a.p-btn { text-decoration: none; }
 .p-app .p-table tbody tr[aria-selected="true"] .p-hint { color: var(--p-text); }                   /* tint 위 보조 글자 */
 .p-app .p-pop .p-menu-item.danger { color: var(--c-text-danger-action); }                          /* 위험 항목: 본문 색 + 앞 빨강 ⚠ */
 .p-app .p-pop .p-menu-item.danger::before { content: "⚠" / ""; color: var(--p-danger); margin-right: 6px; }
+.p-app .p-pop .p-menu-item.danger:disabled, .p-app .p-pop .p-menu-item.danger:disabled::before { color: var(--p-text-2); }   /* 비활성 위험 항목: 다른 비활성 항목과 같은 흐린 글자·아이콘 */
 .p-app .p-btn.outline { color: var(--c-text-outline); }
 .p-app .p-chip.gray { color: var(--c-text-chip-gray); }                                           /* 회색 칩 글자 4.5 보정(P5-09) — 배경·테두리·크기는 원본 */
 .p-app .p-chip.request { color: var(--c-text-error); }                                              /* 반려됨 등 빨강 아웃라인 칩 글자 4.5 보정(P5-09) — 테두리는 --p-danger 그대로 */
@@ -422,7 +425,7 @@ a.p-btn { text-decoration: none; }
 .c-kv dd { margin: 0; min-width: 0; }
 .c-kv.c-narrow { grid-template-columns: 72px minmax(0, 1fr); padding: 0; }
 .c-kv.c-cols2 { grid-template-columns: 96px minmax(0, 1fr) 96px minmax(0, 1fr); }
-.c-tablewrap { overflow-x: auto; }
+.c-tablewrap { overflow-x: auto; position: relative; }   /* relative: 안의 .c-sr(absolute)이 스크롤 영역 밖으로 새지 않게 */
 .c-cap2 { font-size: 12px; color: var(--p-text-2); padding: 0 14px 10px; }
 .c-textarea { height: 72px; padding: 8px 10px; }
 
@@ -472,6 +475,8 @@ a.p-btn { text-decoration: none; }
 
 /* 글자색 보정(§11.2) — 상세에서 새로 쓰는 위험 행위·보조 글자. .p-app 범위, 모양·테두리는 스킬 원본 */
 .p-app .p-btn.danger { color: var(--c-text-danger-action); }
+/* 색 테두리·글자를 가진 버튼도 비활성이면 다른 비활성 버튼과 같게(흐린 글자·기본 테두리). :disabled Primary·strong은 스킬의 흐린 Primary 그대로 */
+.p-app .p-btn:is(.primary, .strong, .outline, .danger)[aria-disabled="true"], .p-app .p-btn:is(.outline, .danger):disabled { color: var(--p-text-3); border-color: var(--p-line); }
 .p-app .p-link.danger { color: var(--c-text-danger-action); }
 .p-app .p-link.danger::before { content: "⚠" / ""; color: var(--p-danger); margin-right: 6px; }
 .p-app .p-card-h .p-count { color: var(--p-text-2); }
@@ -673,6 +678,8 @@ a.p-btn { text-decoration: none; }
 }
 .c-pathrow .c-lostnote { color: var(--p-text); }
 .c-hist-chg { white-space: normal; }
+.p-app .c-stage-name { overflow-wrap: anywhere; }   /* 공백 없는 100자 단계명이 행위 열을 화면 밖으로 밀지 않게 */
+.p-app .c-stage-actions { flex-wrap: nowrap; }   /* 긴 단계명 옆에서도 편집·전환·순서 버튼은 한 줄 */
 
 /* ---------- Lead 화면 (V2-FE) — 색은 토큰만 ---------- */
 .p-app .c-newdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--p-danger); vertical-align: middle; }
@@ -864,3 +871,6 @@ a.p-btn { text-decoration: none; }
 @media (max-width: 1100px) {
   .c-dash { grid-template-columns: minmax(0, 1fr); }
 }
+/* P6 FE-B1: 단계 순서를 끌어 옮길 때 놓을 행 — 기존 토큰만 */
+.p-app .p-table tbody tr[draggable="true"] { cursor: grab; }
+.p-app .p-table tbody tr[data-drop="over"] td { background: var(--p-tint); }

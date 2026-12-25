@@ -4,9 +4,10 @@
 //
 // 사용: npm run admin-check            결과: docs/admin-check/summary.md, 스크린샷 docs/screenshots/admin-*.png
 //
-// 확인: 라이트·다크 × 1440·1100·1024·390 — 사용자 목록·서랍·등록 모달·역할 변경 모달·기업 설정·공통 코드(+편집 모달)·Audit Log 각각
+// 확인: 라이트·다크 × 1440·1100·1024·719·390 — 사용자 목록·서랍·등록 모달·역할 변경 모달·기업 설정·공통 코드(+편집 모달)·파이프라인 단계(+수정·비활성화 창)·Audit Log 각각
 //       가로 스크롤 없음, 콘솔 오류·경고 0, 그려진 값 대비 전수(예외 제외 4.5:1).
 //       키보드만으로: 사용자 등록 → 역할 변경 → 비활성, 비활성 → 건수 안내 → 이관 대상 선택 → 이관하고 비활성화, 각 창을 닫은 뒤 초점 복귀.
+//       파이프라인 단계: 키보드로 순서 바꾸기 → 비활성화, 초점 확인.
 // 비밀번호 칸이 채워진 장면은 `type=password`로 가려진 상태로만 찍는다(가상 값 — 실제 비밀번호처럼 보이지 않는 자리 표시 문자열).
 // 실패가 하나라도 있으면 종료 코드 1.
 import { chromium } from '@playwright/test';
@@ -15,6 +16,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, preview } from 'vite';
 import { contrastInPage } from './contrast-in-page.mjs';
+import { checkDisabled } from './disabled-in-page.mjs';
 import { mockAuth } from './mock-auth.mjs';
 import { hasOverflow } from './overflow-in-page.mjs';
 
@@ -70,6 +72,31 @@ function fakeApi() {
     return [a('update', null, true), a('assign-roles', guard, true), a('deactivate', guard, u.status === 'ACTIVE'), a('reactivate', null, u.status === 'INACTIVE')];
   };
   const userOut = (u) => ({ ...u, availableActions: actionsOf(u) });
+  // 파이프라인 단계(계약 v1.0.27). 비활성·사용 중·긴 이름·서버가 만든 키를 함께 둔다
+  const mkStage = (n, stageKey, label, over = {}) => ({ id: ID(80 + n), stageKey, label, category: 'OPEN', sortOrder: n * 10, allowsQuoteSend: false, isActive: true, openOpportunityCount: 0, ...over });
+  const pipeline = {
+    version: 3,
+    stages: [
+      mkStage(1, 'QUALIFICATION', '자격 확인', { openOpportunityCount: 12 }),
+      mkStage(2, 'PROPOSAL', '제안', { allowsQuoteSend: true }),
+      mkStage(3, 'NEGOTIATION', '협상', { allowsQuoteSend: true }),
+      mkStage(4, 'CUSTOM_1', '현장 실사와 설치 환경 확인을 마친 뒤 기술 검토까지 끝낸 단계'),
+      mkStage(5, 'CUSTOM_2', '예전 검토', { isActive: false }),
+      mkStage(6, 'WON', '성공', { category: 'WON' }),
+      mkStage(7, 'LOST', '실패', { category: 'LOST' }),
+    ],
+  };
+  const stageActions = (s) => {
+    const off = s.category !== 'OPEN' ? 'STAGE_PROTECTED' : !s.isActive ? 'INVALID_STATE_TRANSITION' : s.openOpportunityCount ? 'STAGE_IN_USE' : null;
+    const on = s.category !== 'OPEN' ? 'STAGE_PROTECTED' : s.isActive ? 'INVALID_STATE_TRANSITION' : null;
+    return [
+      { action: 'update', enabled: true, reasonCode: null },
+      { action: 'deactivate', enabled: !off, reasonCode: off },
+      { action: 'reactivate', enabled: !on, reasonCode: on },
+    ];
+  };
+  const pipelineOut = () => ({ id: ID(79), name: '기본 파이프라인', version: pipeline.version, stages: [...pipeline.stages].sort((a, b) => a.sortOrder - b.sortOrder).map((s) => ({ ...s, availableActions: stageActions(s) })) });
+
   return async (route) => {
     const req = route.request();
     const url = new URL(req.url());
@@ -156,6 +183,20 @@ function fakeApi() {
       v.version += 1;
       return reply(200, { ...v, availableActions: acts }, { ETag: `"${v.version}"` });
     }
+    if (p.startsWith('/admin/pipeline')) {
+      const ok = () => reply(200, pipelineOut(), { ETag: `"${pipeline.version}"` });
+      if (method === 'GET') return ok();
+      if (ifMatch !== `"${pipeline.version}"`) return reply(412, problemBody(412, 'VERSION_CONFLICT', { currentVersion: pipeline.version }));
+      pipeline.version += 1;
+      if (p === '/admin/pipeline/stages/order') {
+        const ids = body().stageIds;
+        for (const s of pipeline.stages) s.sortOrder = ids.includes(s.id) ? (ids.indexOf(s.id) + 1) * 10 : s.category === 'WON' ? 900 : 910;
+        return ok();
+      }
+      const sm = /^\/admin\/pipeline\/stages\/([^/]+)\/actions\/(deactivate|reactivate)$/.exec(p);
+      if (sm) pipeline.stages.find((s) => s.id === sm[1]).isActive = sm[2] === 'reactivate';
+      return ok();
+    }
     if (p === '/audit-logs') {
       const cursor = url.searchParams.get('cursor');
       return reply(200, cursor ? { items: [], nextCursor: null } : { items: audit, nextCursor: 'cur-2' });
@@ -169,7 +210,7 @@ async function newPage(browser, theme, width, msgs, label) {
   await mockAuth(ctx, { role: 'ADMIN' });
   const fake = fakeApi();
   // mock-auth의 기본 빈 응답보다 뒤에 등록해 이 화면 경로를 이 대역이 답한다
-  await ctx.route(/\/api\/v1\/(admin\/(users|roles|company|code-sets)|audit-logs|lookups\/assignable-members)/, fake);
+  await ctx.route(/\/api\/v1\/(admin\/(users|roles|company|code-sets|pipeline)|audit-logs|lookups\/assignable-members)/, fake);
   await ctx.addInitScript(() => {
     try {
       sessionStorage.clear();
@@ -238,6 +279,7 @@ async function main() {
           await page.mouse.move(2, 2);
           h = (await hscroll(page, `${label} ${name}`)) || h;
           counts.push(await scan(page, `${label} ${name}`));
+          await checkDisabled(page, `${label} ${name}`, fail, name === 'pipeline' ? ['btn.danger'] : []);
           await shot(page, name);
         };
         // 사용자 목록
@@ -298,6 +340,20 @@ async function main() {
         await page.getByRole('button', { name: '코드 편집: 가격 이견' }).click();
         await step('code-edit', async () => {
           await page.waitForSelector(`${dialogOpen} [data-slot="code-actions"] button`);
+          await page.waitForTimeout(250);
+        });
+        // 파이프라인 단계 + 수정 모달 + 비활성화 확인 창
+        await page.goto(`${base}/admin/pipeline`, { waitUntil: 'networkidle' });
+        await step('pipeline', () => page.waitForSelector('[data-state-region="pipeline-stages"] tr[data-row-id]'));
+        await page.locator(`tr[data-row-id="${ID(82)}"] [data-action="update"]`).click();
+        await step('pipeline-edit', async () => {
+          await page.waitForSelector(`${dialogOpen} input[name="label"]`);
+          await page.waitForTimeout(250);
+        });
+        await page.goto(`${base}/admin/pipeline`, { waitUntil: 'networkidle' });
+        await page.locator(`tr[data-row-id="${ID(82)}"] [data-action="deactivate"]`).click();
+        await step('pipeline-deactivate', async () => {
+          await page.waitForSelector(`${dialogOpen} [data-action="toggle-confirm"]`);
           await page.waitForTimeout(250);
         });
         // Audit Log
@@ -403,11 +459,33 @@ async function main() {
     const inFooter2 = await page.evaluate(() => !!document.activeElement?.closest('.c-drawer-f'));
     steps.push(`이관하고 비활성화 뒤 초점: ${settled2}`);
     if (!inFooter2 || settled2.includes('비활성')) fail(`키보드(이관): 성공 뒤 초점이 서랍의 다음 행위가 아님(${settled2})`);
+    // 파이프라인 단계: 키보드만으로 순서 바꾸기(⋯ → 위로 이동) → 비활성화 → 초점
+    await page.goto(`${base}/admin/pipeline`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('[data-state-region="pipeline-stages"] tr[data-row-id]');
+    const r4 = await tabTo(page, () => (document.activeElement?.getAttribute('aria-label') ?? '') === '제안 순서 바꾸기');
+    steps.push(`Tab으로 '제안 순서 바꾸기' 도달: ${r4}`);
+    if (!r4) fail('키보드(단계): 순서 바꾸기 버튼에 닿지 못함');
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('[role="menu"] [role="menuitem"]:focus');
+    await page.keyboard.press('Enter'); // 첫 항목 = 위로 이동
+    await page.waitForFunction(() => document.querySelector('[data-state-region="pipeline-stages"] tbody tr')?.getAttribute('data-stage') === 'PROPOSAL');
+    await page.waitForSelector('.p-toast:has-text("순서를 바꿨습니다")');
+    const moved = await active(page);
+    steps.push(`순서 바꾼 뒤 초점: ${moved}`);
+    if (!moved.includes('제안 순서 바꾸기')) fail(`키보드(단계): 순서 바꾼 뒤 초점이 같은 단계의 메뉴가 아님(${moved})`);
+    await page.locator(`tr[data-row-id="${ID(82)}"] [data-action="deactivate"]`).focus();
+    await page.keyboard.press('Enter');
+    await page.waitForSelector(`${dialogOpen} [data-action="toggle-confirm"]`);
+    await page.locator(`${dialogOpen} [data-action="toggle-confirm"]`).focus();
+    await page.keyboard.press('Enter');
+    await page.waitForSelector(`tr[data-row-id="${ID(82)}"] [data-action="reactivate"]`);
+    await page.waitForFunction(() => document.activeElement?.getAttribute('data-action') === 'reactivate');
+    steps.push(`비활성화 뒤 초점: ${await active(page)}`);
     await ctx.close();
 
     writeFileSync(
       path.join(OUT, 'summary.md'),
-      ['# 시스템 관리 브라우저 확인 (V9-FE)', '', '| 테마 | 폭 | 가로 스크롤 | 대비 검사 항목 수(사용자/역할 필터/서랍/본인 서랍/역할/이관/이관 상한/등록/기업/코드/코드편집/Audit) |', '|---|---|---|---|', ...rows, '', '## 키보드 흐름', '', ...steps.map((s) => `- ${s}`), '', `## 콘솔 오류·경고: ${msgs.length}건`, ...msgs.map((m) => `- ${m}`), '', `## 실패: ${failures.length}건`, ...failures.map((f) => `- ${f}`), ''].join('\n'),
+      ['# 시스템 관리 브라우저 확인 (V9-FE)', '', '| 테마 | 폭 | 가로 스크롤 | 대비 검사 항목 수(사용자/역할 필터/서랍/본인 서랍/역할/이관/이관 상한/등록/기업/코드/코드편집/단계/단계 수정/단계 비활성화/Audit) |', '|---|---|---|---|', ...rows, '', '## 키보드 흐름', '', ...steps.map((s) => `- ${s}`), '', `## 콘솔 오류·경고: ${msgs.length}건`, ...msgs.map((m) => `- ${m}`), '', `## 실패: ${failures.length}건`, ...failures.map((f) => `- ${f}`), ''].join('\n'),
     );
     for (const m of msgs) fail(`콘솔: ${m}`);
   } finally {

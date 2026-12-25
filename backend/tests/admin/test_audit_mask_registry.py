@@ -29,6 +29,10 @@ NOT_MASKED: dict[tuple[str, str], str] = {
         "registration_no",
     ): "사업자등록번호 - 가리지 않음으로 결정(Architect 수용, 고객 화면에도 그대로 표시된다)",
     ("account", "registration_type"): "식별자 유형 코드(값 아님)",
+    (
+        "pipeline_stage",
+        "stage_key",
+    ): "진행 단계 코드(QUALIFICATION·CUSTOM_<n>, 비밀 아님 — 응답 stageKey로 공개)",
 }
 
 

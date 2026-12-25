@@ -31,7 +31,9 @@ from chz_crm.shared.decimals import Money
 
 OpportunityStatus = Literal["OPEN", "WON", "LOST"]
 StageCategory = Literal["OPEN", "WON", "LOST"]
-StageKey = Literal["QUALIFICATION", "PROPOSAL", "NEGOTIATION", "WON", "LOST"]
+#: 단계 키: 기본 5개(`QUALIFICATION`·`PROPOSAL`·`NEGOTIATION`·`WON`·`LOST`) 또는 관리자가 추가한 `CUSTOM_<n>`(P6 B-1).
+#: 열거형이 아니라 문자열이다 — 로직은 `category`에 건다(ADR-007).
+StageKey = str
 StageTransition = Literal["ADVANCE", "REGRESS", "WIN", "LOSE", "REOPEN", "TRANSFER"]
 
 REASON_MAX = 1000
@@ -40,12 +42,16 @@ REASON_MAX = 1000
 
 
 class StageRef(ApiModel):
-    """단계 참조 요약. 로직은 `category`에 건다 — 표시명(`label`)은 설정값(ADR-007)."""
+    """단계 참조 요약. 로직은 `category`에 건다 — 표시명(`label`)은 설정값(ADR-007).
+
+    표시명은 현재 값이다 — 이름을 바꾸면 과거 이력에도 새 이름이 보인다(바꾸기 전 이름은 감사에 남는다, P6 B-6)."""
 
     id: UUID
     stage_key: StageKey
     label: str
     category: StageCategory
+    #: 관리자가 끈 단계는 false(P6 B-6: 이력·재개 화면이 이름 뒤에 "(비활성)"을 붙인다). 성공·실패는 항상 true
+    is_active: bool
 
 
 class PipelineStageOut(StageRef):
@@ -55,7 +61,6 @@ class PipelineStageOut(StageRef):
     sort_order: int
     #: 견적 발송은 이 플래그가 true인 단계에서만(DE 화면 규칙 4)
     allows_quote_send: bool
-    is_active: bool
 
 
 class PipelineStageList(ApiModel):

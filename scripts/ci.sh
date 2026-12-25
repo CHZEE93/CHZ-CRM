@@ -60,8 +60,9 @@ PLAYWRIGHT_IMAGE="${CRM_CI_PLAYWRIGHT_IMAGE:-mcr.microsoft.com/playwright:v1.65.
 SKIP_SCREEN_CHECKS="${CRM_CI_SKIP_SCREEN_CHECKS:-0}"
 LIVE_TEST_FILE="tests/live-backend.test.ts tests/live-customer-lookups.test.ts tests/live-opportunity.test.ts tests/live-lead.test.ts tests/live-activity.test.ts tests/live-task.test.ts tests/live-quotation.test.ts tests/live-quotation-flow.test.ts tests/live-dashboard.test.ts tests/live-admin.test.ts tests/live-integration.test.ts tests/live-customer-rep.test.ts tests/live-home-mapping.test.ts"  # 공백으로 구분한 파일
 LIVE_SERIAL_TEST_FILE="tests/live-serial-dashboard.test.ts"  # 순차 그룹(위 파일들이 모두 끝난 뒤 혼자 — 전역 건수·total에 기대는 대조. frontend/docs/test-load-stability.md)
+LIVE_LAST_TEST_FILE="tests/live-pipeline.test.ts"  # 마지막 그룹(순차 그룹까지 끝난 뒤 혼자 — 단계 구성을 바꾼다. 끝나면 되돌리고 만든 단계는 끈 채 남긴다)
 #: 프론트 실서버 대조 테스트 수 (frontend/tests/live-*.test.ts). 줄면 실패한다(늘리는 것은 자유).
-LIVE_MIN_PASSED=251  # 3(P6 FE-A1: 역할 목록 응답 모양·없는 역할 코드 422 INVALID_CHOICE·transferEligible, tests/live-admin.test.ts) + 10(P6-FE-b: 홈 영역 노출·Task 2 + 마스터 ERP 매핑 5, tests/live-home-mapping.test.ts · 홈 건수 = 전체 보기 목록 3, tests/live-serial-dashboard.test.ts) + 238 = 3(P4-C-FE 첫 로그인 비밀번호 변경 강제: 첫 로그인 403·422·204, tests/live-admin.test.ts) + 3(P4-B-FE 비활성화 이관: 409 OPEN_RECORDS_OWNED·이관 대상 422·재요청 200, tests/live-admin.test.ts) + 3(QA-P4: 영업 담당자 두 명 — tests/live-customer-rep.test.ts, 처음부터 목록에 없어 CI에서 돈 적이 없었다) + 229 = 128(기존) + 25(V9-FE 시스템 관리·감사, tests/live-admin.test.ts) + 1(상품 정렬 시험 — 전역 상품 수에 기대던 정렬 대조를 q로 좁힌 별도 시험으로) + 59(FE-live-load-stability: 한 시험이 여러 시나리오를 순서대로 하던 것을 시나리오별 시험으로 나눔, 대조 단언은 그대로 — 파일별 전→후: backend 32→37·customer-lookups 11→16·opportunity 11→17·lead 19→26·activity 15→24·task 15→22·quotation 12→22·quotation-flow 10→20·dashboard 3) = 기존 구성: 3(형식) + 5(FE-04 로그인·/auth/me·로그아웃·출처 확인) + 13(V1-FE 고객사·담당자 관리자 시험) + 9(V5-FE 상품 카탈로그) + 11(V1-FE-b 조회·소유자·이관·분류·담당자 비활성화) + 11(V3-FE 영업기회, tests/live-opportunity.test.ts) + 19(V2-FE Lead 상태 머신·전환, tests/live-lead.test.ts) + 2(V5-FE-b 단위·세율 조회, 상품 availableActions — tests/live-backend.test.ts) + 14(V4-FE 활동, tests/live-activity.test.ts) + 14(V4-FE Task, tests/live-task.test.ts) + 2(235b84c 단건 log-activity·add-task — live-activity·live-task 각 1) + 12(V6-FE-a 견적, tests/live-quotation.test.ts) + 10(V6-FE-b 전이·수락·승인함, tests/live-quotation-flow.test.ts) + 3(V8-FE 대시보드 집계, tests/live-dashboard.test.ts) + 16(V7-FE ERP 연동 요청 + 전달 Worker, tests/live-integration.test.ts — Worker 상태 변화 6·매핑 정정·재개 검증 5·매핑 정정→재개→성공 5)
+LIVE_MIN_PASSED=263  # 12(P6 FE-B1: 단계 관리 — If-Match·409·422·비활성 단계 거부·availableActions, tests/live-pipeline.test.ts) + 251 = 3(P6 FE-A1: 역할 목록 응답 모양·없는 역할 코드 422 INVALID_CHOICE·transferEligible, tests/live-admin.test.ts) + 10(P6-FE-b: 홈 영역 노출·Task 2 + 마스터 ERP 매핑 5, tests/live-home-mapping.test.ts · 홈 건수 = 전체 보기 목록 3, tests/live-serial-dashboard.test.ts) + 238 = 3(P4-C-FE 첫 로그인 비밀번호 변경 강제: 첫 로그인 403·422·204, tests/live-admin.test.ts) + 3(P4-B-FE 비활성화 이관: 409 OPEN_RECORDS_OWNED·이관 대상 422·재요청 200, tests/live-admin.test.ts) + 3(QA-P4: 영업 담당자 두 명 — tests/live-customer-rep.test.ts, 처음부터 목록에 없어 CI에서 돈 적이 없었다) + 229 = 128(기존) + 25(V9-FE 시스템 관리·감사, tests/live-admin.test.ts) + 1(상품 정렬 시험 — 전역 상품 수에 기대던 정렬 대조를 q로 좁힌 별도 시험으로) + 59(FE-live-load-stability: 한 시험이 여러 시나리오를 순서대로 하던 것을 시나리오별 시험으로 나눔, 대조 단언은 그대로 — 파일별 전→후: backend 32→37·customer-lookups 11→16·opportunity 11→17·lead 19→26·activity 15→24·task 15→22·quotation 12→22·quotation-flow 10→20·dashboard 3) = 기존 구성: 3(형식) + 5(FE-04 로그인·/auth/me·로그아웃·출처 확인) + 13(V1-FE 고객사·담당자 관리자 시험) + 9(V5-FE 상품 카탈로그) + 11(V1-FE-b 조회·소유자·이관·분류·담당자 비활성화) + 11(V3-FE 영업기회, tests/live-opportunity.test.ts) + 19(V2-FE Lead 상태 머신·전환, tests/live-lead.test.ts) + 2(V5-FE-b 단위·세율 조회, 상품 availableActions — tests/live-backend.test.ts) + 14(V4-FE 활동, tests/live-activity.test.ts) + 14(V4-FE Task, tests/live-task.test.ts) + 2(235b84c 단건 log-activity·add-task — live-activity·live-task 각 1) + 12(V6-FE-a 견적, tests/live-quotation.test.ts) + 10(V6-FE-b 전이·수락·승인함, tests/live-quotation-flow.test.ts) + 3(V8-FE 대시보드 집계, tests/live-dashboard.test.ts) + 16(V7-FE ERP 연동 요청 + 전달 Worker, tests/live-integration.test.ts — Worker 상태 변화 6·매핑 정정·재개 검증 5·매핑 정정→재개→성공 5)
 LIVE_API_URL="${CRM_CI_LIVE_API_URL:-http://api:8000}"
 LIVE_TIMEOUT="${CRM_CI_LIVE_TIMEOUT:-120}"
 LIVE_WORKERS="${CRM_CI_LIVE_WORKERS:-4}"
@@ -319,7 +320,7 @@ live_stage() {
   # FE-04: 시드 관리자로 로그인 대조. 비밀번호는 프로세스 인자에 싣지 않고 환경 변수로만 넘긴다(출력하지 않는다).
   CRM_LIVE_DEV_PASSWORD="$dev_password" CRM_LIVE_ADMIN_PASSWORD="$admin_password" docker run --rm --network "${LIVE_PROJECT}_default" -e CRM_LIVE_API="$LIVE_API_URL" \
     -e CRM_LIVE_ADMIN_EMAIL=ci-admin@example.invalid -e CRM_LIVE_ADMIN_PASSWORD -e CRM_LIVE_DEV_PASSWORD \
-    -e LIVE_MIN_PASSED="$LIVE_MIN_PASSED" -e LIVE_WORKERS="$LIVE_WORKERS" -e LIVE_SERIAL_FILES="$LIVE_SERIAL_TEST_FILE" "$FRONTEND_IMAGE" sh -c '
+    -e LIVE_MIN_PASSED="$LIVE_MIN_PASSED" -e LIVE_WORKERS="$LIVE_WORKERS" -e LIVE_SERIAL_FILES="$LIVE_SERIAL_TEST_FILE" -e LIVE_LAST_FILES="$LIVE_LAST_TEST_FILE" "$FRONTEND_IMAGE" sh -c '
       # 작업자 수 상한: 파일 9개가 한 api·db를 코어 수만큼 동시에 두드려 부하 때 5초 제한을 넘던 것을 막는다(0 = 제한 없음). 직접 vitest를 돌릴 때의 기본값은 그대로
       workers=""
       [ "$LIVE_WORKERS" -gt 0 ] && workers="--maxWorkers=$LIVE_WORKERS"
@@ -328,8 +329,11 @@ live_stage() {
       # 순차 그룹: 같은 실행의 다른 파일이 동시에 데이터를 만들면 어긋나는(전역 건수·total에 기대는) 대조는 위가 모두 끝난 뒤 혼자 돌린다
       npx vitest run $LIVE_SERIAL_FILES --reporter=default --reporter=json --outputFile.json=/tmp/live-serial.json
       rc2=$?
+      # 마지막 그룹: 단계 구성을 바꾸는 대조는 어떤 파일과도 겹치지 않게 맨 뒤에
+      npx vitest run $LIVE_LAST_FILES --reporter=default --reporter=json --outputFile.json=/tmp/live-pipeline.json
+      rc3=$?
       node -e "
-        const rs = [\"/tmp/live.json\", \"/tmp/live-serial.json\"].map((p) => require(p));
+        const rs = [\"/tmp/live.json\", \"/tmp/live-serial.json\", \"/tmp/live-pipeline.json\"].map((p) => require(p));
         const min = Number(process.env.LIVE_MIN_PASSED);
         const sum = (k) => rs.reduce((t, r) => t + r[k], 0);
         // 재발 때 바로 원인을 보도록 테스트별 소요(본문, 훅 제외)와 파일별 소요(훅 포함)를 남긴다
@@ -347,7 +351,8 @@ live_stage() {
         process.exit(rs.every((r) => r.success) && sum(\"numFailedTests\") === 0 && sum(\"numPendingTests\") === 0 && sum(\"numTodoTests\") === 0 && sum(\"numPassedTests\") >= min ? 0 : 1);
       " || exit 1
       [ "$rc" -ne 0 ] && exit "$rc"
-      exit "$rc2"
+      [ "$rc2" -ne 0 ] && exit "$rc2"
+      exit "$rc3"
     ' _ $LIVE_TEST_FILE
 }
 

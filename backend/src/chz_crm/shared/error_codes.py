@@ -143,6 +143,11 @@ USED_PROBLEM_CODES: set[str] = {
     "QUOTATION_INCOMPLETE",
     # V7 ERP 연동 (C-11): 재개·매핑 정정 불가 상태(SUCCEEDED·PROCESSING 등)
     "INTEGRATION_NOT_RETRYABLE",
+    # P6 파이프라인 단계 관리 (docs/project/tasks/P6-roles-stages.md B-2~B-4)
+    "STAGE_PROTECTED",
+    "STAGE_IN_USE",
+    "OPEN_STAGE_REQUIRED",
+    "QUOTE_SEND_STAGE_REQUIRED",
 }
 
 #: api-conventions §6.2에 문서화됐지만 **아직 구현되지 않아 쓰는 곳이 없는** 409 업무 코드(PHASE 3 등).

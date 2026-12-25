@@ -48,6 +48,7 @@ def test_global_lock_order_matches_rules() -> None:
         "lead",
         "account",
         "opportunity",
+        "pipeline",  # P6 B-7 (docs/project/tasks/P6-roles-stages.md rules §3 반영안)
         "quotation",
         "quotation_revision",
         "integration_request",

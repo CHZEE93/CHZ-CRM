@@ -58,6 +58,11 @@ export const MESSAGES_KO = {
   'error.baseCurrencyLocked': '영업기회나 견적이 있어 기준 통화를 바꿀 수 없습니다.',
   'error.emailAlreadyRegistered': '이미 등록된 이메일입니다. 다른 이메일을 입력해주세요.',
   'error.openRecordsOwned': '열린 소유 레코드가 있습니다. 이관받을 사용자를 선택해 주세요.',
+  // P6 파이프라인 단계 409 4개(api-conventions §6.2 v1.0.27, 설계 B-2~B-4)
+  'error.stageProtected': '성공·실패 단계는 표시명만 바꿀 수 있습니다.',
+  'error.stageInUse': '이 단계에 진행 중인 영업기회가 있어 끌 수 없습니다. 먼저 영업기회를 다른 단계로 옮겨 주세요.',
+  'error.openStageRequired': '사용 중인 진행 단계가 하나 이상 있어야 합니다.',
+  'error.quoteSendStageRequired': '견적을 보낼 수 있는 사용 중인 진행 단계가 하나 이상 있어야 합니다.',
   // 버튼
   'action.reload': '최신 내용 불러오기', // screen-spec §10 동시 수정
   'action.refresh': '새로고침', // screen-spec §10 중복 요청
@@ -195,6 +200,11 @@ export const RESPONSE_CODES: Readonly<Record<string, CodeDef>> = {
   EMAIL_ALREADY_REGISTERED: { status: 409, display: 'field', messageKey: 'error.emailAlreadyRegistered' },
   // 비활성화 때 열린 소유 레코드가 있음 — 다음 조치 CHOOSE_ASSIGNEE: 비활성화 확인 창이 이관 단계(건수 + 이관받을 사용자 선택)로 넘어간다
   OPEN_RECORDS_OWNED: { status: 409, display: 'banner', messageKey: 'error.openRecordsOwned' },
+  // P6 파이프라인 단계(409). `availableActions` 비활성 사유로도 쓴다
+  STAGE_PROTECTED: { status: 409, display: 'banner', messageKey: 'error.stageProtected' },
+  STAGE_IN_USE: { status: 409, display: 'banner', messageKey: 'error.stageInUse' },
+  OPEN_STAGE_REQUIRED: { status: 409, display: 'banner', messageKey: 'error.openStageRequired' },
+  QUOTE_SEND_STAGE_REQUIRED: { status: 409, display: 'banner', messageKey: 'error.quoteSendStageRequired' },
   // 412·428
   VERSION_CONFLICT: { status: 412, display: 'banner', messageKey: 'error.versionConflict' },
   PRECONDITION_REQUIRED: { status: 428, display: 'banner', messageKey: null, clientBug: true },

@@ -85,9 +85,9 @@ export interface FakeOpportunityServer {
   setStageActive: (stageId: string, active: boolean) => void;
 }
 
-const stageRef = (id: string): StageRef => {
-  const s = STAGES.find((x) => x.id === id)!;
-  return { id: s.id, label: s.label, category: s.category, stageKey: s.stageKey };
+const refOf = (list: readonly PipelineStageOut[], id: string): StageRef => {
+  const s = list.find((x) => x.id === id)!;
+  return { id: s.id, label: s.label, category: s.category, stageKey: s.stageKey, isActive: s.isActive };
 };
 const money = (amount: string | null) => (amount === null ? null : { currency: CURRENCY, amount });
 
@@ -118,6 +118,7 @@ export function createFakeOpportunityServer(opts: { role?: ViewerRole; latencyMs
   const customers = opts.customers ?? createFakeCustomerServer({ role: opts.role ?? 'rep' });
   const opportunities = seed();
   const stages = STAGES.map((s) => ({ ...s }));
+  const stageRef = (id: string) => refOf(stages, id);
   const history = new Map<string, StageHistoryEntry[]>();
   let role: ViewerRole = opts.role ?? 'rep';
   let latency = opts.latencyMs ?? 0;
@@ -370,7 +371,7 @@ export function createFakeOpportunityServer(opts: { role?: ViewerRole; latencyMs
     if ((m = /^\/opportunities\/([^/]+)\/stage-history$/.exec(path)) && method === 'GET') {
       const o = opportunities.find((x) => x.id === m![1] && visible(x));
       if (!o) return notFound();
-      return json(200, { items: history.get(o.id) ?? [] });
+      return json(200, { items: (history.get(o.id) ?? []).map((e) => ({ ...e, fromStage: e.fromStage && stageRef(e.fromStage.id), toStage: stageRef(e.toStage.id) })) });
     }
     if ((m = /^\/opportunities\/([^/]+)$/.exec(path))) {
       const o = opportunities.find((x) => x.id === m![1] && visible(x));
