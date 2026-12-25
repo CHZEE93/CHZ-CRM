@@ -516,7 +516,7 @@ function PermissionLine({ row, rows, changes, editable, disabled, error, onChang
         ? `'${permissionLabel(bound.by)}' 권한이 없어 줄 수 없습니다.`
         : `'${permissionLabel(bound.by)}' 범위(${scopeLabel(bound.limit)})에 맞는 선택지만 보입니다.`
       : null;
-  const locked = !row.editable ? (row.lockedMessage ?? null) : null;
+  const locked = !row.editable ? row.lockedMessage : null;
   const notes = [mismatch, error, limited, locked].filter(Boolean);
   return (
     <tr data-permission={row.permission} data-changed={changes[row.permission] !== undefined || undefined}>

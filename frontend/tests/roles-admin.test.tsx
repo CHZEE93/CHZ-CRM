@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 /**
- * P6 FE-A2 역할·권한 화면. 가짜 서버(fetch 대역)는 이 파일 안(계약 v1.0.31 + 편집표의 `scopeBoundBy`·`scopeBoundMode`·
- * `lockedMessage`), 값은 모두 가상 — **실서버 대조는 live 단계**. 가짜 서버는 권한 규칙을 판정하지 않는다:
+ * P6 FE-A2 역할·권한 화면. 가짜 서버(fetch 대역)는 이 파일 안(계약 v1.0.31, 182c9dc), 값은 모두 가상 — **실서버 대조는 live 단계**. 가짜 서버는 권한 규칙을 판정하지 않는다:
  * 화면이 응답의 값만 따르는지 보려고 값을 바꿔 가며 준다.
  */
 import { QueryClientProvider } from '@tanstack/react-query';

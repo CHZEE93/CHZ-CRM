@@ -54,7 +54,7 @@
 
 ### 결합 단계 확인 절차 (작성만, 미실행)
 
-1. Backend 최종 HEAD 병합(편집표의 `scopeBoundBy`·`scopeBoundMode`·`lockedMessage` 포함) 뒤 `roles.ts`의 `PermissionRow` 덧붙임을 지우고 typecheck.
+1. Backend 최종 HEAD 병합 뒤 typecheck(지금 기준은 계약 커밋 182c9dc).
 2. `scripts/ci.sh`: `tests/live-roles.test.ts`를 `LIVE_SERIAL_TEST_FILE`에 더하고 `LIVE_MIN_PASSED`를 8 올린다. 순차 그룹에 파일이 둘 이상이면 `--no-file-parallelism`으로 겹치지 않게 한다. 역할은 지울 수 없어 빈 볼륨이 전제다.
 3. 빈 볼륨의 자기 compose 프로젝트에서 `npm run live-roles-flow`(복사 → 새 사용자 → 권한 빼기 → 다음 요청 403·메뉴 갱신 → 넓힘 확인).
 4. `npm run admin-check`(역할 화면 5장면 + 키보드 흐름), 그 뒤 `ci.sh` 전체 1회.

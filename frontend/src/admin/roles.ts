@@ -10,16 +10,8 @@ import type { AdminRoleDetailOut, AdminRoleList, AdminRoleOut, RoleCreateIn, Rol
 import type { Submission } from '../forms/core';
 import { ROLES_RESOURCE } from './users';
 
-/**
- * 편집표 행. `scopeBoundBy`·`scopeBoundMode`·`lockedMessage`는 Backend의 다음 계약 커밋에서 온다 —
- * 그 커밋을 병합하면 생성 타입에 들어오므로 이 덧붙임을 지운다.
- */
-export type PermissionRow = RolePermissionRowOut & {
-  scopeBoundBy?: string | null;
-  scopeBoundMode?: string | null;
-  lockedMessage?: string | null;
-};
-export type RoleDetail = Omit<AdminRoleDetailOut, 'permissions'> & { permissions: PermissionRow[] };
+export type PermissionRow = RolePermissionRowOut;
+export type RoleDetail = AdminRoleDetailOut;
 export type RoleSummary = AdminRoleOut;
 
 const rolePath = (id: string) => `/${ROLES_RESOURCE}/${encodeURIComponent(id)}`;
