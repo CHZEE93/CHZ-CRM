@@ -647,3 +647,88 @@ describe('가짜 사용자 전환은 실제 세션 아래에 없다', () => {
     expect(within(nav()).queryByRole('button', { name: '관리' })).toBeNull();
   });
 });
+
+// ---------------------------------------------------------------- P6 A-6: 403 뒤 /auth/me 다시 읽기
+
+describe('403 FORBIDDEN 뒤 /auth/me 다시 읽기', () => {
+  const without = (me: MeOut, ...gone: string[]): MeOut => ({ ...me, permissions: me.permissions.filter((p) => !gone.includes(p.permission)) });
+
+  /** ADMIN으로 시작. `state.me`가 지금 서버의 권한, `/probe`는 `state.probe` 코드의 403 */
+  function server(at = '/probe-screen') {
+    const state = { me: meFor('ADMIN'), probe: 'FORBIDDEN' };
+    const utils = setup(at, (req) => {
+      const p = path(req);
+      if (p.endsWith('/auth/me')) return json(state.me);
+      if (p.endsWith('/probe')) return problem(403, state.probe);
+      return problem(403, 'FORBIDDEN');
+    });
+    const meCalls = () => utils.calls.filter((c) => path(c).endsWith('/auth/me')).length;
+    return { state, meCalls, ...utils };
+  }
+  const send = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(screen.getByRole('button', { name: '요청 보내기' }));
+    await waitFor(() => expect(probeOutput()).toMatch(/^실패/));
+  };
+
+  it('메뉴가 새 권한으로 바뀌고, 최소 간격 안의 403은 다시 읽지 않는다. 입력은 그대로', async () => {
+    const user = userEvent.setup();
+    const { state, meCalls } = server();
+    await screen.findByRole('textbox', { name: '메모' });
+    expect(navLabels()).toContain('사용자');
+    await user.type(screen.getByRole('textbox', { name: '메모' }), '작성 중');
+    state.me = without(meFor('ADMIN'), 'admin.user.manage');
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    await send(user);
+    await waitFor(() => expect(navLabels()).not.toContain('사용자'));
+    expect(meCalls()).toBe(2);
+    await send(user);
+    await send(user);
+    expect(meCalls()).toBe(2);
+    expect((screen.getByRole('textbox', { name: '메모' }) as HTMLTextAreaElement).value).toBe('작성 중');
+    clock.mockReturnValue(1_000_000 + 10_000);
+    await send(user);
+    await waitFor(() => expect(meCalls()).toBe(3));
+    clock.mockRestore();
+  });
+
+  it('다른 403(PASSWORD_CHANGE_REQUIRED 제외한 CSRF_FAILED)은 다시 읽지 않는다', async () => {
+    const user = userEvent.setup();
+    const { state, meCalls } = server();
+    await screen.findByRole('textbox', { name: '메모' });
+    state.probe = 'CSRF_FAILED';
+    await send(user);
+    expect(meCalls()).toBe(1);
+  });
+
+  it('권한이 줄었을 때만 조회 캐시를 비운다', async () => {
+    const user = userEvent.setup();
+    const { state, meCalls } = server();
+    await screen.findByRole('textbox', { name: '메모' });
+    qc.setQueryData(['cached'], 1);
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    await send(user); // 권한 그대로
+    await waitFor(() => expect(meCalls()).toBe(2));
+    expect(qc.getQueryData(['cached'])).toBe(1);
+    state.me = without(meFor('ADMIN'), 'audit.read');
+    clock.mockReturnValue(1_000_000 + 20_000);
+    await send(user);
+    await waitFor(() => expect(qc.getQueryData(['cached'])).toBeUndefined());
+    clock.mockRestore();
+  });
+
+  it('화면 조회가 403이면: /auth/me 한 번 → 메뉴가 빠지고 그 화면은 권한 없음 안내(반복 없음)', async () => {
+    const state = { me: meFor('ADMIN') };
+    const utils = setup('/admin/users', (req) => {
+      if (path(req).endsWith('/auth/me')) {
+        const res = json(state.me);
+        state.me = without(meFor('ADMIN'), 'admin.user.manage'); // 첫 응답 직후 권한이 빠진다
+        return res;
+      }
+      return problem(403, 'FORBIDDEN');
+    });
+    expect(await screen.findByText(/권한이 없습니다/)).toBeTruthy();
+    await waitFor(() => expect(navLabels()).not.toContain('사용자'));
+    expect(utils.calls.filter((c) => path(c).endsWith('/auth/me'))).toHaveLength(2);
+    expect(document.querySelector('[data-action="new-user"]')).toBeNull();
+  });
+});

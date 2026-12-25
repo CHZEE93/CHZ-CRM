@@ -33,9 +33,9 @@ const TRACE = '4bf92f3577b34da6a3ce929d0e0e4736';
 const ME = { id: 'u-eunsol', name: '지은솔' };
 const OTHER = { id: 'u-minjae', name: '한민재' };
 const MEMBERS = [
-  { userId: 'u-eunsol', displayName: '지은솔', roles: [{ code: 'SALES_REP', name: '영업 담당자' }] },
-  { userId: 'u-manager', displayName: '한도윤', roles: [{ code: 'SALES_MANAGER', name: '영업 관리자' }] },
-  { userId: 'u-minjae', displayName: '한민재', roles: [{ code: 'SALES_REP', name: '영업 담당자' }] },
+  { userId: 'u-eunsol', displayName: '지은솔', roles: [{ code: 'SALES_REP', name: '영업 담당자' }], transferEligible: true },
+  { userId: 'u-manager', displayName: '한도윤', roles: [{ code: 'SALES_MANAGER', name: '영업 관리자' }], transferEligible: true },
+  { userId: 'u-minjae', displayName: '한민재', roles: [{ code: 'SALES_REP', name: '영업 담당자' }], transferEligible: true },
 ];
 const OPP = { id: 'op-0412', name: '라인 증설', opportunityNumber: 'OP-0412' };
 const ACC = { id: 'ac-1', name: '세림전자', accountNumber: 'AC-0001' };

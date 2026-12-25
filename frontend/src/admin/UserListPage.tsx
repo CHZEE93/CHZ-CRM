@@ -25,10 +25,11 @@ import { focusableIn } from '../ui/focus';
 import { ErrorContent, LiveAnnouncer, LoadingBox } from '../ui/states';
 import { useToast } from '../ui/toast';
 import { useSettleFocus } from '../ui/useSettleFocus';
-import { DASH, formatInstant } from './format';
+import { formatInstant } from './format';
+import { RoleNames } from './RoleNames';
 import { UserDeactivateTransferModal, DEACTIVATE_TRANSFER_TEXT } from './UserDeactivateTransfer';
 import { UserCreateModal, UserRenameModal, UserRolesModal, useRoleChoices } from './UserForm';
-import { MUST_CHANGE_PASSWORD_LABEL, ROLE_FILTER_OPTIONS, STATUS_LABEL, STATUS_OPTIONS, USER_LIST_PATH, USER_RESOURCE, ownedRecordsOf, prepareSetUserActive, roleName, userList, type AdminUser, type AdminUserDetail, type OwnedRecords, type RoleChoice } from './users';
+import { MUST_CHANGE_PASSWORD_LABEL, STATUS_LABEL, STATUS_OPTIONS, USER_LIST_PATH, USER_RESOURCE, ownedRecordsOf, prepareSetUserActive, roleFilterOptions, userList, type AdminUser, type AdminUserDetail, type OwnedRecords, type RoleChoice } from './users';
 
 const TEXTS = { loadingText: '사용자를 불러오는 중입니다.', emptyTitle: '등록된 사용자가 없습니다.', noResultsTitle: '조건에 맞는 사용자가 없습니다.' };
 
@@ -36,7 +37,7 @@ export function userColumns(o: { timezone?: string; roles?: readonly RoleChoice[
   return [
     { id: 'displayName', header: '표시명', sortable: true, cell: (u, ctx) => ctx.link(u.displayName) },
     { id: 'email', header: '이메일', sortable: true, cell: (u) => u.email },
-    { id: 'roles', header: '역할', hideSm: true, cell: (u) => (u.roles.length ? u.roles.map((c) => roleName(c, o.roles)).join(', ') : DASH) },
+    { id: 'roles', header: '역할', hideSm: true, cell: (u) => <RoleNames codes={u.roles} choices={o.roles} /> },
     {
       id: 'status',
       header: '상태',
@@ -66,6 +67,8 @@ export function UserListPage() {
   const qc = useQueryClient();
   const timezone = useCompanySettings()?.timezone;
   const roles = useRoleChoices(api);
+  // 조회 실패면 빈 목록 → 이름 대신 코드가 보인다(`…`에 머물지 않게)
+  const roleChoices = roles.data ?? (roles.isError ? [] : undefined);
   const flow = useModalFlow<'create'>();
   const [sp] = useSearchParams();
   const openId = sp.get('user');
@@ -82,7 +85,7 @@ export function UserListPage() {
     void navigate({ pathname: USER_LIST_PATH, search: t ? `?${t}` : '' }, { replace: true });
   };
 
-  const columns = userColumns({ timezone, roles: roles.data });
+  const columns = userColumns({ timezone, roles: roleChoices });
   return (
     <div className="c-page c-fill">
       <section className="p-card c-gridcard" aria-labelledby="pgTitle">
@@ -100,7 +103,15 @@ export function UserListPage() {
         <FilterBar>
           <SearchInput value={v.state.q} onCommit={v.setQ} label="사용자 검색" placeholder="표시명 또는 이메일로 검색" />
           <SegmentFilter name="status" label="상태" options={STATUS_OPTIONS} value={v.state.filters.status} onChange={(x) => v.setFilter('status', x)} />
-          <DropFilter name="role" label="역할" options={ROLE_FILTER_OPTIONS} value={v.state.filters.role} onChange={(x) => v.setFilter('role', x)} />
+          <DropFilter name="role" label="역할" options={roleFilterOptions(roles.data, v.state.filters.role)} value={v.state.filters.role} onChange={(x) => v.setFilter('role', x)} />
+          {roles.isError && !roles.data && (
+            <span className="p-hint err" role="status" data-slot="role-filter-error">
+              역할 목록을 불러오지 못했습니다.{' '}
+              <button className="p-btn outline" type="button" onClick={() => void roles.refetch()} data-action="role-filter-retry">
+                다시 시도
+              </button>
+            </span>
+          )}
           <span className="c-spacer" />
           <RefreshButton onRefresh={v.refresh} />
         </FilterBar>
@@ -129,7 +140,7 @@ export function UserListPage() {
         <Pager total={v.total} page={v.state.page} pageSize={v.pageSize} onPage={v.setPage} textId="pagerText" />
         <LiveAnnouncer text={v.announce} />
       </section>
-      {openId && <UserDrawer key={openId} id={openId} roles={roles.data} timezone={timezone} onClose={closeDrawer} />}
+      {openId && <UserDrawer key={openId} id={openId} roles={roleChoices} timezone={timezone} onClose={closeDrawer} />}
       {flow.key === 'create' && (
         <UserCreateModal
           api={api}
@@ -283,7 +294,9 @@ function Loaded({ u, roles, timezone, onClose }: { u: AdminUserDetail; roles?: r
           <dt>이메일</dt>
           <dd data-slot="email">{u.email}</dd>
           <dt>역할</dt>
-          <dd data-slot="roles">{u.roles.length ? u.roles.map((c) => roleName(c, roles)).join(', ') : DASH}</dd>
+          <dd data-slot="roles">
+            <RoleNames codes={u.roles} choices={roles} />
+          </dd>
           {u.mustChangePassword && (
             <>
               <dt>비밀번호</dt>

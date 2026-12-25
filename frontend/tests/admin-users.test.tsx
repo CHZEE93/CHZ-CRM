@@ -18,12 +18,8 @@ import { json, problem } from './helpers/fakeFetch';
 
 const ADMIN: CurrentUser = FAKE_USERS.ADMIN;
 const ID = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
-const ROLES = [
-  { code: 'ADMIN', name: '운영 관리자' },
-  { code: 'SALES_MANAGER', name: '영업 관리자' },
-  { code: 'SALES_REP', name: '영업 담당자' },
-  { code: 'INTEGRATION_OPERATOR', name: '연동 운영자' },
-];
+const role = (code: string, name: string, over: { isActive?: boolean; isSystem?: boolean } = {}) => ({ id: `role-${code}`, code, name, isSystem: true, isActive: true, assignedCount: 0, version: 1, ...over });
+const ROLES = [role('ADMIN', '운영 관리자'), role('SALES_MANAGER', '영업 관리자'), role('SALES_REP', '영업 담당자'), role('INTEGRATION_OPERATOR', '연동 운영자')];
 // 테스트 전용 가상 값(실제 비밀번호처럼 보이지 않는 자리 표시 문자열)
 const PW_OK = 'x'.repeat(12);
 const PW_SHORT = 'y'.repeat(5);
@@ -71,10 +67,21 @@ function fakeServer() {
     onlyAdmin: boolean;
     createConflict: boolean;
     listFail: boolean;
+    /** `GET /admin/roles`가 돌려줄 역할(includeInactive=true면 꺼진 것까지) */
+    roles: ReturnType<typeof role>[];
+    rolesFail: boolean;
+    /** 다음 역할 저장·등록을 422 INVALID_CHOICE로 거부하고 이 코드를 끈다 */
+    rejectRole: string | null;
     /** 대상이 열린 소유 레코드를 가진 것으로 답한다(이관 대상 없이 비활성화하면 409 OPEN_RECORDS_OWNED) */
     open: { counts: Record<string, number>; transferLimit?: number } | null;
     transferError: null | 'inactive' | 'invalid';
-  } = { onlyAdmin: false, createConflict: false, listFail: false, open: null, transferError: null };
+  } = { onlyAdmin: false, createConflict: false, listFail: false, open: null, transferError: null, roles: [...ROLES], rolesFail: false, rejectRole: null };
+  const rejected = () => {
+    const code = mode.rejectRole!;
+    mode.rejectRole = null;
+    mode.roles = mode.roles.map((r) => (r.code === code ? { ...r, isActive: false } : r));
+    return problem(422, 'VALIDATION_ERROR', { errors: [{ field: 'roles', code: 'INVALID_CHOICE', message: `배정할 수 없는 역할입니다: ${code}. 목록에서 활성 역할을 선택해 주세요.` }] });
+  };
   const actions = (u: U) => {
     const self = u.id === ID(1);
     const last = mode.onlyAdmin && u.roles.includes('ADMIN');
@@ -96,17 +103,23 @@ function fakeServer() {
     const body = raw ? JSON.parse(raw) : undefined;
     const path = url.pathname.replace('/api/v1', '');
     calls.push({ method, path, query: url.searchParams, headers, body, raw });
-    if (path === '/admin/roles') return json({ items: ROLES });
+    if (path === '/admin/roles') {
+      if (mode.rolesFail) return problem(500, 'INTERNAL_ERROR');
+      return json({ items: url.searchParams.get('includeInactive') === 'true' ? mode.roles : mode.roles.filter((r) => r.isActive) });
+    }
     if (path === '/lookups/assignable-members') {
-      const role = (code: string) => ({ code, name: ROLES.find((r) => r.code === code)!.name });
+      // 받을 수 있는지(transferEligible)는 서버가 정한다 — 역할 코드와 일부러 어긋나게 둔다(화면이 코드로 거르면 시험이 잡는다)
+      const member = (n: number, displayName: string, code: string, transferEligible: boolean) => ({ userId: ID(n), displayName, roles: [{ code, name: mode.roles.find((r) => r.code === code)?.name ?? '복사 영업' }], transferEligible });
       return json({
         items: [
-          { userId: ID(1), displayName: '본인 관리자', roles: [role('ADMIN')] },
-          { userId: ID(2), displayName: '다른 관리자', roles: [role('ADMIN')] },
-          { userId: ID(3), displayName: '사용자 3', roles: [role('SALES_REP')] },
-          { userId: ID(5), displayName: '영업 사원 5', roles: [role('SALES_REP')] },
-          { userId: ID(6), displayName: '영업 관리자 6', roles: [role('SALES_MANAGER')] },
-          { userId: ID(7), displayName: '연동 담당 7', roles: [role('INTEGRATION_OPERATOR')] },
+          member(1, '본인 관리자', 'ADMIN', false),
+          member(2, '다른 관리자', 'ADMIN', false),
+          member(3, '사용자 3', 'SALES_REP', true),
+          member(5, '영업 사원 5', 'SALES_REP', true),
+          member(6, '영업 관리자 6', 'SALES_MANAGER', true),
+          member(7, '연동 담당 7', 'INTEGRATION_OPERATOR', false),
+          member(8, '복사 역할 8', 'CUSTOM_1', true),
+          member(9, '권한 빠진 영업 9', 'SALES_REP', false),
         ],
       });
     }
@@ -124,6 +137,7 @@ function fakeServer() {
     if (path === '/admin/users' && method === 'POST') {
       if (mode.createConflict) return problem(409, 'EMAIL_ALREADY_REGISTERED', { detail: '서버 문구: 이미 등록된 이메일' });
       const b = body as { email: string; displayName: string; roles: string[] };
+      if (mode.rejectRole) return rejected();
       const created = mk(9, { email: b.email, displayName: b.displayName, roles: b.roles });
       rows.push(created);
       return json(out(created), 201, { ETag: '"1"' });
@@ -148,6 +162,7 @@ function fakeServer() {
         }
         u.status = one[3] === 'deactivate' ? 'INACTIVE' : 'ACTIVE';
       } else if (one[2] === '/roles') {
+        if (mode.rejectRole) return rejected();
         u.roles = (body as { roles: string[] }).roles;
       } else {
         Object.assign(u, body);
@@ -463,7 +478,7 @@ describe('비활성화 때 담당 레코드 이관', () => {
     server.mode.open = { counts: { ...COUNTS } };
   });
 
-  it('409: 건수(0인 종류는 숨김, 견적은 영업기회와 함께), 영업 역할만·자기 제외 선택지, 안내 문구, 본문 없는 첫 요청', async () => {
+  it('409: 건수(0인 종류는 숨김, 견적은 영업기회와 함께), transferEligible만·자기 제외 선택지, 안내 문구, 본문 없는 첫 요청', async () => {
     const { dlg } = await toTransferStep();
     expect(post()).toHaveLength(1);
     expect(post()[0]!.raw).toBeUndefined();
@@ -473,7 +488,7 @@ describe('비활성화 때 담당 레코드 이관', () => {
     expect(dlg.textContent).not.toMatch(/담당자\s*0건/);
     await waitFor(() => expect(select(dlg).disabled).toBe(false));
     const opts = [...select(dlg).options].filter((o) => o.value).map((o) => o.textContent);
-    expect(opts).toEqual(['영업 사원 5 · 영업 담당자', '영업 관리자 6 · 영업 관리자']);
+    expect(opts).toEqual(['영업 사원 5 · 영업 담당자', '영업 관리자 6 · 영업 관리자', '복사 역할 8 · 복사 영업']);
     expect(within(dlg).getByText('비활성화 뒤에 재개된 레코드는 관리자가 단건 이관해야 합니다.')).toBeTruthy();
     expect((within(dlg).getByRole('button', { name: '이관하고 비활성화' }) as HTMLButtonElement).disabled).toBe(true); // 선택 전
   });
@@ -569,5 +584,145 @@ describe('비활성화 때 담당 레코드 이관', () => {
     await user.click(within(dlg).getByRole('button', { name: '이관하고 비활성화' }));
     await waitFor(() => expect(within(drawer()).getByRole('button', { name: '재활성' })).toBeTruthy());
     expect(screen.queryByRole('dialog', { name: /이관|바꿉니다/ })).toBeNull();
+  });
+});
+
+describe('서버 역할 목록 (P6 FE-A1)', () => {
+  const CUSTOM = role('CUSTOM_1', '지역 영업', { isSystem: false });
+  const OFF = role('CUSTOM_2', '단기 지원', { isSystem: false, isActive: false });
+  const boxes = (dlg: HTMLElement) => within(dlg).queryAllByRole('checkbox').map((c) => c.closest('label')!.textContent);
+  const picker = (dlg: HTMLElement) => dlg.querySelector<HTMLElement>('[data-region="role-picker"]')!;
+  async function openCreate() {
+    const user = userEvent.setup();
+    const utils = renderAt('/admin/users');
+    await waitFor(() => expect(rowIds()).toHaveLength(4));
+    await user.click(screen.getByRole('button', { name: /사용자 등록/ }));
+    const dlg = await screen.findByRole('dialog');
+    return { user, dlg, ...utils };
+  }
+  async function openRoles(n: number) {
+    const { user } = await openDrawer(n);
+    await user.click(within(drawer()).getByRole('button', { name: '역할 변경' }));
+    const dlg = await screen.findByRole('dialog', { name: /역할을 변경/ });
+    return { user, dlg };
+  }
+  const submitRoles = (dlg: HTMLElement) => within(dlg).getByRole('button', { name: '역할 변경' }) as HTMLButtonElement;
+
+  it('새 역할(CUSTOM_n)은 목록·서랍·선택지·필터에 서버 이름으로 보이고, 꺼진 역할은 선택지에 없다. 필터는 문자열 코드를 보낸다', async () => {
+    server.mode.roles = [...ROLES, CUSTOM, OFF];
+    server.rows[2]!.roles = ['CUSTOM_1'];
+    const { user, router } = await openDrawer(3);
+    await waitFor(() => expect(drawer().querySelector('[data-slot="roles"]')!.textContent).toBe('지역 영업'));
+    expect(document.querySelector(`tr[data-row-id="${ID(3)}"]`)!.textContent).toContain('지역 영업');
+    await user.click(within(drawer()).getByRole('button', { name: '역할 변경' }));
+    const dlg = await screen.findByRole('dialog', { name: /역할을 변경/ });
+    await waitFor(() => expect(boxes(dlg)).toEqual(['운영 관리자', '영업 관리자', '영업 담당자', '연동 운영자', '지역 영업']));
+    expect(dlg.querySelector('[data-slot="inactive-roles-notice"]')).toBeNull();
+    cleanup();
+    const again = renderAt('/admin/users');
+    await waitFor(() => expect(rowIds()).toHaveLength(4));
+    await user.click(screen.getByRole('button', { name: /^역할/ }));
+    expect(screen.getByRole('menuitemradio', { name: /단기 지원 \(비활성\)/ })).toBeTruthy();
+    await user.click(screen.getByRole('menuitemradio', { name: '지역 영업' }));
+    await waitFor(() => expect(rowIds()).toEqual([ID(3)]));
+    expect(again.router.state.location.search).toBe('?role=CUSTOM_1');
+    expect(lastList().get('role')).toBe('CUSTOM_1');
+    expect(calls('GET', /admin\/roles/).every((c) => c.query.get('includeInactive') === 'true')).toBe(true);
+    void router;
+  });
+
+  it('주소의 역할 코드로 열면 그대로 조회하고 버튼에 이름이 보인다', async () => {
+    server.mode.roles = [...ROLES, CUSTOM];
+    server.rows[2]!.roles = ['CUSTOM_1'];
+    renderAt('/admin/users?role=CUSTOM_1');
+    await waitFor(() => expect(rowIds()).toEqual([ID(3)]));
+    expect(await screen.findByRole('button', { name: /역할: 지역 영업/ })).toBeTruthy();
+  });
+
+  it('선택 창: 불러오는 중 → 실패면 다시 시도 → 성공', async () => {
+    server.mode.rolesFail = true;
+    const { user, dlg } = await openCreate();
+    await waitFor(() => expect(picker(dlg).dataset.state).toBe('error'), { timeout: 4000 });
+    expect(boxes(dlg)).toEqual([]);
+    server.mode.rolesFail = false;
+    await user.click(within(picker(dlg)).getByRole('button', { name: '다시 시도' }));
+    await waitFor(() => expect(boxes(dlg)).toHaveLength(4));
+  });
+
+  it('역할 조회가 실패해도 목록은 보이고 필터 옆에 다시 시도, 이름 자리는 코드', async () => {
+    server.mode.rolesFail = true;
+    renderAt('/admin/users');
+    await waitFor(() => expect(document.querySelector('[data-slot="role-filter-error"]')).toBeTruthy(), { timeout: 4000 });
+    expect(document.querySelector(`tr[data-row-id="${ID(3)}"]`)!.textContent).toContain('SALES_REP');
+  });
+
+  it('선택 창: 빈 목록이면 안내', async () => {
+    server.mode.roles = [];
+    const { dlg } = await openCreate();
+    await waitFor(() => expect(picker(dlg).dataset.state).toBe('empty'));
+    expect(within(dlg).getByText(/배정할 수 있는 역할이 없습니다/)).toBeTruthy();
+  });
+
+  it('꺼진 역할을 가진 사용자: 이름 뒤 비활성 칩, 저장 전에 빠지는 이름을 모두 안내, 켜진 역할만 전송', async () => {
+    const OFF2 = role('CUSTOM_3', '행사 지원', { isSystem: false, isActive: false });
+    server.mode.roles = [...ROLES, OFF, OFF2];
+    server.rows[2]!.roles = ['SALES_REP', 'CUSTOM_2', 'CUSTOM_3'];
+    const { user } = await openDrawer(3);
+    await waitFor(() => expect(drawer().querySelectorAll('[data-slot="inactive-role"]')).toHaveLength(2));
+    expect(drawer().querySelector('[data-slot="roles"]')!.textContent).toBe('영업 담당자, 단기 지원 비활성, 행사 지원 비활성');
+    expect(document.querySelector(`tr[data-row-id="${ID(3)}"] [data-slot="inactive-role"]`)).toBeTruthy();
+    await user.click(within(drawer()).getByRole('button', { name: '역할 변경' }));
+    const dlg = await screen.findByRole('dialog', { name: /역할을 변경/ });
+    await waitFor(() => expect(dlg.querySelector('[data-slot="inactive-roles-notice"]')?.textContent).toBe('⚠ 비활성 역할(단기 지원, 행사 지원)은 저장하면 빠집니다.'));
+    expect(boxes(dlg)).not.toContain('단기 지원');
+    expect(calls('PUT', /roles/)).toHaveLength(0); // 창을 연 것만으로는 아무것도 보내지 않는다
+    await user.click(submitRoles(dlg));
+    await waitFor(() => expect(calls('PUT', /roles/)).toHaveLength(1));
+    expect(calls('PUT', /roles/)[0]!.body).toEqual({ roles: ['SALES_REP'] });
+  });
+
+  it('꺼진 역할을 가진 사용자: 바꾸지 않고 닫으면 아무것도 전송하지 않는다', async () => {
+    server.mode.roles = [...ROLES, OFF];
+    server.rows[2]!.roles = ['SALES_REP', 'CUSTOM_2'];
+    const { user, dlg } = await openRoles(3);
+    await waitFor(() => expect(dlg.querySelector('[data-slot="inactive-roles-notice"]')).toBeTruthy());
+    await user.keyboard('{Escape}');
+    const leave = screen.queryByRole('button', { name: /닫기|버리/ });
+    if (leave && screen.queryByRole('dialog')) await user.click(leave);
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /역할을 변경/ })).toBeNull());
+    expect(server.calls.filter((c) => c.method !== 'GET')).toHaveLength(0);
+  });
+
+  it('가진 역할이 모두 꺼졌으면 켜진 역할을 고를 때까지 저장이 막힌다', async () => {
+    server.mode.roles = [...ROLES, OFF];
+    server.rows[2]!.roles = ['CUSTOM_2'];
+    const { user, dlg } = await openRoles(3);
+    await waitFor(() => expect(submitRoles(dlg).disabled).toBe(true));
+    expect(within(dlg).getByText('역할을 한 가지 이상 선택해주세요.')).toBeTruthy();
+    await user.click(within(dlg).getByRole('checkbox', { name: '영업 담당자' }));
+    await user.click(submitRoles(dlg));
+    await waitFor(() => expect(calls('PUT', /roles/)).toHaveLength(1));
+    expect(calls('PUT', /roles/)[0]!.body).toEqual({ roles: ['SALES_REP'] });
+  });
+
+  it('422 INVALID_CHOICE(roles): 역할 칸 아래 문구, 입력 유지, 선택지를 다시 읽어 꺼진 역할은 빼고 다시 저장', async () => {
+    server.mode.roles = [...ROLES, CUSTOM];
+    const { user, dlg } = await openCreate();
+    await waitFor(() => expect(boxes(dlg)).toContain('지역 영업'));
+    await user.type(within(dlg).getByLabelText(/이메일/), 'new@example.test');
+    await user.type(within(dlg).getByLabelText(/표시명/), '새 사용자');
+    await user.type(within(dlg).getByLabelText(/초기 비밀번호/), PW_OK);
+    await user.click(within(dlg).getByRole('checkbox', { name: '영업 담당자' }));
+    await user.click(within(dlg).getByRole('checkbox', { name: '지역 영업' }));
+    server.mode.rejectRole = 'CUSTOM_1';
+    await user.click(within(dlg).getByRole('button', { name: '등록' }));
+    const err = await within(dlg).findByText(/배정할 수 없는 역할입니다: CUSTOM_1/);
+    expect(err.closest('[data-field="roles"]')).toBeTruthy();
+    expect((within(dlg).getByLabelText(/이메일/) as HTMLInputElement).value).toBe('new@example.test');
+    await waitFor(() => expect(boxes(dlg)).not.toContain('지역 영업'));
+    await user.type(within(dlg).getByLabelText(/초기 비밀번호/), PW_OK);
+    await user.click(within(dlg).getByRole('button', { name: '등록' }));
+    await waitFor(() => expect(calls('POST', /^\/admin\/users$/)).toHaveLength(2));
+    expect((calls('POST', /^\/admin\/users$/)[1]!.body as { roles: string[] }).roles).toEqual(['SALES_REP']);
   });
 });

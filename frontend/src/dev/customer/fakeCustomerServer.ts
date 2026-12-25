@@ -30,10 +30,10 @@ export const ADM = { id: 'u-admin', name: '윤서진' };
 
 /** 구성원 조회 응답(같은 기업의 활성 구성원, 표시 이름 순) — 가상 데이터 */
 export const MEMBERS = [
-  { userId: ME.id, displayName: ME.name, roles: [{ code: 'SALES_REP', name: '영업 담당자' }] },
-  { userId: MGR.id, displayName: MGR.name, roles: [{ code: 'SALES_MANAGER', name: '영업 관리자' }] },
-  { userId: OTHER.id, displayName: OTHER.name, roles: [{ code: 'SALES_REP', name: '영업 담당자' }] },
-  { userId: ADM.id, displayName: ADM.name, roles: [{ code: 'ADMIN', name: '운영 관리자' }] },
+  { userId: ME.id, displayName: ME.name, roles: [{ code: 'SALES_REP', name: '영업 담당자' }], transferEligible: true },
+  { userId: MGR.id, displayName: MGR.name, roles: [{ code: 'SALES_MANAGER', name: '영업 관리자' }], transferEligible: true },
+  { userId: OTHER.id, displayName: OTHER.name, roles: [{ code: 'SALES_REP', name: '영업 담당자' }], transferEligible: true },
+  { userId: ADM.id, displayName: ADM.name, roles: [{ code: 'ADMIN', name: '운영 관리자' }], transferEligible: false },
 ];
 
 export interface FakeAccount {

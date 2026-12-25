@@ -9,30 +9,50 @@
  * 비밀번호: `type=password` · `autocomplete=new-password`, 콘솔·URL·저장소에 남기지 않는다.
  */
 import { useQuery } from '@tanstack/react-query';
-import { useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { ApiClient } from '../api/client';
-import type { RoleCode } from '../api/generated';
-import { FieldShell, ModalForm, TextField, useAppForm, useField } from '../forms';
+import { FieldShell, ModalForm, TextField, useAppForm, useField, type AppForm } from '../forms';
 import type { FocusTarget } from '../ui/focus';
 import { ErrorContent } from '../ui/states';
 import { MIN_PASSWORD_LENGTH, ROLES_RESOURCE, listRoles, prepareAssignRoles, prepareCreateUser, prepareRenameUser, roleName, type AdminUser, type AdminUserDetail, type RoleChoice } from './users';
 
-export function useRoleChoices(api: ApiClient) {
-  return useQuery<RoleChoice[]>({ queryKey: [ROLES_RESOURCE, 'choices'], queryFn: ({ signal }) => listRoles(api, signal), staleTime: 5 * 60_000 });
+export function useRoleChoices(api: ApiClient, options?: { fresh?: boolean }) {
+  return useQuery<RoleChoice[]>({
+    queryKey: [ROLES_RESOURCE, 'choices'],
+    queryFn: ({ signal }) => listRoles(api, signal),
+    staleTime: 5 * 60_000,
+    // 선택 창은 열 때마다 다시 읽는다(그사이 역할이 켜지거나 꺼졌을 수 있다)
+    ...(options?.fresh ? { refetchOnMount: 'always' as const } : {}),
+  });
 }
 
-/** 역할 선택(체크 묶음) — 고정 4종은 서버 `/admin/roles`에서 받는다. 조회 실패 시 오류 + 다시 시도 */
+/** 보낼 역할: 서버가 꺼졌다고 한 역할은 뺀다(서버가 422로 거부한다). 목록을 모르면 그대로 */
+function sendableRoles(selected: readonly string[], choices: readonly RoleChoice[] | undefined): string[] {
+  return selected.filter((code) => choices?.find((c) => c.code === code)?.isActive !== false);
+}
+
+/** 서버가 `roles`를 거부하면(422 — 그사이 꺼진 역할 등) 선택지를 다시 읽는다. 입력은 그대로 */
+function useRefetchRolesOnReject<V extends { roles: string[] }>(form: AppForm<V>, refetch: () => unknown) {
+  const rejected = !!form.problem?.display.fieldMessages.some((m) => m.field === 'roles');
+  useEffect(() => {
+    if (rejected) void refetch();
+  }, [rejected, form.problem, refetch]);
+}
+
+/** 역할 선택(체크 묶음) — 서버 `/admin/roles`의 켜진 역할. 불러오는 중·실패(다시 시도)·없음 */
 function RolePicker({ api, name, disabled }: { api: ApiClient; name: string; disabled?: boolean }) {
   const q = useRoleChoices(api);
+  const choices = q.data?.filter((r) => r.isActive);
   const f = useField({ name, label: '역할', required: true, disabled });
-  const value = (f.value as RoleCode[] | undefined) ?? [];
-  const toggle = (code: RoleCode, on: boolean) => f.onChange(on ? [...value.filter((c) => c !== code), code] : value.filter((c) => c !== code));
+  const value = (f.value as string[] | undefined) ?? [];
+  const toggle = (code: string, on: boolean) => f.onChange(on ? [...value.filter((c) => c !== code), code] : value.filter((c) => c !== code));
   return (
     <FieldShell id={f.id} label="역할" required hint="한 가지 이상 선택해주세요." hintId={f.hintId} error={f.error} errId={f.errId} name={name} group>
-      <div role="group" aria-labelledby={`${f.id}-label`} aria-describedby={f.describedBy} data-region="role-picker" data-state={q.isError ? 'error' : q.isPending ? 'loading' : undefined}>
+      <div role="group" aria-labelledby={`${f.id}-label`} aria-describedby={f.describedBy} data-region="role-picker" data-state={q.isError && !choices ? 'error' : q.isPending ? 'loading' : choices?.length === 0 ? 'empty' : undefined}>
         {q.isPending && <span className="p-hint">역할 목록을 불러오고 있습니다…</span>}
-        {q.isError && <ErrorContent error={q.error} title="역할 목록을 불러오지 못했습니다." onRetry={() => void q.refetch()} />}
-        {q.data?.map((r) => (
+        {choices?.length === 0 && <span className="p-hint">ⓘ 배정할 수 있는 역할이 없습니다.</span>}
+        {q.isError && !choices && <ErrorContent error={q.error} title="역할 목록을 불러오지 못했습니다." onRetry={() => void q.refetch()} />}
+        {choices?.map((r) => (
           <label key={r.code} className="c-cbx" data-role={r.code}>
             <input type="checkbox" checked={value.includes(r.code)} disabled={disabled} onChange={(e) => toggle(r.code, e.target.checked)} />
             <span>{r.name}</span>
@@ -51,21 +71,24 @@ interface CommonProps {
   onSaved: (saved: AdminUserDetail) => void;
 }
 
+const NO_ACTIVE_ROLE = '역할을 한 가지 이상 선택해주세요.';
+
 // ---------------------------------------------------------------- 등록
 
 interface CreateValues {
   email: string;
   displayName: string;
   password: string;
-  roles: RoleCode[];
+  roles: string[];
 }
 
 export function UserCreateModal({ api, onClose, returnFocus, onSaved }: CommonProps) {
+  const choices = useRoleChoices(api, { fresh: true });
   const clearPassword = useRef<() => void>(() => {});
   const form = useAppForm<CreateValues, AdminUserDetail>({
     defaultValues: { email: '', displayName: '', password: '', roles: [] },
     prepare: (v) => {
-      const sub = prepareCreateUser(api, { email: v.email.trim(), displayName: v.displayName.trim(), password: v.password, roles: v.roles });
+      const sub = prepareCreateUser(api, { email: v.email.trim(), displayName: v.displayName.trim(), password: v.password, roles: sendableRoles(v.roles, choices.data) });
       // 본문은 Submission에 고정됐다 — 폼에 남은 비밀번호는 제출 즉시 비운다(오류가 나도 다시 입력받는다)
       clearPassword.current();
       return sub;
@@ -76,8 +99,19 @@ export function UserCreateModal({ api, onClose, returnFocus, onSaved }: CommonPr
   useLayoutEffect(() => {
     clearPassword.current = () => form.methods.setValue('password', '', { shouldDirty: false });
   });
+  useRefetchRolesOnReject(form, choices.refetch);
+  const picked = form.methods.watch('roles') ?? [];
   return (
-    <ModalForm form={form} title="사용자를 등록합니다." submitLabel="등록" pendingLabel="등록 중…" onClose={onClose} returnFocus={returnFocus}>
+    <ModalForm
+      form={form}
+      title="사용자를 등록합니다."
+      submitLabel="등록"
+      pendingLabel="등록 중…"
+      onClose={onClose}
+      returnFocus={returnFocus}
+      // 고른 역할이 그사이 모두 꺼졌으면 보낼 것이 없다
+      blockedReason={picked.length > 0 && sendableRoles(picked, choices.data).length === 0 ? NO_ACTIVE_ROLE : null}
+    >
       <TextField name="email" label="이메일" required type="email" inputMode="email" maxLength={254} autoFocus hint="로그인에 쓰는 주소입니다. 등록 후에는 바꿀 수 없습니다." />
       <TextField name="displayName" label="표시명" required maxLength={100} />
       <TextField
@@ -119,18 +153,24 @@ export function UserRenameModal({ api, user, reload, onClose, returnFocus, onSav
 
 export function UserRolesModal({ api, user, reload, onClose, returnFocus, onSaved }: CommonProps & { user: AdminUser; reload: () => Promise<AdminUser | undefined> }) {
   const latest = useRef<AdminUser>(user);
-  const choices = useRoleChoices(api);
-  const form = useAppForm<{ roles: RoleCode[] }, AdminUserDetail>({
+  const choices = useRoleChoices(api, { fresh: true });
+  const form = useAppForm<{ roles: string[] }, AdminUserDetail>({
     defaultValues: { roles: [...user.roles] },
-    prepare: (v) => prepareAssignRoles(api, latest.current, v.roles),
+    prepare: (v) => prepareAssignRoles(api, latest.current, sendableRoles(v.roles, choices.data)),
     onSuccess: (res) => onSaved(res.data),
     onReload: async () => {
       const fresh = await reload();
       if (fresh) latest.current = fresh;
     },
   });
-  const current = user.roles.map((c) => roleName(c, choices.data)).join(', ');
-  const same = [...(form.methods.watch('roles') ?? [])].sort().join() === [...user.roles].sort().join();
+  useRefetchRolesOnReject(form, choices.refetch);
+  const known = choices.data ?? (choices.isError ? [] : undefined);
+  const current = user.roles.map((c) => roleName(c, known)).join(', ');
+  const picked = form.methods.watch('roles') ?? [];
+  const sending = sendableRoles(picked, choices.data);
+  const same = [...sending].sort().join() === [...user.roles].sort().join();
+  // 이 사용자가 가졌거나 창을 연 사이에 꺼진 역할 — 저장하면 빠진다(저장 전에 이름을 모두 알린다)
+  const dropped = [...new Set([...user.roles, ...picked])].filter((c) => choices.data?.find((r) => r.code === c)?.isActive === false);
   return (
     <ModalForm
       form={form}
@@ -140,13 +180,18 @@ export function UserRolesModal({ api, user, reload, onClose, returnFocus, onSave
       pendingLabel="변경 중…"
       onClose={onClose}
       returnFocus={returnFocus}
-      blockedReason={same ? '변경한 내용이 없습니다.' : null}
+      blockedReason={picked.length > 0 && sending.length === 0 ? NO_ACTIVE_ROLE : same ? '변경한 내용이 없습니다.' : null}
       intro={
         <>
           <span className="p-hint" data-slot="roles-session-notice">
             역할을 바꾸면 이 사용자의 로그인 세션이 모두 종료되어 다시 로그인해야 합니다.
           </span>
           <span className="p-hint">현재 역할: {current || '없음'}</span>
+          {dropped.length > 0 && (
+            <span className="p-hint" data-slot="inactive-roles-notice">
+              ⚠ 비활성 역할({dropped.map((c) => roleName(c, known)).join(', ')})은 저장하면 빠집니다.
+            </span>
+          )}
         </>
       }
     >
