@@ -241,6 +241,7 @@ def role_out(view: role_admin.RoleView) -> AdminRoleDetailOut:
                 scope_bound_by=list(bound[0]) if bound else [],
                 scope_bound_mode=bound[1] if bound else None,
                 locked_message=role_rules.locked_message(permission),
+                notice=role_rules.notice(permission),
             )
         )
     facts = view.facts

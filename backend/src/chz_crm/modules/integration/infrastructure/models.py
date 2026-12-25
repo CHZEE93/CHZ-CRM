@@ -161,7 +161,7 @@ class ExternalRef(CompanyScoped, Versioned, Base):
     """외부 시스템 ID 매핑 (data-model §3.4, integration-contract §5.3·§7). 품목은 Item + UOM 조합.
 
     수주 요청의 상업 스냅샷에는 들어가지 않는다 — 전달 시점에 조회한다(V-17). 매핑 정정 API가 등록·정정한다.
-    `version`(0025): 매핑 정정의 `If-Match`. 쓰는 곳은 `mappings.upsert` 한 곳이고 등록 1, 정정마다 +1.
+    `version`(0025): 매핑 정정의 `If-Match`. 쓰는 곳은 `mappings.upsert` 한 곳이고 등록 1, 값이 바뀐 정정마다 +1.
     """
 
     __tablename__ = "external_ref"

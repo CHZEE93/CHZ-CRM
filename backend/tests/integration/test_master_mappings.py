@@ -218,6 +218,7 @@ def test_put_customer_returns_detail_etag_and_audit(rig: Rig) -> None:
     assert res.status_code == 200, res.text
     body = res.json()
     assert res.headers["ETag"] == f'"{body["version"]}"'
+    assert body["version"] == 1  # 등록 = external_ref.version 1 (0025)
     assert body["erpId"] == erp_id and body["mappingStatus"] == "MAPPED"  # 앞뒤 공백 제거
     assert body["availableActions"] == [
         {"action": "update-mapping", "enabled": True, "reasonCode": None}
@@ -231,9 +232,11 @@ def test_put_customer_returns_detail_etag_and_audit(rig: Rig) -> None:
     new_id_value = erp_customer_id()
     res2 = _put(op, "CUSTOMER", customer["id"], {"erpId": new_id_value}, body["version"])
     assert res2.status_code == 200 and res2.json()["erpId"] == new_id_value
-    assert res2.json()["version"] != body["version"]
+    assert res2.json()["version"] == 2  # 값이 바뀐 정정 +1
     again = _put(op, "CUSTOMER", customer["id"], {"erpId": new_id_value}, res2.json()["version"])
     assert again.status_code == 200
+    assert again.json()["version"] == 2  # 같은 값이면 version도 그대로
+    assert _list(op, "CUSTOMER", q=customer["name"])["items"][0]["version"] == 2
     audits = _audits(rig, _ref_row_id(rig, "CUSTOMER", customer["id"]))
     assert [a.changes for a in audits] == [
         {"external_id": [None, erp_id]},
@@ -250,6 +253,7 @@ def test_put_product_uom_and_audit(rig: Rig) -> None:
     assert (res.json()["erpId"], res.json()["erpUom"]) == (item_id, "BOX")
     res = _put(op, "PRODUCT", product["id"], {"erpId": item_id}, res.json()["version"])
     assert res.status_code == 200 and res.json()["erpUom"] is None
+    assert res.json()["version"] == 2  # 단위만 바뀌어도 +1
     audits = _audits(rig, _ref_row_id(rig, "PRODUCT", product["id"]))
     assert [a.changes for a in audits] == [
         {"external_id": [None, item_id], "external_uom": [None, "BOX"]},
@@ -287,8 +291,10 @@ def test_version_changes_when_the_row_changes_elsewhere(rig: Rig) -> None:
     assert first.status_code == 200
     other = rig.put_mappings(request_id, {"customer": {"erpCustomerId": erp_customer_id()}})
     assert other.status_code == 200, other.text
+    assert first.json()["version"] == 1
     stale = _put(op, "CUSTOMER", customer_id, {"erpId": erp_customer_id()}, first.json()["version"])
     assert stale.status_code == 412
+    assert stale.json()["currentVersion"] == 2  # 요청 단위 정정도 같은 행의 version을 올렸다
 
 
 def test_duplicate_erp_id_is_422_per_target_type(rig: Rig) -> None:

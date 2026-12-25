@@ -3,7 +3,9 @@
 - 기업은 기업 생성 시드 함수(`provision_company`)로 만든다 — 역할 4종·권한표가 함께 시드된다(F-05 `ROLE_SEEDERS`).
 - 기업마다 사용자 5명: 운영 관리자·영업 관리자·영업 담당자 2명(다른 소유자 확인용)·연동 운영자.
   역할은 `iam.assign_roles`(런타임 역할 crm_app, 업무 트랜잭션)로 붙이고, 각자 실제 로그인한 클라이언트를 갖는다.
-- 기대값은 권한표(`iam.ROLE_GRANTS`)와 레코드 소유·상태로 **스코프 함수와 따로** 계산한다(`expected_level`).
+- 기대값은 **DB에 저장된 그 사용자 역할의 권한 행**(`load_tables`, 세계를 만든 뒤 읽는다 — 기본 세계는 시드 기본값
+  `iam.ROLE_GRANTS`와 같고, 역할을 고친 세계는 고친 값)과 레코드 소유·상태로 **스코프 함수와 따로** 계산한다
+  (`expected_level`). 권한 판정 코드(`load_authorization`)를 거치지 않고 표를 직접 읽는다(P6 BE-A3).
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ from uuid import UUID
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 
 from chz_crm.modules.iam import public as iam
 from chz_crm.shared.db import Database
@@ -46,6 +49,8 @@ class Member:
     roles: tuple[iam.RoleCode, ...]
     client: TestClient
     csrf: str
+    #: DB에서 읽은 이 사용자의 권한 행(활성 역할만, `load_tables`). None이면 시드 기본값으로 계산한다
+    table: tuple[iam.Grant, ...] | None = None
 
     @property
     def label(self) -> str:
@@ -56,7 +61,8 @@ class Member:
         return TenantContext(company_id=self.company_id, user_id=self.user_id)
 
     def grants(self, permission: str) -> tuple[iam.Grant, ...]:
-        return tuple(g for g in iam.grants_of_roles(self.roles) if g.permission == permission)
+        source = self.table if self.table is not None else iam.grants_of_roles(self.roles)
+        return tuple(g for g in source if g.permission == permission)
 
     def has(self, permission: str) -> bool:
         return bool(self.grants(permission))
@@ -126,3 +132,32 @@ def expected_level(
 
 def unique_email(prefix: str) -> str:
     return f"{prefix}-{new_id()}@rbac.test"
+
+
+_TABLE_SQL = text(
+    "SELECT DISTINCT rp.permission, rp.scope, rp.access_level FROM role_permission rp"
+    " JOIN role r ON r.id = rp.role_id"
+    " JOIN membership_role mr ON mr.role_id = r.id"
+    " JOIN company_membership m ON m.id = mr.membership_id"
+    " WHERE m.user_id = :u AND m.status = 'ACTIVE' AND r.is_active"
+)
+
+
+def load_tables(world: World) -> None:
+    """사용자마다 지금 DB에 저장된 권한 행을 읽어 `Member.table`에 둔다(기업 RLS 아래, 관찰 전용 읽기)."""
+
+    def read(member: Member) -> tuple[iam.Grant, ...]:
+        def fn(s: Any) -> tuple[iam.Grant, ...]:
+            rows = s.execute(_TABLE_SQL, {"u": member.user_id}).all()
+            return tuple(
+                sorted(
+                    (iam.Grant(p, iam.Scope(sc), iam.AccessLevel(lv)) for p, sc, lv in rows),
+                    key=lambda g: (g.permission, g.scope.value, g.access_level.value),
+                )
+            )
+
+        result: tuple[iam.Grant, ...] = world.run_as(member.tenant, fn)
+        return result
+
+    for member in world.members:
+        member.table = read(member)

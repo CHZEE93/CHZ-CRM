@@ -1346,6 +1346,19 @@ ROLE_ENDPOINTS: list[Endpoint] = [
         build=_stale({"permissions": [{"permission": "lead.read", "scope": "OWN"}]}),
         ok=412,
     ),
+    # P6 BE-A3 상태·복원 — 같은 방식(낡은 If-Match 412). 값·사유·경합은 tests/admin/test_roles_a3*.py
+    *[
+        Endpoint(
+            "POST",
+            f"{_ROLE}/actions/{name}",
+            _ROLE_MANAGE,
+            Kind.COMMAND,
+            ADMIN_ROLE,
+            build=_stale(),
+            ok=412,
+        )
+        for name in ("deactivate", "reactivate", "restore-defaults")
+    ],
 ]
 
 ENDPOINTS.extend(ROLE_ENDPOINTS)

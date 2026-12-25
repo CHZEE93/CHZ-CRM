@@ -87,7 +87,8 @@ class RolePermissionRowOut(ApiModel):
     #: `account.read`·`contact.read` = 바꿀 수 없는 고정 권한). 편집할 수 있으면 null
     locked_reason: LockedReason | None
     #: 이 행의 범위를 묶는 조회 권한들(A-5-4). 하나라도 이 역할에 FULL로 없으면 이 권한은 줄 수 없다
-    #: (`task.read`·`activity.read` = `lead.read`·`opportunity.read` 둘). 묶이지 않은 행·편집할 수 없는 행은 빈 배열
+    #: (`task.read`·`activity.read` = `lead.read`·`opportunity.read` 둘, `quotation.read` = `opportunity.read`,
+    #: `quotation.evidence.read` = `opportunity.read`·`quotation.read`). 묶이지 않은 행·편집할 수 없는 행은 빈 배열
     scope_bound_by: list[str]
     #: `AT_MOST` = 묶는 조회들의 범위 중 가장 좁은 것 이하로만, `SAME` = 같은 범위로만(`report.read`).
     #: `scopeBoundBy`가 비었으면 null
@@ -97,6 +98,9 @@ class RolePermissionRowOut(ApiModel):
     default_grants: list[RoleGrantOut] | None
     #: `editable = false` 행의 화면 문구 — 그 권한을 보냈을 때 422 문구가 이 문장으로 시작한다. 편집할 수 있으면 null
     locked_message: str | None
+    #: 묶지 않았지만 부여 전에 알아야 할 노출 범위 안내(v1.0.32). 지금은 `integration.read` 행만 값이 있고
+    #: 나머지는 null — 화면은 권한 이름으로 문구를 고르지 않고 이 값을 그대로 보여 준다
+    notice: str | None
 
 
 class AdminRoleDetailOut(AdminRoleOut):

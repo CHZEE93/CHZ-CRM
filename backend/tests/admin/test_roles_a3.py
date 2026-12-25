@@ -12,7 +12,8 @@ from typing import Any
 
 from httpx import Response
 
-from chz_crm.modules.iam.domain.rbac import RoleCode
+from chz_crm.modules.iam.domain import role_rules
+from chz_crm.modules.iam.domain.rbac import ROLE_GRANTS, RoleCode
 from chz_crm.provisioning import seed_company
 from tests.admin.conftest import (
     INITIAL_PASSWORD,
@@ -98,6 +99,101 @@ def test_task_and_activity_reads_follow_both_lead_and_opportunity_reads(env: Env
     ]
     ok = put_perms(admin, role, both_own)
     assert ok.status_code == 200, ok.text
+
+
+# ---------------------------------------------------------------- 견적 조회 묶음 규칙 (Architect 판정, A-5 보강)
+
+
+def test_default_role_tables_have_no_bound_violation_including_quotation_reads() -> None:
+    """기본 역할 4종(시드 권한표 = 기본값 복원 결과) 모두 묶음 규칙 위반 0 — 묶인 모든 행의 저장 범위가 묶는 조회로
+    줄어들지 않는다(`quotation.read`·`quotation.evidence.read`·Task·활동 포함)."""
+    for code in RoleCode:
+        table = ROLE_GRANTS[code]
+        for grant in table:
+            if role_rules.scope_bound(grant.permission) is None:
+                continue
+            assert role_rules.effective_scope(table, grant.permission) is grant.scope, (
+                code,
+                grant,
+            )
+
+
+def test_quotation_reads_are_bound_to_opportunity_read_chained() -> None:
+    """`quotation.read` ≤ `opportunity.read`(FULL), `quotation.evidence.read` ≤ 둘 중 좁은 쪽. 견적의 다른 행위는
+    `quotation.read`에 묶인 채 연쇄로 따라온다 — 조회와 행위가 함께 넓으면 둘 다 위반."""
+    _, violations = role_rules.check_replacement(
+        [
+            ("opportunity.read", "OWN"),
+            ("quotation.read", "COMPANY"),
+            ("quotation.send", "COMPANY"),
+            ("quotation.evidence.read", "COMPANY"),
+        ],
+        [],
+    )
+    assert [(v.field, v.message) for v in violations] == [
+        ("permissions[1]", "opportunity.read 권한의 범위(본인(OWN))보다 넓게 줄 수 없습니다."),
+        ("permissions[2]", "quotation.read 권한의 범위(본인(OWN))보다 넓게 줄 수 없습니다."),
+        (
+            "permissions[3]",
+            "opportunity.read·quotation.read 권한의 범위 중 좁은 쪽(본인(OWN))보다 넓게 줄 수 없습니다.",
+        ),
+    ]
+    _, violations = role_rules.check_replacement(
+        [("quotation.read", "OWN"), ("quotation.create", "OWN")], []
+    )
+    assert [(v.field, v.message) for v in violations] == [
+        ("permissions[0]", "opportunity.read 권한(전체 보기)이 없어 이 권한을 줄 수 없습니다."),
+        ("permissions[1]", "quotation.read 권한(전체 보기)이 없어 이 권한을 줄 수 없습니다."),
+    ]
+    ok, violations = role_rules.check_replacement(
+        [
+            ("opportunity.read", "COMPANY"),
+            ("quotation.read", "OWN"),
+            ("quotation.evidence.read", "OWN"),
+        ],
+        [],
+    )
+    assert violations == [] and ok is not None
+
+
+def test_quotation_reads_wider_than_or_without_opportunity_read_are_422(env: Env) -> None:
+    admin, _ = new_company_admins(env, 2, "a3quote")
+    role = new_role(admin, "SALES_MANAGER")
+    base = editable_grants(role)
+    quotation = {p for p, _s in base if p.startswith("quotation.")}
+    assert {"quotation.read", "quotation.evidence.read", "quotation.send"} <= quotation
+    # opportunity.read만 OWN으로 줄이고 견적 조회를 COMPANY로 두면 422(견적 권한 모두 — 연쇄)
+    narrowed = [(p, "OWN") if p == "opportunity.read" else (p, s) for p, s in base]
+    res = put_perms(admin, role, narrowed)
+    bad = {narrowed[int(f[12:-1])][0] for f, _c in errors_of(res)}
+    assert quotation <= bad, quotation - bad
+    assert {c for _f, c in errors_of(res)} == {"PERMISSION_NOT_ASSIGNABLE"}
+    # opportunity.read를 빼면서 quotation.*을 두면 422
+    without = [(p, s) for p, s in base if p != "opportunity.read"]
+    res = put_perms(admin, role, without)
+    bad = {without[int(f[12:-1])][0] for f, _c in errors_of(res)}
+    assert quotation <= bad, quotation - bad
+    assert detail(admin, role["id"])["version"] == role["version"]  # 아무것도 바뀌지 않았다
+    rows = {r["permission"]: r for r in role["permissions"]}
+    assert rows["quotation.read"]["scopeBoundBy"] == ["opportunity.read"]
+    assert rows["quotation.evidence.read"]["scopeBoundBy"] == ["opportunity.read", "quotation.read"]
+    assert rows["quotation.send"]["scopeBoundBy"] == ["quotation.read"]
+    assert {rows[p]["scopeBoundMode"] for p in quotation} == {"AT_MOST"}
+
+
+def test_notice_is_only_on_the_integration_read_row(env: Env) -> None:
+    """편집표 `notice`: 묶지 않은 `integration.read`의 노출 안내만 서버가 내린다(문구 상수 한 곳).
+    모든 역할에서 같은 값이다."""
+    admin, _ = new_company_admins(env, 2, "a3notice")
+    for code in ("ADMIN", "SALES_REP", "INTEGRATION_OPERATOR"):
+        role = detail(admin, role_id(admin, code))
+        notices = {r["permission"]: r["notice"] for r in role["permissions"] if r["notice"]}
+        assert notices == {"integration.read": role_rules.INTEGRATION_READ_NOTICE}, code
+    assert role_rules.INTEGRATION_READ_NOTICE == (
+        "회사 전체 연동 요청의 견적 내용(고객, 금액, 단가)이 보입니다."
+    )
+    custom = new_role(admin, "INTEGRATION_OPERATOR")
+    assert {r["permission"] for r in custom["permissions"] if r["notice"]} == {"integration.read"}
 
 
 def test_copies_of_every_default_role_pass_the_rules_unchanged(env: Env) -> None:

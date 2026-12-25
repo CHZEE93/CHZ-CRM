@@ -170,10 +170,16 @@ def test_assignable_list_excludes_admin_and_audit_and_fixes_customer_reads() -> 
 
 
 def _support(
-    pair: str, read_scope: Scope | None, requested: list[tuple[str, str]], current: list[Grant]
+    pair: str,
+    read_scope: Scope | None,
+    requested: list[tuple[str, str]],
+    current: list[Grant],
+    explicit: frozenset[str] = frozenset(),
 ) -> None:
     """`pair`를 실제 범위 `read_scope`로 쓸 수 있게 채운다(None이면 없이 — 고정 권한이면 요약만). `pair` 자신이
-    묶여 있으면(연쇄, `task.read` → 두 조회) 그 조회들은 COMPANY로 둬서 `pair`의 범위를 줄이지 않는다."""
+    묶여 있으면(연쇄, `task.read` → 두 조회) 그 조회들은 COMPANY로 둬서 `pair`의 범위를 줄이지 않는다. 단, 시험이
+    직접 정한 조회(`explicit`, 겹치는 묶음 — `quotation.evidence.read` → `opportunity.read`·`quotation.read` →
+    `opportunity.read`)는 다시 채우지 않는다(정한 값 그대로)."""
     if pair in role_rules.FIXED:
         current.append(
             Grant(
@@ -188,7 +194,8 @@ def _support(
     requested.append((pair, read_scope.value))
     inner = role_rules.scope_bound(pair)
     for support in inner[0] if inner else ():
-        _support(support, Scope.COMPANY, requested, current)
+        if support not in explicit:
+            _support(support, Scope.COMPANY, requested, current, explicit)
 
 
 def _bound_case(
@@ -198,15 +205,18 @@ def _bound_case(
     requested: list[tuple[str, str]] = []
     current: list[Grant] = []
     for pair, read_scope in reads.items():
-        _support(pair, read_scope, requested, current)
+        _support(pair, read_scope, requested, current, frozenset(reads))
     requested.append((permission, scope.value))
     assert len({p for p, _ in requested}) == len(requested), (
         requested
     )  # 받침 권한끼리 겹치지 않는다
     result, violations = role_rules.check_replacement(requested, current)
     assert (result is None) is bool(violations)
-    assert all(v.index == len(requested) - 1 for v in violations), violations
-    return violations
+    last = len(requested) - 1
+    # 다른 위반은 시험이 직접 정한 조회끼리 어긋난 경우뿐이다
+    # (겹치는 묶음: `quotation.read`가 `opportunity.read`보다 넓음)
+    assert all(requested[v.index][0] in reads for v in violations if v.index != last), violations
+    return [v for v in violations if v.index == last]
 
 
 def test_scope_bound_matches_check_replacement_for_every_permission() -> None:
@@ -265,6 +275,13 @@ def test_scope_bound_matches_check_replacement_for_every_permission() -> None:
     assert bound_rows > 0
     assert role_rules.scope_bound("task.read") == (("lead.read", "opportunity.read"), "AT_MOST")
     assert role_rules.scope_bound("activity.read") == (("lead.read", "opportunity.read"), "AT_MOST")
+    assert role_rules.scope_bound("quotation.read") == (("opportunity.read",), "AT_MOST")
+    assert role_rules.scope_bound("quotation.evidence.read") == (
+        ("opportunity.read", "quotation.read"),
+        "AT_MOST",
+    )
+    assert role_rules.scope_bound("quotation.send") == (("quotation.read",), "AT_MOST")
+    assert role_rules.scope_bound("integration.read") is None  # 묶지 않는다(편집표 `notice`로 안내)
 
 
 def test_task_and_activity_reads_need_both_lead_and_opportunity_reads_chained() -> None:
@@ -348,6 +365,7 @@ def test_detail_has_full_permission_table_actions_and_etag(env: Env) -> None:
         "scopeBoundBy": [],
         "scopeBoundMode": None,
         "lockedMessage": role_rules.FIXED_MESSAGE,
+        "notice": None,
     }
     for p in ("admin.role.manage", "audit.read", "contact.read"):
         assert (
@@ -646,7 +664,7 @@ def test_rule_violations_are_one_422_with_every_field_and_nothing_changes(env: E
         ("no.such", "OWN"),  # 5 목록 밖
         ("lead.update", "COMPANY"),  # 6 조회(없음 — 3이 거부됨)보다 넓음
         ("opportunity.update", "OWN"),  # 7 opportunity.read 없음
-        ("quotation.read", "OWN"),  # 8 정상
+        ("quotation.read", "OWN"),  # 8 opportunity.read 없음(P6 BE-A3 견적 조회 묶음)
         ("quotation.evidence.read", "COMPANY"),  # 9 quotation.read(OWN)보다 넓음
         ("quotation.read", "COMPANY"),  # 10 같은 권한 두 번
         ("integration.mapping.manage", "COMPANY"),  # 11 integration.read 없음
@@ -663,13 +681,14 @@ def test_rule_violations_are_one_422_with_every_field_and_nothing_changes(env: E
         ("permissions[5]", "INVALID_CHOICE"),
         ("permissions[6]", "PERMISSION_NOT_ASSIGNABLE"),
         ("permissions[7]", "PERMISSION_NOT_ASSIGNABLE"),
+        ("permissions[8]", "PERMISSION_NOT_ASSIGNABLE"),
         ("permissions[9]", "PERMISSION_NOT_ASSIGNABLE"),
         ("permissions[10]", "INVALID_VALUE"),
         ("permissions[11]", "PERMISSION_NOT_ASSIGNABLE"),
         ("permissions[12]", "PERMISSION_NOT_ASSIGNABLE"),
         ("permissions[13]", "INVALID_VALUE"),
     ]
-    assert res.json()["detail"] == "13개 항목을 확인해 주세요."
+    assert res.json()["detail"] == "14개 항목을 확인해 주세요."
     # 편집할 수 없는 권한의 422 문구는 편집표 lockedMessage(화면 문구)로 시작한다
     messages = {e["field"]: e["message"] for e in res.json()["errors"]}
     rows = {r["permission"]: r for r in role["permissions"]}
