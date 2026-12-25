@@ -742,6 +742,18 @@ describe('복사와 이름 변경', () => {
     await screen.findByRole('link', { name: /현장 지원 \(0명\)/ });
   });
 
+  it('복사 성공의 이동에 이탈 확인이 둘 걸려 있지 않다(라우터는 하나만 지원)', async () => {
+    const warn = vi.spyOn(console, 'warn');
+    const { user, router } = await openRole(fakeServer(), 'r-rep');
+    await user.click(screen.getByRole('button', { name: '이 역할 복사' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByRole('textbox'), '현장 지원');
+    await user.click(within(dialog).getByRole('button', { name: '만들기' }));
+    await waitFor(() => expect(router.state.location.search).toBe('?role=r-new'));
+    expect(warn.mock.calls.flat().filter((m) => String(m).includes('one blocker'))).toEqual([]);
+    warn.mockRestore();
+  });
+
   it('복사의 422: name은 칸 아래, sourceRoleId는 배너. 101자는 보내지 않는다', async () => {
     const srv = fakeServer();
     const { user } = await openRole(srv);

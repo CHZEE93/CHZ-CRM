@@ -467,7 +467,8 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
           </div>
         </div>
       )}
-      <LeaveGuard when={dirty} />
+      {/* 라우터의 이탈 확인은 하나만 걸 수 있다 — 고친 것이 있을 때만 건다(그때는 입력 창이 열리지 않는다) */}
+      {dirty && <LeaveGuard when />}
 
       {flow.key === 'widen' && (
         <ConfirmDialog
