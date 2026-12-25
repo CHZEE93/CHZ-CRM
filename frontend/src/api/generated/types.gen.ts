@@ -873,6 +873,54 @@ export type AdminPipelineStageOut = {
 };
 
 /**
+ * AdminRoleDetailOut
+ *
+ * 역할 단건(`GET /admin/roles/{id}`)·생성·이름 변경·권한 교체 응답 + `ETag`(= `version`).
+ *
+ * `availableActions`: `update`(이름 변경 — 사유 `SYSTEM_ROLE_PROTECTED`·`SELF_CHANGE_FORBIDDEN`),
+ * `update-permissions`(사유 `SYSTEM_ROLE_PROTECTED`·`SELF_CHANGE_FORBIDDEN`),
+ * `copy`(이 역할을 원본으로 새 역할 만들기 — 사유 `SYSTEM_ROLE_PROTECTED`·`INVALID_STATE_TRANSITION`).
+ */
+export type AdminRoleDetailOut = {
+    /**
+     * Assignedcount
+     */
+    assignedCount: number;
+    /**
+     * Availableactions
+     */
+    availableActions: Array<AvailableAction>;
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Isactive
+     */
+    isActive: boolean;
+    /**
+     * Issystem
+     */
+    isSystem: boolean;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Permissions
+     */
+    permissions: Array<RolePermissionRowOut>;
+    /**
+     * Version
+     */
+    version: number;
+};
+
+/**
  * AdminRoleList
  *
  * 역할 선택지·목록(기본 활성만, `includeInactive=true`면 꺼진 역할 포함). 값 수가 작아 페이지 없음.
@@ -1915,7 +1963,7 @@ export type FieldError = {
     /**
      * Code
      */
-    code: 'ACCEPTED_AT_OUT_OF_RANGE' | 'AMOUNT_LIMIT_EXCEEDED' | 'CURRENCY_NOT_SUPPORTED' | 'DECIMAL_PRECISION_EXCEEDED' | 'DECIMAL_SCALE_EXCEEDED' | 'DECIMAL_STRING_REQUIRED' | 'DUPLICATE_PARAMETER' | 'EVIDENCE_REF_REQUIRED' | 'EXTERNAL_ID_ALREADY_LINKED' | 'FILTER_NOT_ALLOWED' | 'INACTIVE_PRODUCT' | 'INVALID_CHOICE' | 'INVALID_CURSOR' | 'INVALID_DECIMAL' | 'INVALID_FILTER_VALUE' | 'INVALID_FORMAT' | 'INVALID_PAGINATION' | 'INVALID_TYPE' | 'INVALID_VALUE' | 'LINE_COUNT_EXCEEDED' | 'MALFORMED_JSON' | 'NOTE_REQUIRED' | 'OUT_OF_RANGE' | 'PAGE_SIZE_EXCEEDED' | 'PRICE_LIMIT_EXCEEDED' | 'QUANTITY_LIMIT_EXCEEDED' | 'REASON_REQUIRED' | 'REGISTRATION_NO_INVALID_CHAR' | 'REQUIRED' | 'SORT_NOT_ALLOWED' | 'TAX_RATE_READ_ONLY' | 'TOO_LONG' | 'TOO_SHORT' | 'UNKNOWN_FIELD' | 'VALID_UNTIL_PASSED';
+    code: 'ACCEPTED_AT_OUT_OF_RANGE' | 'AMOUNT_LIMIT_EXCEEDED' | 'CURRENCY_NOT_SUPPORTED' | 'DECIMAL_PRECISION_EXCEEDED' | 'DECIMAL_SCALE_EXCEEDED' | 'DECIMAL_STRING_REQUIRED' | 'DUPLICATE_PARAMETER' | 'EVIDENCE_REF_REQUIRED' | 'EXTERNAL_ID_ALREADY_LINKED' | 'FILTER_NOT_ALLOWED' | 'INACTIVE_PRODUCT' | 'INVALID_CHOICE' | 'INVALID_CURSOR' | 'INVALID_DECIMAL' | 'INVALID_FILTER_VALUE' | 'INVALID_FORMAT' | 'INVALID_PAGINATION' | 'INVALID_TYPE' | 'INVALID_VALUE' | 'LINE_COUNT_EXCEEDED' | 'MALFORMED_JSON' | 'NOTE_REQUIRED' | 'OUT_OF_RANGE' | 'PAGE_SIZE_EXCEEDED' | 'PERMISSION_NOT_ASSIGNABLE' | 'PRICE_LIMIT_EXCEEDED' | 'QUANTITY_LIMIT_EXCEEDED' | 'REASON_REQUIRED' | 'REGISTRATION_NO_INVALID_CHAR' | 'REQUIRED' | 'SORT_NOT_ALLOWED' | 'TAX_RATE_READ_ONLY' | 'TOO_LONG' | 'TOO_SHORT' | 'UNKNOWN_FIELD' | 'VALID_UNTIL_PASSED';
     /**
      * Field
      */
@@ -3555,7 +3603,7 @@ export type Problem = {
     /**
      * Code
      */
-    code: 'ACCOUNT_ARCHIVED' | 'ACCOUNT_HAS_OPEN_WORK' | 'ACCOUNT_LOCKED' | 'ALREADY_ACCEPTED' | 'ALREADY_CONVERTED' | 'BAD_REQUEST' | 'BASE_CURRENCY_LOCKED' | 'CODE_IN_USE' | 'CONTACT_NOT_IN_ACCOUNT' | 'CSRF_FAILED' | 'DUPLICATE_ACCOUNT' | 'DUPLICATE_REQUIRES_ADMIN' | 'EMAIL_ALREADY_REGISTERED' | 'FORBIDDEN' | 'HTTP_ERROR' | 'IDEMPOTENCY_IN_PROGRESS' | 'IDEMPOTENCY_KEY_REQUIRED' | 'IDEMPOTENCY_KEY_REUSED' | 'INACTIVE_ASSIGNEE' | 'INTEGRATION_NOT_RETRYABLE' | 'INTERNAL_ERROR' | 'INVALID_FILTER' | 'INVALID_SORT' | 'INVALID_STATE_TRANSITION' | 'LAST_ADMIN_REQUIRED' | 'LEAD_STEP_SKIPPED' | 'METHOD_NOT_ALLOWED' | 'NOT_ACCEPTABLE' | 'NOT_FOUND' | 'NOT_LATEST_REVISION' | 'OPEN_QUOTATION_EXISTS' | 'OPEN_RECORDS_OWNED' | 'OPEN_STAGE_REQUIRED' | 'PAGE_SIZE_EXCEEDED' | 'PASSWORD_CHANGE_REQUIRED' | 'PAYLOAD_TOO_LARGE' | 'PRECONDITION_REQUIRED' | 'QUOTATION_EXPIRED' | 'QUOTATION_INCOMPLETE' | 'QUOTATION_NOT_EDITABLE' | 'QUOTE_SEND_STAGE_REQUIRED' | 'RATE_LIMITED' | 'SECOND_QUOTATION_LINEAGE' | 'SELF_CHANGE_FORBIDDEN' | 'SELF_DECISION_FORBIDDEN' | 'SERVICE_UNAVAILABLE' | 'SESSION_EXPIRED' | 'STAGE_IN_USE' | 'STAGE_NOT_ALLOWED' | 'STAGE_PROTECTED' | 'SYSTEM_CODE_PROTECTED' | 'TASK_CLOSED' | 'TASK_TARGET_CLOSED' | 'UNAUTHENTICATED' | 'UNSUPPORTED_MEDIA_TYPE' | 'VALIDATION_ERROR' | 'VERSION_CONFLICT';
+    code: 'ACCOUNT_ARCHIVED' | 'ACCOUNT_HAS_OPEN_WORK' | 'ACCOUNT_LOCKED' | 'ALREADY_ACCEPTED' | 'ALREADY_CONVERTED' | 'BAD_REQUEST' | 'BASE_CURRENCY_LOCKED' | 'CODE_IN_USE' | 'CONTACT_NOT_IN_ACCOUNT' | 'CSRF_FAILED' | 'DUPLICATE_ACCOUNT' | 'DUPLICATE_REQUIRES_ADMIN' | 'EMAIL_ALREADY_REGISTERED' | 'FORBIDDEN' | 'HTTP_ERROR' | 'IDEMPOTENCY_IN_PROGRESS' | 'IDEMPOTENCY_KEY_REQUIRED' | 'IDEMPOTENCY_KEY_REUSED' | 'INACTIVE_ASSIGNEE' | 'INTEGRATION_NOT_RETRYABLE' | 'INTERNAL_ERROR' | 'INVALID_FILTER' | 'INVALID_SORT' | 'INVALID_STATE_TRANSITION' | 'LAST_ADMIN_REQUIRED' | 'LEAD_STEP_SKIPPED' | 'METHOD_NOT_ALLOWED' | 'NOT_ACCEPTABLE' | 'NOT_FOUND' | 'NOT_LATEST_REVISION' | 'OPEN_QUOTATION_EXISTS' | 'OPEN_RECORDS_OWNED' | 'OPEN_STAGE_REQUIRED' | 'PAGE_SIZE_EXCEEDED' | 'PASSWORD_CHANGE_REQUIRED' | 'PAYLOAD_TOO_LARGE' | 'PRECONDITION_REQUIRED' | 'QUOTATION_EXPIRED' | 'QUOTATION_INCOMPLETE' | 'QUOTATION_NOT_EDITABLE' | 'QUOTE_SEND_STAGE_REQUIRED' | 'RATE_LIMITED' | 'SECOND_QUOTATION_LINEAGE' | 'SELF_CHANGE_FORBIDDEN' | 'SELF_DECISION_FORBIDDEN' | 'SERVICE_UNAVAILABLE' | 'SESSION_EXPIRED' | 'STAGE_IN_USE' | 'STAGE_NOT_ALLOWED' | 'STAGE_PROTECTED' | 'SYSTEM_CODE_PROTECTED' | 'SYSTEM_ROLE_PROTECTED' | 'TASK_CLOSED' | 'TASK_TARGET_CLOSED' | 'UNAUTHENTICATED' | 'UNSUPPORTED_MEDIA_TYPE' | 'VALIDATION_ERROR' | 'VERSION_CONFLICT';
     /**
      * Detail
      */
@@ -4793,6 +4841,108 @@ export type ReviseIn = {
      * Reason
      */
     reason: string;
+};
+
+/**
+ * RoleCreateIn
+ *
+ * 새 역할은 기존 역할 복사로만 만든다(P6 A-2): 원본의 권한을 그대로 가져오고 사용자 배정은 따로 한다
+ * (`PUT /admin/users/{id}/roles`). 코드는 서버가 `CUSTOM_<n>`으로 만든다.
+ */
+export type RoleCreateIn = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Sourceroleid
+     */
+    sourceRoleId: string;
+};
+
+/**
+ * RoleGrantOut
+ */
+export type RoleGrantOut = {
+    /**
+     * Accesslevel
+     */
+    accessLevel: 'FULL' | 'SUMMARY';
+    /**
+     * Scope
+     */
+    scope: 'OWN' | 'COMPANY';
+};
+
+/**
+ * RolePatchIn
+ *
+ * 새 역할(`isSystem = false`)의 이름 변경. 시스템 역할은 409 `SYSTEM_ROLE_PROTECTED`.
+ */
+export type RolePatchIn = {
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
+ * RolePermissionIn
+ */
+export type RolePermissionIn = {
+    /**
+     * Permission
+     */
+    permission: string;
+    /**
+     * Scope
+     */
+    scope: 'OWN' | 'TEAM' | 'COMPANY';
+};
+
+/**
+ * RolePermissionRowOut
+ *
+ * 권한 편집표 한 행(P6 A-12). 권한 목록(api §3.2) 전체가 표 순서로 나온다 — 화면이 규칙을 복제하지 않게.
+ */
+export type RolePermissionRowOut = {
+    /**
+     * Allowedscopes
+     */
+    allowedScopes: Array<'OWN' | 'COMPANY'>;
+    /**
+     * Editable
+     */
+    editable: boolean;
+    /**
+     * Grants
+     */
+    grants: Array<RoleGrantOut>;
+    /**
+     * Lockedreason
+     */
+    lockedReason: 'PERMISSION_NOT_ASSIGNABLE' | null;
+    /**
+     * Permission
+     */
+    permission: string;
+};
+
+/**
+ * RolePermissionsIn
+ *
+ * 권한 **전체 교체**(P6 A-12). 편집표에서 `editable = true`인 권한만 보낸다. 접근 수준은 받지 않는다(모두 FULL).
+ *
+ * 보내지 않은 편집 가능 권한은 빠진다. 고정 권한(`account.read`·`contact.read`)은 서버가 기존 값을 그대로 두고, 보내면
+ * 422다. 규칙 위반은 422 `permissions[n]`(모든 위반 한 번에): 목록 밖 권한 `INVALID_CHOICE`, 같은 권한 두 번
+ * `INVALID_VALUE`, 그 밖(`admin.*`·`audit.read`·고정 권한·TEAM·`catalog.*`/`integration.*`의 OWN·행위 범위가 같은
+ * 리소스 `.read`의 FULL 범위보다 넓음·`report.read`와 `opportunity.read` 범위 다름) `PERMISSION_NOT_ASSIGNABLE`.
+ */
+export type RolePermissionsIn = {
+    /**
+     * Permissions
+     */
+    permissions: Array<RolePermissionIn>;
 };
 
 /**
@@ -7457,6 +7607,243 @@ export type ListRolesApiV1AdminRolesGetResponses = {
 };
 
 export type ListRolesApiV1AdminRolesGetResponse = ListRolesApiV1AdminRolesGetResponses[keyof ListRolesApiV1AdminRolesGetResponses];
+
+export type CreateRoleApiV1AdminRolesPostData = {
+    body: RoleCreateIn;
+    headers?: {
+        /**
+         * Idempotency-Key
+         *
+         * 전송 멱등 키(출력 가능한 ASCII 1~200자, 보통 UUID). 보내기마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송. 같은 키·같은 요청이면 첫 성공 응답을 재생, 같은 키·다른 요청이면 422 IDEMPOTENCY_KEY_REUSED, 앞 요청이 처리 중이면 409 IDEMPOTENCY_IN_PROGRESS.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/roles';
+};
+
+export type CreateRoleApiV1AdminRolesPostErrors = {
+    /**
+     * 형식 오류·허용되지 않은 필터/정렬·페이지 크기 초과 (INVALID_FILTER, INVALID_SORT, PAGE_SIZE_EXCEEDED, …)
+     */
+    400: Problem;
+    /**
+     * 인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)
+     */
+    401: Problem;
+    /**
+     * 권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)
+     */
+    403: Problem;
+    /**
+     * 입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)
+     */
+    422: Problem;
+};
+
+export type CreateRoleApiV1AdminRolesPostError = CreateRoleApiV1AdminRolesPostErrors[keyof CreateRoleApiV1AdminRolesPostErrors];
+
+export type CreateRoleApiV1AdminRolesPostResponses = {
+    /**
+     * Successful Response
+     */
+    201: AdminRoleDetailOut;
+};
+
+export type CreateRoleApiV1AdminRolesPostResponse = CreateRoleApiV1AdminRolesPostResponses[keyof CreateRoleApiV1AdminRolesPostResponses];
+
+export type GetRoleApiV1AdminRolesRoleIdGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
+    path: {
+        /**
+         * Role Id
+         */
+        role_id: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/roles/{role_id}';
+};
+
+export type GetRoleApiV1AdminRolesRoleIdGetErrors = {
+    /**
+     * 인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)
+     */
+    401: Problem;
+    /**
+     * 권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)
+     */
+    403: Problem;
+    /**
+     * 없음 또는 범위 밖
+     */
+    404: Problem;
+    /**
+     * 입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)
+     */
+    422: Problem;
+};
+
+export type GetRoleApiV1AdminRolesRoleIdGetError = GetRoleApiV1AdminRolesRoleIdGetErrors[keyof GetRoleApiV1AdminRolesRoleIdGetErrors];
+
+export type GetRoleApiV1AdminRolesRoleIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: AdminRoleDetailOut;
+};
+
+export type GetRoleApiV1AdminRolesRoleIdGetResponse = GetRoleApiV1AdminRolesRoleIdGetResponses[keyof GetRoleApiV1AdminRolesRoleIdGetResponses];
+
+export type RenameRoleApiV1AdminRolesRoleIdPatchData = {
+    body: RolePatchIn;
+    headers?: {
+        /**
+         * Idempotency-Key
+         *
+         * 전송 멱등 키(출력 가능한 ASCII 1~200자, 보통 UUID). 보내기마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송. 같은 키·같은 요청이면 첫 성공 응답을 재생, 같은 키·다른 요청이면 422 IDEMPOTENCY_KEY_REUSED, 앞 요청이 처리 중이면 409 IDEMPOTENCY_IN_PROGRESS.
+         */
+        'Idempotency-Key'?: string | null;
+        /**
+         * If-Match
+         *
+         * 낙관적 잠금 버전. 응답의 ETag 또는 본문 version을 `"3"` 형식으로 보낸다(`W/"3"`도 같은 버전으로 본다). 없으면 428, 버전이 다르면 412(currentVersion 포함), 형식 오류·`*`·여러 태그는 400.
+         */
+        'If-Match'?: string | null;
+    };
+    path: {
+        /**
+         * Role Id
+         */
+        role_id: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/roles/{role_id}';
+};
+
+export type RenameRoleApiV1AdminRolesRoleIdPatchErrors = {
+    /**
+     * 형식 오류·허용되지 않은 필터/정렬·페이지 크기 초과 (INVALID_FILTER, INVALID_SORT, PAGE_SIZE_EXCEEDED, …)
+     */
+    400: Problem;
+    /**
+     * 인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)
+     */
+    401: Problem;
+    /**
+     * 권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)
+     */
+    403: Problem;
+    /**
+     * 없음 또는 범위 밖
+     */
+    404: Problem;
+    /**
+     * 업무 규칙 거부·멱등 처리 중 (IDEMPOTENCY_IN_PROGRESS, …)
+     */
+    409: Problem;
+    /**
+     * If-Match 버전 불일치 (VERSION_CONFLICT, currentVersion 포함)
+     */
+    412: VersionConflictProblem;
+    /**
+     * 입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)
+     */
+    422: Problem;
+    /**
+     * If-Match 없음 (PRECONDITION_REQUIRED)
+     */
+    428: Problem;
+};
+
+export type RenameRoleApiV1AdminRolesRoleIdPatchError = RenameRoleApiV1AdminRolesRoleIdPatchErrors[keyof RenameRoleApiV1AdminRolesRoleIdPatchErrors];
+
+export type RenameRoleApiV1AdminRolesRoleIdPatchResponses = {
+    /**
+     * Successful Response
+     */
+    200: AdminRoleDetailOut;
+};
+
+export type RenameRoleApiV1AdminRolesRoleIdPatchResponse = RenameRoleApiV1AdminRolesRoleIdPatchResponses[keyof RenameRoleApiV1AdminRolesRoleIdPatchResponses];
+
+export type ReplaceRolePermissionsApiV1AdminRolesRoleIdPermissionsPutData = {
+    body: RolePermissionsIn;
+    headers?: {
+        /**
+         * Idempotency-Key
+         *
+         * 전송 멱등 키(출력 가능한 ASCII 1~200자, 보통 UUID). 보내기마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송. 같은 키·같은 요청이면 첫 성공 응답을 재생, 같은 키·다른 요청이면 422 IDEMPOTENCY_KEY_REUSED, 앞 요청이 처리 중이면 409 IDEMPOTENCY_IN_PROGRESS.
+         */
+        'Idempotency-Key'?: string | null;
+        /**
+         * If-Match
+         *
+         * 낙관적 잠금 버전. 응답의 ETag 또는 본문 version을 `"3"` 형식으로 보낸다(`W/"3"`도 같은 버전으로 본다). 없으면 428, 버전이 다르면 412(currentVersion 포함), 형식 오류·`*`·여러 태그는 400.
+         */
+        'If-Match'?: string | null;
+    };
+    path: {
+        /**
+         * Role Id
+         */
+        role_id: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/roles/{role_id}/permissions';
+};
+
+export type ReplaceRolePermissionsApiV1AdminRolesRoleIdPermissionsPutErrors = {
+    /**
+     * 형식 오류·허용되지 않은 필터/정렬·페이지 크기 초과 (INVALID_FILTER, INVALID_SORT, PAGE_SIZE_EXCEEDED, …)
+     */
+    400: Problem;
+    /**
+     * 인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)
+     */
+    401: Problem;
+    /**
+     * 권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)
+     */
+    403: Problem;
+    /**
+     * 없음 또는 범위 밖
+     */
+    404: Problem;
+    /**
+     * 업무 규칙 거부·멱등 처리 중 (IDEMPOTENCY_IN_PROGRESS, …)
+     */
+    409: Problem;
+    /**
+     * If-Match 버전 불일치 (VERSION_CONFLICT, currentVersion 포함)
+     */
+    412: VersionConflictProblem;
+    /**
+     * 입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)
+     */
+    422: Problem;
+    /**
+     * If-Match 없음 (PRECONDITION_REQUIRED)
+     */
+    428: Problem;
+};
+
+export type ReplaceRolePermissionsApiV1AdminRolesRoleIdPermissionsPutError = ReplaceRolePermissionsApiV1AdminRolesRoleIdPermissionsPutErrors[keyof ReplaceRolePermissionsApiV1AdminRolesRoleIdPermissionsPutErrors];
+
+export type ReplaceRolePermissionsApiV1AdminRolesRoleIdPermissionsPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: AdminRoleDetailOut;
+};
+
+export type ReplaceRolePermissionsApiV1AdminRolesRoleIdPermissionsPutResponse = ReplaceRolePermissionsApiV1AdminRolesRoleIdPermissionsPutResponses[keyof ReplaceRolePermissionsApiV1AdminRolesRoleIdPermissionsPutResponses];
 
 export type ListUsersApiV1AdminUsersGetData = {
     body?: never;

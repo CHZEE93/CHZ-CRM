@@ -10,8 +10,9 @@ from sqlalchemy import Engine, select
 
 from chz_crm.composition import build_hook_registry
 from chz_crm.modules.iam import public as iam
-from chz_crm.modules.iam.application import admin_codes, admin_company, admin_users
+from chz_crm.modules.iam.application import admin_codes, admin_company, admin_users, role_admin
 from chz_crm.modules.iam.domain.rbac import RoleCode
+from chz_crm.modules.iam.infrastructure.rbac_models import Role
 from chz_crm.modules.iam.infrastructure.reference_models import CodeSet
 from chz_crm.shared.model import new_id
 from tests.conftest import T0
@@ -148,7 +149,46 @@ def _value_delete(s: Any, view: admin_codes.ValueView) -> None:
     admin_codes.delete_value(s, build_hook_registry(), view)
 
 
+def _role_scenario(
+    step: Callable[[Any, role_admin.RoleView], None],
+) -> Callable[[ScenarioContext], UUID]:
+    """P6 BE-A2: SALES_REP를 복사한 새 역할(`role.create`) → `step`(잠근 뒤 이름·권한 변경)."""
+
+    def run(ctx: ScenarioContext) -> UUID:
+        _seed_roles(ctx)
+
+        def fn(s: Any) -> UUID:
+            source = s.scalar(select(Role.id).where(Role.code == RoleCode.SALES_REP.value))
+            created = role_admin.create_copy(
+                s,
+                name=f"감사 역할 {new_id().hex[-8:]}",
+                source_role_id=source,
+                actor_user_id=ctx.tenant.user_id,
+            )
+            view = role_admin.lock_for_change(
+                s, role_id=created.role.id, actor_user_id=ctx.tenant.user_id
+            )
+            step(s, view)
+            return view.role.id
+
+        result: UUID = ctx.uow().run(fn)
+        return result
+
+    return run
+
+
+def _role_rename(s: Any, view: role_admin.RoleView) -> None:
+    assert role_admin.rename(s, view, "바뀐 감사 역할")
+
+
+def _role_permissions(s: Any, view: role_admin.RoleView) -> None:
+    assert role_admin.replace_permissions(s, view, [("catalog.read", "COMPANY")])
+
+
 SCENARIOS: list[tuple[str, Callable[[ScenarioContext], UUID]]] = [
+    ("role.create", _role_scenario(lambda s, view: None)),
+    ("role.rename", _role_scenario(_role_rename)),
+    ("role.update_permissions", _role_scenario(_role_permissions)),
     ("membership.create", _user_scenario(lambda s, row, ctx: None)),
     ("membership.update", _user_scenario(_update)),
     ("membership.assign_roles", _user_scenario(_assign)),

@@ -1288,6 +1288,68 @@ PIPELINE_ENDPOINTS: list[Endpoint] = [
 
 ENDPOINTS.extend(PIPELINE_ENDPOINTS)
 
+# ---------------------------------------------------------------- P6 역할 조회·복사·이름·권한 (BE-A2)
+# 레코드 = 기업마다 SALES_REP를 복사한 새 역할(admin_records.admin_role). 변경 명령은 낡은 If-Match(412)로 보낸다 —
+# 검사 순서가 권한 → 존재(404) → If-Match → 규칙이라 범위 안 성공은 If-Match 단계(412)에 닿는지로 본다.
+# 생성(복사)은 실제로 만든다(새 역할은 아무에게도 배정되지 않아 다른 시험의 권한에 영향이 없다).
+# 값·규칙·버전·경합 검증은 tests/admin/test_roles_a2.py·test_roles_a2_races.py.
+
+ADMIN_ROLE = Resource(
+    name="admin_role",
+    read_permission="admin.role.manage",
+    list_path=f"{ADMIN}/roles",
+    summary_fields=frozenset(),
+    summary_eligible=lambda r: False,
+    level_of=lambda item: "FULL",
+)
+_ROLE_MANAGE = "admin.role.manage"
+_ROLE = f"{ADMIN}/roles/{{role_id}}"
+
+
+def _copy_body(world: World, member: Member, record: Record | None) -> Call:
+    from tests.rbac.admin_records import sales_rep_role_id
+
+    return Call(
+        json={
+            "name": f"스위트 복사 {new_id().hex[-12:]}",
+            "sourceRoleId": str(sales_rep_role_id(world, member.company_id, member.user_id)),
+        }
+    )
+
+
+ROLE_ENDPOINTS: list[Endpoint] = [
+    Endpoint("GET", _ROLE, _ROLE_MANAGE, Kind.DETAIL, ADMIN_ROLE),
+    Endpoint(
+        "POST",
+        f"{ADMIN}/roles",
+        _ROLE_MANAGE,
+        Kind.CREATE,
+        ADMIN_ROLE,
+        build=_copy_body,
+        ok=201,
+    ),
+    Endpoint(
+        "PATCH",
+        _ROLE,
+        _ROLE_MANAGE,
+        Kind.COMMAND,
+        ADMIN_ROLE,
+        build=_stale({"name": "스위트 이름"}),
+        ok=412,
+    ),
+    Endpoint(
+        "PUT",
+        f"{_ROLE}/permissions",
+        _ROLE_MANAGE,
+        Kind.COMMAND,
+        ADMIN_ROLE,
+        build=_stale({"permissions": [{"permission": "lead.read", "scope": "OWN"}]}),
+        ok=412,
+    ),
+]
+
+ENDPOINTS.extend(ROLE_ENDPOINTS)
+
 
 def _user_json_if_match(body: dict[str, Any] | None = None) -> Builder:
     """사용자(membership) 버전은 비활성 레코드가 2라서 실제 값을 읽어 보낸다."""

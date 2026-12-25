@@ -1,0 +1,249 @@
+"""역할 권한 수정 규칙 (P6 BE-A2, docs/project/tasks/P6-roles-stages.md A-1·A-3~A-5). 순수 함수 — DB 없음.
+
+- **부여 가능한 권한**(A-3) = 권한 목록(api §3.2) − `admin.*` − `audit.read`. 범위 TEAM(P1)은 제외.
+- **고정 권한**(A-5-1, DE 확정): `account.read`·`contact.read`는 접근 수준·범위 모두 바꿀 수 없다. 권한 교체 요청에
+  넣으면 거부하고, 서버가 그 역할의 기존 값을 그대로 둔다(복사한 역할은 원본 값을 가진다).
+- 나머지 권한은 FULL만(A-5-2). 범위는 OWN·COMPANY(A-5-3). 회사 단위로만 뜻이 있는 `catalog.*`·`integration.*`는
+  COMPANY만(A-5-5).
+- **행위 범위 ≤ 조회 범위**(A-5-4): 행위 권한은 같은 리소스(첫 마디)의 `.read`를 **FULL로** 가진 범위까지만 줄 수
+  있다. 조회가 없거나 요약뿐이면 줄 수 없다. `report.read`의 짝은 `opportunity.read`이고 **같은 범위**여야 한다.
+  판정은 교체 **뒤**의 권한 집합(고정 권한 포함)으로 한다.
+- 위반은 422 `errors[].code` `PERMISSION_NOT_ASSIGNABLE`, 목록에 없는 권한 문자열은 `INVALID_CHOICE`(A-4-2),
+  같은 권한을 두 번 보내면 `INVALID_VALUE`. 필드 경로는 `permissions[n]`이고 **모든 위반을 한 번에** 돌려준다.
+- 시스템 관리자 역할(ADMIN)은 이름·권한 모두 바꿀 수 없다(A-1, 409 `SYSTEM_ROLE_PROTECTED`). 시스템 역할 4종은
+  이름을 바꿀 수 없다(A-12 `PATCH`는 새 역할만).
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
+
+from chz_crm.modules.iam.domain.rbac import (
+    PERMISSION_ORDER,
+    PERMISSIONS,
+    AccessLevel,
+    Grant,
+    RoleCode,
+    Scope,
+)
+
+PERMISSION_NOT_ASSIGNABLE = "PERMISSION_NOT_ASSIGNABLE"
+SYSTEM_ROLE_PROTECTED = "SYSTEM_ROLE_PROTECTED"
+SELF_CHANGE_FORBIDDEN = "SELF_CHANGE_FORBIDDEN"
+INVALID_STATE_TRANSITION = "INVALID_STATE_TRANSITION"
+
+#: 역할 이름(새 역할·이름 변경): 앞뒤 공백을 자른 뒤 1~NAME_MAX자 (DB `role.name varchar(100)`)
+NAME_MAX = 100
+
+#: 다른 역할에 줄 수 없는 권한(A-3): 관리자를 만드는 길·전사 감사 조회
+NOT_ASSIGNABLE: frozenset[str] = frozenset(
+    p for p in PERMISSIONS if p.startswith("admin.") or p == "audit.read"
+)
+#: 접근 수준·범위를 바꿀 수 없는 권한(A-5-1, DE 확정 — 고객 공개 범위 D-11)
+FIXED: frozenset[str] = frozenset({"account.read", "contact.read"})
+#: COMPANY 범위만 뜻이 있는 권한(A-5-5)
+_COMPANY_ONLY_RESOURCES: frozenset[str] = frozenset({"catalog", "integration"})
+#: 짝 조회와 같은 범위로 저장해야 하는 권한 → 짝(A-5-4)
+_SAME_SCOPE_PAIR: Mapping[str, str] = {"report.read": "opportunity.read"}
+
+_RANK: Mapping[Scope, int] = {Scope.OWN: 0, Scope.COMPANY: 1}
+_SCOPE_LABEL: Mapping[Scope, str] = {Scope.OWN: "본인(OWN)", Scope.COMPANY: "회사 전체(COMPANY)"}
+
+
+def is_editable(permission: str) -> bool:
+    """권한 교체 요청에 넣을 수 있는 권한인가(역할 단위 잠금은 별도 — `role_block`)."""
+    return permission in PERMISSIONS and permission not in NOT_ASSIGNABLE | FIXED
+
+
+def allowed_scopes(permission: str) -> tuple[Scope, ...]:
+    """그 권한에 줄 수 있는 범위(편집표 `allowedScopes`). 편집할 수 없는 권한은 빈 값."""
+    if not is_editable(permission):
+        return ()
+    if permission.split(".", 1)[0] in _COMPANY_ONLY_RESOURCES:
+        return (Scope.COMPANY,)
+    return (Scope.OWN, Scope.COMPANY)
+
+
+def read_pair(permission: str) -> str | None:
+    """행위 범위의 상한이 되는 조회 권한(첫 마디 리소스의 `.read`). 조회 권한 자신이면 None."""
+    if permission in _SAME_SCOPE_PAIR:
+        return _SAME_SCOPE_PAIR[permission]
+    pair = f"{permission.split('.', 1)[0]}.read"
+    return None if pair == permission else pair
+
+
+# ---------------------------------------------------------------- 역할 단위 잠금 (A-1·A-4)
+
+
+@dataclass(frozen=True)
+class RoleFacts:
+    code: str
+    is_system: bool
+    is_active: bool
+    #: 요청한 관리자가 이 역할을 배정받았는가
+    held_by_actor: bool
+
+
+def update_permissions_block(role: RoleFacts) -> str | None:
+    """권한 교체 불가 사유(409 코드). 검사 순서: 시스템 관리자 역할 → 자기 역할(A-12)."""
+    if role.code == RoleCode.ADMIN.value:
+        return SYSTEM_ROLE_PROTECTED
+    if role.held_by_actor:
+        return SELF_CHANGE_FORBIDDEN
+    return None
+
+
+def rename_block(role: RoleFacts) -> str | None:
+    """이름 변경 불가 사유(409 코드). 시스템 역할 4종 → 자기 역할(A-4-1 "배정받은 역할은 수정 불가")."""
+    if role.is_system:
+        return SYSTEM_ROLE_PROTECTED
+    if role.held_by_actor:
+        return SELF_CHANGE_FORBIDDEN
+    return None
+
+
+def copy_block(role: RoleFacts) -> str | None:
+    """복사 원본이 될 수 없는 사유(`availableActions` 사유). 실제 요청은 422 `sourceRoleId`·`INVALID_CHOICE`."""
+    if role.code == RoleCode.ADMIN.value:
+        return SYSTEM_ROLE_PROTECTED
+    if not role.is_active:
+        return INVALID_STATE_TRANSITION
+    return None
+
+
+# ---------------------------------------------------------------- 권한 교체 검증 (A-3~A-5)
+
+
+@dataclass(frozen=True)
+class Violation:
+    index: int
+    code: str
+    message: str
+
+    @property
+    def field(self) -> str:
+        return f"permissions[{self.index}]"
+
+
+@dataclass(frozen=True)
+class Replacement:
+    """검증을 통과한 교체 결과: 저장할 권한 행 전체(고정 권한의 기존 값 포함)."""
+
+    grants: tuple[Grant, ...]
+
+
+def _full_scope(grants: Iterable[Grant], permission: str) -> Scope | None:
+    """`permission`을 FULL로 가진 가장 넓은 범위."""
+    best: Scope | None = None
+    for g in grants:
+        if g.permission == permission and g.access_level is AccessLevel.FULL:
+            if best is None or _RANK[g.scope] > _RANK[best]:
+                best = g.scope
+    return best
+
+
+def _item_violation(permission: str, scope: str) -> tuple[str, str] | None:
+    if permission not in PERMISSIONS:
+        return ("INVALID_CHOICE", "권한 목록에 없는 권한입니다.")
+    if permission in NOT_ASSIGNABLE:
+        return (
+            PERMISSION_NOT_ASSIGNABLE,
+            "관리자 권한과 감사 기록 조회 권한은 다른 역할에 줄 수 없습니다.",
+        )
+    if permission in FIXED:
+        return (
+            PERMISSION_NOT_ASSIGNABLE,
+            "고객·담당자 조회 권한은 바꿀 수 없습니다. 보내지 않으면 지금 값을 유지합니다.",
+        )
+    if scope == Scope.TEAM.value:
+        return (PERMISSION_NOT_ASSIGNABLE, "팀 범위(TEAM)는 아직 지원하지 않습니다.")
+    if Scope(scope) not in allowed_scopes(permission):
+        return (PERMISSION_NOT_ASSIGNABLE, "이 권한은 회사 전체(COMPANY) 범위로만 줄 수 있습니다.")
+    return None
+
+
+def check_replacement(
+    requested: Sequence[tuple[str, str]], current: Iterable[Grant]
+) -> tuple[Replacement | None, list[Violation]]:
+    """`requested` = 요청 순서의 (권한, 범위 문자열). `current` = 그 역할의 지금 권한 행.
+
+    위반이 하나라도 있으면 `(None, 위반 전부)`. 없으면 `(교체 결과, [])`. 범위 문자열은 스키마가 OWN·TEAM·COMPANY로
+    이미 제한했다(그 밖은 422 `INVALID_CHOICE`)."""
+    violations: list[Violation] = []
+    seen: set[str] = set()
+    accepted: list[tuple[int, Grant]] = []
+    for i, (permission, scope) in enumerate(requested):
+        item = _item_violation(permission, scope)
+        if item is not None:
+            violations.append(Violation(i, *item))
+            continue
+        if permission in seen:
+            violations.append(Violation(i, "INVALID_VALUE", "같은 권한을 두 번 보냈습니다."))
+            continue
+        seen.add(permission)
+        accepted.append((i, Grant(permission, Scope(scope), AccessLevel.FULL)))
+
+    fixed = tuple(g for g in current if g.permission in FIXED)
+    after = (*fixed, *(g for _, g in accepted))
+    for i, grant in accepted:
+        pair = read_pair(grant.permission)
+        if pair is None:
+            continue
+        limit = _full_scope(after, pair)
+        if limit is None:
+            violations.append(
+                Violation(
+                    i,
+                    PERMISSION_NOT_ASSIGNABLE,
+                    f"{pair} 권한(전체 보기)이 없어 이 권한을 줄 수 없습니다.",
+                )
+            )
+        elif grant.permission in _SAME_SCOPE_PAIR and grant.scope is not limit:
+            violations.append(
+                Violation(
+                    i,
+                    PERMISSION_NOT_ASSIGNABLE,
+                    f"{pair} 권한과 같은 범위({_SCOPE_LABEL[limit]})로만 줄 수 있습니다.",
+                )
+            )
+        elif _RANK[grant.scope] > _RANK[limit]:
+            violations.append(
+                Violation(
+                    i,
+                    PERMISSION_NOT_ASSIGNABLE,
+                    f"{pair} 권한의 범위({_SCOPE_LABEL[limit]})보다 넓게 줄 수 없습니다.",
+                )
+            )
+    if violations:
+        violations.sort(key=lambda v: v.index)
+        return None, violations
+    order = {p: n for n, p in enumerate(PERMISSION_ORDER)}
+    grants = sorted(
+        after, key=lambda g: (order.get(g.permission, len(order)), g.scope, g.access_level)
+    )
+    return Replacement(tuple(grants)), []
+
+
+def grant_text(grant: Grant) -> str:
+    """감사 `changes`의 값 표기(A-7): `"quotation.send:OWN:FULL"`. 권한 이름을 키로 쓰지 않는다(감사 조회 가림)."""
+    return f"{grant.permission}:{grant.scope.value}:{grant.access_level.value}"
+
+
+def normalize_name(name: str) -> str:
+    return name.strip()
+
+
+_CUSTOM_PREFIX = "CUSTOM_"
+
+
+def next_custom_code(codes: Iterable[str]) -> str:
+    """새 역할 코드 `CUSTOM_<n>`(A-2): 그 기업의 `CUSTOM_<정수>` 최댓값 + 1
+    (비활성 포함, 삭제가 없어 다시 쓰이지 않는다).
+    숫자가 아닌 꼬리의 코드는 세지 않는다."""
+    numbers = [int(m.group(1)) for c in codes if (m := _CUSTOM_CODE.fullmatch(c))]
+    return f"{_CUSTOM_PREFIX}{max(numbers, default=0) + 1}"
+
+
+_CUSTOM_CODE = re.compile(r"CUSTOM_([0-9]{1,9})")
