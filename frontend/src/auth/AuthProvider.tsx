@@ -7,12 +7,13 @@
  *  - 다시 로그인해 **같은 사용자**면 화면을 그대로 이어 간다. **다른 사용자**면 이전 사용자의 화면·입력값·보던 위치·검색어를 이어 주지 않는다.
  *    세션을 받아들이는 곳은 `accept` 하나(부트스트랩·로그인·재조회)이며, 사용자 id가 바뀌었으면 캐시와 목록 복귀 위치를 지우고
  *    `handover`를 켠다. RequireAuth가 옛 화면 전체를 내리고 `/`로 옮긴다. 화면마다 따로 처리하지 않는다.
+ *  - 403 `FORBIDDEN` 뒤의 재조회(P6 A-6)도 `accept`를 지난다. 401이면 미인증(→ /login), 그 밖의 실패는 화면·권한을 그대로 두고 알린다.
  *  - 로그아웃: 서버 세션 종료 요청(실패해도 계속) → CSRF 토큰·TanStack Query 캐시·목록 복귀 위치·사용자 상태 정리 → 미인증(→ /login).
  */
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { isApiError, onPasswordChangeRequired, onSessionExpired, setCsrfToken } from '../api';
-import { onForbidden } from '../api/session';
+import { notifyPermissionRefreshFailed, onForbidden } from '../api/session';
 import { clearListPositions } from '../list/listContext';
 import { fetchMe, postLogin, postLogout, type AuthSession } from './me';
 import { historyIndex, readOwner, writeOwner } from './owner';
@@ -175,7 +176,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const now = Date.now();
         if (now - forbiddenAt.current < FORBIDDEN_REFRESH_INTERVAL_MS) return;
         forbiddenAt.current = now;
-        void refresh().catch(() => {});
+        // 401은 refresh가 처리한다. 그 밖의 실패는 지금 화면·권한을 그대로 두고 알린다 — 다음 403 때 다시 읽는다
+        void refresh().catch(() => notifyPermissionRefreshFailed());
       }),
     [refresh],
   );

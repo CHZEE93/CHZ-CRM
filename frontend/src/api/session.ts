@@ -80,3 +80,17 @@ export function notifyForbidden(error: ApiError): void {
     }
   }
 }
+
+/** 403 뒤의 `/auth/me` 재조회가 401이 아닌 이유로 실패했다(AuthProvider가 내고 셸이 알린다). 화면·권한은 옛 값 그대로다 */
+const refreshFailedListeners = new Set<() => void>();
+
+export function onPermissionRefreshFailed(listener: () => void): () => void {
+  refreshFailedListeners.add(listener);
+  return () => {
+    refreshFailedListeners.delete(listener);
+  };
+}
+
+export function notifyPermissionRefreshFailed(): void {
+  for (const l of [...refreshFailedListeners]) l();
+}

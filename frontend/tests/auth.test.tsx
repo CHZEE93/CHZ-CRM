@@ -21,6 +21,7 @@ import { formatRemaining, loginNotice, LOGIN_TEXT } from '../src/auth/loginForm'
 import { initialsOf, sessionFromMe } from '../src/auth/me';
 import { accessLevelOf, type RoleKey } from '../src/auth/user';
 import { HOME_LIMIT, HOME_RESOURCE } from '../src/home/api';
+import { PERMISSION_REFRESH_FAILED } from '../src/shell/AppShell';
 import { fakeFetch, json, problem, type Recorded } from './helpers/fakeFetch';
 import { ROLES, grantsFor } from './helpers/permissionTable';
 
@@ -804,6 +805,92 @@ describe('403 FORBIDDEN 뒤 /auth/me 다시 읽기', () => {
     await waitFor(() => expect(navLabels()).not.toContain('사용자'));
     expect(utils.calls.filter((c) => path(c).endsWith('/auth/me'))).toHaveLength(2);
     expect(document.querySelector('[data-action="new-user"]')).toBeNull();
+  });
+});
+
+describe('403 뒤 다시 읽기의 결과별 동작', () => {
+  /** ADMIN(u-first)으로 시작. 첫 응답 뒤의 `/auth/me`는 `state.again`이 정한다. `/probe`는 403 FORBIDDEN */
+  function server(again: () => Response) {
+    const state = { again, first: true };
+    const utils = setup('/probe-screen', (req) => {
+      const p = path(req);
+      if (p.endsWith('/auth/me')) {
+        if (!state.first) return state.again();
+        state.first = false;
+        return json(meFor('ADMIN', 'csrf-1', 'u-first'));
+      }
+      if (p.endsWith('/probe')) return problem(403, 'FORBIDDEN');
+      return problem(404, 'NOT_FOUND');
+    });
+    const count = (tail: string) => utils.calls.filter((c) => path(c).endsWith(tail)).length;
+    return { state, count, ...utils };
+  }
+  async function start(utils: ReturnType<typeof server>) {
+    const user = userEvent.setup();
+    await user.type(await screen.findByRole('textbox', { name: '메모' }), '작성 중');
+    qc.setQueryData(['cached'], 1);
+    await user.click(screen.getByRole('button', { name: '요청 보내기' }));
+    return { user, ...utils };
+  }
+  const memo = () => screen.queryByRole('textbox', { name: '메모' }) as HTMLTextAreaElement | null;
+
+  it.each([
+    { role: 'SALES_REP' as const, landing: '/' },
+    { role: 'ADMIN' as const, landing: '/accounts' },
+  ])('다른 사용자($role): 이전 화면·캐시를 내리고 $landing 로 간다', async ({ role, landing }) => {
+    const { router } = await start(server(() => json(meFor(role, 'csrf-2', 'u-second'))));
+    await waitFor(() => expect(router.state.location.pathname).toBe(landing));
+    expect(memo()).toBeNull();
+    expect(qc.getQueryData(['cached'])).toBeUndefined();
+    expect(document.querySelector('[data-state-region="toast"]')?.textContent ?? '').toBe('');
+  });
+
+  it('다른 사용자이고 권한이 더 적어도 홈 조회는 한 번(캐시 정리가 겹치지 않는다)', async () => {
+    const { router, count } = await start(server(() => json(meFor('SALES_REP', 'csrf-2', 'u-second'))));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    await waitFor(() => expect(count('/home/summary')).toBe(1));
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(count('/home/summary')).toBe(1);
+  });
+
+  it('401: 화면을 내리고 로그인 화면으로', async () => {
+    const { router } = await start(server(() => unauth('SESSION_EXPIRED')));
+    expect(await screen.findByRole('heading', { name: '로그인' })).toBeTruthy();
+    expect(router.state.location.pathname).toBe('/login');
+    expect(memo()).toBeNull();
+    expect(document.querySelector('[data-slot="session-expired-form"]')).toBeNull();
+  });
+
+  it.each([
+    { name: '500', fail: () => problem(500, 'INTERNAL_ERROR') },
+    { name: '504 시간 초과', fail: () => problem(504, 'GATEWAY_TIMEOUT') },
+    {
+      name: '네트워크 오류',
+      fail: (): Response => {
+        throw new TypeError('Failed to fetch');
+      },
+    },
+  ])('$name: 화면·권한·캐시는 그대로 두고 알리며, 최소 간격 뒤의 403에서 다시 읽는다', async ({ fail }) => {
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    const utils = server(fail);
+    const { user, router, state, count } = await start(utils);
+    expect(await screen.findByText(PERMISSION_REFRESH_FAILED)).toBeTruthy();
+    expect(probeOutput()).toBe('실패 FORBIDDEN');
+    expect(router.state.location.pathname).toBe('/probe-screen');
+    expect(memo()!.value).toBe('작성 중');
+    expect(navLabels()).toContain('사용자');
+    expect(qc.getQueryData(['cached'])).toBe(1);
+
+    await user.click(screen.getByRole('button', { name: '요청 보내기' }));
+    expect(count('/auth/me')).toBe(2);
+
+    state.again = () => json({ ...meFor('ADMIN', 'csrf-1', 'u-first'), permissions: grantsFor('ADMIN').filter((g) => g.permission !== 'admin.user.manage') });
+    clock.mockReturnValue(1_000_000 + 10_000);
+    await user.click(screen.getByRole('button', { name: '요청 보내기' }));
+    await waitFor(() => expect(navLabels()).not.toContain('사용자'));
+    expect(count('/auth/me')).toBe(3);
+    expect(memo()!.value).toBe('작성 중');
+    clock.mockRestore();
   });
 });
 
