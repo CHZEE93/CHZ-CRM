@@ -61,7 +61,10 @@ export function sameAsServer(row: PermissionRow, value: string): boolean {
 
 export const changedRows = (rows: readonly PermissionRow[], changes: Changes) => rows.filter((r) => r.editable && changes[r.permission] !== undefined && !sameAsServer(r, changes[r.permission]!));
 
-/** 교체 본문: `editable` 행 전부(고치지 않은 것은 서버 값 그대로) */
+/**
+ * 교체 본문: `editable` 행 중 선택된 것만(고치지 않은 것은 서버 값 그대로). `editable: false` 행은 넣지 않는다 —
+ * 서버가 그 부여를 그대로 두며, 넣으면 422다. `editable` 행인데 본문에 없는 권한은 제거된다.
+ */
 export function replacementOf(rows: readonly PermissionRow[], changes: Changes): RolePermissionIn[] {
   return rows.filter((r) => r.editable).flatMap((r) => scopesOf(r, changes).map((scope) => ({ permission: r.permission, scope: scope as RolePermissionIn['scope'] })));
 }
@@ -85,7 +88,8 @@ export function boundOf(row: PermissionRow, rows: readonly PermissionRow[], chan
   if (!row.scopeBoundBy || (mode !== 'AT_MOST' && mode !== 'SAME')) return null;
   const by = rows.find((r) => r.permission === row.scopeBoundBy);
   if (!by) return null;
-  const changed = changes[by.permission];
+  // 잠긴 행에 남은 옛 편집값(최신 내용을 불러온 뒤)은 읽지 않는다
+  const changed = by.editable ? changes[by.permission] : undefined;
   const scopes = changed === undefined ? by.grants.filter((g) => g.accessLevel === 'FULL').map((g) => g.scope as string) : changed === '' ? [] : [changed];
   if (scopes.length === 0) return { by: by.permission, mode, limit: null, allows: () => false };
   if (scopes.some((s) => RANK[s] === undefined)) return null;

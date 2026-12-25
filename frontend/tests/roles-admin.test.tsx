@@ -255,10 +255,38 @@ describe('다른 행에 묶인 범위(scopeBoundBy·scopeBoundMode)', () => {
     const srv = fakeServer();
     const { user } = await openRole(srv);
     await user.selectOptions(select('lead.read'), '');
-    expect(line('lead.update').querySelector('[data-slot="mismatch"]')!.textContent).toContain("'Lead 조회' 권한이 없어 줄 수 없습니다.");
+    expect(line('lead.update').querySelector('[data-slot="mismatch"]')!.textContent).toContain("'Lead 조회' 권한(전체 보기)이 없어 줄 수 없습니다.");
     await user.selectOptions(select('lead.update'), '');
     expect(options('lead.update')).toEqual(['']);
-    expect(line('lead.update').querySelector('[data-slot="limited"]')!.textContent).toBe("'Lead 조회' 권한이 없어 줄 수 없습니다.");
+    expect(line('lead.update').querySelector('[data-slot="limited"]')!.textContent).toBe("'Lead 조회' 권한(전체 보기)이 없어 줄 수 없습니다.");
+  });
+
+  it('요약 부여만 있는 역할(연동 운영자 복사본 모양): 접근 수준까지 표시, 묶인 행은 선택 불가, 본문에 잠긴 행 없음', async () => {
+    const srv = fakeServer();
+    const summaryOf = (scope: string) => ({ scope, accessLevel: 'SUMMARY' as const });
+    srv.role('r-custom').permissions = [
+      locked('account.read', '가상 고정', [summaryOf('COMPANY')]),
+      row('account.update', [], { scopeBoundBy: 'account.read', scopeBoundMode: 'AT_MOST' }),
+      locked('contact.read', '가상 고정', [full('OWN'), summaryOf('COMPANY')]),
+      row('catalog.read', ['COMPANY'], { allowedScopes: ['COMPANY'] }),
+      row('task.read'),
+    ];
+    const { user } = await openRole(srv);
+    expect(line('account.read').querySelector('[data-slot="granted"]')!.textContent).toBe('기업 전체(요약만)');
+    expect(line('contact.read').querySelector('[data-slot="granted"]')!.textContent).toBe('본인, 기업 전체(요약만)');
+    expect(select('account.update').disabled).toBe(true);
+    expect(options('account.update')).toEqual(['']);
+    expect(line('account.update').querySelector('[data-slot="limited"]')!.textContent).toContain('권한(전체 보기)이 없어 줄 수 없습니다.');
+
+    await user.selectOptions(select('task.read'), 'COMPANY');
+    expect(summaryLines()).toEqual(['Task 조회: 추가 (기업 전체)']);
+    await user.click(saveButton());
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.querySelectorAll('[data-slot="widened"] li')).toHaveLength(1);
+    await user.click(within(dialog).getByRole('button', { name: '저장' }));
+    await screen.findByText("'지원 담당' 역할의 권한을 저장했습니다.");
+    expect(srv.sentPermissions()).toEqual(['catalog.read:COMPANY', 'task.read:COMPANY']);
+    expect(line('contact.read').querySelector('[data-slot="granted"]')!.textContent).toBe('본인, 기업 전체(요약만)');
   });
 
   it('묶는 행의 요약 부여는 상한으로 세지 않는다', async () => {
@@ -270,7 +298,7 @@ describe('다른 행에 묶인 범위(scopeBoundBy·scopeBoundMode)', () => {
 });
 
 describe('저장 — 전체 교체', () => {
-  it('바꾸지 않은 권한까지 editable 행 전부를 If-Match = role.version으로 보낸다. 되돌리면 저장 불가', async () => {
+  it('editable 행 중 선택된 것만(바꾸지 않은 것 포함) If-Match = role.version으로 보낸다. 되돌리면 저장 불가', async () => {
     const srv = fakeServer();
     const { user } = await openRole(srv);
     await user.selectOptions(select('lead.update'), '');
@@ -288,6 +316,16 @@ describe('저장 — 전체 교체', () => {
     expect(select('lead.update').value).toBe('');
     expect(saveButton().disabled).toBe(true);
     await waitFor(() => expect(document.activeElement?.id).toBe('role-name'));
+  });
+
+  it('응답에서 어떤 행의 editable을 false로 바꾸면 그 행은 본문에서 빠진다', async () => {
+    const srv = fakeServer();
+    srv.role('r-custom').permissions = table().map((p) => (p.permission === 'opportunity.read' ? { ...p, editable: false, allowedScopes: [], lockedReason: 'PERMISSION_NOT_ASSIGNABLE', lockedMessage: '가상 고정' } : p));
+    const { user } = await openRole(srv);
+    await user.selectOptions(select('lead.update'), '');
+    await user.click(saveButton());
+    await screen.findByText("'지원 담당' 역할의 권한을 저장했습니다.");
+    expect(srv.sentPermissions()).toEqual(['lead.read:OWN', 'catalog.read:COMPANY', 'report.read:OWN']);
   });
 
   it('이중 제출은 한 번만 나간다', async () => {

@@ -495,7 +495,7 @@ function changeText(row: PermissionRow, changes: Changes): string {
 function mismatchOf(row: PermissionRow, bound: Bound | null, changes: Changes): string | null {
   if (!bound || scopesOf(row, changes).every(bound.allows)) return null;
   const by = permissionLabel(bound.by);
-  if (bound.limit === null) return `'${by}' 권한이 없어 줄 수 없습니다. 해제하거나 '${by}' 권한을 먼저 주세요.`;
+  if (bound.limit === null) return `'${by}' 권한(전체 보기)이 없어 줄 수 없습니다. 해제하거나 '${by}' 권한을 먼저 주세요.`;
   if (bound.mode === 'SAME') return `'${by}' 범위(${scopeLabel(bound.limit)})와 같아야 합니다. 범위를 바꿔 주세요.`;
   return `'${by}' 범위(${scopeLabel(bound.limit)})보다 넓습니다. 범위를 바꿔 주세요.`;
 }
@@ -510,10 +510,12 @@ function PermissionLine({ row, rows, changes, editable, disabled, error, onChang
   // 지금 값이 선택지 밖이어도 조용히 바꾸지 않고 그대로 보인다
   const options: string[] = value && !(allowed as string[]).includes(value) ? [...allowed, value] : allowed;
   const mismatch = editable ? mismatchOf(row, bound, changes) : null;
+  // 고를 것도 해제할 것도 없는 행. 방금 '없음'으로 바꾼 행은 잠그지 않는다(초점 유지)
+  const unselectable = options.length === 0 && changes[row.permission] === undefined;
   const limited =
     !mismatch && bound && allowed.length < row.allowedScopes.length
       ? bound.limit === null
-        ? `'${permissionLabel(bound.by)}' 권한이 없어 줄 수 없습니다.`
+        ? `'${permissionLabel(bound.by)}' 권한(전체 보기)이 없어 줄 수 없습니다.`
         : `'${permissionLabel(bound.by)}' 범위(${scopeLabel(bound.limit)})에 맞는 선택지만 보입니다.`
       : null;
   const locked = !row.editable ? row.lockedMessage : null;
@@ -556,7 +558,7 @@ function PermissionLine({ row, rows, changes, editable, disabled, error, onChang
             aria-describedby={notes.length ? noteId : undefined}
             aria-invalid={mismatch || error ? true : undefined}
             value={value}
-            disabled={disabled}
+            disabled={disabled || unselectable}
             onChange={(e) => onChange(e.target.value)}
           >
             <option value="">{NONE_LABEL}</option>

@@ -96,8 +96,13 @@ describe.skipIf(!base || !adminEmail || !adminPassword)('실제 백엔드 — �
   });
 
   it('고치지 않은 편집표를 그대로 보내면 받아들여지고 version이 오르지 않는다', async () => {
-    const res = await putPermissions(admin.api, mine, replacementOf(mine.permissions, {}));
+    const body = replacementOf(mine.permissions, {});
+    const fixed = mine.permissions.filter((p) => !p.editable);
+    expect(body.filter((x) => fixed.some((p) => p.permission === x.permission))).toEqual([]);
+    const res = await putPermissions(admin.api, mine, body);
     expect(res.data.version).toBe(mine.version);
+    // 본문에서 뺀 잠긴 행의 부여(요약 수준 포함)는 그대로다
+    expect(res.data.permissions.filter((p) => !p.editable)).toEqual(fixed);
   });
 
   it('규칙 위반은 422 permissions[n]에 한 번에', async () => {
