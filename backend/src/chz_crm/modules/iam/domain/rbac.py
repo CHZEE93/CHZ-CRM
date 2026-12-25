@@ -224,6 +224,8 @@ class Authorization:
     company_id: UUID
     user_id: UUID
     roles: frozenset[str] = frozenset()
+    #: 활성 역할 코드 -> 표시 이름(`/auth/me`의 roleRefs용). 비교·해시에 쓰지 않는다
+    role_names: Mapping[str, str] = field(default_factory=dict, compare=False)
     grants: tuple[Grant, ...] = ()
     _index: Mapping[str, tuple[Grant, ...]] = field(
         default_factory=dict, init=False, repr=False, compare=False

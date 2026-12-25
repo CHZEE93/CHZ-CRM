@@ -192,6 +192,8 @@ class PermissionGrant:
 class AuthorizationSummary:
     roles: tuple[str, ...] = ()
     permissions: tuple[PermissionGrant, ...] = ()
+    #: 활성 역할의 (코드, 이름) — `roles`와 같은 순서·같은 집합(`/auth/me` `roleRefs`)
+    role_refs: tuple[tuple[str, str], ...] = ()
 
 
 @runtime_checkable

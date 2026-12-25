@@ -48,7 +48,11 @@ def load_authorization(session: Session, *, company_id: UUID, user_id: UUID) -> 
         return Authorization(company_id=company_id, user_id=user_id)
     rows = session.execute(
         select(
-            Role.code, RolePermission.permission, RolePermission.scope, RolePermission.access_level
+            Role.code,
+            Role.name,
+            RolePermission.permission,
+            RolePermission.scope,
+            RolePermission.access_level,
         )
         .select_from(MembershipRole)
         .join(
@@ -63,13 +67,19 @@ def load_authorization(session: Session, *, company_id: UUID, user_id: UUID) -> 
         .order_by(Role.code, RolePermission.permission, RolePermission.scope)
     ).all()
     roles: dict[str, None] = {}
+    role_names: dict[str, str] = {}
     grants: dict[Grant, None] = {}
-    for code, permission, scope, level in rows:
+    for code, role_name, permission, scope, level in rows:
+        role_names[code] = role_name
         roles[code] = None
         if permission is not None:
             grants[Grant(permission, parse_scope(scope), AccessLevel(level))] = None
     return Authorization(
-        company_id=company_id, user_id=user_id, roles=frozenset(roles), grants=tuple(grants)
+        company_id=company_id,
+        user_id=user_id,
+        roles=frozenset(roles),
+        grants=tuple(grants),
+        role_names=role_names,
     )
 
 

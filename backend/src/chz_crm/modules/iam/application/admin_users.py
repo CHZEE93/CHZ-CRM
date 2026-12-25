@@ -50,6 +50,8 @@ UserSort = Literal["displayName", "email", "createdAt"]
 LAST_ADMIN = "LAST_ADMIN_REQUIRED"
 SELF_CHANGE = "SELF_CHANGE_FORBIDDEN"
 INVALID_TRANSITION = "INVALID_STATE_TRANSITION"
+#: 이관 대상 자격 없음(422 `transferToUserId`·`INVALID_VALUE`)의 메시지 — 같은 검사를 쓰는 경로는 이 상수를 쓴다
+TRANSFER_TARGET_INELIGIBLE_MESSAGE = "Lead와 영업기회를 볼 수 있는 사용자에게만 이관할 수 있습니다."
 
 
 @dataclass
@@ -501,7 +503,7 @@ def _check_transfer_target(session: Session, row: UserRow, target_user_id: UUID)
     if not rbac_admin.can_take_ownership(
         session, company_id=company_id, membership_id=target.membership.id
     ):
-        errors.append((field, "INVALID_VALUE", "영업 역할이 있는 사용자에게만 이관할 수 있습니다."))
+        errors.append((field, "INVALID_VALUE", TRANSFER_TARGET_INELIGIBLE_MESSAGE))
     if errors:
         raise invalid_many(errors)
 

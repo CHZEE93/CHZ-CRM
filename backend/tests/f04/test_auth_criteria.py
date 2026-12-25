@@ -465,6 +465,7 @@ def test_c8_me_shape_with_default_providers(auth: AuthApp, account: Account) -> 
         "user",
         "company",
         "roles",
+        "roleRefs",
         "permissions",
         "companySettings",
         "stages",
