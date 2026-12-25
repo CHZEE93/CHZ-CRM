@@ -108,6 +108,8 @@ const navLabels = () => within(nav()).queryAllByRole('link', { hidden: true }).m
 const probeOutput = () => document.querySelector('output')!.textContent;
 
 beforeEach(() => {
+  // 탭의 주인(사용자 id)이 시험 사이에 남으면 다음 시험의 로그인이 "다른 사용자"가 된다
+  sessionStorage.clear();
   window.matchMedia = vi.fn().mockReturnValue({ matches: false, addEventListener() {}, removeEventListener() {} });
   setCsrfToken(null);
 });
