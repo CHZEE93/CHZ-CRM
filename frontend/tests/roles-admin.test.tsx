@@ -236,6 +236,8 @@ describe('다른 행에 묶인 범위(scopeBoundBy·scopeBoundMode)', () => {
     expect(select('report.read').value).toBe('OWN');
     expect(line('report.read').querySelector('[data-slot="mismatch"]')!.textContent).toContain("'영업기회 조회' 범위(기업 전체)와 같아야 합니다.");
     expect(document.querySelector('[data-slot="mismatch-count"]')!.textContent).toContain('1개');
+    // 경고 기호는 .p-hint.err의 CSS가 붙인다 — 글자로 또 쓰면 두 번 보인다
+    expect(line('report.read').querySelector('[data-slot="mismatch"]')!.textContent).not.toContain('⚠');
     await user.selectOptions(select('report.read'), 'COMPANY');
     expect(line('report.read').querySelector('[data-slot="mismatch"]')).toBeNull();
     expect(document.querySelector('[data-slot="mismatch-count"]')).toBeNull();
@@ -267,6 +269,7 @@ describe('다른 행에 묶인 범위(scopeBoundBy·scopeBoundMode)', () => {
     expect(announce().textContent).toBe('');
     await user.selectOptions(select('lead.read'), '');
     expect(notice()!.textContent).toContain("Lead 수정: 빠짐 — 'Lead 조회' 때문");
+    expect(notice()!.textContent).not.toContain('⚠');
     await waitFor(() => expect(announce().textContent).toBe('함께 바뀐 권한: Lead 수정 빠짐.'));
     expect(select('lead.update').value).toBe('');
     expect(line('lead.update').getAttribute('data-cascaded')).toBe('removed');

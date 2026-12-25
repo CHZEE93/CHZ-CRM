@@ -365,7 +365,7 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
       {cascadeList.length > 0 && (
         <div className="c-perm-note" data-slot="cascade-notice">
           <p className="p-hint err">
-            <span aria-hidden="true">⚠ </span>조회 권한에 맞춰 다음 권한 {cascadeList.length}개가 함께 바뀌었습니다. 조회 권한을 다시 주거나 넓히면 고른 값이 돌아옵니다.
+            조회 권한에 맞춰 다음 권한 {cascadeList.length}개가 함께 바뀌었습니다. 조회 권한을 다시 주거나 넓히면 고른 값이 돌아옵니다.
           </p>
           <ul className="c-banner-list">
             {cascadeList.map(([p, c]) => (
@@ -619,7 +619,6 @@ function PermissionLine({ row, rows, changes, picked, cascade, editable, disable
             )}
             {mismatch && (
               <div className="p-hint err" data-slot="mismatch">
-                <span aria-hidden="true">⚠ </span>
                 {mismatch}
               </div>
             )}
