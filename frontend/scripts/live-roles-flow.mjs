@@ -43,6 +43,8 @@ async function newPage(browser, base, email, password, who) {
   const page = await ctx.newPage();
   // 의도한 403(권한을 뺀 뒤의 조회)은 브라우저가 한 줄 남긴다 — 그 상태 코드만 건너뛴다
   page.on('console', (m) => {
+    // 로그인 화면이 열릴 때의 /auth/me 401은 의도한 응답이다
+    if (/status of 401/.test(m.text()) && /\/auth\/me$/.test(m.location().url)) return;
     if ((m.type() === 'error' || m.type() === 'warning') && !(who === 'member' && /status of 403/.test(m.text()))) consoleMsgs.push(`${who} [${m.type()}] ${m.text()}`);
   });
   page.on('pageerror', (e) => consoleMsgs.push(`${who} [pageerror] ${e.message}`));
