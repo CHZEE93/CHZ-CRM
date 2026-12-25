@@ -1217,6 +1217,77 @@ ADMIN_ENDPOINTS: list[Endpoint] = [
 
 ENDPOINTS.extend(ADMIN_ENDPOINTS)
 
+# ---------------------------------------------------------------- P6 파이프라인 단계 관리 (BE-B1)
+# 모든 명령은 낡은 If-Match(412)로 보낸다 — 403·404 검사에서 관리자가 불러도 공용 파이프라인이 바뀌지 않는다.
+# 범위 안 성공(`test_in_scope_commands_succeed`)은 권한·행 범위를 통과해 If-Match 단계(412)에 닿는지로 본다.
+# 값·규칙·버전 검증은 tests/sales/test_pipeline_admin.py.
+
+ADMIN_PIPELINE_STAGE = Resource(
+    name="admin_pipeline_stage",
+    read_permission="admin.pipeline.manage",
+    list_path=f"{ADMIN}/pipeline",
+    summary_fields=frozenset(),
+    summary_eligible=lambda r: False,
+    level_of=lambda item: "FULL",
+)
+_PIPE = "admin.pipeline.manage"
+_STAGE = f"{ADMIN}/pipeline/stages/{{stage_id}}"
+
+
+def _stale(body: dict[str, Any] | None = None) -> Builder:
+    return lambda w, m, r: Call(json=body, headers=_STALE)
+
+
+PIPELINE_ENDPOINTS: list[Endpoint] = [
+    Endpoint("GET", f"{ADMIN}/pipeline", _PIPE, Kind.OTHER),
+    Endpoint(
+        "POST",
+        f"{ADMIN}/pipeline/stages",
+        _PIPE,
+        Kind.CREATE,
+        ADMIN_PIPELINE_STAGE,
+        build=_stale({"label": "스위트 단계"}),
+        ok=412,
+    ),
+    Endpoint(
+        "PUT",
+        f"{ADMIN}/pipeline/stages/order",
+        _PIPE,
+        Kind.OTHER,
+        build=lambda w, m, r: Call(json={"stageIds": [str(new_id())]}, headers=_STALE),
+        ok=412,
+    ),
+    Endpoint(
+        "PATCH",
+        _STAGE,
+        _PIPE,
+        Kind.COMMAND,
+        ADMIN_PIPELINE_STAGE,
+        build=_stale({"label": "스위트 표시명"}),
+        ok=412,
+    ),
+    Endpoint(
+        "POST",
+        f"{_STAGE}/actions/deactivate",
+        _PIPE,
+        Kind.COMMAND,
+        ADMIN_PIPELINE_STAGE,
+        build=_stale(),
+        ok=412,
+    ),
+    Endpoint(
+        "POST",
+        f"{_STAGE}/actions/reactivate",
+        _PIPE,
+        Kind.COMMAND,
+        ADMIN_PIPELINE_STAGE,
+        build=_stale(),
+        ok=412,
+    ),
+]
+
+ENDPOINTS.extend(PIPELINE_ENDPOINTS)
+
 
 def _user_json_if_match(body: dict[str, Any] | None = None) -> Builder:
     """사용자(membership) 버전은 비활성 레코드가 2라서 실제 값을 읽어 보낸다."""

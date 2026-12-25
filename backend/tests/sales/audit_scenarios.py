@@ -16,7 +16,7 @@ from sqlalchemy import select
 from chz_crm.composition import build_hook_registry
 from chz_crm.modules.iam.infrastructure.reference_models import CodeSet, CodeValue
 from chz_crm.modules.sales import public as sales
-from chz_crm.modules.sales.application import opportunities
+from chz_crm.modules.sales.application import opportunities, pipeline_admin
 from chz_crm.modules.sales.application.opportunity_dto import (
     ChangeStageIn,
     LoseIn,
@@ -24,9 +24,9 @@ from chz_crm.modules.sales.application.opportunity_dto import (
     OpportunityPatchIn,
     ReopenIn,
 )
-from chz_crm.modules.sales.domain.pipeline_data import DEFAULT_PIPELINE_NAME, STAGES
-from chz_crm.modules.sales.infrastructure.models import Pipeline, PipelineStage
+from chz_crm.modules.sales.infrastructure.models import PipelineStage
 from chz_crm.shared.model import new_id
+from tests.conftest import T0
 from tests.customer import audit_scenarios as customer_audit
 
 if TYPE_CHECKING:
@@ -37,27 +37,23 @@ def _number() -> str:
     return f"TO-{new_id().hex[-12:]}"
 
 
+def seed_pipeline(ctx: ScenarioContext) -> None:
+    """기본 파이프라인·단계는 시드 경로(소유자 연결)로만 만든다 — 런타임 역할은 `pipeline` INSERT 권한이 없다(0024)."""
+    from tests.admin import audit_scenarios as admin_audit
+
+    assert admin_audit.OWNER_ENGINE is not None
+    with admin_audit.OWNER_ENGINE.begin() as conn:
+        sales.seed_company_pipeline(
+            conn, company_id=ctx.tenant.company_id, actor_user_id=ctx.tenant.user_id, now=T0
+        )
+
+
 def ensure_reference(ctx: ScenarioContext) -> None:
-    """감사 시나리오 기업은 시드 경로를 거치지 않는다(tests.conftest.create_companies) — 기본 파이프라인·단계와
-    손실 사유 코드가 없으면 F-08 시드 값으로 채운다(런타임 역할, 그 기업 컨텍스트)."""
+    """감사 시나리오 기업은 시드 경로를 거치지 않는다(tests.conftest.create_companies) — 기본 파이프라인·단계는
+    시드 경로로(멱등), 손실 사유 코드가 없으면 F-08 시드 값으로 채운다(런타임 역할, 그 기업 컨텍스트)."""
+    seed_pipeline(ctx)
 
     def fn(s: Any) -> None:
-        if s.scalar(select(Pipeline.id).where(Pipeline.is_default.is_(True))) is None:
-            pipeline = Pipeline(name=DEFAULT_PIPELINE_NAME, is_default=True, is_active=True)
-            s.add(pipeline)
-            s.flush()
-            for st in STAGES:
-                s.add(
-                    PipelineStage(
-                        pipeline_id=pipeline.id,
-                        stage_key=st.stage_key,
-                        label=st.label,
-                        sort_order=st.sort_order,
-                        category=st.category,
-                        allows_quote_send=st.allows_quote_send,
-                        is_active=True,
-                    )
-                )
         if s.scalar(select(CodeSet.id).where(CodeSet.code == "LOSS_REASON")) is None:
             code_set = CodeSet(code="LOSS_REASON", name="손실 사유", is_system=True)
             s.add(code_set)
@@ -216,6 +212,76 @@ def transfer_to_peer(ctx: ScenarioContext, opp_id: UUID) -> None:
     ctx.uow().run(fn)
 
 
+# ---------------------------------------------------------------- P6 파이프라인 단계 관리
+# 시나리오 기업의 파이프라인은 다른 시나리오와 같이 쓴다 — 시나리오마다 새 사용자 정의 단계를 만들어 그것만 바꾼다
+# (첫 진행 단계·견적 발송 단계는 그대로).
+
+
+def _new_stage(ctx: ScenarioContext) -> UUID:
+    seed_pipeline(ctx)
+
+    def fn(s: Any) -> UUID:
+        view = pipeline_admin.lock_view(s)
+        label = f"감사 단계 {new_id().hex[-8:]}"
+        return pipeline_admin.create_stage(s, view, label=label, allows_quote_send=False).id
+
+    result: UUID = ctx.uow().run(fn)
+    return result
+
+
+def _on_stage(ctx: ScenarioContext, stage_id: UUID, fn: Callable[..., Any]) -> None:
+    def run(s: Any) -> None:
+        view = pipeline_admin.lock_view(s)
+        fn(s, view, view.stage(stage_id))
+
+    ctx.uow().run(run)
+
+
+def stage_deactivate(ctx: ScenarioContext, stage_id: UUID) -> None:
+    _on_stage(ctx, stage_id, pipeline_admin.deactivate)
+
+
+def stage_reactivate(ctx: ScenarioContext, stage_id: UUID) -> None:
+    _on_stage(ctx, stage_id, pipeline_admin.reactivate)
+
+
+def _stage_update(ctx: ScenarioContext) -> UUID:
+    stage_id = _new_stage(ctx)
+    label = f"바뀐 단계 {new_id().hex[-8:]}"
+    _on_stage(
+        ctx, stage_id, lambda s, v, st: pipeline_admin.update_stage(s, v, st, {"label": label})
+    )
+    return stage_id
+
+
+def _stage_deactivate(ctx: ScenarioContext) -> UUID:
+    stage_id = _new_stage(ctx)
+    stage_deactivate(ctx, stage_id)
+    return stage_id
+
+
+def _stage_reactivate(ctx: ScenarioContext) -> UUID:
+    stage_id = _stage_deactivate(ctx)
+    stage_reactivate(ctx, stage_id)
+    return stage_id
+
+
+def _reorder_stages(ctx: ScenarioContext) -> UUID:
+    """새 단계(맨 뒤)를 바로 앞 진행 단계와 맞바꾼다 — 감사 대상은 파이프라인."""
+    _new_stage(ctx)
+
+    def fn(s: Any) -> UUID:
+        view = pipeline_admin.lock_view(s)
+        opened = [st for st in view.stages if st.category == "OPEN"]
+        open_ids = [st.id for st in sorted(opened, key=lambda st: (st.sort_order, st.stage_key))]
+        open_ids[-2], open_ids[-1] = open_ids[-1], open_ids[-2]
+        assert pipeline_admin.reorder(s, view, open_ids)
+        return view.pipeline.id
+
+    result: UUID = ctx.uow().run(fn)
+    return result
+
+
 #: (행위, 시나리오)
 SCENARIOS: list[tuple[str, Callable[[ScenarioContext], UUID]]] = [
     ("opportunity.create", create),
@@ -225,6 +291,11 @@ SCENARIOS: list[tuple[str, Callable[[ScenarioContext], UUID]]] = [
     ("opportunity.reopen", _reopen),
     ("opportunity.transfer", _transfer),
     ("opportunity.win", _win),
+    ("pipeline_stage.create", _new_stage),
+    ("pipeline_stage.update", _stage_update),
+    ("pipeline_stage.deactivate", _stage_deactivate),
+    ("pipeline_stage.reactivate", _stage_reactivate),
+    ("pipeline.reorder_stages", _reorder_stages),
 ]
 
 #: 상태 전이 명령: (행위, 준비, 명령, (이전, 이후))
@@ -239,4 +310,17 @@ TRANSITIONS: list[
     ("opportunity.lose", create, lose, ("OPEN", "LOST")),
     ("opportunity.reopen", _lose, reopen, ("LOST", "OPEN")),
     ("opportunity.win", create, win, ("OPEN", "WON")),
+]
+
+#: 단계 사용 여부 전이: (행위, 준비, 명령, (이전, 이후)) — 상태 필드 `is_active`
+STAGE_TRANSITIONS: list[
+    tuple[
+        str,
+        Callable[[ScenarioContext], UUID],
+        Callable[[ScenarioContext, UUID], object],
+        tuple[bool, bool],
+    ]
+] = [
+    ("pipeline_stage.deactivate", _new_stage, stage_deactivate, (True, False)),
+    ("pipeline_stage.reactivate", _stage_deactivate, stage_reactivate, (False, True)),
 ]

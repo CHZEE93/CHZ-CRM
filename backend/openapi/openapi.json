@@ -9510,7 +9510,6 @@
             "type": "boolean"
           },
           "label": {
-            "maxLength": 100,
             "minLength": 1,
             "title": "Label",
             "type": "string"
@@ -9727,7 +9726,6 @@
           "label": {
             "anyOf": [
               {
-                "maxLength": 100,
                 "minLength": 1,
                 "type": "string"
               },
@@ -14139,6 +14137,20 @@
       "get": {
         "description": "기본 파이프라인과 단계 전체(비활성 포함, 정렬 순) + `ETag`(= `pipeline.version`).\n\n단계마다 열린 기회 수(기업 전체, 건수만)와 `availableActions`.",
         "operationId": "get_pipeline_api_v1_admin_pipeline_get",
+        "parameters": [
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
