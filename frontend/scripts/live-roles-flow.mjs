@@ -94,13 +94,17 @@ async function main() {
     await member.getByLabel('현재 비밀번호').fill(FIRST_PW);
     await member.getByLabel('새 비밀번호', { exact: true }).fill(NEXT_PW);
     await member.getByLabel('새 비밀번호 확인').fill(NEXT_PW);
-    await member.getByRole('button', { name: '비밀번호 변경' }).click();
+    await member.getByRole('button', { name: '비밀번호 변경', exact: true }).click();
     await member.waitForURL((u) => u.pathname !== '/password-change');
     await member.goto(`${base}/opportunities`, { waitUntil: 'networkidle' });
-    check(await member.getByRole('link', { name: 'Lead' }).count(), '새 사용자 메뉴에 Lead가 있다');
+    check(await member.getByRole('link', { name: 'Lead', exact: true }).count(), '새 사용자 메뉴에 Lead가 있다');
 
     // 키보드: 편집표의 Lead 행을 모두 `없음`으로
-    for (const select of await admin.locator('tr[data-permission^="lead."] select').all()) {
+    // `lead.read`를 빼면 부여가 없던 Lead 행은 선택이 비활성이 된다 — 비활성·이미 `없음`인 칸에는 키를 보내지 않는다
+    const leadRows = await admin.locator('tr[data-permission^="lead."]').evaluateAll((trs) => trs.map((tr) => tr.getAttribute('data-permission')));
+    for (const permission of leadRows) {
+      const select = admin.locator(`tr[data-permission="${permission}"] select`);
+      if (!(await select.count()) || !(await select.isEnabled()) || (await select.inputValue()) === '') continue;
       await select.focus();
       await admin.keyboard.press('Home');
       await admin.keyboard.press('Tab');
@@ -112,19 +116,25 @@ async function main() {
     check(true, '관리자가 키보드로 Lead 권한을 빼고 저장');
 
     // 그 사용자는 아직 모른다 — Lead로 가면 서버가 403, 화면이 /auth/me를 다시 읽어 메뉴를 갱신한다
-    await member.getByRole('link', { name: 'Lead' }).click();
+    await member.getByRole('link', { name: 'Lead', exact: true }).click();
     await member.getByText('이 화면을 볼 권한이 없습니다.').waitFor();
     await member.waitForFunction(() => ![...document.querySelectorAll('nav a')].some((a) => a.textContent.trim() === 'Lead'));
     await member.screenshot({ path: path.join(SHOTS, 'live-roles-member-403-light-1440.png') });
     check(true, '다음 요청이 403이고 메뉴에서 Lead가 빠짐');
 
+    // 보고서 조회는 영업기회 조회와 같은 범위여야 한다 — 함께 넓힌다
     await admin.locator('tr[data-permission="opportunity.read"] select').selectOption('COMPANY');
+    await admin.locator('tr[data-permission="report.read"] select').selectOption('COMPANY');
     await admin.getByRole('button', { name: '권한 저장' }).click();
     const dialog = admin.getByRole('dialog');
     check(/구성원 1명/.test(await dialog.innerText()), '넓히는 변경은 구성원 수와 함께 확인');
-    await dialog.getByRole('button', { name: '저장' }).click();
+    // 422도 확인 창을 닫으므로 창이 아니라 응답 코드를 본다
+    const [saved] = await Promise.all([
+      admin.waitForResponse((r) => r.request().method() === 'PUT' && r.url().endsWith(`/admin/roles/${roleId}/permissions`)),
+      dialog.getByRole('button', { name: '저장' }).click(),
+    ]);
+    check(saved.status() === 200, `확인 뒤 저장(${saved.status()})`);
     await dialog.waitFor({ state: 'detached' });
-    check(true, '확인 뒤 저장');
   } catch (e) {
     check(false, `흐름 중단: ${e.message.split('\n')[0]}`);
   } finally {
