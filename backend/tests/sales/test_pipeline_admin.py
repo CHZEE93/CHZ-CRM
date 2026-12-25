@@ -232,6 +232,51 @@ def test_label_rules_trim_length_and_active_duplicates(env: Env) -> None:
     assert res.status_code == 200 and by_label(res.json(), "SITE VISIT")
 
 
+def test_label_length_is_checked_after_trimming_on_create_and_patch(env: Env) -> None:
+    """경계: 공백 포함 100자 초과라도 자르면 100자면 통과(자른 값 저장), 자른 뒤 101자는 422 TOO_LONG,
+    공백만은 422 REQUIRED — 추가·수정 모두. 다른 필드 오류와도 한 응답에 모인다."""
+    co = fresh_company(env)
+    pad = " " * 5
+    version = get_pipeline(co.admin)["version"]
+
+    def post(body: Any) -> Any:
+        return co.admin.post(STAGES, json=body, headers=if_match(version))
+
+    res = post({"label": pad + "가" * 100 + pad})
+    assert res.status_code == 201, res.text
+    created = stage(res.json(), "CUSTOM_1")
+    assert created["label"] == "가" * 100
+    version = res.json()["version"]
+    _field_error(post({"label": pad + "나" * 101 + pad}), "label", "TOO_LONG")
+    _field_error(post({"label": pad + pad}), "label", "REQUIRED")
+    both = _error(
+        post({"label": pad + "나" * 101 + pad, "allowsQuoteSend": "아니오"}),
+        422,
+        "VALIDATION_ERROR",
+    )
+    assert sorted(e["field"] for e in both["errors"]) == ["allowsQuoteSend", "label"], both
+    assert [e["code"] for e in both["errors"] if e["field"] == "label"] == ["TOO_LONG"], both
+    only = _error(
+        post({"label": pad + "나" * 100 + pad, "allowsQuoteSend": "아니오"}),
+        422,
+        "VALIDATION_ERROR",
+    )
+    assert [e["field"] for e in only["errors"]] == ["allowsQuoteSend"], only
+    assert get_pipeline(co.admin)["version"] == version  # 거부는 버전을 올리지 않는다
+
+    proposal = stage(get_pipeline(co.admin), "PROPOSAL")
+    res = patch_stage(co.admin, proposal["id"], {"label": pad + "다" * 100 + pad})
+    assert res.status_code == 200, res.text
+    assert stage(res.json(), "PROPOSAL")["label"] == "다" * 100
+    _field_error(
+        patch_stage(co.admin, proposal["id"], {"label": pad + "라" * 101 + pad}),
+        "label",
+        "TOO_LONG",
+    )
+    _field_error(patch_stage(co.admin, proposal["id"], {"label": pad}), "label", "REQUIRED")
+    assert stage(get_pipeline(co.admin), "PROPOSAL")["label"] == "다" * 100
+
+
 def test_inactive_stage_label_can_be_reused_and_blocks_its_own_reactivation(env: Env) -> None:
     """중복은 사용 중인 단계끼리만 — 끈 단계의 이름은 다시 쓸 수 있고, 그 단계를 다시 켜려면 이름을 바꿔야 한다.
     재활성화의 이 422는 availableActions에 미리 싣지 않는다(실제 요청에서만)."""

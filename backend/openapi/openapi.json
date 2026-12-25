@@ -9510,7 +9510,6 @@
             "type": "boolean"
           },
           "label": {
-            "maxLength": 100,
             "minLength": 1,
             "title": "Label",
             "type": "string"
@@ -9727,7 +9726,6 @@
           "label": {
             "anyOf": [
               {
-                "maxLength": 100,
                 "minLength": 1,
                 "type": "string"
               },

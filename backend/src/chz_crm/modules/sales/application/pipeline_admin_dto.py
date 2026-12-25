@@ -15,7 +15,7 @@ from uuid import UUID
 from pydantic import Field
 
 from chz_crm.modules.sales.application.opportunity_dto import StageCategory, StageKey
-from chz_crm.modules.sales.domain.stage_rules import LABEL_MAX
+from chz_crm.modules.sales.domain.stage_rules import LABEL_MAX, normalize_label
 from chz_crm.shared.api_model import (
     ApiModel,
     ApiRequest,
@@ -28,13 +28,23 @@ from chz_crm.shared.api_model import (
 MAX_ORDER_IDS = 500
 
 
-def _blank_label(data: Mapping[str, Any], *, required: bool) -> list[tuple[str, str, str]]:
+def _label_errors(data: Mapping[str, Any], *, required: bool) -> list[tuple[str, str, str]]:
+    """표시명 길이는 **앞뒤 공백을 자른 뒤** 1~LABEL_MAX자다(스키마는 자르기 전 길이를 보지 않는다).
+
+    다른 필드의 스키마 오류와 한 응답에 모으기 위한 것이고, 스키마를 통과하면 같은 판정을
+    `stage_rules.check_label`이 한다(같은 코드·필드).
+    """
     if not (required or "label" in data):
         return []
     label = raw_text(data, "label")
-    if label is None or label.strip():
+    if label is None:
         return []
-    return [("label", "REQUIRED", "필수 항목입니다.")]
+    value = normalize_label(label)
+    if not value:
+        return [("label", "REQUIRED", "필수 항목입니다.")]
+    if len(value) > LABEL_MAX:
+        return [("label", "TOO_LONG", f"{LABEL_MAX}자까지 입력할 수 있습니다.")]
+    return []
 
 
 class AdminPipelineStageOut(ApiModel):
@@ -68,10 +78,10 @@ class StageCreateIn(ApiRequest):
 
     @classmethod
     def semantic_errors(cls, data: Mapping[str, Any]) -> list[tuple[str, str, str]]:
-        return _blank_label(data, required=True)
+        return _label_errors(data, required=True)
 
-    #: 1~100자(앞뒤 공백 제외). 사용 중인 단계와 같은 이름이면 422 `label`·`INVALID_VALUE`
-    label: str = Field(min_length=1, max_length=LABEL_MAX)
+    #: 앞뒤 공백을 자른 뒤 1~100자(자른 값으로 저장). 사용 중인 단계와 같은 이름이면 422 `label`·`INVALID_VALUE`
+    label: str = Field(min_length=1)
     #: 견적 발송 가능 여부(기본 false)
     allows_quote_send: bool = False
 
@@ -81,9 +91,10 @@ class StagePatchIn(ApiRequest):
 
     @classmethod
     def semantic_errors(cls, data: Mapping[str, Any]) -> list[tuple[str, str, str]]:
-        return _blank_label(data, required=False)
+        return _label_errors(data, required=False)
 
-    label: str | None = Field(default=None, min_length=1, max_length=LABEL_MAX)
+    #: 앞뒤 공백을 자른 뒤 1~100자(자른 값으로 저장)
+    label: str | None = Field(default=None, min_length=1)
     #: 끄면 그 단계에 있는 기회의 발송만 막힌다. 마지막 발송 가능 단계면 409 `QUOTE_SEND_STAGE_REQUIRED`
     allows_quote_send: bool | None = None
 
