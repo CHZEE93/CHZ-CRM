@@ -9660,6 +9660,17 @@
             "title": "Grants",
             "type": "array"
           },
+          "lockedMessage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lockedmessage"
+          },
           "lockedReason": {
             "anyOf": [
               {
@@ -9675,6 +9686,32 @@
           "permission": {
             "title": "Permission",
             "type": "string"
+          },
+          "scopeBoundBy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scopeboundby"
+          },
+          "scopeBoundMode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "AT_MOST",
+                  "SAME"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scopeboundmode"
           }
         },
         "required": [
@@ -9682,7 +9719,10 @@
           "grants",
           "allowedScopes",
           "editable",
-          "lockedReason"
+          "lockedReason",
+          "scopeBoundBy",
+          "scopeBoundMode",
+          "lockedMessage"
         ],
         "title": "RolePermissionRowOut",
         "type": "object"

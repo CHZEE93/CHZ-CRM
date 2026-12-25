@@ -19,6 +19,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from typing import Literal
 
 from chz_crm.modules.iam.domain.rbac import (
     PERMISSION_ORDER,
@@ -72,6 +73,36 @@ def read_pair(permission: str) -> str | None:
         return _SAME_SCOPE_PAIR[permission]
     pair = f"{permission.split('.', 1)[0]}.read"
     return None if pair == permission else pair
+
+
+#: 편집할 수 없는 권한의 사용자 문구 — 422 위반 문구와 편집표 `lockedMessage`가 같은 상수를 쓴다
+NOT_ASSIGNABLE_MESSAGE = "관리자 권한과 감사 기록 조회 권한은 다른 역할에 줄 수 없습니다."
+FIXED_MESSAGE = "고객·담당자 조회 권한은 바꿀 수 없습니다. 보내지 않으면 지금 값을 유지합니다."
+
+#: 편집표 `scopeBoundMode`: 묶는 조회 권한의 FULL 범위 **이하**로만(`AT_MOST`) / **같은** 범위로만(`SAME`)
+BoundMode = Literal["AT_MOST", "SAME"]
+
+
+def locked_message(permission: str) -> str | None:
+    """권한 목록에 있지만 편집할 수 없는 권한의 문구(편집표 `lockedMessage`·422 문구). 편집할 수 있으면 None."""
+    if permission in NOT_ASSIGNABLE:
+        return NOT_ASSIGNABLE_MESSAGE
+    if permission in FIXED:
+        return FIXED_MESSAGE
+    return None
+
+
+def scope_bound(permission: str) -> tuple[str, BoundMode] | None:
+    """편집표 `scopeBoundBy`·`scopeBoundMode`(A-5-4): 이 권한의 범위를 묶는 조회 권한과 방식.
+
+    그 조회 권한이 그 역할에 FULL로 없으면 이 권한은 줄 수 없다. 편집할 수 없는 권한·조회 권한 자신은 None.
+    `check_replacement`가 같은 함수를 쓴다(규칙 한 곳)."""
+    if not is_editable(permission):
+        return None
+    pair = read_pair(permission)
+    if pair is None:
+        return None
+    return pair, ("SAME" if permission in _SAME_SCOPE_PAIR else "AT_MOST")
 
 
 # ---------------------------------------------------------------- 역할 단위 잠금 (A-1·A-4)
@@ -147,16 +178,9 @@ def _full_scope(grants: Iterable[Grant], permission: str) -> Scope | None:
 def _item_violation(permission: str, scope: str) -> tuple[str, str] | None:
     if permission not in PERMISSIONS:
         return ("INVALID_CHOICE", "권한 목록에 없는 권한입니다.")
-    if permission in NOT_ASSIGNABLE:
-        return (
-            PERMISSION_NOT_ASSIGNABLE,
-            "관리자 권한과 감사 기록 조회 권한은 다른 역할에 줄 수 없습니다.",
-        )
-    if permission in FIXED:
-        return (
-            PERMISSION_NOT_ASSIGNABLE,
-            "고객·담당자 조회 권한은 바꿀 수 없습니다. 보내지 않으면 지금 값을 유지합니다.",
-        )
+    locked = locked_message(permission)
+    if locked is not None:
+        return (PERMISSION_NOT_ASSIGNABLE, locked)
     if scope == Scope.TEAM.value:
         return (PERMISSION_NOT_ASSIGNABLE, "팀 범위(TEAM)는 아직 지원하지 않습니다.")
     if Scope(scope) not in allowed_scopes(permission):
@@ -188,9 +212,10 @@ def check_replacement(
     fixed = tuple(g for g in current if g.permission in FIXED)
     after = (*fixed, *(g for _, g in accepted))
     for i, grant in accepted:
-        pair = read_pair(grant.permission)
-        if pair is None:
+        bound = scope_bound(grant.permission)
+        if bound is None:
             continue
+        pair, mode = bound
         limit = _full_scope(after, pair)
         if limit is None:
             violations.append(
@@ -200,7 +225,7 @@ def check_replacement(
                     f"{pair} 권한(전체 보기)이 없어 이 권한을 줄 수 없습니다.",
                 )
             )
-        elif grant.permission in _SAME_SCOPE_PAIR and grant.scope is not limit:
+        elif mode == "SAME" and grant.scope is not limit:
             violations.append(
                 Violation(
                     i,

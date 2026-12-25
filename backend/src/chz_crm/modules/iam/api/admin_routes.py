@@ -186,6 +186,7 @@ def role_out(view: role_admin.RoleView) -> AdminRoleDetailOut:
     rows = []
     for permission in PERMISSION_ORDER:
         editable = role_rules.is_editable(permission)
+        bound = role_rules.scope_bound(permission)
         rows.append(
             RolePermissionRowOut(
                 permission=permission,
@@ -202,6 +203,9 @@ def role_out(view: role_admin.RoleView) -> AdminRoleDetailOut:
                 ],
                 editable=editable,
                 locked_reason=None if editable else role_rules.PERMISSION_NOT_ASSIGNABLE,
+                scope_bound_by=bound[0] if bound else None,
+                scope_bound_mode=bound[1] if bound else None,
+                locked_message=role_rules.locked_message(permission),
             )
         )
     facts = view.facts

@@ -4919,6 +4919,10 @@ export type RolePermissionRowOut = {
      */
     grants: Array<RoleGrantOut>;
     /**
+     * Lockedmessage
+     */
+    lockedMessage: string | null;
+    /**
      * Lockedreason
      */
     lockedReason: 'PERMISSION_NOT_ASSIGNABLE' | null;
@@ -4926,6 +4930,14 @@ export type RolePermissionRowOut = {
      * Permission
      */
     permission: string;
+    /**
+     * Scopeboundby
+     */
+    scopeBoundBy: string | null;
+    /**
+     * Scopeboundmode
+     */
+    scopeBoundMode: 'AT_MOST' | 'SAME' | null;
 };
 
 /**
