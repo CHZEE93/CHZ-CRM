@@ -17,7 +17,7 @@ import { isApiError, isApiErrorOf } from '../api/problem';
 import { canAny, PERM } from '../auth/user';
 import { useCurrentUser } from '../auth/UserContext';
 import { useApi } from '../customer/api';
-import { ActionButton, resolveActions, type ActionSpec, type ResolvedAction } from '../detail/actions';
+import { ActionButton, resolveActions, withoutRedundantToggle, type ActionSpec, type ResolvedAction } from '../detail/actions';
 import { CheckboxField, ConfirmDialog, ErrorBanner, ModalForm, TextField, useAppForm, useModalFlow } from '../forms';
 import { refreshStageData } from '../opportunity/api';
 import { ForbiddenState } from '../pages/states';
@@ -49,7 +49,7 @@ const SPECS: readonly ActionSpec[] = [
  * 두 버튼을 빼고 사유만 한 번 남긴다. 판단은 서버의 enabled·reasonCode만 쓴다.
  */
 function rowActions(s: AdminStage): { actions: ResolvedAction[]; blocked: { key: string; label: string | null; action: ResolvedAction }[] } {
-  const available = s.availableActions.filter((a) => !((a.action === 'deactivate' || a.action === 'reactivate') && !a.enabled && a.reasonCode === 'INVALID_STATE_TRANSITION'));
+  const available = withoutRedundantToggle(s.availableActions, ['deactivate', 'reactivate']);
   const all = resolveActions(SPECS, available).secondary;
   const off = all.find((a) => a.action === 'deactivate' && !a.enabled);
   const on = all.find((a) => a.action === 'reactivate' && !a.enabled);

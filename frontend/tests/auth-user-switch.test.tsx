@@ -86,6 +86,10 @@ function server({ role = 'SALES_REP', otherRole, otherMustChange = false }: Opts
       const area = { available: false, count: null, items: null };
       return reply({ asOf: '2026-12-25T03:00:00Z', asOfDate: '2026-12-25', timezone: 'Asia/Seoul', limit: 5, today: { available: true, count: 0, items: [] }, overdue: area, pendingApproval: area, actionRequired: area });
     }
+    if (p === '/admin/pipeline') {
+      const stage = { id: 's1', stageKey: 'PROPOSAL', label: '제안', category: 'OPEN', sortOrder: 10, allowsQuoteSend: true, isActive: true, openOpportunityCount: 0, availableActions: [{ action: 'update', enabled: true, reasonCode: null }] };
+      return reply({ id: 'pl-1', name: '기본', version: 1, stages: [stage] });
+    }
     if (p.startsWith('/integration/')) {
       const res = integration.handle({ method, url: url.href, headers: {}, body: undefined });
       return reply(JSON.parse(res.body), res.status);
@@ -210,6 +214,24 @@ describe('다른 사용자로 다시 로그인: 이전 사용자의 화면이 �
     w.stop();
     expect(w.exposed).toEqual([]);
     expect(carriesA(srv.afterLogin)).toEqual([]);
+  });
+
+  it('단계 관리의 수정 창에 입력 중이어도 옛 화면을 내리고, 입력이 새 사용자로 나가지 않는다', async () => {
+    const user = userEvent.setup();
+    const srv = server({ role: 'ADMIN' });
+    const router = open('/admin/pipeline', srv);
+    await user.click(await screen.findByRole('button', { name: '편집' }));
+    const input = await screen.findByLabelText<HTMLInputElement>(/표시명/);
+    await user.clear(input);
+    await user.type(input, 'ZZA입력중');
+    await expire(srv);
+    const w = watch();
+    await signIn(user, modal());
+    await landed(router);
+    w.stop();
+    expect(w.exposed).toEqual([]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(srv.afterLogin.filter((r) => r.includes('/admin/pipeline'))).toEqual([]);
   });
 
   it('`로그인 화면으로`를 거쳐 로그인해도 이전 사용자의 값이 없다', async () => {
