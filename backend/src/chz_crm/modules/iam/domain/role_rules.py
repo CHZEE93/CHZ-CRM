@@ -75,21 +75,31 @@ def read_pair(permission: str) -> str | None:
     return None if pair == permission else pair
 
 
-#: 편집할 수 없는 권한의 사용자 문구 — 422 위반 문구와 편집표 `lockedMessage`가 같은 상수를 쓴다
+#: 편집할 수 없는 권한의 화면 문구(편집표 `lockedMessage`) — 422 위반 문구가 이 문장으로 시작한다
 NOT_ASSIGNABLE_MESSAGE = "관리자 권한과 감사 기록 조회 권한은 다른 역할에 줄 수 없습니다."
-FIXED_MESSAGE = "고객·담당자 조회 권한은 바꿀 수 없습니다. 보내지 않으면 지금 값을 유지합니다."
+FIXED_MESSAGE = "고객·담당자 조회 권한은 바꿀 수 없습니다."
+#: 고정 권한을 보냈을 때 422 문구 = 화면 문구 + API 설명(보내지 않으면 서버가 지금 값을 둔다)
+FIXED_VIOLATION_MESSAGE = f"{FIXED_MESSAGE} 보내지 않으면 지금 값을 유지합니다."
 
 #: 편집표 `scopeBoundMode`: 묶는 조회 권한의 FULL 범위 **이하**로만(`AT_MOST`) / **같은** 범위로만(`SAME`)
 BoundMode = Literal["AT_MOST", "SAME"]
 
 
 def locked_message(permission: str) -> str | None:
-    """권한 목록에 있지만 편집할 수 없는 권한의 문구(편집표 `lockedMessage`·422 문구). 편집할 수 있으면 None."""
+    """권한 목록에 있지만 편집할 수 없는 권한의 화면 문구(편집표 `lockedMessage`). 편집할 수 있으면 None.
+    422 문구(`locked_violation_message`)는 이 문장으로 시작한다."""
     if permission in NOT_ASSIGNABLE:
         return NOT_ASSIGNABLE_MESSAGE
     if permission in FIXED:
         return FIXED_MESSAGE
     return None
+
+
+def locked_violation_message(permission: str) -> str | None:
+    """편집할 수 없는 권한을 보냈을 때 422 문구. 편집할 수 있으면 None."""
+    if permission in FIXED:
+        return FIXED_VIOLATION_MESSAGE
+    return locked_message(permission)
 
 
 def scope_bound(permission: str) -> tuple[str, BoundMode] | None:
@@ -178,7 +188,7 @@ def _full_scope(grants: Iterable[Grant], permission: str) -> Scope | None:
 def _item_violation(permission: str, scope: str) -> tuple[str, str] | None:
     if permission not in PERMISSIONS:
         return ("INVALID_CHOICE", "권한 목록에 없는 권한입니다.")
-    locked = locked_message(permission)
+    locked = locked_violation_message(permission)
     if locked is not None:
         return (PERMISSION_NOT_ASSIGNABLE, locked)
     if scope == Scope.TEAM.value:
