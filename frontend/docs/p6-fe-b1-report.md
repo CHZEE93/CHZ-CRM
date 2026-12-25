@@ -32,7 +32,7 @@
 ## 코디네이터 표와의 관계
 
 - (1) `INVALID_STATE_TRANSITION`인 비활성화·재활성화만 숨긴다. `withoutRedundantToggle`은 이 브랜치에 없어 같은 결과를 내는 필터를 뒀다. **P6-FE-a 병합 뒤 그 도우미로 교체**(`src/admin/PipelinePage.tsx` `rowActions`, TODO 표시).
-  - 결과: 성공·실패 단계에는 표의 사유 순서대로 비활성 버튼 두 개와 같은 사유 두 줄이 보인다.
+  - 비활성화·재활성화가 둘 다 비활성이고 사유 코드가 같으면 두 버튼을 빼고 사유를 한 번만 보인다(코디네이터 결정, 후속 작업).
 - (2) 누를 때의 409 `STAGE_IN_USE`는 건수 + 안내 후 다시 읽기. 수정의 `STAGE_PROTECTED`·`QUOTE_SEND_STAGE_REQUIRED`는 창 안, 422 label은 칸 아래.
 - (3) 422 `stageId`/`targetStageId` `INVALID_CHOICE`에 더해 `targetStageId` `REQUIRED`도 단계를 다시 읽는다. 재개 창에 대상 단계 칸이 열리고 알림이 뜬다.
 - (4) `/auth/me`의 단계를 주는 `useStages()`(`src/auth/UserContext.tsx`)를 쓰는 화면은 없다. Kanban·상세 단계 막대·재개·필터·행 메뉴·견적 발송 표시는 `GET /pipeline-stages`, 대시보드는 `/reports/pipeline-summary`, 이력은 응답 참조의 `label`·`isActive`.

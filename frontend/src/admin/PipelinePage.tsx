@@ -43,11 +43,21 @@ const SPECS: readonly ActionSpec[] = [
   { action: 'reactivate', label: '재활성화', placement: 'secondary' },
 ];
 
-/** 그릴 버튼: 서버 목록 중 이미 그 상태라 뜻이 없는 전환을 뺀 것 */
-function rowActions(s: AdminStage): ResolvedAction[] {
+/**
+ * 그릴 버튼과 사유 줄. 이미 그 상태라 뜻이 없는 전환은 뺀다. 비활성화·재활성화가 둘 다 비활성이고 사유 코드가 같으면
+ * 두 버튼을 빼고 사유만 한 번 남긴다. 판단은 서버의 enabled·reasonCode만 쓴다.
+ */
+function rowActions(s: AdminStage): { actions: ResolvedAction[]; blocked: { key: string; label: string | null; action: ResolvedAction }[] } {
   // TODO(P6-FE-a 병합 뒤): detail/actions.tsx 의 withoutRedundantToggle(…, ['deactivate','reactivate']) 로 교체. 지금은 같은 결과를 낸다
   const available = s.availableActions.filter((a) => !((a.action === 'deactivate' || a.action === 'reactivate') && !a.enabled && a.reasonCode === 'INVALID_STATE_TRANSITION'));
-  return resolveActions(SPECS, available).secondary;
+  const all = resolveActions(SPECS, available).secondary;
+  const off = all.find((a) => a.action === 'deactivate' && !a.enabled);
+  const on = all.find((a) => a.action === 'reactivate' && !a.enabled);
+  const same = off && on && off.source?.reasonCode === on.source?.reasonCode ? off : null;
+  const actions = same ? all.filter((a) => a.action !== 'deactivate' && a.action !== 'reactivate') : all;
+  const blocked = actions.filter((a) => !a.enabled).map((a) => ({ key: a.action, label: a.label as string | null, action: a }));
+  if (same) blocked.push({ key: 'toggle', label: null, action: same });
+  return { actions, blocked };
 }
 
 type Flow = 'create' | 'edit' | 'toggle';
@@ -218,19 +228,19 @@ function Loaded({ api, pipeline }: { api: ApiClient; pipeline: Pipeline }) {
 
   const rowsOf = (stages: readonly AdminStage[], sortable: boolean) =>
     stages.map((s, i) => {
-      const actions = rowActions(s);
-      const blocked = actions.filter((a) => !a.enabled);
+      const { actions, blocked } = rowActions(s);
       return (
         <tr key={s.id} data-row-id={s.id} data-stage={s.stageKey} {...(sortable ? dragProps(s, i) : {})}>
           {sortable && <td className="num">{i + 1}</td>}
           <td className="c-hist-chg">
             <b>{s.label}</b> <span className={`p-chip ${s.isActive ? 'success' : 'gray'}`}>{s.isActive ? '사용' : '비활성'}</span>{' '}
             <span className="p-chip line">{s.allowsQuoteSend ? '견적 발송 가능' : '견적 발송 불가'}</span>
-            {blocked.map((a) => (
+            {blocked.map(({ key, label, action: a }) => (
               // 사유는 버튼에도 붙어 있다(보조 기술) — 여기는 눌러 보기 전에 눈으로 읽는 줄
-              <div className="p-hint" key={a.action} data-slot="blocked-reason" data-reason={a.source?.reasonCode ?? undefined}>
+              <div className="p-hint" key={key} data-slot="blocked-reason" data-reason={a.source?.reasonCode ?? undefined}>
                 <span aria-hidden="true">ⓘ </span>
-                {a.label} 불가: {a.source?.reasonCode === 'STAGE_IN_USE' ? inUseNote(s, s.openOpportunityCount) : a.reason}
+                {label && `${label} 불가: `}
+                {a.source?.reasonCode === 'STAGE_IN_USE' ? inUseNote(s, s.openOpportunityCount) : a.reason}
               </div>
             ))}
           </td>

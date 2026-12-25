@@ -218,6 +218,55 @@ describe('목록', () => {
     expect(button('s2', 'deactivate')).toBeNull();
   });
 
+  it('비활성화·재활성화가 둘 다 비활성이고 사유가 같으면 버튼 없이 사유를 한 번만(단계 종류와 무관)', async () => {
+    server.mode.override = {
+      s2: [
+        { action: 'update', enabled: true, reasonCode: null },
+        { action: 'deactivate', enabled: false, reasonCode: 'STAGE_PROTECTED' },
+        { action: 'reactivate', enabled: false, reasonCode: 'STAGE_PROTECTED' },
+      ],
+    };
+    renderPage();
+    await loaded();
+    for (const id of ['s2', 'w']) {
+      expect(button(id, 'update')).toBeTruthy();
+      expect(button(id, 'deactivate')).toBeNull();
+      expect(button(id, 'reactivate')).toBeNull();
+      expect(reasons(id)).toHaveLength(1);
+      expect(reasons(id)[0]).toContain('성공·실패 단계는 표시명만 바꿀 수 있습니다.');
+      expect(reasons(id)[0]).not.toContain('불가:');
+    }
+  });
+
+  it('한쪽만 비활성이면 버튼 둘과 그쪽 사유를 보인다', async () => {
+    server.mode.override = {
+      w: [
+        { action: 'deactivate', enabled: false, reasonCode: 'STAGE_PROTECTED' },
+        { action: 'reactivate', enabled: true, reasonCode: null },
+      ],
+    };
+    renderPage();
+    await loaded();
+    expect(button('w', 'deactivate')!.getAttribute('aria-disabled')).toBe('true');
+    expect(button('w', 'reactivate')!.getAttribute('aria-disabled')).toBeNull();
+    expect(reasons('w')).toHaveLength(1);
+    expect(reasons('w')[0]).toContain('비활성화 불가:');
+  });
+
+  it('둘 다 비활성이어도 사유가 다르면 버튼과 사유를 각각 보인다', async () => {
+    server.mode.override = {
+      w: [
+        { action: 'deactivate', enabled: false, reasonCode: 'STAGE_PROTECTED' },
+        { action: 'reactivate', enabled: false, reasonCode: 'OPEN_STAGE_REQUIRED' },
+      ],
+    };
+    renderPage();
+    await loaded();
+    expect(button('w', 'deactivate')!.getAttribute('aria-disabled')).toBe('true');
+    expect(button('w', 'reactivate')!.getAttribute('aria-disabled')).toBe('true');
+    expect(reasons('w')).toHaveLength(2);
+  });
+
   it('권한이 없으면 권한 없음 화면(요청 없음)', async () => {
     renderPage({ ...ADMIN, permissions: ADMIN.permissions.filter((p) => p !== PERM.adminPipelineManage) });
     expect(await screen.findByText('이 화면을 볼 권한이 없습니다.')).toBeTruthy();
