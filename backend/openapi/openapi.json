@@ -3758,6 +3758,357 @@
         "title": "HealthResponse",
         "type": "object"
       },
+      "HomeActionArea": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count"
+          },
+          "items": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/HomeActionItem"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Items"
+          }
+        },
+        "required": [
+          "available",
+          "count",
+          "items"
+        ],
+        "title": "HomeActionArea",
+        "type": "object"
+      },
+      "HomeActionItem": {
+        "description": "링크: `/integration/requests/{id}`. 정렬: 요청 행의 마지막 변경 시각 오름차순, 동률 id.",
+        "properties": {
+          "actionCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actioncode"
+          },
+          "customerName": {
+            "title": "Customername",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "quoteNumber": {
+            "title": "Quotenumber",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "quoteNumber",
+          "customerName",
+          "actionCode",
+          "updatedAt"
+        ],
+        "title": "HomeActionItem",
+        "type": "object"
+      },
+      "HomeApprovalArea": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count"
+          },
+          "items": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/HomeApprovalItem"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Items"
+          }
+        },
+        "required": [
+          "available",
+          "count",
+          "items"
+        ],
+        "title": "HomeApprovalArea",
+        "type": "object"
+      },
+      "HomeApprovalItem": {
+        "description": "링크: `/quotations/{id}`. 정렬: 최신 개정의 제출 시각 오름차순(오래 기다린 순), 동률 id.",
+        "properties": {
+          "accountId": {
+            "format": "uuid",
+            "title": "Accountid",
+            "type": "string"
+          },
+          "accountName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accountname"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "title": "Expiresat",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "quoteNumber": {
+            "title": "Quotenumber",
+            "type": "string"
+          },
+          "submittedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submittedat"
+          }
+        },
+        "required": [
+          "id",
+          "quoteNumber",
+          "accountId",
+          "accountName",
+          "submittedAt",
+          "expiresAt"
+        ],
+        "title": "HomeApprovalItem",
+        "type": "object"
+      },
+      "HomeSummary": {
+        "properties": {
+          "actionRequired": {
+            "$ref": "#/components/schemas/HomeActionArea"
+          },
+          "asOf": {
+            "format": "date-time",
+            "title": "Asof",
+            "type": "string"
+          },
+          "asOfDate": {
+            "format": "date",
+            "title": "Asofdate",
+            "type": "string"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "overdue": {
+            "$ref": "#/components/schemas/HomeTaskArea"
+          },
+          "pendingApproval": {
+            "$ref": "#/components/schemas/HomeApprovalArea"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          },
+          "today": {
+            "$ref": "#/components/schemas/HomeTaskArea"
+          }
+        },
+        "required": [
+          "asOf",
+          "asOfDate",
+          "timezone",
+          "limit",
+          "today",
+          "overdue",
+          "pendingApproval",
+          "actionRequired"
+        ],
+        "title": "HomeSummary",
+        "type": "object"
+      },
+      "HomeTargetRef": {
+        "description": "Task의 대상 요약(영업기회 > Lead > 고객 중 하나).",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "OPPORTUNITY",
+              "LEAD",
+              "ACCOUNT"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "label"
+        ],
+        "title": "HomeTargetRef",
+        "type": "object"
+      },
+      "HomeTaskArea": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count"
+          },
+          "items": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/HomeTaskItem"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Items"
+          }
+        },
+        "required": [
+          "available",
+          "count",
+          "items"
+        ],
+        "title": "HomeTaskArea",
+        "type": "object"
+      },
+      "HomeTaskItem": {
+        "description": "링크: `/tasks/{id}`(서랍). 정렬: 기한 오름차순, 동률 id.",
+        "properties": {
+          "dueAt": {
+            "format": "date-time",
+            "title": "Dueat",
+            "type": "string"
+          },
+          "dueDate": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duedate"
+          },
+          "dueDateOnly": {
+            "title": "Duedateonly",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HomeTargetRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "dueAt",
+          "dueDateOnly",
+          "dueDate",
+          "target"
+        ],
+        "title": "HomeTaskItem",
+        "type": "object"
+      },
       "IntegrationMappingsIn": {
         "additionalProperties": false,
         "description": "매핑 등록·정정(§5.3). 공통 매핑 테이블(`external_ref`)에 저장되어 이후 다른 요청에도 쓰인다.\n상업 스냅샷·해시는 바뀌지 않는다. 고객·라인 중 하나 이상.",
@@ -5056,6 +5407,246 @@
         "title": "LossReasonSummary",
         "type": "object"
       },
+      "MappingDetail": {
+        "description": "`PUT` 응답: 목록 항목 + `availableActions`(`update-mapping`).",
+        "properties": {
+          "availableActions": {
+            "items": {
+              "$ref": "#/components/schemas/AvailableAction"
+            },
+            "title": "Availableactions",
+            "type": "array"
+          },
+          "erpId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Erpid"
+          },
+          "erpUom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Erpuom"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "mappingStatus": {
+            "enum": [
+              "MAPPED",
+              "UNMAPPED"
+            ],
+            "title": "Mappingstatus",
+            "type": "string"
+          },
+          "mappingUpdatedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mappingupdatedat"
+          },
+          "mappingUpdatedBy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "targetType": {
+            "enum": [
+              "CUSTOMER",
+              "PRODUCT"
+            ],
+            "title": "Targettype",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "targetType",
+          "id",
+          "number",
+          "name",
+          "status",
+          "mappingStatus",
+          "erpId",
+          "erpUom",
+          "mappingUpdatedAt",
+          "mappingUpdatedBy",
+          "availableActions"
+        ],
+        "title": "MappingDetail",
+        "type": "object"
+      },
+      "MappingItem": {
+        "description": "고객·품목 마스터 한 건의 ERP 매핑 상태(목록 항목·단건 공용). 매핑이 없으면 `erpId` 등은 null, `version` 0.\n\n`version`은 `external_ref` 행에 버전 컬럼이 없어 마지막 변경 시각(`mappingUpdatedAt`)에서 만든 값이다\n(매핑 없음 = 0). `PUT`의 `If-Match`에 그대로 쓴다.",
+        "properties": {
+          "erpId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Erpid"
+          },
+          "erpUom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Erpuom"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "mappingStatus": {
+            "enum": [
+              "MAPPED",
+              "UNMAPPED"
+            ],
+            "title": "Mappingstatus",
+            "type": "string"
+          },
+          "mappingUpdatedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mappingupdatedat"
+          },
+          "mappingUpdatedBy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "targetType": {
+            "enum": [
+              "CUSTOMER",
+              "PRODUCT"
+            ],
+            "title": "Targettype",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "targetType",
+          "id",
+          "number",
+          "name",
+          "status",
+          "mappingStatus",
+          "erpId",
+          "erpUom",
+          "mappingUpdatedAt",
+          "mappingUpdatedBy"
+        ],
+        "title": "MappingItem",
+        "type": "object"
+      },
+      "MappingUpdateIn": {
+        "additionalProperties": false,
+        "description": "마스터 단위 매핑 등록·정정. 고객은 `erpId`만, 품목은 `erpId` + 선택 `erpUom`(없으면 계약 단위 그대로).",
+        "properties": {
+          "erpId": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Erpid",
+            "type": "string"
+          },
+          "erpUom": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Erpuom"
+          }
+        },
+        "required": [
+          "erpId"
+        ],
+        "title": "MappingUpdateIn",
+        "type": "object"
+      },
       "MeCompanyOut": {
         "properties": {
           "id": {
@@ -5904,6 +6495,37 @@
           "total"
         ],
         "title": "Page[LeadItem]",
+        "type": "object"
+      },
+      "Page_MappingItem_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MappingItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "pageSize": {
+            "title": "Pagesize",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "title": "Page[MappingItem]",
         "type": "object"
       },
       "Page_OpportunityItem_": {
@@ -10410,6 +11032,18 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -10694,6 +11328,18 @@
               ],
               "title": "Excludeaccountid"
             }
+          },
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -10756,6 +11402,18 @@
             "schema": {
               "format": "uuid",
               "title": "Account Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
               "type": "string"
             }
           }
@@ -11754,6 +12412,18 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -11927,6 +12597,18 @@
             "schema": {
               "format": "uuid",
               "title": "Activity Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
               "type": "string"
             }
           }
@@ -12141,6 +12823,20 @@
       "get": {
         "description": "코드 그룹(트리). 값 수가 작아 페이지 없음.",
         "operationId": "list_code_sets_api_v1_admin_code_sets_get",
+        "parameters": [
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -12191,6 +12887,18 @@
             "schema": {
               "format": "uuid",
               "title": "Code Set Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
               "type": "string"
             }
           }
@@ -12515,6 +13223,18 @@
             "schema": {
               "format": "uuid",
               "title": "Value Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
               "type": "string"
             }
           }
@@ -13036,6 +13756,20 @@
     "/api/v1/admin/company": {
       "get": {
         "operationId": "get_company_api_v1_admin_company_get",
+        "parameters": [
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -13206,6 +13940,20 @@
       "get": {
         "description": "역할 선택지(MVP 고정 4종).",
         "operationId": "list_roles_api_v1_admin_roles_get",
+        "parameters": [
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -13337,6 +14085,18 @@
               "minimum": 1,
               "title": "Pagesize",
               "type": "integer"
+            }
+          },
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
             }
           }
         ],
@@ -13489,6 +14249,18 @@
             "schema": {
               "format": "uuid",
               "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
               "type": "string"
             }
           }
@@ -14395,6 +15167,18 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -14554,6 +15338,20 @@
     "/api/v1/auth/me": {
       "get": {
         "operationId": "me_api_v1_auth_me_get",
+        "parameters": [
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -14875,6 +15673,18 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -15078,6 +15888,18 @@
               ],
               "title": "Excludecontactid"
             }
+          },
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -15149,6 +15971,18 @@
             "schema": {
               "format": "uuid",
               "title": "Contact Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
               "type": "string"
             }
           }
@@ -15860,6 +16694,20 @@
     "/api/v1/health": {
       "get": {
         "operationId": "health_api_v1_health_get",
+        "parameters": [
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -15885,6 +16733,410 @@
         "summary": "Health",
         "tags": [
           "ops"
+        ]
+      }
+    },
+    "/api/v1/home/summary": {
+      "get": {
+        "description": "홈 요약: 오늘 할 일·지난 할 일(내가 담당인 열린 Task)·승인 대기 견적·조치 필요 연동 요청.",
+        "operationId": "home_summary_api_v1_home_summary_get",
+        "parameters": [
+          {
+            "description": "영역마다 돌려줄 최대 항목 수(기본 5, 최대 20)",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 5,
+              "description": "영역마다 돌려줄 최대 항목 수(기본 5, 최대 20)",
+              "maximum": 20,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)"
+          }
+        },
+        "summary": "Home Summary",
+        "tags": [
+          "reporting"
+        ]
+      }
+    },
+    "/api/v1/integration/mappings": {
+      "get": {
+        "description": "고객·품목별 ERP 매핑 상태 목록(offset). `targetType` 필수. 매핑이 없는 마스터도 나온다(`UNMAPPED`).",
+        "operationId": "list_mappings_api_v1_integration_mappings_get",
+        "parameters": [
+          {
+            "description": "대상 종류",
+            "in": "query",
+            "name": "targetType",
+            "required": true,
+            "schema": {
+              "enum": [
+                "CUSTOMER",
+                "PRODUCT"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "페이지 번호(1부터).",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "페이지 크기(최대 200). 초과하면 400 PAGE_SIZE_EXCEEDED(잘라내지 않음).",
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "정렬 `-a,b`(앞의 `-`는 내림차순). 허용: erpId, mappingUpdatedAt, name, number. 마지막 기준은 항상 id(없으면 id 오름차순을 붙인다). 허용 밖은 400 INVALID_SORT.",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "number",
+              "type": "string"
+            }
+          },
+          {
+            "description": "검색어.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "매핑 상태 `MAPPED|UNMAPPED`. 없으면 전체.",
+            "in": "query",
+            "name": "mappingStatus",
+            "required": false,
+            "schema": {
+              "enum": [
+                "MAPPED",
+                "UNMAPPED"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "status 일치. 같은 키를 반복하면 IN.",
+            "explode": true,
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "style": "form"
+          },
+          {
+            "description": "status ne.",
+            "in": "query",
+            "name": "status[ne]",
+            "required": false,
+            "schema": {
+              "enum": [
+                "ACTIVE",
+                "ARCHIVED"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "status IN — 쉼표 구분 값(반복 가능), 최대 100개.",
+            "in": "query",
+            "name": "status[in]",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_MappingItem_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "형식 오류·허용되지 않은 필터/정렬·페이지 크기 초과 (INVALID_FILTER, INVALID_SORT, PAGE_SIZE_EXCEEDED, …)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)"
+          }
+        },
+        "summary": "List Mappings",
+        "tags": [
+          "integration"
+        ],
+        "x-list-mode": "offset"
+      }
+    },
+    "/api/v1/integration/mappings/{target_type}/{target_id}": {
+      "put": {
+        "description": "마스터 단위 ERP 매핑 등록·정정(고객 `erpId`, 품목 `erpId` + 선택 `erpUom`). 요청 단위\n`PUT /integration/requests/{id}/mappings`와 같은 규칙·감사(`integration.mapping.update`). `If-Match` 필수 —\n목록 항목의 `version`(매핑 없음 = 0). 다른 고객·품목에 이미 연결된 ERP ID는 422 `EXTERNAL_ID_ALREADY_LINKED`.",
+        "operationId": "update_master_mapping_api_v1_integration_mappings__target_type___target_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "target_type",
+            "required": true,
+            "schema": {
+              "enum": [
+                "CUSTOMER",
+                "PRODUCT"
+              ],
+              "title": "Target Type",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "target_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Target Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "전송 멱등 키(출력 가능한 ASCII 1~200자, 보통 UUID). 보내기마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송. 같은 키·같은 요청이면 첫 성공 응답을 재생, 같은 키·다른 요청이면 422 IDEMPOTENCY_KEY_REUSED, 앞 요청이 처리 중이면 409 IDEMPOTENCY_IN_PROGRESS.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "전송 멱등 키(출력 가능한 ASCII 1~200자, 보통 UUID). 보내기마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송. 같은 키·같은 요청이면 첫 성공 응답을 재생, 같은 키·다른 요청이면 422 IDEMPOTENCY_KEY_REUSED, 앞 요청이 처리 중이면 409 IDEMPOTENCY_IN_PROGRESS.",
+              "title": "Idempotency-Key"
+            }
+          },
+          {
+            "description": "낙관적 잠금 버전. 응답의 ETag 또는 본문 version을 `\"3\"` 형식으로 보낸다(`W/\"3\"`도 같은 버전으로 본다). 없으면 428, 버전이 다르면 412(currentVersion 포함), 형식 오류·`*`·여러 태그는 400.",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "낙관적 잠금 버전. 응답의 ETag 또는 본문 version을 `\"3\"` 형식으로 보낸다(`W/\"3\"`도 같은 버전으로 본다). 없으면 428, 버전이 다르면 412(currentVersion 포함), 형식 오류·`*`·여러 태그는 400.",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MappingUpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MappingDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "형식 오류·허용되지 않은 필터/정렬·페이지 크기 초과 (INVALID_FILTER, INVALID_SORT, PAGE_SIZE_EXCEEDED, …)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "없음 또는 범위 밖"
+          },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionConflictProblem"
+                }
+              }
+            },
+            "description": "If-Match 버전 불일치 (VERSION_CONFLICT, currentVersion 포함)"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "If-Match 없음 (PRECONDITION_REQUIRED)"
+          }
+        },
+        "summary": "Update Master Mapping",
+        "tags": [
+          "integration"
         ]
       }
     },
@@ -16148,6 +17400,18 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -16382,6 +17646,18 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -16445,6 +17721,18 @@
             "schema": {
               "format": "uuid",
               "title": "Request Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
               "type": "string"
             }
           }
@@ -17137,6 +18425,18 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -17300,6 +18600,18 @@
             "schema": {
               "format": "uuid",
               "title": "Lead Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
               "type": "string"
             }
           }
@@ -18457,6 +19769,20 @@
       "get": {
         "description": "소유자 지정·이관 후보(같은 기업의 활성 구성원, 표시 이름 순). 여기 있는 사람을 지정하면 409\n`INACTIVE_ASSIGNEE`가 나지 않는다.",
         "operationId": "list_assignable_members_api_v1_lookups_assignable_members_get",
+        "parameters": [
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -18498,6 +19824,18 @@
               "maxLength": 50,
               "minLength": 1,
               "title": "Code Set",
+              "type": "string"
+            }
+          },
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
               "type": "string"
             }
           }
@@ -18554,6 +19892,20 @@
       "get": {
         "description": "활성 세율(상품 등록의 `defaultTaxRateId`). 기본 세율이 먼저.",
         "operationId": "list_tax_rates_api_v1_lookups_tax_rates_get",
+        "parameters": [
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -18586,6 +19938,20 @@
       "get": {
         "description": "판매 단위(상품 등록의 `uomId`). 코드 순.",
         "operationId": "list_units_of_measure_api_v1_lookups_units_of_measure_get",
+        "parameters": [
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -19200,6 +20566,18 @@
             "name": "updatedAt[in]",
             "required": false,
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
               "type": "string"
             }
           }
@@ -19951,6 +21329,18 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -20014,6 +21404,18 @@
             "schema": {
               "format": "uuid",
               "title": "Opportunity Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
               "type": "string"
             }
           }
@@ -20888,6 +22290,18 @@
               "title": "Opportunity Id",
               "type": "string"
             }
+          },
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -20952,6 +22366,20 @@
       "get": {
         "description": "기본 파이프라인의 단계(정렬 순, 비활성 포함). Kanban 열과 단계 이동·재개 대상의 `stageId` 조회 경로.",
         "operationId": "list_pipeline_stages_api_v1_pipeline_stages_get",
+        "parameters": [
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -21249,6 +22677,18 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -21370,6 +22810,18 @@
             "schema": {
               "format": "uuid",
               "title": "Product Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
               "type": "string"
             }
           }
@@ -22306,6 +23758,18 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -22553,6 +24017,18 @@
               "title": "Quotation Id",
               "type": "string"
             }
+          },
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -22787,6 +24263,18 @@
               "title": "Quotation Id",
               "type": "string"
             }
+          },
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -22869,6 +24357,18 @@
             "schema": {
               "title": "Revision No",
               "type": "integer"
+            }
+          },
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
             }
           }
         ],
@@ -24464,6 +25964,18 @@
               "description": "종료일(YYYY-MM-DD, 기업 시간대, 포함)",
               "title": "To"
             }
+          },
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -24555,6 +26067,18 @@
               ],
               "description": "종료일(YYYY-MM-DD, 기업 시간대, 포함)",
               "title": "To"
+            }
+          },
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
             }
           }
         ],
@@ -24648,6 +26172,18 @@
               "description": "종료일(YYYY-MM-DD, 기업 시간대, 포함)",
               "title": "To"
             }
+          },
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -24702,6 +26238,20 @@
       "get": {
         "description": "계보별 최신 개정의 유효 상태(만료 반영)별 건수(현재 스냅샷).",
         "operationId": "quotation_summary_api_v1_reports_quotation_summary_get",
+        "parameters": [
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -25137,6 +26687,18 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -25310,6 +26872,18 @@
             "schema": {
               "format": "uuid",
               "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
               "type": "string"
             }
           }
