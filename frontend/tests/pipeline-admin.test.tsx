@@ -322,15 +322,21 @@ describe('추가·수정', () => {
     expect(writes()[0]!.body).toEqual({ label: '수주' });
   });
 
-  it('발송 끄기의 409 QUOTE_SEND_STAGE_REQUIRED는 창 안 안내', async () => {
+  it.each([
+    ['QUOTE_SEND_STAGE_REQUIRED', '견적을 보낼 수 있는 사용 중인 진행 단계가 하나 이상 있어야 합니다.'],
+    ['STAGE_PROTECTED', '성공·실패 단계는 표시명만 바꿀 수 있습니다.'],
+  ])('수정의 409 %s는 창 안 안내, 입력 유지', async (code, text) => {
     const user = userEvent.setup();
     renderPage();
     await loaded();
     await user.click(button('s2', 'update')!);
     await user.click(within(dialog()).getByRole('checkbox', { name: /견적 발송 가능/ }));
-    server.mode.next = () => problem(409, 'QUOTE_SEND_STAGE_REQUIRED', { nextAction: 'RELOAD' });
+    server.mode.next = () => problem(409, code, { nextAction: null });
+    const box = within(dialog()).getByRole<HTMLInputElement>('checkbox', { name: /견적 발송 가능/ });
+    const checked = box.checked;
     await user.click(within(dialog()).getByRole('button', { name: '저장' }));
-    expect(await within(dialog()).findByText('견적을 보낼 수 있는 사용 중인 진행 단계가 하나 이상 있어야 합니다.')).toBeTruthy();
+    expect(await within(dialog()).findByText(text)).toBeTruthy();
+    expect(box.checked).toBe(checked);
   });
 });
 

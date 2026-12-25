@@ -45,7 +45,8 @@ const SPECS: readonly ActionSpec[] = [
 
 /** 그릴 버튼: 서버 목록 중 이미 그 상태라 뜻이 없는 전환을 뺀 것 */
 function rowActions(s: AdminStage): ResolvedAction[] {
-  const available = s.availableActions.filter((a) => a.reasonCode !== 'INVALID_STATE_TRANSITION' && a.action !== (s.isActive ? 'reactivate' : 'deactivate'));
+  // TODO(P6-FE-a 병합 뒤): detail/actions.tsx 의 withoutRedundantToggle(…, ['deactivate','reactivate']) 로 교체. 지금은 같은 결과를 낸다
+  const available = s.availableActions.filter((a) => !((a.action === 'deactivate' || a.action === 'reactivate') && !a.enabled && a.reasonCode === 'INVALID_STATE_TRANSITION'));
   return resolveActions(SPECS, available).secondary;
 }
 
