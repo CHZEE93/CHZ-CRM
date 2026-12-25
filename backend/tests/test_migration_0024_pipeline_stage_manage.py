@@ -30,7 +30,13 @@ KEYS = (
 )
 #: 기업별 0023 시점 표시명. 0 = 첫 판 그대로, 1 = 관리자가 일부 고침(QUALIFICATION·LOST)
 LABELS = (
-    {"QUALIFICATION": "검증", "PROPOSAL": "제안", "NEGOTIATION": "협상", "WON": "수주", "LOST": "실주"},
+    {
+        "QUALIFICATION": "검증",
+        "PROPOSAL": "제안",
+        "NEGOTIATION": "협상",
+        "WON": "수주",
+        "LOST": "실주",
+    },
     {
         "QUALIFICATION": "초기 접촉",
         "PROPOSAL": "제안",
@@ -133,7 +139,9 @@ def test_previous_head_to_new_head_keeps_stages_and_renames_first_edition_labels
                     text(f"SELECT {_STAGE_COLUMNS} FROM pipeline_stage ORDER BY id")
                 ).all()
                 before_pipes = conn.execute(
-                    text("SELECT id, company_id, name, is_default, is_active FROM pipeline ORDER BY id")
+                    text(
+                        "SELECT id, company_id, name, is_default, is_active FROM pipeline ORDER BY id"
+                    )
                 ).all()
             assert len(before) == 10 and len(before_pipes) == 2
 
@@ -145,7 +153,9 @@ def test_previous_head_to_new_head_keeps_stages_and_renames_first_edition_labels
                     text(f"SELECT {_STAGE_COLUMNS} FROM pipeline_stage ORDER BY id")
                 ).all()
                 after_pipes = conn.execute(
-                    text("SELECT id, company_id, name, is_default, is_active FROM pipeline ORDER BY id")
+                    text(
+                        "SELECT id, company_id, name, is_default, is_active FROM pipeline ORDER BY id"
+                    )
                 ).all()
                 versions = conn.execute(text("SELECT DISTINCT version FROM pipeline")).all()
                 labels = [_labels(conn, c) for c in companies]
@@ -174,7 +184,9 @@ def test_previous_head_to_new_head_keeps_stages_and_renames_first_edition_labels
     assert after == before and after_pipes == before_pipes  # 기존 행 그대로(표시명 밖)
     assert versions == [(1,)]
     assert labels == list(EXPECTED)  # 첫 판 이름만 바뀌고 관리자가 고친 이름은 그대로
-    assert {"ck_pipeline_stage_stage_key", "ck_pipeline_stage_closed_stage_fixed"} <= checks
+    # 마이그레이션의 op 이름은 명명 규칙을 한 번 더 거쳐 접두사가 겹친다(기존 CHECK도 같다) → 끝 이름으로 본다
+    names = {c.rsplit("ck_pipeline_stage_", 1)[-1] for c in checks}
+    assert {"stage_key", "closed_stage_fixed"} <= names, sorted(checks)
     app = {(t, p) for r, t, p in grants if r == "crm_app"}
     assert app == {
         ("pipeline", "SELECT"),

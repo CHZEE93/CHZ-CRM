@@ -381,7 +381,9 @@ def test_inactive_stage_is_refused_by_every_placement_path(env: Env) -> None:
             "INVALID_CHOICE",
         )
     # 직전 진행 단계가 꺼졌는데 대상을 안 보내면 대상 필수
-    _field_error(opp_act(co.manager, lost, "reopen", {"reason": "재검토"}), "targetStageId", "REQUIRED")
+    _field_error(
+        opp_act(co.manager, lost, "reopen", {"reason": "재검토"}), "targetStageId", "REQUIRED"
+    )
     assert get_opp(co.manager, moved["id"])["stage"]["id"] == pid
 
     created = new_opportunity(co.manager)
@@ -570,7 +572,10 @@ def test_other_company_stage_is_the_same_404_as_a_missing_one(env: Env) -> None:
 def test_permission_removed_is_403_on_the_next_request_and_managers_never_pass(env: Env) -> None:
     co = fresh_company(env)
     assert co.manager.get(PIPE).status_code == 403
-    assert co.manager.post(STAGES, json={"label": "영업 관리자"}, headers=if_match(1)).status_code == 403
+    assert (
+        co.manager.post(STAGES, json={"label": "영업 관리자"}, headers=if_match(1)).status_code
+        == 403
+    )
     assert co.admin.get(PIPE).status_code == 200
     owner_exec(
         env,
@@ -709,8 +714,8 @@ def test_stage_changes_are_audited_with_before_and_after(env: Env) -> None:
         "pipeline_stage.reactivate",
     }
     assert rows["pipeline_stage.update"]["changes"]["label"] == ["현장 실사", "현장 확인"]
-    assert rows["pipeline_stage.deactivate"]["changes"]["isActive"] == [True, False]
-    assert rows["pipeline_stage.reactivate"]["changes"]["isActive"] == [False, True]
+    assert rows["pipeline_stage.deactivate"]["changes"]["is_active"] == [True, False]
+    assert rows["pipeline_stage.reactivate"]["changes"]["is_active"] == [False, True]
     (reordered,) = _audit(co.admin, entityId=p["id"], action="pipeline.reorder_stages")
     keys = ["QUALIFICATION", "PROPOSAL", "NEGOTIATION", "CUSTOM_1"]
     assert reordered["changes"]["stageOrder"] == [keys, [keys[-1], *keys[:-1]]]

@@ -89,9 +89,7 @@ def _create(manager: User, account_id: str) -> Callable[[Any], UUID]:
     body = OpportunityCreateIn.model_validate({"accountId": account_id, "name": "경합 기회"})
 
     def fn(s: Any) -> UUID:
-        created: UUID = opportunities.create_opportunity(
-            s, auth, body, allocate_number=_number
-        ).id
+        created: UUID = opportunities.create_opportunity(s, auth, body, allocate_number=_number).id
         return created
 
     return fn
@@ -366,9 +364,9 @@ def test_two_different_stages_deactivated_at_once_keep_one_open_stage(
     )
     assert res.status_code == 409 and res.json()["code"] == "OPEN_STAGE_REQUIRED", res.text
     after = get_pipeline(co.admin)
-    assert [s["stageKey"] for s in after["stages"] if s["isActive"] and s["category"] == "OPEN"] == [
-        "NEGOTIATION"
-    ]
+    assert [
+        s["stageKey"] for s in after["stages"] if s["isActive"] and s["category"] == "OPEN"
+    ] == ["NEGOTIATION"]
 
 
 def test_concurrent_change_with_the_version_read_before_is_412(
@@ -418,4 +416,3 @@ def test_placements_share_the_pipeline_lock_and_do_not_wait_for_each_other(env: 
         res = opp_act(co.manager, second, "change-stage", {"stageId": pid})
         assert res.status_code == 200, res.text
     assert _open_in(co.admin, "PROPOSAL") == 2
-

@@ -248,7 +248,9 @@ def stage_reactivate(ctx: ScenarioContext, stage_id: UUID) -> None:
 def _stage_update(ctx: ScenarioContext) -> UUID:
     stage_id = _new_stage(ctx)
     label = f"바뀐 단계 {new_id().hex[-8:]}"
-    _on_stage(ctx, stage_id, lambda s, v, st: pipeline_admin.update_stage(s, v, st, {"label": label}))
+    _on_stage(
+        ctx, stage_id, lambda s, v, st: pipeline_admin.update_stage(s, v, st, {"label": label})
+    )
     return stage_id
 
 
