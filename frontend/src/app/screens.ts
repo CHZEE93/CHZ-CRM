@@ -63,7 +63,7 @@ export const SCREENS: readonly ScreenDef[] = [
   { path: 'admin/codes', title: '공통 코드', perm: [PERM.adminCodeManage] },
   { path: 'admin/pipeline', title: '파이프라인 단계', perm: [PERM.adminPipelineManage] },
   { path: 'admin/integrations', title: 'ERP 연동 요청', perm: [PERM.integrationRead] },
-  { path: 'admin/erp-mapping', title: 'ERP 매핑 점검', perm: [PERM.integrationMappingManage] },
+  { path: 'admin/erp-mapping', title: 'ERP 매핑 점검', perm: [PERM.integrationRead] },
   { path: 'admin/audit-log', title: 'Audit Log', perm: [PERM.auditRead] },
   { path: 'settings', title: '개인 환경설정' },
 ];

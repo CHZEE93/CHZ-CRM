@@ -8,8 +8,9 @@
  */
 import { useRef, useState } from 'react';
 import type { ApiResponse, Submission as PostSubmission } from '../api/client';
-import { ConfirmDialog, ModalForm, TextField, useAppForm } from '../forms';
+import { ConfirmDialog } from '../forms';
 import type { FocusTarget } from '../ui/focus';
+import { MappingForm } from './MappingForm';
 import { INTEGRATION_TEXT, requestLabel, prepareMappings, prepareRetry, useApi, type IntegrationRequestDetail } from './api';
 
 type Line = IntegrationRequestDetail['lines'][number];
@@ -90,12 +91,6 @@ export function RetryDialog({ detail, onClose, onDone, onReload, returnFocus }: 
 
 export type MappingTarget = { kind: 'customer' } | { kind: 'line'; line: Line };
 
-interface MappingValues {
-  erpCustomerId: string;
-  erpItemId: string;
-  erpUom: string;
-}
-
 /** 서버 필드 경로 → 폼 칸. 이 창은 대상 하나(고객 또는 품목 한 행)만 보내므로 `lines[0]`뿐이다 */
 function mapMappingField(path: string): string | null {
   if (path === 'customer.erpCustomerId') return 'erpCustomerId';
@@ -108,66 +103,22 @@ export function MappingDialog({ detail, target, onClose, onDone, onReload, retur
   const customer = target.kind === 'customer';
   const line = target.kind === 'line' ? target.line : null;
   const current = customer ? (detail.customerMapping.erpCustomerId ?? '') : (line?.mapping.erpItemId ?? '');
-  const currentUom = line?.mapping.erpUom ?? '';
-  const registered = customer ? !!detail.customerMapping.erpCustomerId : !!line?.mapping.erpItemId;
-  const form = useAppForm<MappingValues, IntegrationRequestDetail>({
-    defaultValues: {
-      erpCustomerId: current,
-      erpItemId: current,
-      erpUom: currentUom,
-    },
-    prepare: (v) =>
-      prepareMappings(
-        api,
-        detail,
-        customer
-          ? { customer: { erpCustomerId: v.erpCustomerId.trim() } }
-          : {
-              lines: [
-                {
-                  lineNo: line!.lineNo,
-                  erpItemId: v.erpItemId.trim(),
-                  erpUom: v.erpUom.trim(),
-                },
-              ],
-            },
-      ),
-    onSuccess: (res) => onDone(res.data),
-    onReload: async () => onReload(),
-    mapField: mapMappingField,
-  });
-  const v = form.methods.watch();
-  const unchanged = customer ? v.erpCustomerId.trim() === current : v.erpItemId.trim() === current && v.erpUom.trim() === currentUom;
-  const verb = registered ? '정정' : '등록';
-  const title = customer ? `고객 매핑을 ${verb}합니다.` : `'${line!.productCode} ${line!.productName}' 품목 매핑을 ${verb}합니다.`;
   return (
-    <ModalForm
-      form={form}
-      title={title}
-      icon
-      submitLabel={`매핑 ${verb}`}
-      pendingLabel="저장 중…"
-      blockedReason={unchanged ? '변경한 값이 없습니다.' : null}
+    <MappingForm<IntegrationRequestDetail>
+      customer={customer}
+      subject={line ? `'${line.productCode} ${line.productName}' 품목` : '고객'}
+      registered={customer ? !!detail.customerMapping.erpCustomerId : !!line?.mapping.erpItemId}
+      current={{ erpId: current, erpUom: line?.mapping.erpUom ?? '' }}
+      uomRequired
+      intro={line && <p className="p-hint">계약 단위 {line.uomCode}</p>}
+      prepare={(v) =>
+        prepareMappings(api, detail, customer ? { customer: { erpCustomerId: v.erpId } } : { lines: [{ lineNo: line!.lineNo, erpItemId: v.erpId, erpUom: v.erpUom }] })
+      }
+      mapField={mapMappingField}
+      onDone={(res) => onDone(res.data)}
+      onReload={onReload}
       onClose={onClose}
       returnFocus={returnFocus}
-      intro={
-        <>
-          <p className="p-hint" data-slot="mapping-note">
-            {INTEGRATION_TEXT.mappingNote}
-          </p>
-          <p className="p-hint">{INTEGRATION_TEXT.mappingKept}</p>
-          {line && <p className="p-hint">계약 단위 {line.uomCode}</p>}
-        </>
-      }
-    >
-      {customer ? (
-        <TextField name="erpCustomerId" label="대상 고객 ID" required maxLength={100} autoFocus />
-      ) : (
-        <>
-          <TextField name="erpItemId" label="대상 Item" required maxLength={100} autoFocus />
-          <TextField name="erpUom" label="동등 단위" required maxLength={20} hint={INTEGRATION_TEXT.uomNote} />
-        </>
-      )}
-    </ModalForm>
+    />
   );
 }

@@ -289,6 +289,8 @@
 .c-gridbody .p-table tbody tr.c-loading-row { cursor: default; }
 .c-gridbody .p-table td a.c-rowlink { color: inherit; text-decoration: none; font-weight: 600; }
 .c-gridbody .p-table td a.c-rowlink:hover { text-decoration: underline; }
+.c-gridbody .p-table td button.c-rowlink { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: inherit; text-align: left; cursor: pointer; }
+.c-gridbody .p-table td button.c-rowlink:hover { text-decoration: underline; }
 .c-gridbody .p-table td.c-more-cell, .c-gridbody .p-table th.c-more-cell { width: 44px; padding: 0 6px; text-align: right; }
 .c-gridbody .p-table tbody tr.c-flash { animation: p-flash 1.2s ease 2; }
 .c-gridbody .p-table th button.c-sortbtn { border: 0; background: none; padding: 0; font: inherit; color: inherit; display: inline-flex; gap: 2px; align-items: center; height: 28px; }

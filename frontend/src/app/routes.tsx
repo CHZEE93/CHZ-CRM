@@ -49,7 +49,7 @@ import { LEAD_SCREENS } from '../lead';
 import { OPPORTUNITY_SCREENS } from '../opportunity';
 import { ApprovalInboxPage } from '../quotation-flow/ApprovalInboxPage';
 import { QUOTATION_SCREENS } from '../quotation';
-import { IntegrationListPage } from '../integration';
+import { IntegrationListPage, MappingPage } from '../integration';
 import { DashboardPage } from '../dashboard/DashboardPage';
 import { TaskListPage } from '../task/TaskListPage';
 import { AppShell } from '../shell/AppShell';
@@ -82,6 +82,8 @@ function ScreenPage() {
   if (screen.path === 'dashboard') return <DashboardPage />;
   // V7-FE ERP 연동 요청(목록 뷰 + 서랍)
   if (screen.path === 'admin/integrations') return <IntegrationListPage />;
+  // P6-FE-b ERP 매핑 점검(마스터 단위)
+  if (screen.path === 'admin/erp-mapping') return <MappingPage />;
   // V4-FE-b Task 목록(서랍 상세)
   if (screen.path === 'tasks') return <TaskListPage />;
   // V6-FE-b 견적 승인함(목록 뷰 — 행을 열면 견적 화면)
