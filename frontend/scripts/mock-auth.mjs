@@ -13,6 +13,7 @@ const FULL = {
 };
 // 고객사·담당자 확인(customer-check)의 가짜 구성원 목록과 같은 id — 소유자 기본값이 선택지와 겹치게
 const ID = { SALES_REP: 'u-eunsol', SALES_MANAGER: 'u-manager', ADMIN: 'u-admin' };
+const ROLE_NAME = { SALES_REP: '영업 담당자', SALES_MANAGER: '영업 관리자', ADMIN: '운영 관리자', INTEGRATION_OPERATOR: '연동 운영자' };
 const NAME = { SALES_REP: '지은솔', SALES_MANAGER: '한도윤', ADMIN: '서하린', INTEGRATION_OPERATOR: '문재희' };
 
 export function meFor(role = 'SALES_REP', csrfToken = 'check-csrf-1', mustChangePassword = false) {
@@ -20,6 +21,7 @@ export function meFor(role = 'SALES_REP', csrfToken = 'check-csrf-1', mustChange
     user: { id: ID[role] ?? `check-${role}`, email: `${role.toLowerCase()}@example.invalid`, displayName: NAME[role] },
     company: COMPANY,
     roles: [role],
+    roleRefs: [{ code: role, name: ROLE_NAME[role] }],
     permissions: FULL[role].map((permission) => ({ permission, scope: 'COMPANY', accessLevel: 'FULL' })),
     companySettings: { baseCurrency: 'KRW', currencyMinorUnit: 0, timezone: 'Asia/Seoul', locale: 'ko-KR' },
     stages: [

@@ -158,7 +158,7 @@ function fakeServer() {
             return problem(409, 'OPEN_RECORDS_OWNED', { nextAction: 'CHOOSE_ASSIGNEE', detail: '서버 문구: 열린 소유 레코드가 있습니다.', openRecords: counts, ...(transferLimit ? { transferLimit } : {}) });
           }
           if (to && mode.transferError === 'inactive') return problem(409, 'INACTIVE_ASSIGNEE');
-          if (to && mode.transferError === 'invalid') return problem(422, 'VALIDATION_ERROR', { errors: [{ field: 'transferToUserId', code: 'INVALID_VALUE', message: '서버 문구: 이관받을 수 없는 사용자입니다.' }] });
+          if (to && mode.transferError === 'invalid') return problem(422, 'VALIDATION_ERROR', { errors: [{ field: 'transferToUserId', code: 'INVALID_VALUE', message: 'Lead와 영업기회를 볼 수 있는 사용자에게만 이관할 수 있습니다.' }] });
         }
         u.status = one[3] === 'deactivate' ? 'INACTIVE' : 'ACTIVE';
       } else if (one[2] === '/roles') {
@@ -548,7 +548,7 @@ describe('비활성화 때 담당 레코드 이관', () => {
     await user.selectOptions(select(dlg), ID(6));
     server.mode.transferError = 'invalid';
     await user.click(within(dlg).getByRole('button', { name: '이관하고 비활성화' }));
-    expect(await within(dlg).findByText('서버 문구: 이관받을 수 없는 사용자입니다.')).toBeTruthy();
+    expect(await within(dlg).findByText('Lead와 영업기회를 볼 수 있는 사용자에게만 이관할 수 있습니다.')).toBeTruthy();
     expect(select(dlg).value).toBe(ID(6));
     expect(dlg.querySelector('[data-slot="open-records"]')).toBeTruthy();
   });

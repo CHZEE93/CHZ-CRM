@@ -27,8 +27,6 @@ export function initialsOf(displayName: string): string {
 }
 
 export function sessionFromMe(me: MeOut): AuthSession {
-  // TODO(P6 최종 HEAD 병합 뒤): `roleRefs`가 생성 타입(MeOut)에 들어오면 이 좁혀 읽기를 지우고 `me.roleRefs`를 그대로 쓴다
-  const { roleRefs } = me as MeOut & { roleRefs?: readonly { code: string; name: string }[] };
   const grants: PermissionGrant[] = me.permissions.map((p) => ({ permission: p.permission, scope: p.scope, accessLevel: p.accessLevel }));
   // 메뉴·화면을 여는 권한은 FULL 행이 있는 것만(SUMMARY뿐이면 목록 화면 없음 — ui-sitemap §2.3)
   const full = [...new Set(grants.filter((g) => g.accessLevel === 'FULL').map((g) => g.permission))];
@@ -40,7 +38,7 @@ export function sessionFromMe(me: MeOut): AuthSession {
       email: me.user.email,
       companyName: me.company.name,
       roles: [...me.roles],
-      ...(roleRefs ? { roleRefs: roleRefs.map((r) => ({ code: r.code, name: r.name })) } : {}),
+      roleRefs: me.roleRefs.map((r) => ({ code: r.code, name: r.name })),
       permissions: full,
       grants,
     },

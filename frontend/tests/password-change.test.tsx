@@ -28,6 +28,7 @@ function meOf(mustChangePassword: boolean): MeOut {
     user: { id: 'user-1', email: 'new.user@example.invalid', displayName: '새 사용자' },
     company: { id: '0192a8f0-0000-7000-8000-000000000001', name: '테스트 기업' },
     roles: ['SALES_REP'],
+    roleRefs: [{ code: 'SALES_REP', name: '영업 담당자' }],
     permissions: grantsFor('SALES_REP'),
     companySettings: { baseCurrency: 'KRW', currencyMinorUnit: 0, timezone: 'Asia/Seoul', locale: 'ko-KR' },
     stages: [{ stageKey: 'PROSPECT', label: '발굴', category: 'OPEN', allowsQuoteSend: false, sortOrder: 10 }],

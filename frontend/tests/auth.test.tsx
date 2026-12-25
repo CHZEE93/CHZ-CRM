@@ -19,7 +19,7 @@ import { AuthProvider } from '../src/auth/AuthProvider';
 import { safeReturnPath } from '../src/auth/LoginPage';
 import { formatRemaining, loginNotice, LOGIN_TEXT } from '../src/auth/loginForm';
 import { initialsOf, sessionFromMe } from '../src/auth/me';
-import { accessLevelOf, type RoleKey } from '../src/auth/user';
+import { accessLevelOf, ROLE_LABEL, type RoleKey } from '../src/auth/user';
 import { HOME_LIMIT, HOME_RESOURCE } from '../src/home/api';
 import { PERMISSION_REFRESH_FAILED } from '../src/shell/AppShell';
 import { fakeFetch, json, problem, type Recorded } from './helpers/fakeFetch';
@@ -35,6 +35,7 @@ function meFor(role: RoleKey, csrf = 'csrf-1', userId = `user-${role}`): MeOut {
     user: { id: userId, email: `${role.toLowerCase()}@example.invalid`, displayName: NAMES[role] },
     company: COMPANY,
     roles: [role],
+    roleRefs: [{ code: role, name: ROLE_LABEL[role] }],
     permissions: grantsFor(role),
     companySettings: { baseCurrency: 'KRW', currencyMinorUnit: 0, timezone: 'Asia/Seoul', locale: 'ko-KR' },
     stages: [
@@ -897,14 +898,14 @@ describe('403 뒤 다시 읽기의 결과별 동작', () => {
 // ---------------------------------------------------------------- P6: 헤더 사용자 메뉴의 역할 이름(roleRefs)
 
 describe('사용자 메뉴의 역할 이름', () => {
-  async function menuText(me: MeOut & { roleRefs?: { code: string; name: string }[] }) {
+  async function menuText(me: MeOut) {
     const user = userEvent.setup();
     setup('/probe-screen', (req) => (path(req).endsWith('/auth/me') ? json(me) : problem(404, 'NOT_FOUND')));
     await user.click(await screen.findByRole('button', { name: /사용자 메뉴/ }));
     return screen.getByRole('dialog', { name: '사용자 메뉴' }).querySelector('.c-who .p-hint')!.textContent;
   }
 
-  it('roleRefs가 있으면 새 역할과 이름이 바뀐 시스템 역할을 서버 이름으로', async () => {
+  it('새 역할과 이름이 바뀐 시스템 역할을 서버 이름으로', async () => {
     const roleRefs = [
       { code: 'SALES_REP', name: '국내 영업' },
       { code: 'CUSTOM_1', name: '지역 영업' },
@@ -912,13 +913,9 @@ describe('사용자 메뉴의 역할 이름', () => {
     expect(await menuText({ ...meFor('SALES_REP'), roles: ['SALES_REP', 'CUSTOM_1'], roleRefs })).toBe('국내 영업, 지역 영업 · 테스트 기업');
   });
 
-  it('roleRefs가 없으면 시스템 역할은 기존 이름, 그 밖은 사용자 정의 역할(한 번만)', async () => {
-    expect(await menuText({ ...meFor('SALES_REP'), roles: ['SALES_REP', 'CUSTOM_1', 'CUSTOM_2'] })).toBe('영업 담당자, 사용자 정의 역할 · 테스트 기업');
-  });
-
   it('roleRefs·roles는 메뉴 권한에 영향이 없다', () => {
     const base = sessionFromMe(meFor('SALES_REP'));
-    const renamed = sessionFromMe({ ...meFor('SALES_REP'), roles: ['ADMIN'], roleRefs: [{ code: 'ADMIN', name: '운영 관리자' }] } as MeOut);
+    const renamed = sessionFromMe({ ...meFor('SALES_REP'), roles: ['ADMIN'], roleRefs: [{ code: 'ADMIN', name: '운영 관리자' }] });
     expect(renamed.user.permissions).toEqual(base.user.permissions);
   });
 });
