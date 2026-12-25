@@ -395,7 +395,7 @@ def test_inactive_stage_is_refused_by_every_placement_path(env: Env) -> None:
     reopened = opp_act(co.manager, lost, "reopen", {"reason": "재검토", "targetStageId": nid})
     assert reopened.status_code == 200 and reopened.json()["stage"]["id"] == nid
     # 성공 단계로의 이동은 기존 규칙 그대로(견적 수락 경로만)
-    assert _move(co.manager, moved, won).status_code in (409, 422)
+    _field_error(_move(co.manager, moved, won), "stageId", "INVALID_CHOICE")
     assert_no_open_in_inactive(co.admin)
 
 
@@ -438,7 +438,7 @@ def test_reorder_changes_advance_and_regress_direction(env: Env) -> None:
     ]
     assert [s["sortOrder"] for s in body["stages"]] == [10, 20, 30, 40, 50]
 
-    _field_error(_move(co.manager, opp, nid), "reason", "REQUIRED")  # 이제 역행
+    _field_error(_move(co.manager, opp, nid), "reason", "REASON_REQUIRED")  # 이제 역행
     back = _move(co.manager, opp, nid, reason="순서 바뀜")
     assert back.status_code == 200, back.text
     assert _move(co.manager, back.json(), qid).status_code == 200  # 순행
