@@ -327,6 +327,7 @@ a.p-btn { text-decoration: none; }
 .p-app .p-table tbody tr[aria-selected="true"] .p-hint { color: var(--p-text); }                   /* tint 위 보조 글자 */
 .p-app .p-pop .p-menu-item.danger { color: var(--c-text-danger-action); }                          /* 위험 항목: 본문 색 + 앞 빨강 ⚠ */
 .p-app .p-pop .p-menu-item.danger::before { content: "⚠" / ""; color: var(--p-danger); margin-right: 6px; }
+.p-app .p-pop .p-menu-item.danger:disabled, .p-app .p-pop .p-menu-item.danger:disabled::before { color: var(--p-text-2); }   /* 비활성 위험 항목: 다른 비활성 항목과 같은 흐린 글자·아이콘 */
 .p-app .p-btn.outline { color: var(--c-text-outline); }
 .p-app .p-chip.gray { color: var(--c-text-chip-gray); }                                           /* 회색 칩 글자 4.5 보정(P5-09) — 배경·테두리·크기는 원본 */
 .p-app .p-chip.request { color: var(--c-text-error); }                                              /* 반려됨 등 빨강 아웃라인 칩 글자 4.5 보정(P5-09) — 테두리는 --p-danger 그대로 */
