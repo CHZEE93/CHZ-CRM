@@ -1847,6 +1847,195 @@ export type HealthResponse = {
 };
 
 /**
+ * HomeActionArea
+ */
+export type HomeActionArea = {
+    /**
+     * Available
+     */
+    available: boolean;
+    /**
+     * Count
+     */
+    count: number | null;
+    /**
+     * Items
+     */
+    items: Array<HomeActionItem> | null;
+};
+
+/**
+ * HomeActionItem
+ *
+ * 링크: `/integration/requests/{id}`. 정렬: 요청 행의 마지막 변경 시각 오름차순, 동률 id.
+ */
+export type HomeActionItem = {
+    /**
+     * Actioncode
+     */
+    actionCode: string | null;
+    /**
+     * Customername
+     */
+    customerName: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Quotenumber
+     */
+    quoteNumber: string;
+    /**
+     * Updatedat
+     */
+    updatedAt: string;
+};
+
+/**
+ * HomeApprovalArea
+ */
+export type HomeApprovalArea = {
+    /**
+     * Available
+     */
+    available: boolean;
+    /**
+     * Count
+     */
+    count: number | null;
+    /**
+     * Items
+     */
+    items: Array<HomeApprovalItem> | null;
+};
+
+/**
+ * HomeApprovalItem
+ *
+ * 링크: `/quotations/{id}`. 정렬: 최신 개정의 제출 시각 오름차순(오래 기다린 순), 동률 id.
+ */
+export type HomeApprovalItem = {
+    /**
+     * Accountid
+     */
+    accountId: string;
+    /**
+     * Accountname
+     */
+    accountName: string | null;
+    /**
+     * Expiresat
+     */
+    expiresAt: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Quotenumber
+     */
+    quoteNumber: string;
+    /**
+     * Submittedat
+     */
+    submittedAt: string | null;
+};
+
+/**
+ * HomeSummary
+ */
+export type HomeSummary = {
+    actionRequired: HomeActionArea;
+    /**
+     * Asof
+     */
+    asOf: string;
+    /**
+     * Asofdate
+     */
+    asOfDate: string;
+    /**
+     * Limit
+     */
+    limit: number;
+    overdue: HomeTaskArea;
+    pendingApproval: HomeApprovalArea;
+    /**
+     * Timezone
+     */
+    timezone: string;
+    today: HomeTaskArea;
+};
+
+/**
+ * HomeTargetRef
+ *
+ * Task의 대상 요약(영업기회 > Lead > 고객 중 하나).
+ */
+export type HomeTargetRef = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Type
+     */
+    type: 'OPPORTUNITY' | 'LEAD' | 'ACCOUNT';
+};
+
+/**
+ * HomeTaskArea
+ */
+export type HomeTaskArea = {
+    /**
+     * Available
+     */
+    available: boolean;
+    /**
+     * Count
+     */
+    count: number | null;
+    /**
+     * Items
+     */
+    items: Array<HomeTaskItem> | null;
+};
+
+/**
+ * HomeTaskItem
+ *
+ * 링크: `/tasks/{id}`(서랍). 정렬: 기한 오름차순, 동률 id.
+ */
+export type HomeTaskItem = {
+    /**
+     * Dueat
+     */
+    dueAt: string;
+    /**
+     * Duedate
+     */
+    dueDate: string | null;
+    /**
+     * Duedateonly
+     */
+    dueDateOnly: boolean;
+    /**
+     * Id
+     */
+    id: string;
+    target: HomeTargetRef | null;
+    /**
+     * Title
+     */
+    title: string;
+};
+
+/**
  * IntegrationMappingsIn
  *
  * 매핑 등록·정정(§5.3). 공통 매핑 테이블(`external_ref`)에 저장되어 이후 다른 요청에도 쓰인다.
@@ -2476,6 +2665,127 @@ export type LossReasonSummary = {
 };
 
 /**
+ * MappingDetail
+ *
+ * `PUT` 응답: 목록 항목 + `availableActions`(`update-mapping`).
+ */
+export type MappingDetail = {
+    /**
+     * Availableactions
+     */
+    availableActions: Array<AvailableAction>;
+    /**
+     * Erpid
+     */
+    erpId: string | null;
+    /**
+     * Erpuom
+     */
+    erpUom: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Mappingstatus
+     */
+    mappingStatus: 'MAPPED' | 'UNMAPPED';
+    /**
+     * Mappingupdatedat
+     */
+    mappingUpdatedAt: string | null;
+    mappingUpdatedBy: UserRef | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Number
+     */
+    number: string;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Targettype
+     */
+    targetType: 'CUSTOMER' | 'PRODUCT';
+    /**
+     * Version
+     */
+    version: number;
+};
+
+/**
+ * MappingItem
+ *
+ * 고객·품목 마스터 한 건의 ERP 매핑 상태(목록 항목·단건 공용). 매핑이 없으면 `erpId` 등은 null, `version` 0.
+ *
+ * `version`은 `external_ref` 행에 버전 컬럼이 없어 마지막 변경 시각(`mappingUpdatedAt`)에서 만든 값이다
+ * (매핑 없음 = 0). `PUT`의 `If-Match`에 그대로 쓴다.
+ */
+export type MappingItem = {
+    /**
+     * Erpid
+     */
+    erpId: string | null;
+    /**
+     * Erpuom
+     */
+    erpUom: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Mappingstatus
+     */
+    mappingStatus: 'MAPPED' | 'UNMAPPED';
+    /**
+     * Mappingupdatedat
+     */
+    mappingUpdatedAt: string | null;
+    mappingUpdatedBy: UserRef | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Number
+     */
+    number: string;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Targettype
+     */
+    targetType: 'CUSTOMER' | 'PRODUCT';
+    /**
+     * Version
+     */
+    version: number;
+};
+
+/**
+ * MappingUpdateIn
+ *
+ * 마스터 단위 매핑 등록·정정. 고객은 `erpId`만, 품목은 `erpId` + 선택 `erpUom`(없으면 계약 단위 그대로).
+ */
+export type MappingUpdateIn = {
+    /**
+     * Erpid
+     */
+    erpId: string;
+    /**
+     * Erpuom
+     */
+    erpUom?: string | null;
+};
+
+/**
  * MeCompanyOut
  */
 export type MeCompanyOut = {
@@ -2852,6 +3162,28 @@ export type PageLeadItem = {
      * Items
      */
     items: Array<LeadItem>;
+    /**
+     * Page
+     */
+    page: number;
+    /**
+     * Pagesize
+     */
+    pageSize: number;
+    /**
+     * Total
+     */
+    total: number;
+};
+
+/**
+ * Page[MappingItem]
+ */
+export type PageMappingItem = {
+    /**
+     * Items
+     */
+    items: Array<MappingItem>;
     /**
      * Page
      */
@@ -7792,6 +8124,192 @@ export type HealthApiV1HealthGetResponses = {
 };
 
 export type HealthApiV1HealthGetResponse = HealthApiV1HealthGetResponses[keyof HealthApiV1HealthGetResponses];
+
+export type HomeSummaryApiV1HomeSummaryGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Limit
+         *
+         * 영역마다 돌려줄 최대 항목 수(기본 5, 최대 20)
+         */
+        limit?: number;
+    };
+    url: '/api/v1/home/summary';
+};
+
+export type HomeSummaryApiV1HomeSummaryGetErrors = {
+    /**
+     * 인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)
+     */
+    401: Problem;
+    /**
+     * 입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)
+     */
+    422: Problem;
+};
+
+export type HomeSummaryApiV1HomeSummaryGetError = HomeSummaryApiV1HomeSummaryGetErrors[keyof HomeSummaryApiV1HomeSummaryGetErrors];
+
+export type HomeSummaryApiV1HomeSummaryGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: HomeSummary;
+};
+
+export type HomeSummaryApiV1HomeSummaryGetResponse = HomeSummaryApiV1HomeSummaryGetResponses[keyof HomeSummaryApiV1HomeSummaryGetResponses];
+
+export type ListMappingsApiV1IntegrationMappingsGetData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Request
+         */
+        request: unknown;
+        /**
+         * 대상 종류
+         */
+        targetType: 'CUSTOMER' | 'PRODUCT';
+        /**
+         * 페이지 번호(1부터).
+         */
+        page?: number;
+        /**
+         * 페이지 크기(최대 200). 초과하면 400 PAGE_SIZE_EXCEEDED(잘라내지 않음).
+         */
+        pageSize?: number;
+        /**
+         * 정렬 `-a,b`(앞의 `-`는 내림차순). 허용: erpId, mappingUpdatedAt, name, number. 마지막 기준은 항상 id(없으면 id 오름차순을 붙인다). 허용 밖은 400 INVALID_SORT.
+         */
+        sort?: string;
+        /**
+         * 검색어.
+         */
+        q?: string;
+        /**
+         * 매핑 상태 `MAPPED|UNMAPPED`. 없으면 전체.
+         */
+        mappingStatus?: 'MAPPED' | 'UNMAPPED';
+        /**
+         * status 일치. 같은 키를 반복하면 IN.
+         */
+        status?: Array<string>;
+        /**
+         * status ne.
+         */
+        'status[ne]'?: 'ACTIVE' | 'ARCHIVED';
+        /**
+         * status IN — 쉼표 구분 값(반복 가능), 최대 100개.
+         */
+        'status[in]'?: string;
+    };
+    url: '/api/v1/integration/mappings';
+};
+
+export type ListMappingsApiV1IntegrationMappingsGetErrors = {
+    /**
+     * 형식 오류·허용되지 않은 필터/정렬·페이지 크기 초과 (INVALID_FILTER, INVALID_SORT, PAGE_SIZE_EXCEEDED, …)
+     */
+    400: Problem;
+    /**
+     * 인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)
+     */
+    401: Problem;
+    /**
+     * 권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)
+     */
+    403: Problem;
+    /**
+     * 입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)
+     */
+    422: Problem;
+};
+
+export type ListMappingsApiV1IntegrationMappingsGetError = ListMappingsApiV1IntegrationMappingsGetErrors[keyof ListMappingsApiV1IntegrationMappingsGetErrors];
+
+export type ListMappingsApiV1IntegrationMappingsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: PageMappingItem;
+};
+
+export type ListMappingsApiV1IntegrationMappingsGetResponse = ListMappingsApiV1IntegrationMappingsGetResponses[keyof ListMappingsApiV1IntegrationMappingsGetResponses];
+
+export type UpdateMasterMappingApiV1IntegrationMappingsTargetTypeTargetIdPutData = {
+    body: MappingUpdateIn;
+    headers?: {
+        /**
+         * Idempotency-Key
+         *
+         * 전송 멱등 키(출력 가능한 ASCII 1~200자, 보통 UUID). 보내기마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송. 같은 키·같은 요청이면 첫 성공 응답을 재생, 같은 키·다른 요청이면 422 IDEMPOTENCY_KEY_REUSED, 앞 요청이 처리 중이면 409 IDEMPOTENCY_IN_PROGRESS.
+         */
+        'Idempotency-Key'?: string | null;
+        /**
+         * If-Match
+         *
+         * 낙관적 잠금 버전. 응답의 ETag 또는 본문 version을 `"3"` 형식으로 보낸다(`W/"3"`도 같은 버전으로 본다). 없으면 428, 버전이 다르면 412(currentVersion 포함), 형식 오류·`*`·여러 태그는 400.
+         */
+        'If-Match'?: string | null;
+    };
+    path: {
+        /**
+         * Target Type
+         */
+        target_type: 'CUSTOMER' | 'PRODUCT';
+        /**
+         * Target Id
+         */
+        target_id: string;
+    };
+    query?: never;
+    url: '/api/v1/integration/mappings/{target_type}/{target_id}';
+};
+
+export type UpdateMasterMappingApiV1IntegrationMappingsTargetTypeTargetIdPutErrors = {
+    /**
+     * 형식 오류·허용되지 않은 필터/정렬·페이지 크기 초과 (INVALID_FILTER, INVALID_SORT, PAGE_SIZE_EXCEEDED, …)
+     */
+    400: Problem;
+    /**
+     * 인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)
+     */
+    401: Problem;
+    /**
+     * 권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)
+     */
+    403: Problem;
+    /**
+     * 없음 또는 범위 밖
+     */
+    404: Problem;
+    /**
+     * If-Match 버전 불일치 (VERSION_CONFLICT, currentVersion 포함)
+     */
+    412: VersionConflictProblem;
+    /**
+     * 입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)
+     */
+    422: Problem;
+    /**
+     * If-Match 없음 (PRECONDITION_REQUIRED)
+     */
+    428: Problem;
+};
+
+export type UpdateMasterMappingApiV1IntegrationMappingsTargetTypeTargetIdPutError = UpdateMasterMappingApiV1IntegrationMappingsTargetTypeTargetIdPutErrors[keyof UpdateMasterMappingApiV1IntegrationMappingsTargetTypeTargetIdPutErrors];
+
+export type UpdateMasterMappingApiV1IntegrationMappingsTargetTypeTargetIdPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: MappingDetail;
+};
+
+export type UpdateMasterMappingApiV1IntegrationMappingsTargetTypeTargetIdPutResponse = UpdateMasterMappingApiV1IntegrationMappingsTargetTypeTargetIdPutResponses[keyof UpdateMasterMappingApiV1IntegrationMappingsTargetTypeTargetIdPutResponses];
 
 export type ListRequestsApiV1IntegrationRequestsGetData = {
     body?: never;
