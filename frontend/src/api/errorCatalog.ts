@@ -194,6 +194,8 @@ export const RESPONSE_CODES: Readonly<Record<string, CodeDef>> = {
   // V9-FE 시스템 관리(전부 409). 이메일 중복은 등록 모달에서 이메일 칸 아래(forms `fieldForCode`), 나머지는 배너·확인창
   LAST_ADMIN_REQUIRED: { status: 409, display: 'banner', messageKey: 'error.lastAdminRequired' },
   SELF_CHANGE_FORBIDDEN: { status: 409, display: 'banner', messageKey: 'error.selfChangeForbidden' },
+  // P6 역할 관리(api §6.2 v1.0.31) — 문구가 행위마다 달라 서버 문구를 쓴다(availableActions 사유는 역할 화면이 정한다)
+  SYSTEM_ROLE_PROTECTED: { status: 409, display: 'banner', messageKey: null },
   SYSTEM_CODE_PROTECTED: { status: 409, display: 'banner', messageKey: 'error.systemCodeProtected' },
   CODE_IN_USE: { status: 409, display: 'banner', messageKey: 'error.codeInUse' },
   BASE_CURRENCY_LOCKED: { status: 409, display: 'banner', messageKey: 'error.baseCurrencyLocked' },
@@ -238,6 +240,7 @@ export const FIELD_CODES: Readonly<Record<string, FieldCodeDef>> = {
   TOO_LONG: { display: 'field', messageKey: null },
   OUT_OF_RANGE: { display: 'field', messageKey: null },
   INVALID_VALUE: { display: 'field', messageKey: null },
+  PERMISSION_NOT_ASSIGNABLE: { display: 'field', messageKey: null },
   DECIMAL_STRING_REQUIRED: { display: 'field', messageKey: null },
   INVALID_DECIMAL: { display: 'field', messageKey: null },
   DECIMAL_SCALE_EXCEEDED: { display: 'field', messageKey: null },

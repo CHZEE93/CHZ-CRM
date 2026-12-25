@@ -26,6 +26,7 @@ import { MenuButton } from '../ui/Menu';
 import { EmptyContent, ErrorContent, LoadingBox, stateAttrs } from '../ui/states';
 import { useToast } from '../ui/toast';
 import { useSettleFocus } from '../ui/useSettleFocus';
+import { trimmedTooLong } from './names';
 import { moved, pipelineQuery, prepareCreateStage, preparePatchStage, prepareStageActive, putStageOrder, type AdminStage, type Pipeline } from './pipeline';
 
 export const PIPELINE_TEXT = {
@@ -383,9 +384,7 @@ interface Values {
   allowsQuoteSend: boolean;
 }
 
-/** 서버는 앞뒤 공백을 자른 뒤 1~100자(글자 수)로 검사한다 — 화면도 자른 값으로 본다. 빈 값은 필수 안내가 맡는다 */
-const LABEL_MAX = 100;
-const labelTooLong = (v: unknown) => ([...String(v ?? '').trim()].length > LABEL_MAX ? `${LABEL_MAX}자까지 입력할 수 있습니다.` : null);
+const labelTooLong = trimmedTooLong(100);
 
 function StageModal({
   api,
