@@ -6,7 +6,7 @@
  * - 비밀번호는 `prepareCreateUser`의 본문에만 들어간다. 이 모듈은 어디에도 기록·로그하지 않는다.
  */
 import type { ApiClient, ApiResponse, Submission as PostSubmission } from '../api/client';
-import type { AdminUserItem, AdminUserOut, OpenRecordsOwnedProblem, RoleCode, UserDeactivateIn } from '../api/generated';
+import type { AdminRoleList, AdminRoleOut, AdminUserItem, AdminUserOut, OpenRecordsOwnedProblem, UserDeactivateIn } from '../api/generated';
 import { isApiErrorOf } from '../api/problem';
 import type { ListParams } from '../api/list';
 import type { Submission } from '../forms/core';
@@ -26,13 +26,6 @@ export const MIN_PASSWORD_LENGTH = 12;
 export const MUST_CHANGE_PASSWORD_LABEL = '비밀번호 변경 필요';
 
 export const STATUS_LABEL: Record<AdminUser['status'], string> = { ACTIVE: '활성', INACTIVE: '비활성' };
-/** 역할 이름의 대비값(서버 이름을 못 받았을 때) */
-export const ROLE_LABEL_FALLBACK: Record<RoleCode, string> = {
-  ADMIN: '운영 관리자',
-  SALES_MANAGER: '영업 관리자',
-  SALES_REP: '영업 담당자',
-  INTEGRATION_OPERATOR: '연동 운영자',
-};
 
 // ---------------------------------------------------------------- 목록 정의
 
@@ -44,13 +37,21 @@ export const STATUS_OPTIONS = [
   { value: 'INACTIVE', label: '비활성' },
 ] as const;
 
-const ROLE_CODES: readonly RoleCode[] = ['ADMIN', 'SALES_MANAGER', 'SALES_REP', 'INTEGRATION_OPERATOR'];
-export const ROLE_FILTER_OPTIONS = [{ value: '', label: '전체' }, ...ROLE_CODES.map((c) => ({ value: c, label: ROLE_LABEL_FALLBACK[c] }))] as const;
+/** 꺼진 역할 표시(목록·서랍·필터·선택 창) */
+export const INACTIVE_ROLE_LABEL = '비활성';
+
+/** 역할 필터 선택지: 서버 역할(꺼진 역할도 — 그 역할을 아직 가진 사용자를 찾을 수 있게). URL의 값이 목록에 없으면 값 그대로 남긴다 */
+export function roleFilterOptions(choices: readonly RoleChoice[] | undefined, current: string): { value: string; label: string }[] {
+  const options = [{ value: '', label: '전체' }, ...(choices ?? []).map((r) => ({ value: r.code, label: r.isActive ? r.name : `${r.name} (${INACTIVE_ROLE_LABEL})` }))];
+  if (current && !options.some((o) => o.value === current)) options.push({ value: current, label: current });
+  return options;
+}
 
 export const userListState: ListStateDef<UserFilter> = {
   filters: {
     status: { values: STATUS_OPTIONS.map((o) => o.value), default: '' },
-    role: { values: ROLE_FILTER_OPTIONS.map((o) => o.value), default: '' },
+    // 역할 코드는 서버가 정한다(P6 — CUSTOM_n) → 목록을 못 박지 않는다
+    role: { values: null, default: '' },
   },
   // 계약 정렬 키: displayName | email | createdAt
   sort: { default: 'displayName', keys: ['displayName', 'email', 'createdAt'] },
@@ -73,13 +74,11 @@ export const userList: ListDefinition<AdminUser, UserFilter> = {
 
 // ---------------------------------------------------------------- 호출
 
-export interface RoleChoice {
-  code: RoleCode;
-  name: string;
-}
+export type RoleChoice = Pick<AdminRoleOut, 'code' | 'name' | 'isActive'>;
 
+/** 꺼진 역할까지 한 번에 받는다 — 이름 표시는 전부, 선택은 `isActive`만(켜짐 여부는 서버 값으로만 판단) */
 export async function listRoles(api: ApiClient, signal?: AbortSignal): Promise<RoleChoice[]> {
-  const res = await api.get<{ items: RoleChoice[] }>(`/${ROLES_RESOURCE}`, { signal });
+  const res = await api.get<AdminRoleList>(`/${ROLES_RESOURCE}`, { query: { includeInactive: true }, signal });
   return res.data.items;
 }
 
@@ -89,7 +88,7 @@ export interface UserCreateBody {
   email: string;
   displayName: string;
   password: string;
-  roles: RoleCode[];
+  roles: string[];
 }
 
 export function prepareCreateUser(api: ApiClient, body: UserCreateBody): PostSubmission<AdminUserDetail> {
@@ -106,7 +105,7 @@ export function prepareRenameUser(api: ApiClient, target: Pick<AdminUser, 'id' |
 }
 
 /** 역할 전체 교체. 성공하면 대상 사용자의 세션이 모두 폐기된다 */
-export function prepareAssignRoles(api: ApiClient, target: Pick<AdminUser, 'id' | 'version'>, roles: RoleCode[]): Submission<AdminUserDetail> {
+export function prepareAssignRoles(api: ApiClient, target: Pick<AdminUser, 'id' | 'version'>, roles: string[]): Submission<AdminUserDetail> {
   return once(() => api.put<AdminUserDetail>(`${userPath(target.id)}/roles`, target, { roles }));
 }
 
@@ -114,15 +113,13 @@ export function prepareSetUserActive(api: ApiClient, target: Pick<AdminUser, 'id
   return api.prepareAction<AdminUserDetail>(`${userPath(target.id)}/actions/${active ? 'reactivate' : 'deactivate'}`, target);
 }
 
-/** 역할 이름: 서버가 준 선택지 → 없으면 대비값 */
-export function roleName(code: RoleCode, choices: readonly RoleChoice[] | undefined): string {
-  return choices?.find((c) => c.code === code)?.name ?? ROLE_LABEL_FALLBACK[code];
+/** 역할 이름은 서버의 `name`. 아직 못 받았으면 `…`(조회 실패는 호출부가 빈 목록을 넘겨 코드가 보인다) */
+export function roleName(code: string, choices: readonly RoleChoice[] | undefined): string {
+  if (!choices) return '…';
+  return choices.find((c) => c.code === code)?.name ?? code;
 }
 
 // ---------------------------------------------------------------- 비활성화 때 소유 레코드 이관 (P4-B-FE)
-
-/** 이관을 받을 수 있는 역할(서버: 영업 역할 보유자 — 영업 담당자·영업 관리자). 화면은 `assignable-members`의 roles로 거른다 */
-export const TRANSFER_TARGET_ROLES: readonly RoleCode[] = ['SALES_REP', 'SALES_MANAGER'];
 
 /** 종류별 열린 레코드 건수 표시 순서·이름 */
 export const OPEN_RECORD_KINDS = [

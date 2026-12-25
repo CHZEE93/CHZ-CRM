@@ -1,7 +1,7 @@
 /**
  * 구성원 비활성화 — 열린 소유 레코드 이관 단계 (P4-B-FE). 사용자 서랍 `비활성` → 확인 창 → 서버 409 `OPEN_RECORDS_OWNED`일 때 이어서 뜬다.
  *
- *   이관 단계   사유 문구 + 종류별 건수(0인 종류는 숨김, 견적은 `영업기회와 함께 이관됩니다`) + 이관받을 사용자*(영업 역할 보유자만, 대상 자신 제외)
+ *   이관 단계   사유 문구 + 종류별 건수(0인 종류는 숨김, 견적은 `영업기회와 함께 이관됩니다`) + 이관받을 사용자*(서버 `transferEligible`만, 대상 자신 제외)
  *               + 안내 `비활성화 뒤에 재개된 레코드는 관리자가 단건 이관해야 합니다.` + 주 버튼 `이관하고 비활성화`(같은 If-Match · 새 멱등 키 · 본문 `{ transferToUserId }`).
  *   상한 초과   `transferLimit`가 있으면 선택 칸·진행 버튼 없이 건수·상한·`단건 이관으로 먼저 줄여 주세요`만 보이고 닫기만 있다.
  *   오류        409 INACTIVE_ASSIGNEE·422(`transferToUserId`)는 선택 칸 아래(입력·건수 유지). 412는 `최신 내용 불러오기` → 호출부가 사용자 정보를 다시 읽고 처음 확인 창부터.
@@ -14,7 +14,7 @@ import { ModalForm, useAppForm } from '../forms';
 import { LookupSelect, assignableMembersQuery, memberLabel, type AssignableMemberOut } from '../lookups';
 import type { FocusTarget } from '../ui/focus';
 import { Layer } from '../ui/Layer';
-import { OPEN_RECORD_KINDS, TRANSFER_TARGET_ROLES, prepareDeactivateWithTransfer, type AdminUser, type AdminUserDetail, type OwnedRecords } from './users';
+import { OPEN_RECORD_KINDS, prepareDeactivateWithTransfer, type AdminUser, type AdminUserDetail, type OwnedRecords } from './users';
 
 export const DEACTIVATE_TRANSFER_TEXT = {
   title: (name: string) => `'${name}' 사용자의 담당 레코드를 이관하고 비활성화합니다.`,
@@ -24,7 +24,7 @@ export const DEACTIVATE_TRANSFER_TEXT = {
   submit: '이관하고 비활성화',
   pending: '이관 중…',
   notice: '비활성화 뒤에 재개된 레코드는 관리자가 단건 이관해야 합니다.',
-  none: '이관받을 수 있는 영업 담당자·영업 관리자가 없습니다.',
+  none: '이관받을 수 있는 사용자가 없습니다.',
   loading: '이관받을 사용자 목록을 불러온 뒤 진행할 수 있습니다.',
   limitTitle: (name: string) => `'${name}' 사용자의 담당 레코드가 너무 많아 이 화면에서는 이관할 수 없습니다.`,
   limitBody: (total: number, limit: number) => `이관할 레코드가 ${total}건이고, 한 번에 이관할 수 있는 상한은 ${limit}건입니다. 단건 이관으로 먼저 줄여 주세요.`,
@@ -65,9 +65,10 @@ export function UserDeactivateTransferModal(props: Props) {
 }
 
 function TransferForm({ api, user, owned, returnFocus, onClose, onDone, onStale }: Props) {
-  // 영업 역할(영업 담당자·영업 관리자) 보유자만, 비활성화 대상 자신은 제외. 같은 조회 캐시를 쓰고 거름만 다르다
-  const select = useCallback((items: AssignableMemberOut[]) => items.filter((m) => m.userId !== user.id && m.roles.some((r) => TRANSFER_TARGET_ROLES.includes(r.code))), [user.id]);
-  const members = useQuery({ ...assignableMembersQuery(api), select });
+  // 받을 수 있는지는 서버가 정한다(`transferEligible` — 일괄 이관 검증과 같은 판정). 비활성화 대상 자신은 제외. 같은 조회 캐시를 쓰고 거름만 다르다
+  const select = useCallback((items: AssignableMemberOut[]) => items.filter((m) => m.userId !== user.id && m.transferEligible), [user.id]);
+  // 역할·권한이 바뀌었을 수 있어 열 때마다 다시 읽는다
+  const members = useQuery({ ...assignableMembersQuery(api), select, refetchOnMount: 'always' });
   const form = useAppForm<{ transferToUserId: string }, AdminUserDetail>({
     defaultValues: { transferToUserId: '' },
     prepare: (v) => prepareDeactivateWithTransfer(api, user, v.transferToUserId),

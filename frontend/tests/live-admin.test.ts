@@ -9,7 +9,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { MeOut, AdminCodeSetList, AdminCodeSetOut, AdminCodeValueList, AdminCodeValueOut, AdminCompanyOut, AdminUserOut, AdminUserPage, AuditLogItem, CursorPageAuditLogItem } from '../src/api/generated';
+import type { MeOut, AdminRoleList, AssignableMemberList, AdminCodeSetList, AdminCodeSetOut, AdminCodeValueList, AdminCodeValueOut, AdminCompanyOut, AdminUserOut, AdminUserPage, AuditLogItem, CursorPageAuditLogItem } from '../src/api/generated';
 import { summarizeChanges } from '../src/admin/audit';
 import { liveClient, liveSignIn } from './helpers/liveClient';
 import { failure, fieldsOf, makeAccount } from './helpers/liveRecords';
@@ -96,12 +96,33 @@ describe.skipIf(!base || !adminEmail || !adminPassword || !devPassword)('실제 
   });
 
   it('역할 선택지 4종과 availableActions: 자기 자신은 SELF_CHANGE_FORBIDDEN, 다른 활성 사용자는 가능', async () => {
-    const roles = (await admin.api.get<{ items: { code: string; name: string }[] }>('/admin/roles')).data.items;
+    const roles = (await admin.api.get<AdminRoleList>('/admin/roles')).data.items;
     expect(roles.map((r) => r.code).sort()).toEqual(['ADMIN', 'INTEGRATION_OPERATOR', 'SALES_MANAGER', 'SALES_REP']);
     const self = (await admin.api.get<AdminUserOut>(`/admin/users/${selfId}`)).data;
     expect(actionsOf(self)).toMatchObject({ update: 'true:null', 'assign-roles': 'false:SELF_CHANGE_FORBIDDEN', deactivate: 'false:SELF_CHANGE_FORBIDDEN' });
     expect(actionsOf(created)).toMatchObject({ update: 'true:null', 'assign-roles': 'true:null', deactivate: 'true:null', reactivate: 'false:INVALID_STATE_TRANSITION' });
     expect((await failure(admin.api.prepareAction(`/admin/users/${selfId}/actions/deactivate`, self).send())).problem).toMatchObject({ status: 409, code: 'SELF_CHANGE_FORBIDDEN' });
+  });
+
+  // ------------------------------------------------------------ 서버 역할 목록·문자열 역할 코드 (P6 FE-A1)
+  it('역할 목록: 항목 모양, 시스템 4종은 활성, includeInactive=true도 같은 모양', async () => {
+    for (const query of [{}, { includeInactive: true }]) {
+      const items = (await admin.api.get<AdminRoleList>('/admin/roles', { query })).data.items;
+      for (const r of items) expect(Object.keys(r).sort()).toEqual(['assignedCount', 'code', 'id', 'isActive', 'isSystem', 'name', 'version']);
+      expect(items.filter((r) => r.isSystem).map((r) => r.isActive)).toEqual([true, true, true, true]);
+    }
+  });
+
+  it('없는 역할 코드: 등록·역할 배정 모두 422 roles INVALID_CHOICE, 잘못된 코드 전부가 한 메시지에', async () => {
+    const roles = ['SALES_REP', 'CUSTOM_998', 'CUSTOM_999'];
+    for (const send of [
+      admin.api.prepareCreate<AdminUserOut>('/admin/users', { email: `bad-${email}`, displayName: '대조', password, roles }).send(),
+      admin.api.put<AdminUserOut>(`/admin/users/${created.id}/roles`, created, { roles }),
+    ]) {
+      const errors = (await failure(send)).problem.body?.errors as { field: string; code: string; message: string }[];
+      expect(errors.map((e) => `${e.field}:${e.code}`)).toEqual(['roles:INVALID_CHOICE']);
+      expect(errors[0]!.message).toContain('CUSTOM_998, CUSTOM_999');
+    }
   });
 
   // ------------------------------------------------------------ 등록
@@ -374,6 +395,12 @@ describe.skipIf(!base || !adminEmail || !adminPassword || !devPassword)('실제 
     expect(Object.keys(body.openRecords).sort()).toEqual(['accounts', 'contacts', 'leads', 'opportunities', 'quotations', 'tasks']);
     expect(body.openRecords.accounts).toBe(1);
     expect(body.transferLimit).toBeUndefined();
+  });
+
+  it('구성원 조회의 transferEligible: 영업 담당자는 true, 연동 운영자는 false(일괄 이관 검증과 같은 판정)', async () => {
+    const items = (await manager.api.get<AssignableMemberList>('/lookups/assignable-members')).data.items;
+    const flag = (id: string) => items.find((m) => m.userId === id)?.transferEligible;
+    expect([flag(owner.id), flag(heir.id), flag(ops.id)]).toEqual([true, true, false]);
   });
 
   it('이관 대상 오류: 영업 역할 없음·비활성화 대상 자신 = 422 transferToUserId INVALID_VALUE (거부는 version을 올리지 않는다)', async () => {

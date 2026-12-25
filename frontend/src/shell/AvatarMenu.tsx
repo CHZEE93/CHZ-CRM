@@ -91,7 +91,7 @@ export function AvatarMenu() {
     };
   }, [open]);
 
-  const roles = user.roles.map(roleLabel).join(', ');
+  const roles = [...new Set(user.roles.map(roleLabel))].join(', ');
   return (
     <>
       <button

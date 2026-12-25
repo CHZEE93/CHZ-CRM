@@ -10,6 +10,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { isApiError, onPasswordChangeRequired, onSessionExpired, setCsrfToken } from '../api';
+import { onForbidden } from '../api/session';
 import { fetchMe, postLogin, postLogout, type AuthSession } from './me';
 
 /**
@@ -39,6 +40,14 @@ export interface AuthContextValue {
    * 401이면 미인증으로, 그 밖의 실패는 던진다(기존 세션은 그대로). 동시에 여러 번 불려도 요청은 하나.
    */
   refresh: () => Promise<void>;
+}
+
+/** 403 `FORBIDDEN` 뒤 `/auth/me`를 다시 읽는 최소 간격(P6 A-6) — 다시 읽은 권한으로도 403이면 화면의 안내만 남는다 */
+export const FORBIDDEN_REFRESH_INTERVAL_MS = 10_000;
+
+/** 권한 행 비교용 키. 하나라도 사라졌으면 "권한이 줄었다" */
+function grantKeys(s: AuthSession): string[] {
+  return s.user.grants ? s.user.grants.map((g) => `${g.permission}:${g.scope}:${g.accessLevel}`) : [...s.user.permissions];
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -121,6 +130,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }),
     [refresh],
   );
+
+  // 로그인 뒤 권한이 바뀐 경우(P6 A-6): 403 FORBIDDEN이면 다시 읽어 메뉴·버튼을 맞춘다
+  const forbiddenAt = useRef(-Infinity);
+  useEffect(
+    () =>
+      onForbidden(() => {
+        if (statusRef.current !== 'authenticated') return;
+        const now = Date.now();
+        if (now - forbiddenAt.current < FORBIDDEN_REFRESH_INTERVAL_MS) return;
+        forbiddenAt.current = now;
+        void refresh().catch(() => {});
+      }),
+    [refresh],
+  );
+
+  // 같은 사용자의 권한이 줄면 이미 받은 조회 결과를 버린다. 커밋 뒤(effect)라 닫힌 화면의 조회는 비활성 상태다
+  const granted = useRef<{ userId: string; keys: string[] } | null>(null);
+  useEffect(() => {
+    if (!session) return;
+    const prev = granted.current;
+    const next = { userId: session.user.id, keys: grantKeys(session) };
+    granted.current = next;
+    if (!prev || prev.userId !== next.userId) return;
+    const now = new Set(next.keys);
+    if (prev.keys.every((k) => now.has(k))) return;
+    qc.removeQueries({ type: 'inactive' });
+    void qc.resetQueries({ type: 'active' });
+  }, [session, qc]);
 
   const login = useCallback(
     async (email: string, password: string) => {

@@ -42,8 +42,11 @@ export interface CurrentUser {
   grants?: readonly PermissionGrant[];
 }
 
+/** 새 역할(`CUSTOM_n`)의 이름은 `/auth/me`에 없다(역할 조회는 운영 관리자 전용) — 코드 대신 일반 표현 */
+export const CUSTOM_ROLE_LABEL = '사용자 정의 역할';
+
 export function roleLabel(role: string): string {
-  return (ROLE_LABEL as Record<string, string>)[role] ?? role;
+  return (ROLE_LABEL as Record<string, string>)[role] ?? CUSTOM_ROLE_LABEL;
 }
 
 /** 이 권한의 접근 수준: FULL이 하나라도 있으면 FULL, SUMMARY뿐이면 SUMMARY, 없으면 null */
