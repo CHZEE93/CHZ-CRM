@@ -295,9 +295,14 @@ def update_mappings(
     if errors:
         raise validation_errors(errors)
 
-    mappings.apply_changes(
-        session, changes, now=now, actor=actor, request_ref=f"integration_request:{request.id}"
-    )
+    try:
+        mappings.apply_changes(
+            session, changes, now=now, actor=actor, request_ref=f"integration_request:{request.id}"
+        )
+    except (
+        mappings.ExternalIdTaken
+    ) as exc:  # 다른 대상의 동시 첫 등록·정정이 먼저 커밋됨 — 기존 중복과 같은 422
+        raise validation_errors([exc.error]) from exc
     # 요청 행은 바뀐 값이 없어도 version을 올린다(If-Match 대상 — 매핑 상태 표현이 바뀌었다)
     flag_modified(request, "updated_at")
     session.flush()

@@ -15,6 +15,7 @@ from typing import Any
 from uuid import UUID
 
 from sqlalchemy import and_, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from chz_crm.modules.integration.infrastructure.models import ExternalRef
@@ -220,26 +221,51 @@ _UPSERT = (
 )
 
 
+#: `UNIQUE(company_id, system, target_id, entity_type, external_id)` — 같은 ERP ID는 한 대상에만
+EXTERNAL_ID_CONSTRAINT = "uq_external_ref_external_id"
+
+
+class ExternalIdTaken(Exception):
+    """사전 확인(`duplicate_errors`)을 지난 뒤 `EXTERNAL_ID_CONSTRAINT` 위반 — 서로 다른 대상이 같은 ERP ID로 동시에
+    첫 등록·정정해 먼저 커밋된 쪽이 이겼다. 부르는 쪽이 기존 중복 응답과 같은 422(`error`)로 바꾼다."""
+
+    def __init__(self, error: tuple[str, str, str]) -> None:
+        super().__init__(error[2])
+        self.error = error
+
+
 def upsert(session: Session, change: MappingChange, *, now: datetime, actor: UUID) -> UUID | None:
     """한 문장으로 등록·정정하고 행 id를 돌려준다. `external_ref`를 쓰는 **유일한** 곳이다(요청 단위·마스터 단위 정정
     공용, Worker는 읽기만). 등록은 `version` 1(열 기본값), 정정은 값(ERP ID·단위)이 바뀔 때만 행을 고치고 `version` +1
     (`If-Match` 대상, 0025). 값이 같으면 행을 쓰지 않고 None — 수정 시각·수정자·연결 시각·`version` 그대로
-    (P7-BE-1 M3)."""
-    row_id: UUID | None = tenant_sql(
-        session,
-        _UPSERT,
-        {
-            "id": new_id(),
-            "now": now,
-            "actor": actor,
-            "system": ERP,
-            "target_id": DEFAULT_TARGET_ID,
-            "entity_type": change.entity_type,
-            "entity_id": change.entity_id,
-            "external_id": change.external_id,
-            "external_uom": change.external_uom,
-        },
-    ).scalar_one_or_none()
+    (P7-BE-1 M3).
+
+    대상 잠금(`lock_mapping`)은 대상마다라 **다른 대상**이 같은 ERP ID를 동시에 쓰면 둘 다 사전 확인을 지난다.
+    뒤쪽 삽입은 `EXTERNAL_ID_CONSTRAINT`에서 앞쪽 커밋을 기다렸다가 위반한다 — 저장점 안에서 실행해
+    `ExternalIdTaken`(기존 중복과 같은 422)으로 바꾼다. 다른 무결성 위반은 그대로 올린다."""
+    try:
+        with session.begin_nested():
+            row_id: UUID | None = tenant_sql(
+                session,
+                _UPSERT,
+                {
+                    "id": new_id(),
+                    "now": now,
+                    "actor": actor,
+                    "system": ERP,
+                    "target_id": DEFAULT_TARGET_ID,
+                    "entity_type": change.entity_type,
+                    "entity_id": change.entity_id,
+                    "external_id": change.external_id,
+                    "external_uom": change.external_uom,
+                },
+            ).scalar_one_or_none()
+    except IntegrityError as exc:
+        orig = exc.orig
+        constraint = getattr(getattr(orig, "diag", None), "constraint_name", None)
+        if getattr(orig, "sqlstate", None) == "23505" and constraint == EXTERNAL_ID_CONSTRAINT:
+            raise ExternalIdTaken(_duplicate_error(change)) from exc
+        raise
     return row_id
 
 
@@ -260,16 +286,17 @@ def duplicate_errors(
             owner = owners.get(change.external_id)
             other = claimed.setdefault(change.external_id, change.entity_id)
             if (owner is not None and owner != change.entity_id) or other != change.entity_id:
-                errors.append(
-                    (
-                        change.field,
-                        EXTERNAL_ID_ALREADY_LINKED,
-                        "이 ERP ID는 다른 "
-                        + ("고객" if entity_type == CUSTOMER else "품목")
-                        + "에 이미 연결되어 있습니다.",
-                    )
-                )
+                errors.append(_duplicate_error(change))
     return errors
+
+
+def _duplicate_error(change: MappingChange) -> tuple[str, str, str]:
+    noun = "고객" if change.entity_type == CUSTOMER else "품목"
+    return (
+        change.field,
+        EXTERNAL_ID_ALREADY_LINKED,
+        f"이 ERP ID는 다른 {noun}에 이미 연결되어 있습니다.",
+    )
 
 
 def apply_changes(
