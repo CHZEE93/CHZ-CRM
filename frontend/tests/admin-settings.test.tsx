@@ -2,7 +2,7 @@
 /**
  * V9-FE 기업 설정 · 공통 코드 · 감사 기록 · 권한별 메뉴. 가짜 서버(fetch 대역)는 이 파일 안, 값은 모두 가상.
  */
-import { run, type Surface, type Trigger } from './helpers/lostInput';
+import { openSurface, run, type Surface, type Trigger } from './helpers/lostInput';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -480,5 +480,29 @@ describe('입력이 열린 채 대상·권한이 없어져도 입력이 남거�
     process.stdout.write(`MATRIX\t${name}\t${trigger}\t${kept ? '입력 남음' : notice ? '안내' : '말없이 사라짐'}\n`);
     expect(kept || notice, '입력이 사라졌는데 안내가 없다').toBe(true);
     expect(kept && notice, '입력이 남았는데 저장되지 않았다고 알린다').toBe(false);
+  });
+});
+
+describe('저장이 404·403이면 창 안에 보이고 입력이 남는다(창이 내려가지 않는 경우)', () => {
+  const VALUE = /\/code-sets\/[^/]+\/values\/[^/]+$/;
+  const edit: Surface = { name: '코드 편집', path: '/admin/codes', open: ['[data-action="edit-code"]'], read: 'admin.code.manage', target: VALUE, role: 'ADMIN', server: () => fakeServer().fetch };
+  it.each([404, 403] as const)('코드 편집 — %i', async (status) => {
+    const { kept, alert } = await run(edit, null, { saveStatus: status });
+    expect(kept).toBe(true);
+    expect(alert).not.toBe('');
+  });
+
+  it('코드 편집 — 창의 단건 조회가 404면 저장 전에도 창 안에 보인다', async () => {
+    const missing: Surface = {
+      ...edit,
+      server: () => {
+        const inner = fakeServer().fetch;
+        return (async (input: RequestInfo | URL, init?: RequestInit) => (VALUE.test(new URL(String(input), 'http://x').pathname) && (init?.method ?? 'GET') === 'GET' ? problem(404, 'NOT_FOUND') : inner(input, init))) as typeof fetch;
+      },
+    };
+    window.matchMedia = vi.fn().mockReturnValue({ matches: false, addEventListener() {}, removeEventListener() {} });
+
+    await openSurface(missing);
+    await waitFor(() => expect(document.querySelector('.c-layer [role="alert"]')).not.toBeNull());
   });
 });

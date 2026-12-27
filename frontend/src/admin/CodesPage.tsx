@@ -14,7 +14,7 @@ import { describeError } from '../api/errorCatalog';
 import { isApiErrorOf } from '../api/problem';
 import { useApi } from '../customer/api';
 import { ActionButton, resolveActions, withoutRedundantToggle, type ActionSpec } from '../detail/actions';
-import { CheckboxField, ConfirmDialog, ModalForm, TextField, useAppForm, useModalFlow } from '../forms';
+import { CheckboxField, ConfirmDialog, ErrorBanner, ModalForm, TextField, useAppForm, useModalFlow } from '../forms';
 import { ForbiddenState } from '../pages/states';
 import type { FocusTarget } from '../ui/focus';
 import { EmptyContent, ErrorContent, LoadingBox, stateAttrs } from '../ui/states';
@@ -330,6 +330,7 @@ function CodeValueModal(props: ModalProps) {
         return del && props.mode === 'edit' ? <ActionButton action={del} onAction={() => props.onAction('delete')} /> : undefined;
       })()}
     >
+      {detail.error && <ErrorBanner display={describeError(detail.error)} />}
       <TextField name="code" label="코드" required maxLength={64} disabled={locked} autoFocus hint="그룹 안에서 겹치지 않는 값입니다." />
       <TextField name="label" label="표시명" required maxLength={100} />
       <TextField name="sortOrder" label="순서" required inputMode="text" maxLength={9} validate={intOrNull} hint="작은 숫자가 먼저 보입니다." />

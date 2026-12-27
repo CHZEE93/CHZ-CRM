@@ -120,3 +120,12 @@ describe('셸의 안내 — 화면은 계속 보이는데 창이 내려간 경�
     expect(document.body.textContent).not.toContain(INPUT_LOST_TEXT);
   });
 });
+
+describe('저장이 404·403이면 창 안에 보이고 입력이 남는다(창이 내려가지 않는 경우)', () => {
+  const edit: Surface = { name: '활동 수정', path: '/activities', open: ['사양 협의', '수정'], server: activities, read: 'activity.read', target: /\/activities\/[^/]+$/ };
+  it.each([404, 403] as const)('활동 수정 — %i', async (status) => {
+    const { kept, alert } = await run(edit, null, { saveStatus: status });
+    expect(kept).toBe(true);
+    expect(alert).not.toBe('');
+  });
+});

@@ -47,11 +47,13 @@ const textOf = (b: Element) => (b.getAttribute('aria-label') ?? b.textContent ??
 const clickables = () => [...document.querySelectorAll<HTMLElement>('[role="dialog"] button, [role="menu"] button, [role="menuitem"], main button, [data-activity-open]')];
 const pause = (ms: number) => act(() => new Promise<void>((r) => setTimeout(r, ms)));
 
-export async function run(s: Surface, trigger: Trigger, opts: { /** 권한이 바뀌기 전에 사용자가 창을 닫는다(변경 확인 포함) */ closeFirst?: boolean } = {}) {
+/** `saveStatus`를 주면 권한·대상을 바꾸지 않고, 입력한 뒤 저장을 눌러 그 상태로 거절한다(대상의 GET도 그 뒤로 같다) */
+export async function run(s: Surface, trigger: Trigger | null, opts: { saveStatus?: 404 | 403;  /** 권한이 바뀌기 전에 사용자가 창을 닫는다(변경 확인 포함) */ closeFirst?: boolean } = {}) {
   window.matchMedia = vi.fn().mockReturnValue({ matches: !!s.wide, addEventListener() {}, removeEventListener() {} });
   sessionStorage.clear();
   const inner = s.server();
   let changed = false;
+  let saving = false;
   const role: RoleCode = s.role ?? 'SALES_MANAGER';
   const me = () => ({
     user: { id: s.userId ?? (role === 'SALES_REP' ? 'u-eunsol' : 'u-manager'), email: 'a@example.invalid', displayName: '지' },
@@ -61,7 +63,7 @@ export async function run(s: Surface, trigger: Trigger, opts: { /** 권한이 �
     permissions: grantsFor(role)
       .filter((g) => !(changed && trigger === '403' && g.permission === s.read))
       // 처음에는 기업 전체로 둔다 — 원래 본인 범위인 역할은 좁혀도 바뀌는 것이 없어 시험이 비게 된다
-      .map((g) => (g.permission === s.read ? { ...g, scope: changed && trigger.startsWith('범위') ? 'OWN' : 'COMPANY' } : g)),
+      .map((g) => (g.permission === s.read ? { ...g, scope: changed && trigger?.startsWith('범위') ? 'OWN' : 'COMPANY' } : g)),
     session: SESSION,
     companySettings: { baseCurrency: 'KRW', currencyMinorUnit: 0, timezone: 'Asia/Seoul', locale: 'ko-KR' },
     stages: [],
@@ -78,27 +80,11 @@ export async function run(s: Surface, trigger: Trigger, opts: { /** 권한이 �
       if (trigger === '404' || trigger === '범위 축소(안 보임)') return problem(404, 'NOT_FOUND');
       if (trigger === '403') return problem(403, 'FORBIDDEN');
     }
+    if (saving && (!get || s.target.test(p))) return opts.saveStatus === 404 ? problem(404, 'NOT_FOUND') : problem(403, 'FORBIDDEN');
     return inner(input, init);
   }) as typeof fetch);
   const { api } = await import('../../src/api');
-  const qc = createQueryClient();
-  const user = userEvent.setup();
-  render(
-    <QueryClientProvider client={qc}>
-      <AuthProvider>
-        <RouterProvider router={createMemoryRouter(buildRoutes(), { initialEntries: [s.path] })} />
-      </AuthProvider>
-    </QueryClientProvider>,
-  );
-  for (const label of s.open) {
-    const el = await waitFor(() => {
-      const found = label.includes('[') ? document.querySelector<HTMLElement>(label) : (clickables().find((b) => textOf(b) === label) ?? clickables().find((b) => textOf(b).startsWith(label)));
-      expect(found, `여는 버튼 ${label}`).toBeTruthy();
-      return found!;
-    });
-    await user.click(el);
-    await pause(30);
-  }
+  const { user, qc } = await open(s);
   // 상단바의 사용자 메뉴도 role=dialog다 — 창·서랍(.c-layer)만 본다
   const scope = () => [...document.querySelectorAll<HTMLElement>('.c-layer')].at(-1) ?? document.querySelector<HTMLElement>('main')!;
   // 서랍 위에 창을 열 때 서랍 자체는 입력 창이 아니다 — 마지막 창에서 고른다
@@ -127,12 +113,51 @@ export async function run(s: Surface, trigger: Trigger, opts: { /** 권한이 �
     await user.click(scope().querySelector<HTMLElement>('[data-action="cancel"]')!);
     await user.click(document.querySelector<HTMLElement>('[data-action="discard"]')!);
   }
+  if (opts.saveStatus) {
+    saving = true;
+    await user.click(scope().querySelector<HTMLElement>('[data-action="submit"]')!);
+    await pause(300);
+    const alert = field.isConnected ? (field.closest('.c-layer')?.querySelector('[role="alert"]')?.textContent ?? '') : '';
+    return { kept: field.isConnected && state() === typed, notice: false, alert };
+  }
   changed = true;
   if (trigger === '404') await act(async () => void qc.invalidateQueries());
   else await act(async () => void api.get('/probe').catch(() => {}));
   await pause(700);
   const kept = field.isConnected && state() === typed;
   const notice = document.body.textContent!.includes(INPUT_LOST_TEXT);
-  return { kept, notice };
+  return { kept, notice, alert: '' };
 }
 
+
+/** 화면을 그리고 `open`의 것을 차례로 누른다. 가짜 서버(`fetch`)는 부르는 쪽이 건다 */
+async function open(s: Surface) {
+  const qc = createQueryClient();
+  const user = userEvent.setup();
+  render(
+    <QueryClientProvider client={qc}>
+      <AuthProvider>
+        <RouterProvider router={createMemoryRouter(buildRoutes(), { initialEntries: [s.path] })} />
+      </AuthProvider>
+    </QueryClientProvider>,
+  );
+  for (const label of s.open) {
+    const el = await waitFor(() => {
+      const found = label.includes('[') ? document.querySelector<HTMLElement>(label) : (clickables().find((b) => textOf(b) === label) ?? clickables().find((b) => textOf(b).startsWith(label)));
+      expect(found, `여는 버튼 ${label}`).toBeTruthy();
+      return found!;
+    });
+    await user.click(el);
+    await pause(30);
+  }
+  return { user, qc };
+}
+
+/** 로그인한 채 그 창까지 연다(응답을 바꾸지 않는다) */
+export async function openSurface(s: Surface) {
+  const inner = s.server();
+  const role: RoleCode = s.role ?? 'SALES_MANAGER';
+  vi.stubGlobal('fetch', (async (input: RequestInfo | URL, init?: RequestInit) =>
+    String(input).endsWith('/auth/me') ? json({ user: { id: 'u-manager', email: 'a@example.invalid', displayName: '지' }, company: { id: 'c', name: '테스트' }, roles: [role], roleRefs: [], permissions: grantsFor(role), session: SESSION, companySettings: { baseCurrency: 'KRW', currencyMinorUnit: 0, timezone: 'Asia/Seoul', locale: 'ko-KR' }, stages: [], csrfToken: 't', mustChangePassword: false }) : inner(input, init)) as typeof fetch);
+  return open(s);
+}

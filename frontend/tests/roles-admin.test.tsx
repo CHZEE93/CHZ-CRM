@@ -1210,3 +1210,12 @@ describe('입력이 열린 채 대상·권한이 없어져도 입력이 남거�
     expect(kept && notice, '입력이 남았는데 저장되지 않았다고 알린다').toBe(false);
   });
 });
+
+describe('저장이 404·403이면 창 안에 보이고 입력이 남는다(창이 내려가지 않는 경우)', () => {
+  const copy: Surface = { name: '역할 복사', path: '/admin/roles?role=r-custom', open: ['이 역할 복사'], read: 'admin.role.manage', target: /\/admin\/roles\/r-custom$/, role: 'ADMIN', server: () => fetchOf(fakeServer().handle) };
+  it.each([404, 403] as const)('역할 복사 — %i', async (status) => {
+    const { kept, alert } = await run(copy, null, { saveStatus: status });
+    expect(kept).toBe(true);
+    expect(alert).not.toBe('');
+  });
+});
