@@ -11,6 +11,7 @@ import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { prepareCopyRole, prepareRenameRole, prepareRoleAction, putPermissions, effectiveOf, replacementOf, type RoleDetail, type RoleSummary } from '../src/admin/roles';
 import type { AdminRoleList, AdminUserOut, MeOut } from '../src/api/generated';
+import { permissionLabel } from '../src/admin/permissionLabels';
 import { PERMISSION_CATALOG } from '../src/auth/permissionCatalog';
 import { liveClient, liveSignIn } from './helpers/liveClient';
 import { failure, fieldsOf, tagOf } from './helpers/liveRecords';
@@ -73,6 +74,10 @@ describe.skipIf(!base || !adminEmail || !adminPassword)('실제 백엔드 — �
       expect(Array.isArray(p.defaultGrants)).toBe(true); // 복원 대상 시스템 역할
       expect(p.editable ? p.lockedMessage : typeof p.lockedMessage).toBe(p.editable ? null : 'string');
     }
+    // 감사 화면은 화면의 표(permissionLabels.ts)로 이름을 그린다 — 서버의 label과 글자 그대로 같아야 하고, 표에 없는 권한이 있으면 안 된다(PM 결정 2026-12-27)
+    const rows = res.data.permissions;
+    expect(rows.filter((p) => permissionLabel(p.permission) === p.permission).map((p) => p.permission)).toEqual([]);
+    expect(rows.map((p) => [p.permission, permissionLabel(p.permission)])).toEqual(rows.map((p) => [p.permission, p.label]));
     // 안내가 붙는 행은 연동 요청 조회 하나
     expect(res.data.permissions.filter((p) => p.notice !== null).map((p) => [p.permission, p.notice])).toEqual([['integration.read', '기업 전체 연동 요청의 견적 내용(고객, 금액, 단가)이 보입니다.']]);
     const boundBy = (permission: string) => res.data.permissions.find((p) => p.permission === permission)!.scopeBoundBy;

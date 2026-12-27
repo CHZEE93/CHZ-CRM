@@ -1,6 +1,7 @@
 /**
  * 감사 기록의 한글 표기 (QA2-P6-03, screen-spec §9.6). 서버 목록(backend의 행위·권한 선언)과 표를 대조해 빠진 코드를 잡는다.
- * backend 소스가 없는 곳(ci.sh의 frontend 이미지)에서는 대조 두 건을 건너뛴다.
+ * 대조 두 건은 로컬 시험이다: ci.sh의 frontend 이미지에는 backend/src가 없어(openapi.json과 api-conventions.md만 담는다) 거기서는 건너뛴다(PM 결정 2026-12-27).
+ * 권한 이름은 CI에서도 live 단계(tests/live-roles)가 실서버의 label과 대조한다.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
