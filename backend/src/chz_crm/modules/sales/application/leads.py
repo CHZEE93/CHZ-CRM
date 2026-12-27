@@ -327,8 +327,21 @@ def load_for_transfer(
     return load_for_command(session, authorization, lead_id, "lead.transfer")
 
 
+def transfer_checked(
+    session: Session, authorization: iam.Authorization, lead: Lead, new_owner: UUID
+) -> Lead:
+    """단건 이관(`POST /leads/{id}/actions/transfer`): 열린 Lead인지(409) → 담당자가 바뀌면 새 담당자가 Lead를 조회할
+    수 있는지(422 `ownerUserId`·`INVALID_CHOICE`, 재개와 같은 `reopen_owner.owner_kind_errors`, P7 §6-2) → 이관."""
+    _require_open(lead, "전환되었거나 부적격으로 종료된 Lead는 이관할 수 없습니다.")
+    if lead.owner_user_id != new_owner:
+        errors = reopen_owner.owner_kind_errors(session, authorization, new_owner, REOPEN_OWNER)
+        if errors:
+            raise err.validation_errors(errors)
+    return transfer(session, lead, new_owner)
+
+
 def transfer(session: Session, lead: Lead, new_owner: UUID) -> Lead:
-    """열린 Lead만 이관한다(화면 규칙 6). 같은 소유자면 변경 없음."""
+    """열린 Lead만 이관한다(화면 규칙 6). 같은 소유자면 변경 없음. 새 담당자 자격은 부르는 쪽이 확인했다."""
     _require_open(lead, "전환되었거나 부적격으로 종료된 Lead는 이관할 수 없습니다.")
     if lead.owner_user_id != new_owner:
         lead.owner_user_id = new_owner

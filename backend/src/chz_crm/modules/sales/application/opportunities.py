@@ -703,6 +703,23 @@ def reopen(
     return transfer(session, opportunity, prepared.owner.owner, hooks=hooks)
 
 
+def transfer_checked(
+    session: Session,
+    authorization: iam.Authorization,
+    opportunity: Opportunity,
+    new_owner: UUID,
+    *,
+    hooks: HookRegistry,
+) -> Opportunity:
+    """단건 이관(`POST /opportunities/{id}/actions/transfer`): 담당자가 바뀌면 새 담당자가 영업기회를 조회할 수 있는지
+    (422 `ownerUserId`·`INVALID_CHOICE`, 재개와 같은 `reopen_owner.owner_kind_errors`, P7 §6-2) → 이관."""
+    if opportunity.owner_user_id != new_owner:
+        errors = reopen_owner.owner_kind_errors(session, authorization, new_owner, REOPEN_OWNER)
+        if errors:
+            raise err.validation_errors(errors)
+    return transfer(session, opportunity, new_owner, hooks=hooks)
+
+
 def transfer(
     session: Session, opportunity: Opportunity, new_owner: UUID, *, hooks: HookRegistry
 ) -> Opportunity:

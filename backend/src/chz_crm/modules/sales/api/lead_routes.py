@@ -302,7 +302,8 @@ def build_router() -> APIRouter:
                 scope=scope,
                 current_version=lambda ctx: ctx.target.version,
                 execute=lambda ctx: _result(
-                    ctx, leads.transfer(ctx.session, ctx.target, body.owner_user_id)
+                    ctx,
+                    leads.transfer_checked(ctx.session, _auth(ctx), ctx.target, body.owner_user_id),
                 ),
             )
         )

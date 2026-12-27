@@ -392,7 +392,9 @@ def build_router() -> APIRouter:
         def execute(ctx: CommandContext) -> CommandResult:
             return _result(
                 ctx,
-                service.transfer(ctx.session, ctx.target, body.owner_user_id, hooks=ctx.hooks),
+                service.transfer_checked(
+                    ctx.session, _auth(ctx), ctx.target, body.owner_user_id, hooks=ctx.hooks
+                ),
             )
 
         return runner.run(
