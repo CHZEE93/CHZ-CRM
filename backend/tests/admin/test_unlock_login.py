@@ -144,3 +144,40 @@ def test_password_change_lock_is_not_released(env: Env) -> None:
     assert _unlock(env, admin, created["id"]).status_code == 204
     assert change(INITIAL_PASSWORD).status_code == 429  # 로그인 잠금만 푼다
     assert _events(env, created["id"], "ACCOUNT_UNLOCKED") == []  # 로그인 키는 잠겨 있지 않았다
+
+
+def test_manual_unlock_event_is_found_by_company_and_pairs_with_the_lock_by_email_key(
+    env: Env,
+) -> None:
+    """수동 해제 이벤트는 기업 조건 조회(감사 조회는 `company_id` 조건을 코드로 강제, rules §5)에서 보이고, 잠금
+    이벤트와 같은 이메일 키(`email_hmac`·`email_masked`)로 짝지어진다. 기업은 해제한 관리 행위의 기업이다(대상은 그
+    기업의 구성원 — 아니면 404)."""
+    admin = env.user("A", "admin")
+    created = create_user(admin)
+    assert _fail(env, created["email"], 5) == [401] * 5
+    assert _unlock(env, admin, created["id"]).status_code == 204
+    with env.owner_engine.connect() as conn:
+        rows = {
+            r.event_type: r
+            for r in conn.execute(
+                text(
+                    "SELECT event_type, reason, company_id, email_hmac, email_masked "
+                    "FROM security_event WHERE user_id = :u "
+                    "AND event_type IN ('ACCOUNT_LOCKED', 'ACCOUNT_UNLOCKED')"
+                ),
+                {"u": UUID(created["id"])},
+            ).all()
+        }
+        by_company = conn.execute(
+            text(
+                "SELECT count(*) FROM security_event WHERE company_id = :c AND user_id = :u "
+                "AND event_type = 'ACCOUNT_UNLOCKED' AND reason = 'MANUAL'"
+            ),
+            {"c": admin.company_id, "u": UUID(created["id"])},
+        ).scalar_one()
+    locked, unlocked = rows["ACCOUNT_LOCKED"], rows["ACCOUNT_UNLOCKED"]
+    assert unlocked.reason == "MANUAL"
+    assert by_company == 1
+    assert unlocked.company_id == admin.company_id
+    assert locked.email_hmac and unlocked.email_hmac == locked.email_hmac
+    assert unlocked.email_masked == locked.email_masked

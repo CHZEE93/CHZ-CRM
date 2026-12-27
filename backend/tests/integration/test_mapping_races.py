@@ -12,6 +12,7 @@ API로 보낸다. 다른 쪽이 잠금 대기에 들어간 것을 pg_stat_activi
 
 from __future__ import annotations
 
+import threading
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -21,15 +22,16 @@ from uuid import UUID
 import pytest
 from sqlalchemy import Engine, select, text
 
-from chz_crm.modules.integration.application import master_mappings, requests
+from chz_crm.modules.integration.application import mappings, master_mappings, requests
 from chz_crm.modules.integration.application.dto import IntegrationMappingsIn, MappingUpdateIn
 from chz_crm.modules.integration.infrastructure.models import ExternalRef, IntegrationRequest
 from chz_crm.shared.tenancy import TenantContext
 from tests.admin.conftest import create_user
 from tests.conftest import T0
-from tests.customer.conftest import create_account, if_match
+from tests.customer.conftest import User, create_account, if_match
 from tests.integration.conftest import ERP_UOM, Rig, erp_customer_id, erp_item_id
 from tests.quotation.conftest import create_opportunity, create_product, create_quotation, line, put
+from tests.rbac.conftest import login_client
 from tests.sales.pipeline_support import holding
 
 MAPPINGS = "/api/v1/integration/mappings"
@@ -369,3 +371,87 @@ def test_request_correction_racing_a_master_registration_of_another_customer(
     _assert_one_row(rig, "CUSTOMER", customer_a, erp, 1, holder_id)
     assert _mapping_row(rig, "CUSTOMER", customer_b) == []
     assert rig.detail(request_id)["version"] == before
+
+
+# ---------------------------------------------------------------- 여러 ERP ID를 엇갈린 순서로 (교착 없음)
+
+
+def _two_line_request(rig: Rig) -> tuple[UUID, str, str]:
+    """품목 두 개(라인 1·2)로 수락된 수주 요청 → (요청 id, 라인 1 품목, 라인 2 품목)."""
+    rep = rig.env.user("A", "rep")
+    first, second = create_product(rig.env, "A"), create_product(rig.env, "A")
+    quote = create_quotation(
+        rep,
+        create_opportunity(rep, create_account(rep)["id"]),
+        lines=[line(first), line(second)],
+    )
+    return rig.accepted(quote=quote), first["id"], second["id"]
+
+
+def test_crossed_multi_id_corrections_do_not_deadlock(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """요청 1은 라인 1 → X, 라인 2 → Y, 요청 2는 라인 1 → Y, 라인 2 → X(서로 다른 품목 넷, 대상 잠금은 겹치지 않음).
+    본문 순서대로 쓰면 각자 첫 행을 쓴 뒤 상대의 삽입을 기다려 교착(40P01)이 된다. 쓰는 순서를 (종류, ERP ID)로
+    정렬하면 둘 다 같은 ID부터 써서 뒤쪽이 기다렸다가 기존 중복 422가 된다. 첫 행을 쓴 뒤 두 요청이 서로를
+    기다리게(최대 3초) 해 엇갈림을 강제한다(정렬 뒤에는 뒤쪽이 첫 행에서 기다려 만나지 못하고 시간이 지나 풀린다)."""
+    request_1, p1, p2 = _two_line_request(rig)
+    request_2, p3, p4 = _two_line_request(rig)
+    x, y = erp_item_id(), erp_item_id()
+    bodies = {
+        request_1: [(1, x), (2, y)],
+        request_2: [(1, y), (2, x)],
+    }
+    operator = rig.operator()
+    other_client, other_csrf = login_client(rig.env.app, operator.email)
+    clients = {
+        request_1: operator,
+        request_2: User(
+            operator.company,
+            operator.key,
+            operator.company_id,
+            operator.user_id,
+            operator.email,
+            other_client,
+            other_csrf,
+        ),
+    }
+    versions = {r: rig.detail(r)["version"] for r in bodies}
+
+    meet = threading.Barrier(2)
+    local = threading.local()
+    original = mappings.upsert
+
+    def crossing(*args: Any, **kwargs: Any) -> Any:
+        out = original(*args, **kwargs)
+        if not getattr(local, "met", False):
+            local.met = True
+            try:
+                meet.wait(3)
+            except threading.BrokenBarrierError:
+                pass
+        return out
+
+    monkeypatch.setattr(mappings, "upsert", crossing)
+
+    def send(request_id: UUID) -> Any:
+        lines = [{"lineNo": n, "erpItemId": i, "erpUom": ERP_UOM} for n, i in bodies[request_id]]
+        return put(
+            clients[request_id],
+            f"{REQUESTS}/{request_id}/mappings",
+            json={"lines": lines},
+            headers=if_match(versions[request_id]),
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = {r: pool.submit(send, r) for r in bodies}
+        results = {r: f.result(timeout=60) for r, f in futures.items()}
+    statuses = sorted(r.status_code for r in results.values())
+    assert statuses == [200, 422], [(r.status_code, r.text[:300]) for r in results.values()]
+    winner = next(r for r, res in results.items() if res.status_code == 200)
+    loser = next(res for res in results.values() if res.status_code == 422)
+    assert [e["code"] for e in loser.json()["errors"]] == ["EXTERNAL_ID_ALREADY_LINKED"]
+    won = {p1: x, p2: y} if winner == request_1 else {p3: y, p4: x}
+    for product_id in (p1, p2, p3, p4):
+        rows = _mapping_row(rig, "PRODUCT", product_id)
+        assert [r.external_id for r in rows] == ([won[product_id]] if product_id in won else [])
