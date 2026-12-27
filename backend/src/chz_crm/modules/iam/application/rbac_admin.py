@@ -22,6 +22,7 @@ from uuid import UUID
 from sqlalchemy import Connection, delete, func, select
 from sqlalchemy.orm import Session
 
+from chz_crm.modules.iam.application import role_admin
 from chz_crm.modules.iam.application.authorization import transfer_eligible_membership_ids
 from chz_crm.modules.iam.domain.rbac import (
     ROLE_GRANTS,
@@ -169,17 +170,22 @@ def assign_roles(
 ) -> bool:
     """membership의 역할을 `roles`(역할 코드 문자열)로 바꾼다. 바뀌었으면 그 membership 세션을 모두 무효화하고 True.
 
-    `company_membership`을 `FOR UPDATE`로 잠근다(rules §3.1 잠금 순서 첫 자리, 비활성화와 같은 잠금).
+    `company_membership`을 `FOR UPDATE`로 잠근다(rules §3.1 잠금 순서 첫 자리, 비활성화와 같은 잠금). 잠금은
+    `identity_repository.lock_membership`(`locking.lock_row`)로 잡아 잠금 순서 추적기에 남긴다 — 같은 트랜잭션에서
+    이미 같은 행을 잡았으면(`admin_users.lock_row`) 추적기는 새 잠금으로 세지 않는다.
     그 기업의 **활성 역할**만 배정할 수 있다(시스템 역할 4종·새 역할). 없는 코드·꺼진 역할은 `UnknownRoleCodes`.
     감사 컬럼은 Unit of Work가 채운다.
     """
     wanted = {str(r) for r in roles}
-    membership = repo.get_membership(
-        session, company_id=company_id, user_id=user_id, for_update=True
-    )
+    membership = repo.lock_membership(session, company_id=company_id, user_id=user_id)
     if membership is None:
         raise UnknownMembership(f"membership 없음: company={company_id} user={user_id}")
-    by_code = {r.code: r for r in session.scalars(select(Role).where(Role.is_active.is_(True)))}
+    # 잠금 순서 company_membership → role(P6 A-11): 줄 역할을 `FOR SHARE`로 잡고 **잠근 뒤의 값**으로 활성 여부를
+    # 판정한다. 역할 비활성화(`role FOR UPDATE`)가 먼저면 그 커밋을 기다렸다가 꺼진 역할로 거부하고, 이쪽이 먼저면
+    # 비활성화가 이 배정의 커밋을 기다렸다가 배정 수를 세어 409 `ROLE_IN_USE`로 끝난다. T-1: 역할 행은 갱신하지 않는다.
+    candidates = session.scalars(select(Role.id).where(Role.code.in_(wanted))).all()
+    locked = role_admin.lock_roles(session, candidates, LockMode.SHARE)
+    by_code = {r.code: r for r in locked if r.is_active}
     missing = wanted - set(by_code)
     if missing:
         raise UnknownRoleCodes(sorted(missing))

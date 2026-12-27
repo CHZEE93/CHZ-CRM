@@ -165,13 +165,17 @@ _UPSERT = (
     "ON CONFLICT (company_id, system, target_id, entity_type, entity_id) DO UPDATE SET "
     "external_id = EXCLUDED.external_id, external_uom = EXCLUDED.external_uom, "
     "linked_at = EXCLUDED.linked_at, linked_by = EXCLUDED.linked_by, "
-    "updated_at = EXCLUDED.updated_at, updated_by = EXCLUDED.updated_by "
+    "updated_at = EXCLUDED.updated_at, updated_by = EXCLUDED.updated_by, "
+    "version = external_ref.version + CASE WHEN (external_ref.external_id, external_ref.external_uom) "
+    "IS DISTINCT FROM (EXCLUDED.external_id, EXCLUDED.external_uom) THEN 1 ELSE 0 END "
     "RETURNING id"
 )
 
 
 def upsert(session: Session, change: MappingChange, *, now: datetime, actor: UUID) -> UUID:
-    """한 문장으로 등록·정정하고 행 id를 돌려준다."""
+    """한 문장으로 등록·정정하고 행 id를 돌려준다. `external_ref`를 쓰는 **유일한** 곳이다(요청 단위·마스터 단위 정정
+    공용, Worker는 읽기만). 등록은 `version` 1(열 기본값), 정정은 값(ERP ID·단위)이 바뀔 때만 +1(`If-Match` 대상, 0025 —
+    역할 version과 같이 바뀐 것이 없으면 그대로)."""
     row_id: UUID = tenant_sql(
         session,
         _UPSERT,

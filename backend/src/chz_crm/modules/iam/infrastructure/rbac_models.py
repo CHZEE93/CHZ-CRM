@@ -17,7 +17,16 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from sqlalchemy import Boolean, CheckConstraint, String, UniqueConstraint, Uuid, true
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Index,
+    String,
+    UniqueConstraint,
+    Uuid,
+    func,
+    true,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from chz_crm.shared.db import Base
@@ -42,6 +51,10 @@ class Role(CompanyScoped, Versioned, Base):
     is_active: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=true()
     )
+
+
+#: 역할 이름 대소문자 무시 유일(0025). 0023의 `UNIQUE(company_id, name)`도 그대로 있다
+Index("uq_role_company_id_lower_name", Role.company_id, func.lower(Role.name), unique=True)
 
 
 class RolePermission(CompanyScoped, Base):

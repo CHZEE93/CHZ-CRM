@@ -192,6 +192,8 @@ export interface ConfirmReason {
 }
 
 export interface ConfirmDialogProps {
+  /** 오류를 보일 문구를 이 화면 기준으로 고를 때(기본 `describeError`) */
+  describe?: typeof describeError;
   /** 서술문 제목(`'협상' 단계로 이동합니다.`) */
   title: string;
   /** 제목 앞 ⚠(위험 행위 확인) */
@@ -218,12 +220,12 @@ export interface ConfirmDialogProps {
  * 확인 다이얼로그(폭 360). 입력 없음 → 딤 클릭·`Esc`·`취소`로 닫힌다. 사유 입력 있음 → 딤 클릭으로는 닫히지 않는다(`Esc`·`취소`는 닫는다 — 사유 한 줄은 변경 확인을 두지 않는다).
  * 첫 초점: 사유 칸이 있으면 그 칸, 없으면 `취소`(실수로 Enter가 실행하지 않게).
  */
-export function ConfirmDialog({ title, icon, body, confirmLabel = '확인', cancelLabel = '취소', pendingLabel, reason, busy, error, onReload, onConfirm, onCancel, returnFocus, actions }: ConfirmDialogProps) {
+export function ConfirmDialog({ title, icon, body, confirmLabel = '확인', cancelLabel = '취소', pendingLabel, reason, busy, error, onReload, onConfirm, onCancel, returnFocus, actions, describe = describeError }: ConfirmDialogProps) {
   const titleId = useId();
   const fieldId = useId();
   const [text, setText] = useState('');
   const bannerId = `${useId()}-banner`;
-  const d = error ? describeError(error) : null;
+  const d = error ? describe(error) : null;
   const reasonField = reason?.errorField ?? 'reason';
   const fieldErrors = d ? d.fieldMessages.filter((m) => m.display === 'field' && m.field === reasonField) : [];
   const otherErrors = d ? d.fieldMessages.filter((m) => !(m.display === 'field' && m.field === reasonField)) : [];

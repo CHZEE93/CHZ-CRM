@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from uuid import UUID
 
 import pytest
@@ -42,6 +43,7 @@ from tests.rbac.world import (
     Member,
     Record,
     World,
+    load_tables,
     unique_email,
 )
 
@@ -130,9 +132,12 @@ def insert_sample(
     return Record("f05_sample_account", sample_id, company_id, owner_user_id, status)
 
 
-@pytest.fixture(scope="session")
-def world(test_db_url: URL) -> Iterator[World]:
-    """2개 기업 × 역할별 사용자(로그인 완료) × 소유자별 활성·보관 샘플 레코드. 공용 레코드는 바꾸지 않는다."""
+@contextmanager
+def build_world(test_db_url: URL, edit: Callable[[World], None] | None = None) -> Iterator[World]:
+    """2개 기업 × 역할별 사용자(로그인 완료) × 소유자별 활성·보관 샘플 레코드. 공용 레코드는 바꾸지 않는다.
+
+    `edit`: 레코드를 모두 만든 뒤 역할 권한을 고치는 훅(P6 BE-A3 — 고친 역할 교차 스위트). 마지막에 사용자마다 DB의
+    권한 행을 읽어 기대값의 근거로 둔다(`world.load_tables`)."""
     owner_engine = create_engine(role_url(test_db_url, OWNER_ROLE), poolclass=NullPool)
     clock = FrozenClock(T0)
     app, database = make_app(test_db_url, clock)
@@ -235,13 +240,27 @@ def world(test_db_url: URL) -> Iterator[World]:
                 w,
                 [(w.member(ckey, "integration").company_id, w.member(ckey, "integration").user_id)],
             )
+            admin_records.seed_roles(
+                w,
+                [(w.member(ckey, "integration").company_id, w.member(ckey, "integration").user_id)],
+            )
             creator = w.member(ckey, "integration")
             for status in ("ACTIVE", "INACTIVE"):
                 w.records.append(insert_product(w, creator.company_id, creator.user_id, status))
+        if edit is not None:
+            edit(w)
+        load_tables(w)
         yield w
     finally:
         database.dispose()
         owner_engine.dispose()
+
+
+@pytest.fixture(scope="session")
+def world(test_db_url: URL) -> Iterator[World]:
+    """기본 역할 그대로인 공용 세계(교차 스위트·F-05 테스트)."""
+    with build_world(test_db_url) as w:
+        yield w
 
 
 @pytest.fixture

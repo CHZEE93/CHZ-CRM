@@ -109,11 +109,28 @@ def _require_assignable_roles(session: Session, roles: Sequence[str]) -> None:
     """없는 코드·꺼진 역할은 422 `roles`·`INVALID_CHOICE`(P6 A-2). 잘못된 코드는 한 번에 모두 알린다."""
     bad = rbac_admin.invalid_role_codes(session, roles)
     if bad:
-        raise invalid(
-            "roles",
-            f"배정할 수 없는 역할입니다: {', '.join(bad)}. 목록에서 활성 역할을 선택해 주세요.",
-            "INVALID_CHOICE",
+        raise _unassignable(bad)
+
+
+def _unassignable(codes: Sequence[str]) -> ApiError:
+    return invalid(
+        "roles",
+        f"배정할 수 없는 역할입니다: {', '.join(codes)}. 목록에서 활성 역할을 선택해 주세요.",
+        "INVALID_CHOICE",
+    )
+
+
+def _assign(
+    session: Session, *, company_id: UUID, user_id: UUID, roles: Sequence[str], now: datetime
+) -> bool:
+    """역할 배정(`rbac_admin.assign_roles`: membership `FOR UPDATE` → role `FOR SHARE` 뒤 활성 재확인). 앞의 읽기 검사
+    뒤에 역할이 꺼졌으면(동시 비활성화가 먼저 커밋) 같은 422 `roles`·`INVALID_CHOICE`로 돌려준다."""
+    try:
+        return rbac_admin.assign_roles(
+            session, company_id=company_id, user_id=user_id, roles=roles, now=now
         )
+    except rbac_admin.UnknownRoleCodes as exc:
+        raise _unassignable(exc.codes) from None
 
 
 # ------------------------------------------------------------------ 조회
@@ -320,7 +337,7 @@ def create_user(
     except IntegrityError:  # 같은 이메일의 동시 생성
         raise _email_taken() from None
     wanted = sorted(set(roles), key=role_sort_key)
-    rbac_admin.assign_roles(session, company_id=company_id, user_id=user.id, roles=wanted, now=now)
+    _assign(session, company_id=company_id, user_id=user.id, roles=wanted, now=now)
     record_audit(
         session,
         "membership.create",
@@ -381,7 +398,7 @@ def assign_roles(
     if RoleCode.ADMIN not in wanted and _is_last_admin(session, row):
         raise _conflict(LAST_ADMIN, "마지막 운영 관리자의 관리자 역할은 제거할 수 없습니다.")
     before = list(row.roles)
-    changed = rbac_admin.assign_roles(
+    changed = _assign(
         session, company_id=row.membership.company_id, user_id=row.user.id, roles=wanted, now=now
     )
     if changed:

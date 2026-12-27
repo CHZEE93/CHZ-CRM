@@ -1,7 +1,9 @@
 """교차 권한 공통 스위트 (F-05 인수 조건 3·4·5·6, ADR-013 "모든 엔드포인트 교차 호출 + 본문 필드 검사").
 
 2개 기업 × 역할별 사용자(실제 로그인) × 등록된 모든 엔드포인트(`tests/rbac/endpoints.py`).
-기대값은 권한표(`iam.ROLE_GRANTS`)와 레코드 소유·상태에서 독립적으로 계산한다(`world.expected_level`).
+기대값은 DB에 저장된 그 사용자 역할의 권한 행(`world.load_tables`)과 레코드 소유·상태에서 독립적으로 계산한다
+(`world.expected_level`). 이 세계는 시드 기본값 그대로이고(아래 첫 시험), 역할을 고친 세계에서 같은 시험을 다시 돌리는
+것은 `test_cross_suite_edited_roles.py`(P6 BE-A3).
 """
 
 from __future__ import annotations
@@ -75,6 +77,12 @@ READ_ENDPOINTS = [
     for e in PERMISSION_ENDPOINTS
     if e.kind in (Kind.LIST, Kind.SEARCH, Kind.AGGREGATE, Kind.DETAIL)
 ]
+
+
+def test_expectations_read_the_db_tables_which_equal_the_seed_defaults_here(world: World) -> None:
+    for member in world.members:
+        assert member.table is not None, member.label
+        assert set(member.table) == set(iam.grants_of_roles(member.roles)), member.label
 
 
 # ---------------------------------------------------------------- 등록 누락 (조건 5·6)

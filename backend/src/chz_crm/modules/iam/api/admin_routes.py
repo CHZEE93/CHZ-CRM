@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Annotated, Any, cast, get_args
 from uuid import UUID
 
@@ -23,6 +24,7 @@ from chz_crm.modules.iam.api.admin_dto import (
     AdminCodeValueList,
     AdminCodeValueOut,
     AdminCompanyOut,
+    AdminRoleDetailOut,
     AdminRoleList,
     AdminRoleOut,
     AdminUserItem,
@@ -31,15 +33,29 @@ from chz_crm.modules.iam.api.admin_dto import (
     CodeValueCreateIn,
     CodeValuePatchIn,
     CompanyPatchIn,
+    GrantAccessLevel,
+    GrantScope,
+    RoleCreateIn,
+    RoleGrantOut,
+    RolePatchIn,
+    RolePermissionRowOut,
+    RolePermissionsIn,
     UserCreateIn,
     UserDeactivateIn,
     UserPatchIn,
     UserRolesIn,
 )
-from chz_crm.modules.iam.application import admin_codes, admin_company, admin_users, rbac_admin
+from chz_crm.modules.iam.application import (
+    admin_codes,
+    admin_company,
+    admin_users,
+    rbac_admin,
+    role_admin,
+)
 from chz_crm.modules.iam.application.permissions import Permission, context_authorization
+from chz_crm.modules.iam.domain import role_rules
 from chz_crm.modules.iam.domain.owned_records import OwnedRecordKind
-from chz_crm.modules.iam.domain.rbac import Authorization
+from chz_crm.modules.iam.domain.rbac import PERMISSION_ORDER, Authorization, Grant
 from chz_crm.shared.api_model import AvailableAction
 from chz_crm.shared.command import (
     Command,
@@ -60,6 +76,7 @@ COMPANY_MANAGE = Permission("admin.company.manage")
 CODE_MANAGE = Permission("admin.code.manage")
 
 USERS = "/admin/users"
+ROLES = "/admin/roles"
 COMPANY = "/admin/company"
 CODE_SETS = "/admin/code-sets"
 
@@ -86,6 +103,25 @@ _OPEN_RECORDS_409 = problem_extension(
             "description": (
                 "OPEN_RECORDS_OWNED이고 한 번에 이관할 수 있는 건수(견적 제외 합계)를 넘을 때만 있다. "
                 "단건 이관으로 먼저 줄인다"
+            ),
+        },
+    },
+)
+
+
+_ROLE_IN_USE_409 = problem_extension(
+    409,
+    "RoleInUseProblem",
+    description=(
+        "업무 규칙 거부: ROLE_IN_USE(assignedCount 포함), SYSTEM_ROLE_PROTECTED, SELF_CHANGE_FORBIDDEN, "
+        "INVALID_STATE_TRANSITION, IDEMPOTENCY_IN_PROGRESS, …"
+    ),
+    properties={
+        "assignedCount": {
+            "type": "integer",
+            "minimum": 1,
+            "description": (
+                "ROLE_IN_USE일 때만 있다. 이 역할을 가진 활성 구성원 수(역할 잠근 뒤 센 값, 이름·이메일은 주지 않는다)"
             ),
         },
     },
@@ -164,6 +200,81 @@ def company_out(
     )
 
 
+_SCOPE_ORDER = {"OWN": 0, "COMPANY": 1}
+
+
+def _grants_out(grants: Iterable[Grant], permission: str) -> list[RoleGrantOut]:
+    """한 권한의 값들(같은 권한 안에서는 OWN → COMPANY, `role_admin._grants_of`와 같은 순서)."""
+    own = sorted(
+        (g for g in grants if g.permission == permission),
+        key=lambda g: (_SCOPE_ORDER.get(g.scope.value, 9), g.access_level.value),
+    )
+    return [
+        RoleGrantOut(
+            scope=cast(GrantScope, g.scope.value),
+            access_level=cast(GrantAccessLevel, g.access_level.value),
+        )
+        for g in own
+    ]
+
+
+def role_out(view: role_admin.RoleView) -> AdminRoleDetailOut:
+    """역할 단건(P6 A-12). 이 응답의 행위는 모두 `admin.role.manage`라 권한 여부로 빼는 항목은 없다."""
+    role = view.role
+    defaults = role_rules.defaults_of(view.facts)  # 복원이 저장하는 표와 같은 원천
+    rows = []
+    for permission in PERMISSION_ORDER:
+        editable = role_rules.is_editable(permission)
+        bound = role_rules.scope_bound(permission)
+        rows.append(
+            RolePermissionRowOut(
+                permission=permission,
+                grants=_grants_out(view.grants, permission),
+                default_grants=(
+                    _grants_out(defaults, permission) if defaults is not None else None
+                ),
+                allowed_scopes=[
+                    cast(GrantScope, s.value) for s in role_rules.allowed_scopes(permission)
+                ],
+                editable=editable,
+                locked_reason=None if editable else role_rules.PERMISSION_NOT_ASSIGNABLE,
+                scope_bound_by=list(bound[0]) if bound else [],
+                scope_bound_mode=bound[1] if bound else None,
+                locked_message=role_rules.locked_message(permission),
+                notice=role_rules.notice(permission),
+            )
+        )
+    facts = view.facts
+    rename_block = role_rules.rename_block(facts)
+    permissions_block = role_rules.update_permissions_block(facts)
+    copy_block = role_rules.copy_block(facts)
+    deactivate_block = role_rules.deactivate_block(facts, view.assigned_count)
+    reactivate_block = role_rules.reactivate_block(facts)
+    actions = [
+        _action("update", rename_block is None, rename_block),
+        _action("update-permissions", permissions_block is None, permissions_block),
+        _action("copy", copy_block is None, copy_block),
+        _action("deactivate", deactivate_block is None, deactivate_block),
+        _action("reactivate", reactivate_block is None, reactivate_block),
+    ]
+    if (
+        facts.is_system
+    ):  # 새 역할에는 기본값 복원 항목이 없다(A-8). ADMIN은 사유 SYSTEM_ROLE_PROTECTED
+        restore_block = role_rules.restore_defaults_block(facts)
+        actions.append(_action("restore-defaults", restore_block is None, restore_block))
+    return AdminRoleDetailOut(
+        id=role.id,
+        code=role.code,
+        name=role.name,
+        is_system=role.is_system,
+        is_active=role.is_active,
+        assigned_count=view.assigned_count,
+        version=role.version,
+        permissions=rows,
+        available_actions=actions,
+    )
+
+
 def code_value_item(view: admin_codes.ValueView) -> AdminCodeValueItem:
     v = view.value
     return AdminCodeValueItem(
@@ -238,6 +349,153 @@ def build_router() -> APIRouter:
             )
 
         return uow.run(fn)
+
+    # ------------------------------------------------------------ 역할 조회·복사·이름·권한 (P6 BE-A2)
+
+    @router.get(
+        f"{ROLES}/{{role_id}}",
+        response_model=AdminRoleDetailOut,
+        responses=problem_responses(401, 403, 404),
+    )
+    def get_role(
+        role_id: UUID, auth: Annotated[Authorization, Depends(ROLE_MANAGE)], uow: UnitOfWorkDep
+    ) -> Response:
+        """역할 단건(비활성 포함) + `ETag`: 권한 편집표(권한 목록 전체, 표 순서)와 `availableActions`.
+        없음·다른 기업은 404."""
+
+        def fn(s: Session) -> AdminRoleDetailOut:
+            view = role_admin.get_view(s, role_id=role_id, actor_user_id=auth.user_id)
+            if view is None:
+                raise _not_found()
+            return role_out(view)
+
+        body = uow.run(fn)
+        return versioned_response(body, body.version)
+
+    @router.post(
+        ROLES,
+        status_code=201,
+        response_model=AdminRoleDetailOut,
+        dependencies=[Depends(ROLE_MANAGE.declared)],
+        responses=problem_responses(400, 401, 403, 422),
+    )
+    def create_role(body: RoleCreateIn, runner: CommandRunnerDep) -> Response:
+        """기존 역할 복사로 새 역할 만들기(201 + `Location` + `ETag`): 원본의 권한을 그대로 가져온다. 코드는
+        `CUSTOM_<n>`(서버), 사용자 배정은 하지 않는다. 원본이 운영 관리자·비활성·없음이면 422 `sourceRoleId`·
+        `INVALID_CHOICE`, 이름 중복 422 `name`·`INVALID_VALUE`(한 응답에 모은다). `Idempotency-Key` 선택."""
+
+        def execute(ctx: CommandContext) -> CommandResult:
+            view = role_admin.create_copy(
+                ctx.session,
+                name=body.name,
+                source_role_id=body.source_role_id,
+                actor_user_id=ctx.tenant.user_id,
+            )
+            return CommandResult(
+                role_out(view),
+                status=201,
+                version=view.role.version,
+                location=f"/api/v1{ROLES}/{view.role.id}",
+                resource_ref=f"role:{view.role.id}",
+            )
+
+        return runner.run(Command(authorize=ROLE_MANAGE.authorize, execute=execute))
+
+    def _role_command(role_id: UUID, runner: VersionedCommandRunnerDep, run: Any) -> Response:
+        def scope(ctx: CommandContext) -> None:
+            ctx.target = role_admin.lock_for_change(
+                ctx.session, role_id=role_id, actor_user_id=ctx.tenant.user_id
+            )
+
+        def execute(ctx: CommandContext) -> CommandResult:
+            view: role_admin.RoleView = ctx.target
+            run(ctx, view)
+            return CommandResult(role_out(view), version=view.role.version)
+
+        return runner.run(
+            Command(
+                authorize=ROLE_MANAGE.authorize,
+                scope=scope,
+                current_version=lambda ctx: ctx.target.role.version,
+                execute=execute,
+            )
+        )
+
+    @router.patch(
+        f"{ROLES}/{{role_id}}",
+        response_model=AdminRoleDetailOut,
+        dependencies=[Depends(ROLE_MANAGE.declared)],
+        responses=problem_responses(400, 401, 403, 404, 409, 412, 422, 428),
+    )
+    def rename_role(
+        role_id: UUID, body: RolePatchIn, runner: VersionedCommandRunnerDep
+    ) -> Response:
+        """새 역할의 이름 변경(`If-Match` 필수). 시스템 역할 409 `SYSTEM_ROLE_PROTECTED`, 자신에게 배정된 역할 409
+        `SELF_CHANGE_FORBIDDEN`, 이름 중복 422 `name`·`INVALID_VALUE`. 같은 이름이면 version 그대로."""
+        return _role_command(
+            role_id, runner, lambda ctx, view: role_admin.rename(ctx.session, view, body.name)
+        )
+
+    @router.put(
+        f"{ROLES}/{{role_id}}/permissions",
+        response_model=AdminRoleDetailOut,
+        dependencies=[Depends(ROLE_MANAGE.declared)],
+        responses=problem_responses(400, 401, 403, 404, 409, 412, 422, 428),
+    )
+    def replace_role_permissions(
+        role_id: UUID, body: RolePermissionsIn, runner: VersionedCommandRunnerDep
+    ) -> Response:
+        """권한 전체 교체(`If-Match` 필수). 검사 순서: 운영 관리자 역할 409 `SYSTEM_ROLE_PROTECTED`
+        → 자신에게 배정된 역할 409 `SELF_CHANGE_FORBIDDEN` → 규칙 422 `permissions[n]`(모든 위반 한 번에).
+        바뀐 것이 없으면 version·감사 그대로.
+        바뀐 권한은 그 역할을 가진 사용자의 **다음 요청부터** 적용된다(세션은 유지)."""
+        requested = [(p.permission, p.scope) for p in body.permissions]
+        return _role_command(
+            role_id,
+            runner,
+            lambda ctx, view: role_admin.replace_permissions(ctx.session, view, requested),
+        )
+
+    @router.post(
+        f"{ROLES}/{{role_id}}/actions/deactivate",
+        response_model=AdminRoleDetailOut,
+        dependencies=[Depends(ROLE_MANAGE.declared)],
+        responses={**problem_responses(400, 401, 403, 404, 412, 428), **_ROLE_IN_USE_409},
+    )
+    def deactivate_role(role_id: UUID, runner: VersionedCommandRunnerDep) -> Response:
+        """새 역할 비활성화(`If-Match` 필수). 시스템 역할 4종 409 `SYSTEM_ROLE_PROTECTED`, 자신에게 배정된 역할 409
+        `SELF_CHANGE_FORBIDDEN`, 이미 꺼짐 409 `INVALID_STATE_TRANSITION`, 활성 구성원에게 배정됨 409 `ROLE_IN_USE`
+        (+ `assignedCount`, 먼저 그 사용자들의 역할을 바꾼다). 꺼진 역할은 배정할 수 없고 권한도 주지 않는다."""
+        return _role_command(
+            role_id, runner, lambda ctx, view: role_admin.deactivate(ctx.session, view)
+        )
+
+    @router.post(
+        f"{ROLES}/{{role_id}}/actions/reactivate",
+        response_model=AdminRoleDetailOut,
+        dependencies=[Depends(ROLE_MANAGE.declared)],
+        responses=problem_responses(400, 401, 403, 404, 409, 412, 428),
+    )
+    def reactivate_role(role_id: UUID, runner: VersionedCommandRunnerDep) -> Response:
+        """꺼진 새 역할 다시 켜기(`If-Match` 필수). 시스템 역할 4종 409 `SYSTEM_ROLE_PROTECTED`, 자신에게 배정된
+        역할 409 `SELF_CHANGE_FORBIDDEN`, 이미 사용 중 409 `INVALID_STATE_TRANSITION`."""
+        return _role_command(
+            role_id, runner, lambda ctx, view: role_admin.reactivate(ctx.session, view)
+        )
+
+    @router.post(
+        f"{ROLES}/{{role_id}}/actions/restore-defaults",
+        response_model=AdminRoleDetailOut,
+        dependencies=[Depends(ROLE_MANAGE.declared)],
+        responses=problem_responses(400, 401, 403, 404, 409, 412, 428),
+    )
+    def restore_role_defaults(role_id: UUID, runner: VersionedCommandRunnerDep) -> Response:
+        """시스템 역할(운영 관리자 제외)의 권한을 시드 기본값으로 되돌리기(`If-Match` 필수). 운영 관리자 409
+        `SYSTEM_ROLE_PROTECTED`, 자신에게 배정된 역할 409 `SELF_CHANGE_FORBIDDEN`, 새 역할 409
+        `INVALID_STATE_TRANSITION`(기본값 없음). 이미 기본값이면 200, version·감사 그대로."""
+        return _role_command(
+            role_id, runner, lambda ctx, view: role_admin.restore_defaults(ctx.session, view)
+        )
 
     @router.get(
         USERS, response_model=AdminUserPage, responses=problem_responses(400, 401, 403, 422)

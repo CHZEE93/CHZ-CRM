@@ -197,3 +197,13 @@ describe('409 업무 규칙 문구 (screen-spec §10 표, PM 결정 — FE-03c)'
     for (const [code, , text] of TABLE) expect(spec).toContain('| `' + code + '` | ' + text + ' |');
   });
 });
+
+describe('발송 단계 거부는 서버 문구(단계 이름을 화면이 적지 않는다)', () => {
+  it('STAGE_NOT_ALLOWED: detail을 그대로', () => {
+    const def = RESPONSE_CODES.STAGE_NOT_ALLOWED!;
+    expect(def.messageKey).toBeNull();
+    expect(Object.values(MESSAGES_KO).filter((m) => /제안|협상|자격 확인/.test(m))).toEqual([]);
+    const detail = '지금 단계에서는 견적을 발송할 수 없습니다. 견적 발송이 허용된 단계로 옮긴 뒤 다시 시도하세요.';
+    expect(describeError(err(409, 'STAGE_NOT_ALLOWED', { detail })).message).toBe(detail);
+  });
+});

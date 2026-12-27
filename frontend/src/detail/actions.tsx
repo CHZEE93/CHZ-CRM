@@ -82,6 +82,26 @@ export function withoutRedundantToggle(available: readonly AvailableAction[] | u
   return available?.filter((a) => !(pair.includes(a.action) && a.enabled === false && a.reasonCode === 'INVALID_STATE_TRANSITION'));
 }
 
+export interface BlockedLine {
+  key: string;
+  /** 사유 앞에 댈 행위 이름. 두 전환의 사유를 한 번만 적을 때는 null */
+  label: string | null;
+  action: ResolvedAction;
+}
+
+/**
+ * 그릴 버튼과 그 아래 사유 줄. 상태 전환 쌍이 둘 다 비활성이고 사유 코드가 같으면 두 버튼을 빼고 사유만 한 번 남긴다.
+ * 판단은 서버의 enabled·reasonCode만 쓴다.
+ */
+export function collapseBlockedPair(all: readonly ResolvedAction[], pair: readonly [string, string]): { actions: ResolvedAction[]; blocked: BlockedLine[] } {
+  const [off, on] = pair.map((name) => all.find((a) => a.action === name && !a.enabled));
+  const same = off && on && off.source?.reasonCode === on.source?.reasonCode ? off : null;
+  const actions = same ? all.filter((a) => !pair.includes(a.action)) : [...all];
+  const blocked: BlockedLine[] = actions.filter((a) => !a.enabled).map((a) => ({ key: a.action, label: a.label, action: a }));
+  if (same) blocked.push({ key: 'toggle', label: null, action: same });
+  return { actions, blocked };
+}
+
 export type ActionHandler = (action: ResolvedAction) => void;
 
 /** 버튼 하나. 비활성은 `aria-disabled` + 사유(`title`, `aria-describedby`) — 누르면 아무 일도 없다 */

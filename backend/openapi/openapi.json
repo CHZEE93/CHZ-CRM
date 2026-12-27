@@ -1772,6 +1772,67 @@
         "title": "AdminPipelineStageOut",
         "type": "object"
       },
+      "AdminRoleDetailOut": {
+        "description": "역할 단건(`GET /admin/roles/{id}`)·생성·이름 변경·권한 교체 응답 + `ETag`(= `version`).\n\n`availableActions`: `update`(이름 변경 — 사유 `SYSTEM_ROLE_PROTECTED`·`SELF_CHANGE_FORBIDDEN`),\n`update-permissions`(사유 `SYSTEM_ROLE_PROTECTED`·`SELF_CHANGE_FORBIDDEN`),\n`copy`(이 역할을 원본으로 새 역할 만들기 — 사유 `SYSTEM_ROLE_PROTECTED`·`INVALID_STATE_TRANSITION`).",
+        "properties": {
+          "assignedCount": {
+            "title": "Assignedcount",
+            "type": "integer"
+          },
+          "availableActions": {
+            "items": {
+              "$ref": "#/components/schemas/AvailableAction"
+            },
+            "title": "Availableactions",
+            "type": "array"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "isActive": {
+            "title": "Isactive",
+            "type": "boolean"
+          },
+          "isSystem": {
+            "title": "Issystem",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "permissions": {
+            "items": {
+              "$ref": "#/components/schemas/RolePermissionRowOut"
+            },
+            "title": "Permissions",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "id",
+          "code",
+          "name",
+          "isSystem",
+          "isActive",
+          "assignedCount",
+          "permissions",
+          "availableActions"
+        ],
+        "title": "AdminRoleDetailOut",
+        "type": "object"
+      },
       "AdminRoleList": {
         "description": "역할 선택지·목록(기본 활성만, `includeInactive=true`면 꺼진 역할 포함). 값 수가 작아 페이지 없음.\n정렬: 시스템 역할 4종 → 새 역할(코드 순).",
         "properties": {
@@ -3835,6 +3896,7 @@
               "NOTE_REQUIRED",
               "OUT_OF_RANGE",
               "PAGE_SIZE_EXCEEDED",
+              "PERMISSION_NOT_ASSIGNABLE",
               "PRICE_LIMIT_EXCEEDED",
               "QUANTITY_LIMIT_EXCEEDED",
               "REASON_REQUIRED",
@@ -5644,7 +5706,7 @@
         "type": "object"
       },
       "MappingItem": {
-        "description": "고객·품목 마스터 한 건의 ERP 매핑 상태(목록 항목·단건 공용). 매핑이 없으면 `erpId` 등은 null, `version` 0.\n\n`version`은 `external_ref` 행에 버전 컬럼이 없어 마지막 변경 시각(`mappingUpdatedAt`)에서 만든 값이다\n(매핑 없음 = 0). `PUT`의 `If-Match`에 그대로 쓴다.",
+        "description": "고객·품목 마스터 한 건의 ERP 매핑 상태(목록 항목·단건 공용). 매핑이 없으면 `erpId` 등은 null, `version` 0.\n\n`version`은 매핑 행(`external_ref`)의 버전이다(등록 1, 값이 바뀐 정정마다 +1, 매핑 없음 = 0).\n`PUT`의 `If-Match`에 그대로 쓴다.",
         "properties": {
           "erpId": {
             "anyOf": [
@@ -7107,6 +7169,7 @@
               "QUOTATION_NOT_EDITABLE",
               "QUOTE_SEND_STAGE_REQUIRED",
               "RATE_LIMITED",
+              "ROLE_IN_USE",
               "SECOND_QUOTATION_LINEAGE",
               "SELF_CHANGE_FORBIDDEN",
               "SELF_DECISION_FORBIDDEN",
@@ -7116,6 +7179,7 @@
               "STAGE_NOT_ALLOWED",
               "STAGE_PROTECTED",
               "SYSTEM_CODE_PROTECTED",
+              "SYSTEM_ROLE_PROTECTED",
               "TASK_CLOSED",
               "TASK_TARGET_CLOSED",
               "UNAUTHENTICATED",
@@ -9480,6 +9544,247 @@
           "reason"
         ],
         "title": "ReviseIn",
+        "type": "object"
+      },
+      "RoleCreateIn": {
+        "additionalProperties": false,
+        "description": "새 역할은 기존 역할 복사로만 만든다(P6 A-2): 원본의 권한을 그대로 가져오고 사용자 배정은 따로 한다\n(`PUT /admin/users/{id}/roles`). 코드는 서버가 `CUSTOM_<n>`으로 만든다.",
+        "properties": {
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "sourceRoleId": {
+            "format": "uuid",
+            "title": "Sourceroleid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "sourceRoleId"
+        ],
+        "title": "RoleCreateIn",
+        "type": "object"
+      },
+      "RoleGrantOut": {
+        "properties": {
+          "accessLevel": {
+            "enum": [
+              "FULL",
+              "SUMMARY"
+            ],
+            "title": "Accesslevel",
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "OWN",
+              "COMPANY"
+            ],
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scope",
+          "accessLevel"
+        ],
+        "title": "RoleGrantOut",
+        "type": "object"
+      },
+      "RoleInUseProblem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Problem"
+          },
+          {
+            "properties": {
+              "assignedCount": {
+                "description": "ROLE_IN_USE일 때만 있다. 이 역할을 가진 활성 구성원 수(역할 잠근 뒤 센 값, 이름·이메일은 주지 않는다)",
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          }
+        ]
+      },
+      "RolePatchIn": {
+        "additionalProperties": false,
+        "description": "새 역할(`isSystem = false`)의 이름 변경. 시스템 역할은 409 `SYSTEM_ROLE_PROTECTED`.",
+        "properties": {
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "RolePatchIn",
+        "type": "object"
+      },
+      "RolePermissionIn": {
+        "additionalProperties": false,
+        "properties": {
+          "permission": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Permission",
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "OWN",
+              "TEAM",
+              "COMPANY"
+            ],
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "permission",
+          "scope"
+        ],
+        "title": "RolePermissionIn",
+        "type": "object"
+      },
+      "RolePermissionRowOut": {
+        "description": "권한 편집표 한 행(P6 A-12). 권한 목록(api §3.2) 전체가 표 순서로 나온다 — 화면이 규칙을 복제하지 않게.",
+        "properties": {
+          "allowedScopes": {
+            "items": {
+              "enum": [
+                "OWN",
+                "COMPANY"
+              ],
+              "type": "string"
+            },
+            "title": "Allowedscopes",
+            "type": "array"
+          },
+          "defaultGrants": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RoleGrantOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Defaultgrants"
+          },
+          "editable": {
+            "title": "Editable",
+            "type": "boolean"
+          },
+          "grants": {
+            "items": {
+              "$ref": "#/components/schemas/RoleGrantOut"
+            },
+            "title": "Grants",
+            "type": "array"
+          },
+          "lockedMessage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lockedmessage"
+          },
+          "lockedReason": {
+            "anyOf": [
+              {
+                "const": "PERMISSION_NOT_ASSIGNABLE",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lockedreason"
+          },
+          "notice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice"
+          },
+          "permission": {
+            "title": "Permission",
+            "type": "string"
+          },
+          "scopeBoundBy": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scopeboundby",
+            "type": "array"
+          },
+          "scopeBoundMode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "AT_MOST",
+                  "SAME"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scopeboundmode"
+          }
+        },
+        "required": [
+          "permission",
+          "grants",
+          "allowedScopes",
+          "editable",
+          "lockedReason",
+          "scopeBoundBy",
+          "scopeBoundMode",
+          "defaultGrants",
+          "lockedMessage",
+          "notice"
+        ],
+        "title": "RolePermissionRowOut",
+        "type": "object"
+      },
+      "RolePermissionsIn": {
+        "additionalProperties": false,
+        "description": "권한 **전체 교체**(P6 A-12). 편집표에서 `editable = true`인 권한만 보낸다. 접근 수준은 받지 않는다(모두 FULL).\n\n보내지 않은 편집 가능 권한은 빠진다. 고정 권한(`account.read`·`contact.read`)은 서버가 기존 값을 그대로 두고, 보내면\n422다. 규칙 위반은 422 `permissions[n]`(모든 위반 한 번에): 목록 밖 권한 `INVALID_CHOICE`, 같은 권한 두 번\n`INVALID_VALUE`, 그 밖(`admin.*`·`audit.read`·고정 권한·TEAM·`catalog.*`/`integration.*`의 OWN·행위 범위가 같은\n리소스 `.read`의 FULL 범위보다 넓음·`report.read`와 `opportunity.read` 범위 다름) `PERMISSION_NOT_ASSIGNABLE`.",
+        "properties": {
+          "permissions": {
+            "items": {
+              "$ref": "#/components/schemas/RolePermissionIn"
+            },
+            "maxItems": 200,
+            "title": "Permissions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "permissions"
+        ],
+        "title": "RolePermissionsIn",
         "type": "object"
       },
       "RoleRefOut": {
@@ -14982,6 +15287,950 @@
           }
         },
         "summary": "List Roles",
+        "tags": [
+          "admin"
+        ]
+      },
+      "post": {
+        "description": "기존 역할 복사로 새 역할 만들기(201 + `Location` + `ETag`): 원본의 권한을 그대로 가져온다. 코드는\n`CUSTOM_<n>`(서버), 사용자 배정은 하지 않는다. 원본이 운영 관리자·비활성·없음이면 422 `sourceRoleId`·\n`INVALID_CHOICE`, 이름 중복 422 `name`·`INVALID_VALUE`(한 응답에 모은다). `Idempotency-Key` 선택.",
+        "operationId": "create_role_api_v1_admin_roles_post",
+        "parameters": [
+          {
+            "description": "전송 멱등 키(출력 가능한 ASCII 1~200자, 보통 UUID). 보내기마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송. 같은 키·같은 요청이면 첫 성공 응답을 재생, 같은 키·다른 요청이면 422 IDEMPOTENCY_KEY_REUSED, 앞 요청이 처리 중이면 409 IDEMPOTENCY_IN_PROGRESS.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "전송 멱등 키(출력 가능한 ASCII 1~200자, 보통 UUID). 보내기마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송. 같은 키·같은 요청이면 첫 성공 응답을 재생, 같은 키·다른 요청이면 422 IDEMPOTENCY_KEY_REUSED, 앞 요청이 처리 중이면 409 IDEMPOTENCY_IN_PROGRESS.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleCreateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminRoleDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "형식 오류·허용되지 않은 필터/정렬·페이지 크기 초과 (INVALID_FILTER, INVALID_SORT, PAGE_SIZE_EXCEEDED, …)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)"
+          }
+        },
+        "summary": "Create Role",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/roles/{role_id}": {
+      "get": {
+        "description": "역할 단건(비활성 포함) + `ETag`: 권한 편집표(권한 목록 전체, 표 순서)와 `availableActions`.\n없음·다른 기업은 404.",
+        "operationId": "get_role_api_v1_admin_roles__role_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "role_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Role Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.",
+            "in": "header",
+            "name": "X-Background-Request",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminRoleDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "없음 또는 범위 밖"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)"
+          }
+        },
+        "summary": "Get Role",
+        "tags": [
+          "admin"
+        ]
+      },
+      "patch": {
+        "description": "새 역할의 이름 변경(`If-Match` 필수). 시스템 역할 409 `SYSTEM_ROLE_PROTECTED`, 자신에게 배정된 역할 409\n`SELF_CHANGE_FORBIDDEN`, 이름 중복 422 `name`·`INVALID_VALUE`. 같은 이름이면 version 그대로.",
+        "operationId": "rename_role_api_v1_admin_roles__role_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "role_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Role Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "전송 멱등 키(출력 가능한 ASCII 1~200자, 보통 UUID). 보내기마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송. 같은 키·같은 요청이면 첫 성공 응답을 재생, 같은 키·다른 요청이면 422 IDEMPOTENCY_KEY_REUSED, 앞 요청이 처리 중이면 409 IDEMPOTENCY_IN_PROGRESS.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "전송 멱등 키(출력 가능한 ASCII 1~200자, 보통 UUID). 보내기마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송. 같은 키·같은 요청이면 첫 성공 응답을 재생, 같은 키·다른 요청이면 422 IDEMPOTENCY_KEY_REUSED, 앞 요청이 처리 중이면 409 IDEMPOTENCY_IN_PROGRESS.",
+              "title": "Idempotency-Key"
+            }
+          },
+          {
+            "description": "낙관적 잠금 버전. 응답의 ETag 또는 본문 version을 `\"3\"` 형식으로 보낸다(`W/\"3\"`도 같은 버전으로 본다). 없으면 428, 버전이 다르면 412(currentVersion 포함), 형식 오류·`*`·여러 태그는 400.",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "낙관적 잠금 버전. 응답의 ETag 또는 본문 version을 `\"3\"` 형식으로 보낸다(`W/\"3\"`도 같은 버전으로 본다). 없으면 428, 버전이 다르면 412(currentVersion 포함), 형식 오류·`*`·여러 태그는 400.",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RolePatchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminRoleDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "형식 오류·허용되지 않은 필터/정렬·페이지 크기 초과 (INVALID_FILTER, INVALID_SORT, PAGE_SIZE_EXCEEDED, …)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "없음 또는 범위 밖"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "업무 규칙 거부·멱등 처리 중 (IDEMPOTENCY_IN_PROGRESS, …)"
+          },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionConflictProblem"
+                }
+              }
+            },
+            "description": "If-Match 버전 불일치 (VERSION_CONFLICT, currentVersion 포함)"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "If-Match 없음 (PRECONDITION_REQUIRED)"
+          }
+        },
+        "summary": "Rename Role",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/roles/{role_id}/actions/deactivate": {
+      "post": {
+        "description": "새 역할 비활성화(`If-Match` 필수). 시스템 역할 4종 409 `SYSTEM_ROLE_PROTECTED`, 자신에게 배정된 역할 409\n`SELF_CHANGE_FORBIDDEN`, 이미 꺼짐 409 `INVALID_STATE_TRANSITION`, 활성 구성원에게 배정됨 409 `ROLE_IN_USE`\n(+ `assignedCount`, 먼저 그 사용자들의 역할을 바꾼다). 꺼진 역할은 배정할 수 없고 권한도 주지 않는다.",
+        "operationId": "deactivate_role_api_v1_admin_roles__role_id__actions_deactivate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "role_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Role Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "전송 멱등 키(출력 가능한 ASCII 1~200자, 보통 UUID). 보내기마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송. 같은 키·같은 요청이면 첫 성공 응답을 재생, 같은 키·다른 요청이면 422 IDEMPOTENCY_KEY_REUSED, 앞 요청이 처리 중이면 409 IDEMPOTENCY_IN_PROGRESS.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "전송 멱등 키(출력 가능한 ASCII 1~200자, 보통 UUID). 보내기마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송. 같은 키·같은 요청이면 첫 성공 응답을 재생, 같은 키·다른 요청이면 422 IDEMPOTENCY_KEY_REUSED, 앞 요청이 처리 중이면 409 IDEMPOTENCY_IN_PROGRESS.",
+              "title": "Idempotency-Key"
+            }
+          },
+          {
+            "description": "낙관적 잠금 버전. 응답의 ETag 또는 본문 version을 `\"3\"` 형식으로 보낸다(`W/\"3\"`도 같은 버전으로 본다). 없으면 428, 버전이 다르면 412(currentVersion 포함), 형식 오류·`*`·여러 태그는 400.",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "낙관적 잠금 버전. 응답의 ETag 또는 본문 version을 `\"3\"` 형식으로 보낸다(`W/\"3\"`도 같은 버전으로 본다). 없으면 428, 버전이 다르면 412(currentVersion 포함), 형식 오류·`*`·여러 태그는 400.",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminRoleDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "형식 오류·허용되지 않은 필터/정렬·페이지 크기 초과 (INVALID_FILTER, INVALID_SORT, PAGE_SIZE_EXCEEDED, …)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "없음 또는 범위 밖"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleInUseProblem"
+                }
+              }
+            },
+            "description": "업무 규칙 거부: ROLE_IN_USE(assignedCount 포함), SYSTEM_ROLE_PROTECTED, SELF_CHANGE_FORBIDDEN, INVALID_STATE_TRANSITION, IDEMPOTENCY_IN_PROGRESS, …"
+          },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionConflictProblem"
+                }
+              }
+            },
+            "description": "If-Match 버전 불일치 (VERSION_CONFLICT, currentVersion 포함)"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "If-Match 없음 (PRECONDITION_REQUIRED)"
+          }
+        },
+        "summary": "Deactivate Role",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/roles/{role_id}/actions/reactivate": {
+      "post": {
+        "description": "꺼진 새 역할 다시 켜기(`If-Match` 필수). 시스템 역할 4종 409 `SYSTEM_ROLE_PROTECTED`, 자신에게 배정된\n역할 409 `SELF_CHANGE_FORBIDDEN`, 이미 사용 중 409 `INVALID_STATE_TRANSITION`.",
+        "operationId": "reactivate_role_api_v1_admin_roles__role_id__actions_reactivate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "role_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Role Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "전송 멱등 키(출력 가능한 ASCII 1~200자, 보통 UUID). 보내기마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송. 같은 키·같은 요청이면 첫 성공 응답을 재생, 같은 키·다른 요청이면 422 IDEMPOTENCY_KEY_REUSED, 앞 요청이 처리 중이면 409 IDEMPOTENCY_IN_PROGRESS.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "전송 멱등 키(출력 가능한 ASCII 1~200자, 보통 UUID). 보내기마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송. 같은 키·같은 요청이면 첫 성공 응답을 재생, 같은 키·다른 요청이면 422 IDEMPOTENCY_KEY_REUSED, 앞 요청이 처리 중이면 409 IDEMPOTENCY_IN_PROGRESS.",
+              "title": "Idempotency-Key"
+            }
+          },
+          {
+            "description": "낙관적 잠금 버전. 응답의 ETag 또는 본문 version을 `\"3\"` 형식으로 보낸다(`W/\"3\"`도 같은 버전으로 본다). 없으면 428, 버전이 다르면 412(currentVersion 포함), 형식 오류·`*`·여러 태그는 400.",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "낙관적 잠금 버전. 응답의 ETag 또는 본문 version을 `\"3\"` 형식으로 보낸다(`W/\"3\"`도 같은 버전으로 본다). 없으면 428, 버전이 다르면 412(currentVersion 포함), 형식 오류·`*`·여러 태그는 400.",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminRoleDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "형식 오류·허용되지 않은 필터/정렬·페이지 크기 초과 (INVALID_FILTER, INVALID_SORT, PAGE_SIZE_EXCEEDED, …)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "없음 또는 범위 밖"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "업무 규칙 거부·멱등 처리 중 (IDEMPOTENCY_IN_PROGRESS, …)"
+          },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionConflictProblem"
+                }
+              }
+            },
+            "description": "If-Match 버전 불일치 (VERSION_CONFLICT, currentVersion 포함)"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "If-Match 없음 (PRECONDITION_REQUIRED)"
+          }
+        },
+        "summary": "Reactivate Role",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/roles/{role_id}/actions/restore-defaults": {
+      "post": {
+        "description": "시스템 역할(운영 관리자 제외)의 권한을 시드 기본값으로 되돌리기(`If-Match` 필수). 운영 관리자 409\n`SYSTEM_ROLE_PROTECTED`, 자신에게 배정된 역할 409 `SELF_CHANGE_FORBIDDEN`, 새 역할 409\n`INVALID_STATE_TRANSITION`(기본값 없음). 이미 기본값이면 200, version·감사 그대로.",
+        "operationId": "restore_role_defaults_api_v1_admin_roles__role_id__actions_restore_defaults_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "role_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Role Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "전송 멱등 키(출력 가능한 ASCII 1~200자, 보통 UUID). 보내기마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송. 같은 키·같은 요청이면 첫 성공 응답을 재생, 같은 키·다른 요청이면 422 IDEMPOTENCY_KEY_REUSED, 앞 요청이 처리 중이면 409 IDEMPOTENCY_IN_PROGRESS.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "전송 멱등 키(출력 가능한 ASCII 1~200자, 보통 UUID). 보내기마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송. 같은 키·같은 요청이면 첫 성공 응답을 재생, 같은 키·다른 요청이면 422 IDEMPOTENCY_KEY_REUSED, 앞 요청이 처리 중이면 409 IDEMPOTENCY_IN_PROGRESS.",
+              "title": "Idempotency-Key"
+            }
+          },
+          {
+            "description": "낙관적 잠금 버전. 응답의 ETag 또는 본문 version을 `\"3\"` 형식으로 보낸다(`W/\"3\"`도 같은 버전으로 본다). 없으면 428, 버전이 다르면 412(currentVersion 포함), 형식 오류·`*`·여러 태그는 400.",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "낙관적 잠금 버전. 응답의 ETag 또는 본문 version을 `\"3\"` 형식으로 보낸다(`W/\"3\"`도 같은 버전으로 본다). 없으면 428, 버전이 다르면 412(currentVersion 포함), 형식 오류·`*`·여러 태그는 400.",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminRoleDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "형식 오류·허용되지 않은 필터/정렬·페이지 크기 초과 (INVALID_FILTER, INVALID_SORT, PAGE_SIZE_EXCEEDED, …)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "없음 또는 범위 밖"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "업무 규칙 거부·멱등 처리 중 (IDEMPOTENCY_IN_PROGRESS, …)"
+          },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionConflictProblem"
+                }
+              }
+            },
+            "description": "If-Match 버전 불일치 (VERSION_CONFLICT, currentVersion 포함)"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "If-Match 없음 (PRECONDITION_REQUIRED)"
+          }
+        },
+        "summary": "Restore Role Defaults",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/roles/{role_id}/permissions": {
+      "put": {
+        "description": "권한 전체 교체(`If-Match` 필수). 검사 순서: 운영 관리자 역할 409 `SYSTEM_ROLE_PROTECTED`\n→ 자신에게 배정된 역할 409 `SELF_CHANGE_FORBIDDEN` → 규칙 422 `permissions[n]`(모든 위반 한 번에).\n바뀐 것이 없으면 version·감사 그대로.\n바뀐 권한은 그 역할을 가진 사용자의 **다음 요청부터** 적용된다(세션은 유지).",
+        "operationId": "replace_role_permissions_api_v1_admin_roles__role_id__permissions_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "role_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Role Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "전송 멱등 키(출력 가능한 ASCII 1~200자, 보통 UUID). 보내기마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송. 같은 키·같은 요청이면 첫 성공 응답을 재생, 같은 키·다른 요청이면 422 IDEMPOTENCY_KEY_REUSED, 앞 요청이 처리 중이면 409 IDEMPOTENCY_IN_PROGRESS.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "전송 멱등 키(출력 가능한 ASCII 1~200자, 보통 UUID). 보내기마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송. 같은 키·같은 요청이면 첫 성공 응답을 재생, 같은 키·다른 요청이면 422 IDEMPOTENCY_KEY_REUSED, 앞 요청이 처리 중이면 409 IDEMPOTENCY_IN_PROGRESS.",
+              "title": "Idempotency-Key"
+            }
+          },
+          {
+            "description": "낙관적 잠금 버전. 응답의 ETag 또는 본문 version을 `\"3\"` 형식으로 보낸다(`W/\"3\"`도 같은 버전으로 본다). 없으면 428, 버전이 다르면 412(currentVersion 포함), 형식 오류·`*`·여러 태그는 400.",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "낙관적 잠금 버전. 응답의 ETag 또는 본문 version을 `\"3\"` 형식으로 보낸다(`W/\"3\"`도 같은 버전으로 본다). 없으면 428, 버전이 다르면 412(currentVersion 포함), 형식 오류·`*`·여러 태그는 400.",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RolePermissionsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminRoleDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "형식 오류·허용되지 않은 필터/정렬·페이지 크기 초과 (INVALID_FILTER, INVALID_SORT, PAGE_SIZE_EXCEEDED, …)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "없음 또는 범위 밖"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "업무 규칙 거부·멱등 처리 중 (IDEMPOTENCY_IN_PROGRESS, …)"
+          },
+          "412": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionConflictProblem"
+                }
+              }
+            },
+            "description": "If-Match 버전 불일치 (VERSION_CONFLICT, currentVersion 포함)"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)"
+          },
+          "428": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "If-Match 없음 (PRECONDITION_REQUIRED)"
+          }
+        },
+        "summary": "Replace Role Permissions",
         "tags": [
           "admin"
         ]
@@ -26256,7 +27505,7 @@
     },
     "/api/v1/quotations/{quotation_id}/revisions/{revision_no}/actions/send": {
       "post": {
-        "description": "발송 기록(APPROVED → SENT). 영업기회 단계가 발송 허용(`allowsQuoteSend`, 제안·협상)이 아니면 409\n`STAGE_NOT_ALLOWED`. 만료 409 `QUOTATION_EXPIRED`. `sentAt` 범위 밖 422 `OUT_OF_RANGE`.",
+        "description": "발송 기록(APPROVED → SENT). 영업기회 단계가 발송 허용(`allowsQuoteSend`) 단계가 아니면 409\n`STAGE_NOT_ALLOWED`. 만료 409 `QUOTATION_EXPIRED`. `sentAt` 범위 밖 422 `OUT_OF_RANGE`.",
         "operationId": "send_api_v1_quotations__quotation_id__revisions__revision_no__actions_send_post",
         "parameters": [
           {

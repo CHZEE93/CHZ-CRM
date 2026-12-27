@@ -6,17 +6,16 @@
 - 정정: 요청 단위 `PUT /integration/requests/{id}/mappings`와 **같은 규칙·감사**(`mappings.duplicate_errors`·
   `mappings.apply_changes`: 중복 ERP ID 422 `EXTERNAL_ID_ALREADY_LINKED`, 감사 `integration.mapping.update`)를 쓴다.
   요청 행·상업 스냅샷은 건드리지 않는다. 대기·조치 필요 요청의 다음 전달은 매핑을 새로 읽는다(`mappings.resolve`).
-- 낙관적 동시성: `external_ref`에 `version` 컬럼이 없다(마이그레이션 없이). `If-Match`에는 마지막 변경 시각에서
-  (`updated_at`) 만든 정수를 쓴다(`mapping_version`, 매핑 없음 = 0). 변경은 대상 행 `FOR UPDATE`
-  (없으면 (기업, 대상) 어드바이저리 잠금) 아래에서 비교·쓰므로 동시 정정은 412다.
+- 낙관적 동시성: `If-Match` = `external_ref.version`(0025, 등록 1·값이 바뀐 정정마다 +1,
+  `mappings.upsert`), 매핑 없음(행 없음) = 0. 변경은 대상 행 `FOR UPDATE`(없으면 (기업, 대상) 어드바이저리 잠금)
+  아래에서 비교·쓰므로 동시 정정은 412다.
 """
 
 from __future__ import annotations
 
-import zlib
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime
 from typing import Any, cast
 from uuid import UUID
 
@@ -47,19 +46,8 @@ TARGET_TYPES = (CUSTOMER, PRODUCT)
 UPDATE_MAPPING = "update-mapping"
 MAPPING_STATES = ("MAPPED", "UNMAPPED")
 
-_EPOCH = datetime(2000, 1, 1, tzinfo=UTC)
-_MILLISECOND = timedelta(milliseconds=1)
-_VERSION_SPAN = 2**31 - 2
-
-
-def mapping_version(updated_at: datetime | None, erp_id: str | None, erp_uom: str | None) -> int:
-    """`If-Match`용 정수 버전. 매핑 없음 = 0. 있으면 마지막 변경 시각(밀리초)과 값(ERP ID·단위)에서 만든
-    1 이상 `2^31-1` 이하의 값 — 같은 밀리초에 값이 바뀌어도 버전이 달라진다."""
-    if updated_at is None:
-        return 0
-    millis = (updated_at - _EPOCH) // _MILLISECOND
-    content = zlib.crc32(f"{erp_id}\x00{erp_uom or ''}".encode())
-    return 1 + (millis + content) % _VERSION_SPAN
+#: 매핑이 없는 대상(`external_ref` 행 없음)의 `version` — 첫 등록의 `If-Match`
+NO_MAPPING_VERSION = 0
 
 
 # ---------------------------------------------------------------- 목록
@@ -85,6 +73,7 @@ def _join(targets: Any, entity_type: str) -> Select[Any]:
             ref.external_uom.label("erp_uom"),
             ref.updated_at.label("mapping_updated_at"),
             ref.updated_by.label("mapping_updated_by"),
+            ref.version.label("mapping_version"),
         )
         .select_from(targets)
         .outerjoin(
@@ -240,7 +229,7 @@ def _items(session: Session, entity_type: str, rows: Sequence[Any]) -> list[Mapp
                 if r.mapping_updated_by is not None
                 else None
             ),
-            version=mapping_version(r.mapping_updated_at, r.erp_id, r.erp_uom),
+            version=(r.mapping_version if r.mapping_version is not None else NO_MAPPING_VERSION),
         )
         for r in rows
     ]

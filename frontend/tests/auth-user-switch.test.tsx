@@ -90,6 +90,11 @@ function server({ role = 'SALES_REP', otherRole, otherMustChange = false }: Opts
       const stage = { id: 's1', stageKey: 'PROPOSAL', label: '제안', category: 'OPEN', sortOrder: 10, allowsQuoteSend: true, isActive: true, openOpportunityCount: 0, availableActions: [{ action: 'update', enabled: true, reasonCode: null }] };
       return reply({ id: 'pl-1', name: '기본', version: 1, stages: [stage] });
     }
+    if (p === '/admin/roles') return reply({ items: [{ id: 'r-1', code: 'CUSTOM_1', name: '지원', isSystem: false, isActive: true, assignedCount: 1, version: 1 }] });
+    if (p === '/admin/roles/r-1') {
+      const permission = { permission: 'lead.read', grants: [], allowedScopes: ['OWN'], editable: true, lockedReason: null, lockedMessage: null, scopeBoundBy: [], scopeBoundMode: null, defaultGrants: null, notice: null };
+      return reply({ id: 'r-1', code: 'CUSTOM_1', name: '지원', isSystem: false, isActive: true, assignedCount: 1, version: 1, permissions: [permission], availableActions: [{ action: 'update-permissions', enabled: true, reasonCode: null }] });
+    }
     if (p.startsWith('/integration/')) {
       const res = integration.handle({ method, url: url.href, headers: {}, body: undefined });
       return reply(JSON.parse(res.body), res.status);
@@ -232,6 +237,21 @@ describe('다른 사용자로 다시 로그인: 이전 사용자의 화면이 �
     expect(w.exposed).toEqual([]);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(srv.afterLogin.filter((r) => r.includes('/admin/pipeline'))).toEqual([]);
+  });
+
+  it('역할 권한을 고치던 중이어도 옛 화면을 내리고, 고친 값이 새 사용자로 나가지 않는다', async () => {
+    const user = userEvent.setup();
+    const srv = server({ role: 'ADMIN' });
+    const router = open('/admin/roles', srv);
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Lead 조회 범위' }), 'OWN');
+    await expire(srv);
+    const w = watch();
+    await signIn(user, modal());
+    await landed(router);
+    w.stop();
+    expect(w.exposed).toEqual([]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(srv.afterLogin.filter((r) => r.includes('/admin/roles'))).toEqual([]);
   });
 
   it('`로그인 화면으로`를 거쳐 로그인해도 이전 사용자의 값이 없다', async () => {

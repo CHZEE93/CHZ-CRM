@@ -202,3 +202,20 @@ describe('crm-ext.css — 대시보드 표 셀', () => {
     expect(block('.p-app .c-dash-table th, .p-app .c-dash-table td')).toContain('white-space: normal');
   });
 });
+
+describe('crm-ext.css — 역할 머리', () => {
+  it('공백 없는 긴 역할 이름은 머리 안에서 접고, 상태·배정 수·버튼은 다음 줄로 넘긴다', () => {
+    expect(block('.p-app [data-record="role"] > .p-card-h')).toContain('flex-wrap: wrap');
+    expect(block('.p-app [data-record="role"] > .p-card-h h2')).toContain('overflow-wrap: anywhere');
+  });
+});
+
+describe('crm-ext.css — 알림(토스트) 쌓임', () => {
+  it('라이브 영역(fixed)이 벤더 토스트와 같은 z-index를 가진다 — 없으면 표의 고정 열·창 가림막 아래로 간다', () => {
+    const z = (css_: string) => Number(/z-index:\s*(\d+)/.exec(css_)?.[1]);
+    const toast = z(/\n\.p-toast \{([^}]*)\}/.exec(pallet)![1]!);
+    const overlay = z(/\n\.p-overlay \{([^}]*)\}/.exec(pallet)![1]!);
+    expect(z(block('.c-toast-live'))).toBe(toast);
+    expect(toast).toBeGreaterThan(overlay);
+  });
+});

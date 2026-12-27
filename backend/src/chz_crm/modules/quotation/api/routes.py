@@ -451,7 +451,7 @@ def build_router() -> APIRouter:
         body: QuotationSendIn,
         runner: VersionedCommandRunnerDep,
     ) -> Response:
-        """발송 기록(APPROVED → SENT). 영업기회 단계가 발송 허용(`allowsQuoteSend`, 제안·협상)이 아니면 409
+        """발송 기록(APPROVED → SENT). 영업기회 단계가 발송 허용(`allowsQuoteSend`) 단계가 아니면 409
         `STAGE_NOT_ALLOWED`. 만료 409 `QUOTATION_EXPIRED`. `sentAt` 범위 밖 422 `OUT_OF_RANGE`."""
         return transition(runner, quotation_id, revision_no, transitions.SEND, QUOTATION_SEND, body)
 

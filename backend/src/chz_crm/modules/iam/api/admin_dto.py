@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import Field, SecretStr
 
+from chz_crm.modules.iam.domain.role_rules import NAME_MAX, BoundMode, normalize_name
 from chz_crm.shared.api_model import (
     ApiModel,
     ApiRequest,
@@ -56,6 +57,120 @@ class AdminRoleList(ApiModel):
     정렬: 시스템 역할 4종 → 새 역할(코드 순)."""
 
     items: list[AdminRoleOut]
+
+
+GrantScope = Literal["OWN", "COMPANY"]
+GrantAccessLevel = Literal["FULL", "SUMMARY"]
+#: 권한 교체 요청의 범위. TEAM(P1)은 형식으로는 받고 422 `PERMISSION_NOT_ASSIGNABLE`로 거부한다(A-3)
+RequestScope = Literal["OWN", "TEAM", "COMPANY"]
+#: 편집표의 잠금 사유(등록된 오류 코드). 역할 단위 잠금은 `availableActions`의 `update-permissions` 사유다
+LockedReason = Literal["PERMISSION_NOT_ASSIGNABLE"]
+
+
+class RoleGrantOut(ApiModel):
+    scope: GrantScope
+    access_level: GrantAccessLevel
+
+
+class RolePermissionRowOut(ApiModel):
+    """권한 편집표 한 행(P6 A-12). 권한 목록(api §3.2) 전체가 표 순서로 나온다 — 화면이 규칙을 복제하지 않게."""
+
+    #: `<resource>.<action>`(api §3.2). 열거형이 아니라 문자열
+    permission: str
+    #: 이 역할의 현재 값. 비어 있으면 권한 없음. `account.read`·`contact.read`만 범위가 둘일 수 있다(O + S)
+    grants: list[RoleGrantOut]
+    #: 권한 교체 요청에 쓸 수 있는 범위. `catalog.*`·`integration.*`는 COMPANY만. 편집할 수 없는 권한은 빈 배열
+    allowed_scopes: list[GrantScope]
+    #: 권한 교체(`PUT …/permissions`) 요청에 넣을 수 있는가 — 권한 규칙만 본다(역할 단위 잠금은 `availableActions`)
+    editable: bool
+    #: `editable = false`의 사유: `PERMISSION_NOT_ASSIGNABLE`(`admin.*`·`audit.read` = 다른 역할에 줄 수 없음,
+    #: `account.read`·`contact.read` = 바꿀 수 없는 고정 권한). 편집할 수 있으면 null
+    locked_reason: LockedReason | None
+    #: 이 행의 범위를 묶는 조회 권한들(A-5-4). 하나라도 이 역할에 FULL로 없으면 이 권한은 줄 수 없다
+    #: (`task.read`·`activity.read` = `lead.read`·`opportunity.read` 둘, `quotation.read` = `opportunity.read`,
+    #: `quotation.evidence.read` = `opportunity.read`·`quotation.read`). 묶이지 않은 행·편집할 수 없는 행은 빈 배열
+    scope_bound_by: list[str]
+    #: `AT_MOST` = 묶는 조회들의 범위 중 가장 좁은 것 이하로만, `SAME` = 같은 범위로만(`report.read`).
+    #: `scopeBoundBy`가 비었으면 null
+    scope_bound_mode: BoundMode | None
+    #: 기본값 복원(`restore-defaults`)이 이 행에 저장할 값(시드 기본 권한표, `grants`와 같은 순서·형식, 기본값에 없으면
+    #: 빈 배열). 복원 대상이 아닌 역할(새 역할·운영 관리자)은 모든 행이 null — 복원 확인 창의 미리 보기용(v1.0.32)
+    default_grants: list[RoleGrantOut] | None
+    #: `editable = false` 행의 화면 문구 — 그 권한을 보냈을 때 422 문구가 이 문장으로 시작한다. 편집할 수 있으면 null
+    locked_message: str | None
+    #: 묶지 않았지만 부여 전에 알아야 할 노출 범위 안내(v1.0.32). 지금은 `integration.read` 행만 값이 있고
+    #: 나머지는 null — 화면은 권한 이름으로 문구를 고르지 않고 이 값을 그대로 보여 준다
+    notice: str | None
+
+
+class AdminRoleDetailOut(AdminRoleOut):
+    """역할 단건(`GET /admin/roles/{id}`)·생성·이름 변경·권한 교체 응답 + `ETag`(= `version`).
+
+    `availableActions`: `update`(이름 변경 — 사유 `SYSTEM_ROLE_PROTECTED`·`SELF_CHANGE_FORBIDDEN`),
+    `update-permissions`(사유 `SYSTEM_ROLE_PROTECTED`·`SELF_CHANGE_FORBIDDEN`),
+    `copy`(이 역할을 원본으로 새 역할 만들기 — 사유 `SYSTEM_ROLE_PROTECTED`·`INVALID_STATE_TRANSITION`)."""
+
+    permissions: list[RolePermissionRowOut]
+    available_actions: list[AvailableAction]
+
+
+def _name_errors(data: Mapping[str, Any]) -> list[tuple[str, str, str]]:
+    """역할 이름 길이는 **앞뒤 공백을 자른 뒤** 1~100자(다른 필드의 스키마 오류와 한 응답에 모은다).
+    스키마를 통과하면 같은 판정과 중복 검사를 서비스(`role_admin`)가 한다(같은 코드·필드)."""
+    name = raw_text(data, "name")
+    if name is None:
+        return []
+    value = normalize_name(name)
+    if not value:
+        return [("name", "REQUIRED", "필수 항목입니다.")]
+    if len(value) > NAME_MAX:
+        return [("name", "TOO_LONG", f"{NAME_MAX}자까지 입력할 수 있습니다.")]
+    return []
+
+
+class RoleCreateIn(ApiRequest):
+    """새 역할은 기존 역할 복사로만 만든다(P6 A-2): 원본의 권한을 그대로 가져오고 사용자 배정은 따로 한다
+    (`PUT /admin/users/{id}/roles`). 코드는 서버가 `CUSTOM_<n>`으로 만든다."""
+
+    @classmethod
+    def semantic_errors(cls, data: Mapping[str, Any]) -> list[tuple[str, str, str]]:
+        return _name_errors(data)
+
+    #: 앞뒤 공백을 자른 뒤 1~100자(자른 값으로 저장). 다른 역할(비활성 포함)과 같으면(대소문자 무시) 422
+    #: `name`·`INVALID_VALUE`
+    name: str = Field(min_length=1)
+    #: 복사 원본: 운영 관리자(ADMIN)를 뺀 사용 중인 역할.
+    #: 아니면(없음·다른 기업 포함) 422 `sourceRoleId`·`INVALID_CHOICE`
+    source_role_id: UUID
+
+
+class RolePatchIn(ApiRequest):
+    """새 역할(`isSystem = false`)의 이름 변경. 시스템 역할은 409 `SYSTEM_ROLE_PROTECTED`."""
+
+    @classmethod
+    def semantic_errors(cls, data: Mapping[str, Any]) -> list[tuple[str, str, str]]:
+        return _name_errors(data)
+
+    #: 앞뒤 공백을 자른 뒤 1~100자. 다른 역할과 같으면(대소문자 무시) 422 `name`·`INVALID_VALUE`
+    name: str = Field(min_length=1)
+
+
+class RolePermissionIn(ApiRequest):
+    #: 권한 목록에 없으면 422 `INVALID_CHOICE`
+    permission: str = Field(min_length=1, max_length=100)
+    #: OWN·COMPANY. TEAM은 422 `PERMISSION_NOT_ASSIGNABLE`
+    scope: RequestScope
+
+
+class RolePermissionsIn(ApiRequest):
+    """권한 **전체 교체**(P6 A-12). 편집표에서 `editable = true`인 권한만 보낸다. 접근 수준은 받지 않는다(모두 FULL).
+
+    보내지 않은 편집 가능 권한은 빠진다. 고정 권한(`account.read`·`contact.read`)은 서버가 기존 값을 그대로 두고, 보내면
+    422다. 규칙 위반은 422 `permissions[n]`(모든 위반 한 번에): 목록 밖 권한 `INVALID_CHOICE`, 같은 권한 두 번
+    `INVALID_VALUE`, 그 밖(`admin.*`·`audit.read`·고정 권한·TEAM·`catalog.*`/`integration.*`의 OWN·행위 범위가 같은
+    리소스 `.read`의 FULL 범위보다 넓음·`report.read`와 `opportunity.read` 범위 다름) `PERMISSION_NOT_ASSIGNABLE`."""
+
+    permissions: list[RolePermissionIn] = Field(max_length=200)
 
 
 class AdminUserItem(VersionedModel):

@@ -97,7 +97,9 @@ export function createMappingFake({ items = defaultMappings(), manage = true } =
     if (items.some((x) => x !== m && x.targetType === type && x.erpId === erpId)) {
       return fieldError('erpId', 'EXTERNAL_ID_ALREADY_LINKED', `이 ERP ID는 다른 ${type === 'CUSTOMER' ? '고객' : '품목'}에 이미 연결되어 있습니다.`);
     }
-    Object.assign(m, { erpId, erpUom: type === 'PRODUCT' ? (body.erpUom ?? null) : null, mappingStatus: 'MAPPED', mappingUpdatedAt: at, mappingUpdatedBy: editor, version: m.version + 1001 });
+    const erpUom = type === 'PRODUCT' ? (body.erpUom ?? null) : null;
+    // 계약: 등록은 1, 값(ERP ID·단위)이 바뀐 정정만 +1, 같은 값을 다시 보내면 그대로(매핑 없음은 0)
+    if (m.erpId !== erpId || m.erpUom !== erpUom) Object.assign(m, { erpId, erpUom, mappingStatus: 'MAPPED', mappingUpdatedAt: at, mappingUpdatedBy: editor, version: m.version + 1 });
     return ok({ ...m, availableActions: manage ? [{ action: 'update-mapping', enabled: true, reasonCode: null }] : [] }, { ETag: `"${m.version}"` });
   }
 

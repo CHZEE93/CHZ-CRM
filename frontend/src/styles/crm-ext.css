@@ -324,7 +324,8 @@ a.p-btn { text-decoration: none; }
 .c-ico-danger { color: var(--p-danger); }
 .c-err-text b { font-weight: 600; }
 /* 성공 토스트의 라이브 영역(늘 DOM에 있음) — 흐름에서 빼서 셸 그리드 칸을 차지하지 않게. 토스트 자체는 스킬 .p-toast(fixed) */
-.c-toast-live { position: fixed; left: 0; bottom: 0; width: 0; height: 0; }
+/* z-index는 .p-toast와 같은 값(팝 40 < 창·서랍 가림막 50 < 알림 60 < 건너뛰기 100) — fixed 컨테이너가 쌓임 맥락을 만들어, 없으면 안의 60이 갇혀 표의 고정 열(1)·가림막 아래로 간다 */
+.c-toast-live { position: fixed; left: 0; bottom: 0; width: 0; height: 0; z-index: 60; }
 
 /* 대비(design-system-mapping §11.2, 목업 §2와 같은 규칙을 .p-app 범위로) */
 .p-app .p-table tbody tr:not([aria-selected="true"]):hover { background: var(--p-surface-box); }   /* 스킬 hover(--p-surface-sub) 위 보조 글자 4.46 */
@@ -426,6 +427,18 @@ a.p-btn { text-decoration: none; }
 .c-kv.c-narrow { grid-template-columns: 72px minmax(0, 1fr); padding: 0; }
 .c-kv.c-cols2 { grid-template-columns: 96px minmax(0, 1fr) 96px minmax(0, 1fr); }
 .c-tablewrap { overflow-x: auto; position: relative; }   /* relative: 안의 .c-sr(absolute)이 스크롤 영역 밖으로 새지 않게 */
+/* 권한 편집표(P6): 표 안에서 스크롤해 머리를 고정한다. 긴 권한 이름·안내는 줄바꿈, 묶음 머리는 고정하지 않는다 */
+.c-gridbody.c-perm { max-height: 65vh; }
+.c-gridbody.c-perm .p-table td { white-space: normal; padding-block: 6px; overflow-wrap: anywhere; }
+.c-gridbody.c-perm .p-table tbody tr { cursor: default; }
+.c-gridbody.c-perm .p-table tbody th { position: static; color: var(--p-text); }
+.c-perm-note { padding: 0 14px 6px; margin: 0; }
+/* 역할 머리: 공백 없는 100자 이름도 안에서 접고, 상태·배정 수·버튼은 자리가 없으면 다음 줄로 */
+.p-app [data-record="role"] > .p-card-h { flex-wrap: wrap; }
+.p-app [data-record="role"] > .p-card-h h2 { min-width: 0; overflow-wrap: anywhere; }
+.p-app [data-record="role"] > .p-card-h :is(.p-chip, .p-count) { white-space: nowrap; }
+.c-perm-h { font-size: 13px; font-weight: 600; margin: 0 0 4px; }
+.c-gridbody.c-perm tr[data-cascaded] > td:first-child { box-shadow: inset 3px 0 0 var(--p-danger); }   /* 함께 빠지거나 좁아진 행 */
 .c-cap2 { font-size: 12px; color: var(--p-text-2); padding: 0 14px 10px; }
 .c-textarea { height: 72px; padding: 8px 10px; }
 

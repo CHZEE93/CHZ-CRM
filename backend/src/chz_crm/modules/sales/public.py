@@ -387,7 +387,7 @@ def lock_opportunity_for_update(session: Session, opportunity_id: UUID) -> Oppor
 
 
 def stage_allows_quote_send(session: Session, opportunity_id: UUID) -> bool:
-    """기회의 현재 단계가 견적 발송 허용(`allows_quote_send`, 제안·협상)인가. 범위 검사 없음 — 호출자가 기회를
+    """기회의 현재 단계가 견적 발송 허용(`allows_quote_send`) 단계인가. 범위 검사 없음 — 호출자가 기회를
     `FOR SHARE`로 잠근 뒤 부른다(단계 변경 `FOR UPDATE`와 직렬화, rules §3.2). 없는 기회는 False."""
     from sqlalchemy import select
 

@@ -79,6 +79,10 @@
 
 오류: 422 사유 칸 아래(`REASON_REQUIRED`)·그 밖 필드(`validUntil`·`lines[i].productId`·`totals`)는 창 안 배너 목록 · 412 입력 유지 + `최신 내용 불러오기` · 409 `QUOTATION_EXPIRED`는 창이 개정 작성 안내로 바뀜 · 409 그 밖(`INVALID_STATE_TRANSITION` 등)·500은 창 안 배너 + 요청 참조. 응답을 못 받은 재시도는 같은 키·같은 본문으로만 다시 보낸다.
 
+## P6 결정
+
+- (P6) 발송 거부 409 `STAGE_NOT_ALLOWED`는 서버 문구(`detail`)를 그대로 보인다. 누르기 전 비활성 사유는 `allowsQuoteSend` 단계의 서버 표시명으로 만든다 — 단계 이름을 화면에 적지 않는다.
+
 ## 명세와 계약 — 맞지 않아 빼거나 정한 것 (코디네이터 확인 요청)
 
 1. **승인함 열**(3acb166 이후): 견적번호 · 개정 · 고객사 · 제출자 · 제출일 · 공급가액 · 합계(명세 §9.2 그대로). `QuotationItem.submittedBy·submittedAt` 사용, 기본 정렬 `submittedAt` 오름차순, 조건 `effectiveStatus=PENDING_APPROVAL`(만료 건은 서버가 뺌).

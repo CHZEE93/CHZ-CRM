@@ -10,8 +10,9 @@ from sqlalchemy import Engine, select
 
 from chz_crm.composition import build_hook_registry
 from chz_crm.modules.iam import public as iam
-from chz_crm.modules.iam.application import admin_codes, admin_company, admin_users
+from chz_crm.modules.iam.application import admin_codes, admin_company, admin_users, role_admin
 from chz_crm.modules.iam.domain.rbac import RoleCode
+from chz_crm.modules.iam.infrastructure.rbac_models import Role
 from chz_crm.modules.iam.infrastructure.reference_models import CodeSet
 from chz_crm.shared.model import new_id
 from tests.conftest import T0
@@ -61,8 +62,13 @@ def _user_scenario(
     def run(ctx: ScenarioContext) -> UUID:
         _seed_roles(ctx)
 
+        # 만들기와 다음 행위는 실제 요청처럼 트랜잭션을 나눈다 — 한 트랜잭션에서 역할 배정을 두 번 하면 역할 행
+        # `FOR SHARE`를 두 묶음으로 잡게 되어 잠금 순서 검사(id 오름차순)에 걸린다(P6 BE-A3 배정 쪽 역할 잠금).
+        user_id: UUID = ctx.uow().run(lambda s: _new_user(s, ctx).membership.user_id)
+        company_id = ctx.tenant.company_id
+
         def fn(s: Any) -> UUID:
-            row = _new_user(s, ctx)
+            row = admin_users.lock_row(s, company_id=company_id, user_id=user_id)
             step(s, row, ctx)
             return row.membership.id
 
@@ -148,7 +154,75 @@ def _value_delete(s: Any, view: admin_codes.ValueView) -> None:
     admin_codes.delete_value(s, build_hook_registry(), view)
 
 
+def _role_scenario(
+    step: Callable[[Any, role_admin.RoleView], None],
+) -> Callable[[ScenarioContext], UUID]:
+    """P6 BE-A2: SALES_REP를 복사한 새 역할(`role.create`) → `step`(잠근 뒤 이름·권한 변경)."""
+
+    def run(ctx: ScenarioContext) -> UUID:
+        _seed_roles(ctx)
+
+        def fn(s: Any) -> UUID:
+            source = s.scalar(select(Role.id).where(Role.code == RoleCode.SALES_REP.value))
+            created = role_admin.create_copy(
+                s,
+                name=f"감사 역할 {new_id().hex[-8:]}",
+                source_role_id=source,
+                actor_user_id=ctx.tenant.user_id,
+            )
+            view = role_admin.lock_for_change(
+                s, role_id=created.role.id, actor_user_id=ctx.tenant.user_id
+            )
+            step(s, view)
+            return view.role.id
+
+        result: UUID = ctx.uow().run(fn)
+        return result
+
+    return run
+
+
+def _role_rename(s: Any, view: role_admin.RoleView) -> None:
+    assert role_admin.rename(s, view, "바뀐 감사 역할")
+
+
+def _role_permissions(s: Any, view: role_admin.RoleView) -> None:
+    assert role_admin.replace_permissions(s, view, [("catalog.read", "COMPANY")])
+
+
+def _role_deactivate(s: Any, view: role_admin.RoleView) -> None:
+    role_admin.deactivate(s, view)
+
+
+def _role_reactivate(s: Any, view: role_admin.RoleView) -> None:
+    role_admin.deactivate(s, view)
+    role_admin.reactivate(s, view)
+
+
+def _role_restore_defaults(ctx: ScenarioContext) -> UUID:
+    """P6 BE-A3: 시스템 역할 SALES_MANAGER의 권한을 줄였다가 기본값으로 되돌린다(`role.restore_defaults`)."""
+    _seed_roles(ctx)
+
+    def fn(s: Any) -> UUID:
+        rid = s.scalar(select(Role.id).where(Role.code == RoleCode.SALES_MANAGER.value))
+        view = role_admin.lock_for_change(s, role_id=rid, actor_user_id=ctx.tenant.user_id)
+        assert role_admin.replace_permissions(s, view, [("catalog.read", "COMPANY")])
+        view = role_admin.lock_for_change(s, role_id=rid, actor_user_id=ctx.tenant.user_id)
+        assert role_admin.restore_defaults(s, view)
+        result: UUID = view.role.id
+        return result
+
+    result: UUID = ctx.uow().run(fn)
+    return result
+
+
 SCENARIOS: list[tuple[str, Callable[[ScenarioContext], UUID]]] = [
+    ("role.create", _role_scenario(lambda s, view: None)),
+    ("role.rename", _role_scenario(_role_rename)),
+    ("role.update_permissions", _role_scenario(_role_permissions)),
+    ("role.deactivate", _role_scenario(_role_deactivate)),
+    ("role.reactivate", _role_scenario(_role_reactivate)),
+    ("role.restore_defaults", _role_restore_defaults),
     ("membership.create", _user_scenario(lambda s, row, ctx: None)),
     ("membership.update", _user_scenario(_update)),
     ("membership.assign_roles", _user_scenario(_assign)),

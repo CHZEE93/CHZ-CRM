@@ -359,6 +359,28 @@ AUDIT_ACTIONS: tuple[AuditAction, ...] = (
     AuditAction(
         "membership.reactivate", "company_membership", "사용자 재활성화", owner_module="iam"
     ),
+    # P6 역할 권한 수정 (A-7). 권한은 changes의 값으로만: permissions [[뺀 것], [더한 것]], 항목 "권한:범위:접근수준"
+    AuditAction(
+        "role.create",
+        "role",
+        "역할 복사로 새 역할 생성(code·name·permissions [[], 복사한 권한], 원본은 맥락 extra)",
+        owner_module="iam",
+    ),
+    AuditAction("role.rename", "role", "새 역할 이름 변경(name [이전, 이후])", owner_module="iam"),
+    AuditAction(
+        "role.update_permissions",
+        "role",
+        "역할 권한 교체(permissions [뺀 것, 더한 것])",
+        owner_module="iam",
+    ),
+    AuditAction("role.deactivate", "role", "새 역할 비활성화(isActive)", owner_module="iam"),
+    AuditAction("role.reactivate", "role", "새 역할 재활성화(isActive)", owner_module="iam"),
+    AuditAction(
+        "role.restore_defaults",
+        "role",
+        "시스템 역할 기본 권한 복원(permissions [뺀 것, 더한 것])",
+        owner_module="iam",
+    ),
     AuditAction(
         "company.update", "company", "기업 설정 수정(기업명·시간대·기준 통화)", owner_module="iam"
     ),
