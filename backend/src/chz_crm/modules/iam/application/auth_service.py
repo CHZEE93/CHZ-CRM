@@ -573,6 +573,48 @@ def unlock_account(
     return True
 
 
+def record_user_create_rejected(
+    database: Database,
+    hooks: HookRegistry,
+    settings: Settings,
+    *,
+    now: datetime,
+    company_id: UUID,
+    actor_user_id: UUID,
+    email: str,
+    client_ip: str | None,
+    reason: contracts.SecurityEventReason,
+) -> None:
+    """사용자 등록 거절 보안 이벤트 `USER_CREATE_REJECTED`(P7 §4·C-6, PM 판정). 등록 트랜잭션은 되돌아가므로 보조 풀의
+    독립 트랜잭션으로 쓴다. 이메일 원문 없이 HMAC(로그인 실패 제한 키와 같은 키·정규화)과 가린 이메일만 남기고,
+    기존 사용자(다른 기업일 수 있음)의 id는 남기지 않는다. 기록이 실패해도 응답은 바뀌지 않는다(로그만)."""
+    normalized = normalize_email(email)
+    event = contracts.SecurityEvent(
+        event_type=EventType.USER_CREATE_REJECTED,
+        occurred_at=now,
+        company_id=company_id,
+        actor_user_id=actor_user_id,
+        email_hmac=tokens.login_key(throttle_secret(settings), normalized),
+        email_masked=mask_email(normalized),
+        client_ip=client_ip,
+        reason=reason,
+    )
+    try:
+        database.unit_of_work(now=now, tenant=None, aux=True).run(
+            lambda s: _record(hooks, s, event)
+        )
+    except Exception:
+        ports.logger.exception(
+            "security event record failed",
+            extra={
+                "fields": {
+                    "event": "security_event.record_failed",
+                    "securityEventType": event.event_type.value,
+                }
+            },
+        )
+
+
 def reset_password_by_email(
     session: Session,
     hooks: HookRegistry,

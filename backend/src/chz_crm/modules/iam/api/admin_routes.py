@@ -48,6 +48,7 @@ from chz_crm.modules.iam.api.admin_dto import (
     UserPatchIn,
     UserRolesIn,
 )
+from chz_crm.modules.iam.api.routes import client_ip
 from chz_crm.modules.iam.application import (
     admin_codes,
     admin_company,
@@ -57,6 +58,7 @@ from chz_crm.modules.iam.application import (
     role_admin,
 )
 from chz_crm.modules.iam.application.permissions import Permission, context_authorization
+from chz_crm.modules.iam.application.rate_limit import LoginRateLimiter
 from chz_crm.modules.iam.domain import role_rules
 from chz_crm.modules.iam.domain.owned_records import OwnedRecordKind
 from chz_crm.modules.iam.domain.rbac import (
@@ -65,6 +67,7 @@ from chz_crm.modules.iam.domain.rbac import (
     Grant,
     permission_label,
 )
+from chz_crm.modules.iam.public import SecurityEventReason
 from chz_crm.shared.api_model import AvailableAction
 from chz_crm.shared.command import (
     Command,
@@ -135,6 +138,13 @@ _ROLE_IN_USE_409 = problem_extension(
         },
     },
 )
+
+
+#: 사용자 등록 거절 응답 코드 → 보안 이벤트 `USER_CREATE_REJECTED`의 사유(P7 §4, PM 판정)
+_CREATE_REJECT_REASONS = {
+    "EMAIL_ALREADY_REGISTERED": SecurityEventReason.EMAIL_ALREADY_REGISTERED,
+    "RATE_LIMITED": SecurityEventReason.RATE_LIMITED,
+}
 
 
 def _not_found() -> ApiError:
@@ -614,7 +624,7 @@ def build_router() -> APIRouter:
         dependencies=[Depends(USER_MANAGE.declared)],
         responses=problem_responses(401, 403, 409, 422, 429),
     )
-    def create_user(body: UserCreateIn, runner: CommandRunnerDep) -> Response:
+    def create_user(body: UserCreateIn, request: Request, runner: CommandRunnerDep) -> Response:
         """사용자 생성: 관리자가 이메일·표시명·초기 비밀번호·역할을 정한다.
 
         등록할 수 없는 이메일(같은 기업·다른 기업에서 이미 쓰임 — 응답으로 구분하지 않는다)은 409
@@ -622,9 +632,25 @@ def build_router() -> APIRouter:
         거절 10건에 닿으면 그동안의 등록 요청은 조회 전에 429 `RATE_LIMITED`(+ `Retry-After`, v1.0.36 P7 §4).
         생성된 사용자는 첫 로그인에서 비밀번호를 바꿔야 한다.
         """
+        limiter: LoginRateLimiter = request.app.state.user_create_reject_limiter
+        #: 거절 기록에 쓸 요청 맥락(권한 단계를 지난 뒤에만 채워진다 — 401·403은 세지도 남기지도 않는다)
+        seen: dict[str, Any] = {}
 
         def execute(ctx: CommandContext) -> CommandResult:
             auth = context_authorization(ctx)
+            seen.update(now=ctx.now, company_id=ctx.tenant.company_id, actor=ctx.tenant.user_id)
+            wait = limiter.retry_after(str(ctx.tenant.user_id), ctx.now)
+            if (
+                wait is not None
+            ):  # 한도 중에는 이메일을 조회하지 않는다(있는·없는 이메일이 같은 429)
+                raise ApiError(
+                    429,
+                    "RATE_LIMITED",
+                    "Too Many Requests",
+                    detail="등록 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.",
+                    next_action="RETRY_LATER",
+                    headers={"Retry-After": str(wait)},
+                )
             row = admin_users.create_user(
                 ctx.session,
                 company_id=ctx.tenant.company_id,
@@ -642,7 +668,26 @@ def build_router() -> APIRouter:
                 resource_ref=f"user:{row.user.id}",
             )
 
-        return runner.run(Command(authorize=USER_MANAGE.authorize, execute=execute))
+        try:
+            return runner.run(Command(authorize=USER_MANAGE.authorize, execute=execute))
+        except ApiError as error:
+            reason = _CREATE_REJECT_REASONS.get(error.code)
+            if reason is not None and seen:
+                # 등록 트랜잭션이 되돌아간 뒤: 이메일 거절만 세고, 거절·한도 초과 모두 보안 이벤트로 남긴다
+                if reason is SecurityEventReason.EMAIL_ALREADY_REGISTERED:
+                    limiter.add(str(seen["actor"]), seen["now"])
+                auth_service.record_user_create_rejected(
+                    request.app.state.database,
+                    request.app.state.hooks,
+                    request.app.state.settings,
+                    now=seen["now"],
+                    company_id=seen["company_id"],
+                    actor_user_id=seen["actor"],
+                    email=body.email,
+                    client_ip=client_ip(request),
+                    reason=reason,
+                )
+            raise
 
     def _user_scope(user_id: UUID, *, also_lock: UUID | None = None) -> Any:
         def scope(ctx: CommandContext) -> None:

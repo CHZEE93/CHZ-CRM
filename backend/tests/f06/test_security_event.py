@@ -151,6 +151,7 @@ def test_hook_maps_every_iam_event_type_and_fields(
         SecurityEventType.PASSWORD_CHANGE_FAILED: "FAILED",
         SecurityEventType.LOGIN_FAILED: "FAILED",
         SecurityEventType.ACCOUNT_LOCKED: "BLOCKED",
+        SecurityEventType.USER_CREATE_REJECTED: "FAILED",
     }
     assert set(expected) == set(SecurityEventType)  # iam이 유형을 늘리면 여기서 드러난다
     for event_type in SecurityEventType:
