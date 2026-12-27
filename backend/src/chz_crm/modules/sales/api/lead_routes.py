@@ -21,6 +21,7 @@ from chz_crm.modules.sales.application.lead_access import (
     LEAD_CREATE,
     LEAD_READ,
     LEAD_REOPEN,
+    LEAD_SCOPE,
     LEAD_TRANSFER,
     LEAD_TRANSITION,
     LEAD_UPDATE,
@@ -43,6 +44,7 @@ from chz_crm.shared.command import (
     IdempotencyMode,
     StageFn,
     VersionedCommandRunnerDep,
+    register_replay_guard,
 )
 from chz_crm.shared.concurrency import versioned_response
 from chz_crm.shared.listing import ListQuery, Page
@@ -77,6 +79,21 @@ _CONVERT_409 = problem_extension(
 def _auth(ctx: CommandContext) -> iam.Authorization:
     authorization: iam.Authorization = ctx.data[iam.AUTHORIZATION_CONTEXT_KEY]
     return authorization
+
+
+def _replay_lead(ctx: CommandContext, lead_id: UUID, body: Any) -> Any:
+    """멱등 재응답(P7 §5-7): 지금도 `lead.read` 범위 안의 Lead인지(밖이면 없는 Lead와 같은 404). 전환 결과의
+    `conversion.opportunity`는 기존 규칙(읽을 수 없으면 null, `lead_present.conversion_out`)을 지금 권한으로 다시
+    적용한다. 고객·담당자 참조와 나머지 본문은 저장된 그대로다."""
+    lead, _ = LEAD_SCOPE.get(ctx.session, lead_id, _auth(ctx))
+    conversion = body.get("conversion") if isinstance(body, dict) else None
+    if isinstance(conversion, dict):
+        ref = lead_conversion.readable_opportunity(ctx.session, _auth(ctx), lead)
+        conversion["opportunity"] = ref.to_json() if ref is not None else None
+    return body
+
+
+register_replay_guard("lead", _replay_lead)
 
 
 def _result(ctx: CommandContext, lead: Any, *, status: int = 200) -> CommandResult:

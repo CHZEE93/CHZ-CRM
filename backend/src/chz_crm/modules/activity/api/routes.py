@@ -18,6 +18,7 @@ from chz_crm.modules.activity.application import activities, present, tasks
 from chz_crm.modules.activity.application.access import (
     ACTIVITY_CREATE,
     ACTIVITY_READ,
+    ACTIVITY_SCOPE,
     ACTIVITY_UPDATE,
     TASK_CANCEL,
     TASK_CHANGE_DUE,
@@ -25,6 +26,7 @@ from chz_crm.modules.activity.application.access import (
     TASK_CREATE,
     TASK_READ,
     TASK_REASSIGN,
+    TASK_SCOPE,
     TASK_UPDATE,
 )
 from chz_crm.modules.activity.application.dto import (
@@ -48,6 +50,7 @@ from chz_crm.shared.command import (
     CommandRunnerDep,
     StageFn,
     VersionedCommandRunnerDep,
+    register_replay_guard,
 )
 from chz_crm.shared.concurrency import versioned_response
 from chz_crm.shared.listing import CursorPage, ListQuery, Page
@@ -61,6 +64,22 @@ TASKS = "/tasks"
 def _auth(ctx: CommandContext) -> iam.Authorization:
     authorization: iam.Authorization = ctx.data[iam.AUTHORIZATION_CONTEXT_KEY]
     return authorization
+
+
+def _replay_activity(ctx: CommandContext, activity_id: UUID, body: Any) -> Any:
+    """멱등 재응답(P7 §5-6·7): 지금도 조회 범위 안의 활동인지(밖이면 404) → 연결 Lead·영업기회 이름 가림."""
+    ACTIVITY_SCOPE.get(ctx.session, activity_id, _auth(ctx))
+    return present.mask_replayed_links(ctx.session, _auth(ctx), body)
+
+
+def _replay_task(ctx: CommandContext, task_id: UUID, body: Any) -> Any:
+    """멱등 재응답(P7 §5-6·7): 지금도 조회 범위 안의 Task인지(밖이면 404) → 연결 Lead·영업기회 이름 가림."""
+    TASK_SCOPE.get(ctx.session, task_id, _auth(ctx))
+    return present.mask_replayed_links(ctx.session, _auth(ctx), body)
+
+
+register_replay_guard("activity", _replay_activity)
+register_replay_guard("task", _replay_task)
 
 
 def _activity_result(ctx: CommandContext, activity: Any, *, status: int = 200) -> CommandResult:
@@ -137,7 +156,7 @@ def build_router() -> APIRouter:
         def fn(s: Any) -> dict[str, Any]:
             rows, next_cursor = activities.list_activities(s, query, auth)
             items = present.activity_items(
-                s, rows, opportunity_id=query.extras.get("opportunityId")
+                s, auth, rows, opportunity_id=query.extras.get("opportunityId")
             )
             return query.to_cursor_page([i.to_json() for i in items], next_cursor).to_json()
 
@@ -222,7 +241,7 @@ def build_router() -> APIRouter:
 
         def fn(s: Any) -> dict[str, Any]:
             rows, total, clock = tasks.list_tasks(s, query, auth)
-            items = present.task_items(s, rows, clock)
+            items = present.task_items(s, auth, rows, clock)
             return query.to_page([i.to_json() for i in items], total).to_json()
 
         return JSONResponse(uow.run(fn))

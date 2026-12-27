@@ -449,18 +449,23 @@ def lock_opportunity_shared(session: Session, opportunity_id: UUID) -> Opportuni
     return activity_links.lock_opportunity_shared(session, opportunity_id)
 
 
-def lead_links(session: Session, ids: Sequence[UUID]) -> dict[UUID, LeadLink]:
-    """Lead 참조 요약(범위 검사 없음 — 호출자가 확인한다). 없는 id·다른 기업 id는 빠진다."""
+def lead_links(
+    session: Session, ids: Sequence[UUID], readable_by: iam.Authorization | None = None
+) -> dict[UUID, LeadLink]:
+    """Lead 참조 요약(한 번의 일괄 조회). 없는 id·다른 기업 id는 빠진다. `readable_by`가 있으면 그 사람의
+    `lead.read` 범위 안의 Lead만(P7 §5 연결 이름 가림), 없으면 범위 검사 없음(호출자가 확인한다)."""
     from chz_crm.modules.sales.application import activity_links
 
-    return activity_links.lead_links(session, ids)
+    return activity_links.lead_links(session, ids, readable_by)
 
 
-def opportunity_links(session: Session, ids: Sequence[UUID]) -> dict[UUID, OpportunityLink]:
-    """영업기회 참조 요약(범위 검사 없음)."""
+def opportunity_links(
+    session: Session, ids: Sequence[UUID], readable_by: iam.Authorization | None = None
+) -> dict[UUID, OpportunityLink]:
+    """영업기회 참조 요약. `readable_by`는 `lead_links`와 같다(`opportunity.read` 범위)."""
     from chz_crm.modules.sales.application import activity_links
 
-    return activity_links.opportunity_links(session, ids)
+    return activity_links.opportunity_links(session, ids, readable_by)
 
 
 def opportunity_primary_contact(session: Session, opportunity_id: UUID) -> UUID | None:

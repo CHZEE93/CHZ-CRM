@@ -50,7 +50,17 @@ def test_assignable_members_expose_only_id_name_roles_and_transfer_eligible(env:
     rep = env.user("A", "rep")
     res = rep.get(f"{L}/assignable-members")
     items = _items(res)
-    keys = frozenset({"userId", "displayName", "roles", "transferEligible"})
+    keys = frozenset(
+        {
+            "userId",
+            "displayName",
+            "roles",
+            "transferEligible",
+            # v1.0.36 P7 §6-2: 종류별 단건 이관·재개 자격
+            "leadTransferEligible",
+            "opportunityTransferEligible",
+        }
+    )
     assert {frozenset(i) for i in items} == {keys}
     for item in items:
         assert all(set(r) == {"code", "name"} for r in item["roles"])

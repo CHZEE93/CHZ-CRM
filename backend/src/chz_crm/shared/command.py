@@ -27,11 +27,13 @@ def lose(opp_id: UUID, body: LoseIn, runner: VersionedCommandRunnerDep) -> Respo
   커밋·롤백된다. 거부 + 커밋(`Rejected`, rules §5 방식 A)이면 커밋 전에 그 행을 지운다.
 - 같은 키 경합: 뒤 요청은 삽입에서 대기 → 앞 요청 커밋 시 **새 트랜잭션에서** 다시 읽어 재생,
   대기 상한(`idempotency_lock_timeout_ms`) 초과는 409 `IDEMPOTENCY_IN_PROGRESS`.
-- 재생 전에 권한 단계(`authorize_replay`, 기본 `authorize`)를 다시 부른다.
+- 재생 전에 권한 단계(`authorize_replay`, 기본 `authorize`)를 다시 부른다. 그 뒤 저장된 주 리소스(`resource_ref`) 종류에
+  재생 검사(`register_replay_guard`)가 있으면 지금 조회 범위를 확인하고(404) 연결 참조를 가린다(P7 §5).
 """
 
 from __future__ import annotations
 
+import copy
 import enum
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
@@ -169,6 +171,32 @@ class CommandContext:
 
 
 StageFn = Callable[[CommandContext], None]
+
+#: 멱등 재생 검사(P7 §5-6·7, Architect 판정).
+#: 인자 = (컨텍스트, 주 리소스 id, 저장된 본문의 **복사본**), 반환 = 돌려줄 본문.
+#: 지금 요청자의 조회 범위로 주 리소스를 다시 확인하고(범위 밖 = 없는 레코드와 같은 404를 던진다), 본문의 연결 참조를
+#: 지금 권한으로 가린다. 행을 잠그지 않고 멱등 기록은 고치지 않는다. 상태 코드·머리글은 저장된 그대로다.
+ReplayGuard = Callable[[CommandContext, UUID, Any], Any]
+
+_REPLAY_GUARDS: dict[str, ReplayGuard] = {}
+
+
+def register_replay_guard(kind: str, guard: ReplayGuard) -> None:
+    """`resource_ref`의 종류(`"lead:<id>"`의 `lead`)에 재생 검사를 단다. 각 모듈이 가져올 때 부른다."""
+    _REPLAY_GUARDS[kind] = guard
+
+
+def _replay_guard(resource_ref: str | None) -> tuple[ReplayGuard, UUID] | None:
+    if not resource_ref:
+        return None
+    kind, _, rest = resource_ref.partition(":")
+    guard = _REPLAY_GUARDS.get(kind)
+    if guard is None:
+        return None
+    try:
+        return guard, UUID(rest)
+    except ValueError:
+        return None
 
 
 @dataclass(frozen=True)
@@ -380,9 +408,17 @@ class CommandRunner:
         ctx.replay = True
         ctx.enter(Stage.AUTHORIZE)
         (command.authorize_replay or command.authorize)(ctx)
+        body = record.response_body
+        found = _replay_guard(record.resource_ref)
+        if (
+            found is not None
+        ):  # 권한(403) 뒤 주 리소스 조회 범위(404) → 연결 참조 가림, 같은 트랜잭션
+            guard, entity_id = found
+            ctx.enter(Stage.SCOPE)
+            body = guard(ctx, entity_id, copy.deepcopy(body))
         return StoredResponse(
             status=record.response_status,
-            body=record.response_body,
+            body=body,
             headers=dict(record.response_headers or {}),
         )
 
