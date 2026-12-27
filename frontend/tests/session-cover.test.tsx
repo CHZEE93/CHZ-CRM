@@ -6,7 +6,7 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setCsrfToken } from '../src/api';
-import { COVER_TEXT, MIN, advance, coverDialog, covered, expiryServer, fakeClock, nameInput, openCompany, waitCovered } from './helpers/expiryEnv';
+import { COVER_TEXT, MIN, advance, coverDialog, covered, expiryServer, fakeClock, nameInput, openCompany, renderCompany, waitCovered } from './helpers/expiryEnv';
 
 beforeEach(() => {
   sessionStorage.clear();
@@ -219,5 +219,53 @@ describe('서버의 남은 시간을 그대로 따른다(BE-2)', () => {
     srv.state.expired = true;
     await advance(3 * MIN);
     await waitCovered();
+  });
+});
+
+describe('만료 시각은 요청을 시작한 시각 기준(§2-2) — 응답이 늦어도 서버보다 늦게 가리지 않는다', () => {
+  /** `/auth/me`를 붙든 채 화면을 연다 */
+  async function openSlow(absolute: number, heldMs: number, holdNext = false) {
+    const srv = expiryServer();
+    srv.state.absolute = absolute;
+    let release!: () => void;
+    srv.state.hold = { path: '/auth/me', release: new Promise<void>((r) => (release = r)) };
+    renderCompany(srv);
+    await advance(heldMs);
+    // `holdNext`면 뒤의 확인 요청은 답이 오지 않는다(서버의 401 없이 화면이 스스로 가리는지 본다)
+    srv.state.hold = holdNext ? { path: '/auth/me', release: new Promise<void>(() => {}) } : null;
+    release();
+    return srv;
+  }
+
+  it('늦게 온 /auth/me의 남은 시간은 요청 시작부터 센다', async () => {
+    const srv = await openSlow(120, 50_000);
+    await screen.findByDisplayValue('데모 기업');
+    srv.state.expired = true;
+    await advance(65_000);
+    expect(covered()).toBe(false);
+    await advance(6_000);
+    expect(covered()).toBe(true);
+  });
+
+  it('응답이 오기 전에 이미 만료 시각이 지났으면 받자마자 가린다', async () => {
+    await openSlow(10, 20_000, true);
+    await advance(50);
+    expect(covered()).toBe(true);
+  });
+
+  it('유휴 연장도 요청 시작부터 센다', async () => {
+    const srv = expiryServer();
+    const { user } = await openCompany(srv);
+    await user.type(nameInput(), '1');
+    let release!: () => void;
+    srv.state.hold = { path: '/admin/company', release: new Promise<void>((r) => (release = r)) };
+    await user.click(screen.getByRole('button', { name: '변경사항 저장' }));
+    await advance(100_000);
+    srv.state.hold = null;
+    release();
+    await advance(100);
+    srv.state.expired = true;
+    await advance(1_800_000 - 100_000 + 1_000);
+    expect(covered()).toBe(true);
   });
 });

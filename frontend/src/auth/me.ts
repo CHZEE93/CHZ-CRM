@@ -33,12 +33,13 @@ export function initialsOf(displayName: string): string {
 }
 
 /** 남은 초는 응답을 받은 시각부터 센다 — PC 시계의 절대 시각이나 서버 시각에 기대지 않는다 */
-function expiryOf(session: MeOut['session'] | undefined, receivedAt: Moment): Expiry | undefined {
+/** 남은 초는 **요청을 시작한 시각**부터 센다(P7 §2-2) — 응답이 늦어도 서버보다 늦게 가리지 않는다 */
+function expiryOf(session: MeOut['session'] | undefined, startedAt: Moment): Expiry | undefined {
   if (!session) return undefined;
-  return { idleAt: after(receivedAt, session.idleRemainingSeconds * 1000), absoluteAt: after(receivedAt, session.absoluteRemainingSeconds * 1000), idleTimeoutMs: session.idleTimeoutSeconds * 1000 };
+  return { idleAt: after(startedAt, session.idleRemainingSeconds * 1000), absoluteAt: after(startedAt, session.absoluteRemainingSeconds * 1000), idleTimeoutMs: session.idleTimeoutSeconds * 1000 };
 }
 
-export function sessionFromMe(me: MeOut, receivedAt: Moment = now()): AuthSession {
+export function sessionFromMe(me: MeOut, startedAt: Moment = now()): AuthSession {
   const grants: PermissionGrant[] = me.permissions.map((p) => ({ permission: p.permission, scope: p.scope, accessLevel: p.accessLevel }));
   // 메뉴·화면을 여는 권한은 FULL 행이 있는 것만(SUMMARY뿐이면 목록 화면 없음 — ui-sitemap §2.3)
   const full = [...new Set(grants.filter((g) => g.accessLevel === 'FULL').map((g) => g.permission))];
@@ -64,25 +65,27 @@ export function sessionFromMe(me: MeOut, receivedAt: Moment = now()): AuthSessio
     stages: [...me.stages].sort((a, b) => a.sortOrder - b.sortOrder).map((s) => ({ ...s })),
     csrfToken: me.csrfToken,
     mustChangePassword: me.mustChangePassword === true,
-    expiry: expiryOf(me.session, receivedAt),
+    expiry: expiryOf(me.session, startedAt),
   };
 }
 
 /** 세션을 받으면 CSRF 토큰을 API 클라이언트에 건다(상태 변경 요청의 `X-CSRF-Token`) */
-function adopt(me: MeOut): AuthSession {
-  const s = sessionFromMe(me);
+function adopt(me: MeOut, startedAt: Moment): AuthSession {
+  const s = sessionFromMe(me, startedAt);
   setCsrfToken(s.csrfToken);
   return s;
 }
 
 export async function fetchMe(signal?: AbortSignal, background?: boolean): Promise<AuthSession> {
+  const startedAt = now();
   const res = await api.get<MeOut>('/auth/me', { signal, background });
-  return adopt(res.data);
+  return adopt(res.data, startedAt);
 }
 
 export async function postLogin(email: string, password: string): Promise<AuthSession> {
+  const startedAt = now();
   const res = await api.post<MeOut>('/auth/login', { email, password });
-  return adopt(res.data);
+  return adopt(res.data, startedAt);
 }
 
 /**

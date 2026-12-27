@@ -83,7 +83,8 @@ export function fakeClock() {
 
 export const advance = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
-export async function openCompany(srv: ExpiryServer) {
+/** 화면이 뜨기를 기다리지 않고 연다 */
+export function renderCompany(srv: ExpiryServer) {
   window.matchMedia = vi.fn().mockReturnValue({ matches: false, addEventListener() {}, removeEventListener() {} });
   vi.stubGlobal('fetch', srv.fetch);
   const router = createMemoryRouter(buildRoutes(), { initialEntries: ['/admin/company'] });
@@ -96,8 +97,13 @@ export async function openCompany(srv: ExpiryServer) {
       </AuthProvider>
     </QueryClientProvider>,
   );
-  await screen.findByDisplayValue('데모 기업');
   return { user, router, qc, ...utils };
+}
+
+export async function openCompany(srv: ExpiryServer) {
+  const opened = renderCompany(srv);
+  await screen.findByDisplayValue('데모 기업');
+  return opened;
 }
 
 export const nameInput = () => document.querySelector<HTMLInputElement>('.p-app input[name="name"]')!;

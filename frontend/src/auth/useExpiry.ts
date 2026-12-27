@@ -3,7 +3,7 @@
  * 시간이 되면 요청을 기다리지 않고 화면을 가린 뒤(`checking`) 백그라운드 `/auth/me`로 확인한다.
  */
 import { focusManager } from '@tanstack/react-query';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { isApiError, onExtended } from '../api';
 import { after, remaining, userActive, type Moment } from '../api/activity';
 
@@ -37,6 +37,7 @@ export function useExpiry({ active, expiry, probe, extend }: Options): { cover: 
   const times = useRef<Expiry | undefined>(expiry);
   const calls = useRef({ probe, extend });
   const busy = useRef(false);
+  const verifiedAt = useRef(-Infinity);
 
   useEffect(() => {
     calls.current = { probe, extend };
@@ -45,6 +46,7 @@ export function useExpiry({ active, expiry, probe, extend }: Options): { cover: 
   const verify = useCallback(async () => {
     if (busy.current) return;
     busy.current = true;
+    verifiedAt.current = performance.now();
     focusManager.setFocused(false); // 같은 순간의 창 복귀 재조회가 먼저 나가지 않게
     setCover('checking');
     try {
@@ -59,7 +61,8 @@ export function useExpiry({ active, expiry, probe, extend }: Options): { cover: 
     }
   }, []);
 
-  useEffect(() => {
+  // 그리기 전에 검사한다 — 늦게 온 응답의 만료 시각이 이미 지났으면 내용이 보이기 전에 가린다
+  useLayoutEffect(() => {
     times.current = expiry;
   }, [expiry]);
 
@@ -75,7 +78,7 @@ export function useExpiry({ active, expiry, probe, extend }: Options): { cover: 
   );
 
   const running = active && cover === null && expiry !== undefined;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!running) return;
     let timer: ReturnType<typeof setTimeout>;
     let extendedFor: number | null = null;
@@ -86,8 +89,8 @@ export function useExpiry({ active, expiry, probe, extend }: Options): { cover: 
       const idle = remaining(t.idleAt);
       const absolute = remaining(t.absoluteAt);
       const left = Math.min(idle, absolute);
-      // 서버가 남은 시간 0을 주고도 살아 있다고 하면(경계) 잇따라 확인하지 않게 첫 검사는 잠깐 뒤에
-      if (left <= 0 && !first) {
+      // 서버가 남은 시간 0을 주고도 살아 있다고 하면(경계) 잇따라 확인하지 않게, 방금(5초 안) 확인했으면 잠깐 뒤에
+      if (left <= 0 && (!first || performance.now() - verifiedAt.current >= 5000)) {
         void verify();
         // 살아 있다는 답이 곧바로 와 `checking`이 그려지지 않아도 타이머가 끊기지 않게 다음 검사를 잡는다(가려지면 정리된다)
         timer = setTimeout(tick, 5000);
