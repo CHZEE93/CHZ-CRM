@@ -25,6 +25,7 @@ from chz_crm.modules.sales.application.opportunity_access import (
     OPPORTUNITY_LOSE,
     OPPORTUNITY_READ,
     OPPORTUNITY_REOPEN,
+    OPPORTUNITY_SCOPE,
     OPPORTUNITY_TRANSFER,
     OPPORTUNITY_UPDATE,
 )
@@ -48,6 +49,7 @@ from chz_crm.shared.command import (
     CommandResult,
     CommandRunnerDep,
     VersionedCommandRunnerDep,
+    register_replay_guard,
 )
 from chz_crm.shared.concurrency import versioned_response
 from chz_crm.shared.listing import ListQuery, Page
@@ -61,6 +63,16 @@ PIPELINE_STAGES = "/pipeline-stages"
 def _auth(ctx: CommandContext) -> iam.Authorization:
     authorization: iam.Authorization = ctx.data[iam.AUTHORIZATION_CONTEXT_KEY]
     return authorization
+
+
+def _replay_opportunity(ctx: CommandContext, opportunity_id: UUID, body: Any) -> Any:
+    """멱등 재응답(P7 §5-7): 지금도 `opportunity.read` 범위 안의 영업기회인지(밖이면 없는 기회와 같은 404).
+    본문에 Lead·영업기회 이름 참조가 없어(원본 Lead는 id만) 가릴 것은 없다."""
+    OPPORTUNITY_SCOPE.get(ctx.session, opportunity_id, _auth(ctx))
+    return body
+
+
+register_replay_guard("opportunity", _replay_opportunity)
 
 
 def _result(ctx: CommandContext, opportunity: Any, *, status: int = 200) -> CommandResult:
@@ -380,7 +392,9 @@ def build_router() -> APIRouter:
         def execute(ctx: CommandContext) -> CommandResult:
             return _result(
                 ctx,
-                service.transfer(ctx.session, ctx.target, body.owner_user_id, hooks=ctx.hooks),
+                service.transfer_checked(
+                    ctx.session, _auth(ctx), ctx.target, body.owner_user_id, hooks=ctx.hooks
+                ),
             )
 
         return runner.run(

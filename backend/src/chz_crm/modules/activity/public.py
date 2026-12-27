@@ -96,6 +96,8 @@ class HomeTask:
     target_type: str | None
     target_id: UUID | None
     target_label: str | None
+    #: 대상이 읽을 수 없는 영업기회·Lead(범위 밖·없어짐)면 True — `target_label`은 None(P7 §5)
+    target_restricted: bool = False
 
 
 @dataclass(frozen=True, slots=True)

@@ -79,17 +79,29 @@ def check_owner(
         raise iam.forbidden()
     if choice.deferred is not None:
         raise choice.deferred
-    if changes and not iam.can_own_kind(
+    if changes:
+        return owner_kind_errors(session, authorization, choice.owner, rule)
+    return []
+
+
+def owner_kind_errors(
+    session: Session, authorization: iam.Authorization, owner: UUID, rule: OwnerRule
+) -> list[tuple[str, str, str]]:
+    """새 담당자의 종류별 자격(P7 §6-2) — Lead·영업기회 **단건 이관과 재개가 같이 쓰는 한 함수**. 활성 구성원이고
+    활성 역할로 그 종류의 조회 권한(`rule.read_permission`)을 FULL로 가져야 한다(`iam.can_own_kind`, 판정 원천은
+    `owner_read_permissions` — 비활성화 일괄 이관과 `/lookups/assignable-members`의 종류별 값도 같은 원천). 아니면
+    422 `ownerUserId`·`INVALID_CHOICE` 한 건. 담당자 `company_membership`을 잠근 뒤에 부른다."""
+    if iam.can_own_kind(
         session,
         company_id=authorization.company_id,
-        user_id=choice.owner,
+        user_id=owner,
         read_permission=rule.read_permission,
     ):
-        return [
-            (
-                OWNER_FIELD,
-                "INVALID_CHOICE",
-                f"이 사용자는 {rule.noun}를 조회할 수 없어 담당자로 지정할 수 없습니다.",
-            )
-        ]
-    return []
+        return []
+    return [
+        (
+            OWNER_FIELD,
+            "INVALID_CHOICE",
+            f"이 사용자는 {rule.noun}를 조회할 수 없어 담당자로 지정할 수 없습니다.",
+        )
+    ]

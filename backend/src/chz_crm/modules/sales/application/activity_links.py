@@ -129,20 +129,34 @@ def lock_opportunity_shared(session: Session, opportunity_id: UUID) -> Opportuni
     return _opportunity_link(opportunity)
 
 
-def lead_links(session: Session, ids: Sequence[UUID]) -> dict[UUID, LeadLink]:
-    """Lead 참조 요약(범위 검사 없음 — 참조를 담는 활동·Task의 범위가 이미 확인됐다)."""
+def lead_links(
+    session: Session, ids: Sequence[UUID], readable_by: iam.Authorization | None = None
+) -> dict[UUID, LeadLink]:
+    """Lead 참조 요약(한 번의 일괄 조회). `readable_by`가 있으면 그 사람의 `lead.read` 범위(`LEAD_SCOPE`) 안의 Lead만
+    돌려준다 — 활동·Task·홈의 연결 이름 가림(P7 §5). 없으면 범위 검사 없음(견적처럼 담는 쪽 범위가 이미 보장할 때)."""
     wanted = sorted(set(ids))
     if not wanted:
         return {}
-    rows = session.scalars(select(Lead).where(Lead.id.in_(wanted))).all()
+    if readable_by is None:
+        rows = session.scalars(select(Lead).where(Lead.id.in_(wanted))).all()
+    else:
+        stmt = LEAD_SCOPE.select(readable_by).where(Lead.id.in_(wanted))
+        rows = [row[0] for row in session.execute(stmt).all()]
     return {lead.id: _lead_link(lead) for lead in rows}
 
 
-def opportunity_links(session: Session, ids: Sequence[UUID]) -> dict[UUID, OpportunityLink]:
+def opportunity_links(
+    session: Session, ids: Sequence[UUID], readable_by: iam.Authorization | None = None
+) -> dict[UUID, OpportunityLink]:
+    """영업기회 참조 요약. `readable_by`는 `lead_links`와 같다(`OPPORTUNITY_SCOPE`, `opportunity.read`)."""
     wanted = sorted(set(ids))
     if not wanted:
         return {}
-    rows = session.scalars(select(Opportunity).where(Opportunity.id.in_(wanted))).all()
+    if readable_by is None:
+        rows = session.scalars(select(Opportunity).where(Opportunity.id.in_(wanted))).all()
+    else:
+        stmt = OPPORTUNITY_SCOPE.select(readable_by).where(Opportunity.id.in_(wanted))
+        rows = [row[0] for row in session.execute(stmt).all()]
     return {o.id: _opportunity_link(o) for o in rows}
 
 

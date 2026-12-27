@@ -35,6 +35,7 @@ from chz_crm.modules.quotation.application.access import (
     QUOTATION_SEND,
     QUOTATION_SUBMIT,
     QUOTATION_WITHDRAW,
+    ensure_readable,
 )
 from chz_crm.modules.quotation.application.dto import (
     QuotationAcceptIn,
@@ -62,6 +63,7 @@ from chz_crm.shared.command import (
     CommandRunnerDep,
     IdempotencyMode,
     VersionedCommandRunnerDep,
+    register_replay_guard,
 )
 from chz_crm.shared.concurrency import versioned_response
 from chz_crm.shared.listing import ListQuery, Page
@@ -75,6 +77,21 @@ REVISION = f"{QUOTATIONS}/{{quotation_id}}/revisions/{{revision_no}}"
 def _auth(ctx: CommandContext) -> iam.Authorization:
     authorization: iam.Authorization = ctx.data[iam.AUTHORIZATION_CONTEXT_KEY]
     return authorization
+
+
+def _replay_quotation(ctx: CommandContext, quotation_id: UUID, body: Any) -> Any:
+    """멱등 재응답(P7 §5-7): 지금도 조회 범위 안의 견적인지(밖이면 404). 본문은 저장된 그대로."""
+    ensure_readable(ctx.session, _auth(ctx), quotation_id=quotation_id)
+    return body
+
+
+def _replay_revision(ctx: CommandContext, revision_id: UUID, body: Any) -> Any:
+    ensure_readable(ctx.session, _auth(ctx), revision_id=revision_id)
+    return body
+
+
+register_replay_guard("quotation", _replay_quotation)
+register_replay_guard("quotation_revision", _replay_revision)
 
 
 def _detail_result(ctx: CommandContext, quotation: Any, *, status: int = 200) -> CommandResult:

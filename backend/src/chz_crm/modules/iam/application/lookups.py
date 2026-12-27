@@ -12,7 +12,10 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from chz_crm.modules.iam.application.authorization import transfer_eligible_membership_ids
+from chz_crm.modules.iam.application.authorization import (
+    TRANSFER_TARGET_PERMISSIONS,
+    owner_read_permissions,
+)
 from chz_crm.modules.iam.infrastructure import identity_repository as repo
 from chz_crm.modules.iam.infrastructure.rbac_models import MembershipRole, Role
 from chz_crm.modules.iam.infrastructure.reference_models import (
@@ -79,6 +82,9 @@ class AssignableMember:
     roles: tuple[tuple[str, str], ...]
     #: 비활성화 일괄 이관을 받을 수 있는가(`transfer_eligible_membership_ids` — 이관 대상 검사와 같은 판정)
     transfer_eligible: bool
+    #: Lead·영업기회 단건 이관·재개의 새 담당자가 될 수 있는가(P7 §6-2, 종류별 조회 권한 FULL)
+    lead_transfer_eligible: bool = False
+    opportunity_transfer_eligible: bool = False
 
 
 def assignable_members(session: Session, *, company_id: UUID) -> list[AssignableMember]:
@@ -87,7 +93,8 @@ def assignable_members(session: Session, *, company_id: UUID) -> list[Assignable
     rows = repo.active_member_rows(session, company_id=company_id)
     if not rows:
         return []
-    eligible = transfer_eligible_membership_ids(
+    # 판정 원천 하나(`owner_read_permissions`): 일괄 이관(둘 다)·단건 이관·재개(종류별)·서버 검사와 같다
+    held = owner_read_permissions(
         session, company_id=company_id, membership_ids=[m for m, _, _ in rows]
     )
     roles: dict[UUID, list[tuple[str, str]]] = {}
@@ -105,7 +112,9 @@ def assignable_members(session: Session, *, company_id: UUID) -> list[Assignable
             user_id=user_id,
             display_name=name,
             roles=tuple(sorted(roles.get(membership_id, ()))),
-            transfer_eligible=membership_id in eligible,
+            transfer_eligible=held[membership_id] >= TRANSFER_TARGET_PERMISSIONS,
+            lead_transfer_eligible="lead.read" in held[membership_id],
+            opportunity_transfer_eligible="opportunity.read" in held[membership_id],
         )
         for membership_id, user_id, name in rows
     ]

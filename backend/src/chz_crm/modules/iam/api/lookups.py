@@ -112,9 +112,8 @@ def list_assignable_members(
                     display_name=m.display_name,
                     roles=[RoleRefOut(code=code, name=role_name) for code, role_name in m.roles],
                     transfer_eligible=m.transfer_eligible,
-                    # 계약 커밋 자리값 — BE-6에서 종류별 판정으로 채운다
-                    lead_transfer_eligible=m.transfer_eligible,
-                    opportunity_transfer_eligible=m.transfer_eligible,
+                    lead_transfer_eligible=m.lead_transfer_eligible,
+                    opportunity_transfer_eligible=m.opportunity_transfer_eligible,
                 )
                 for m in members
             ]

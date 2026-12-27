@@ -121,6 +121,7 @@ def test_target_summary_prefers_opportunity_then_lead_then_account(rig: Rig) -> 
         "type": "ACCOUNT",
         "id": account["id"],
         "label": account["name"],
+        "restricted": False,  # 고객은 가림 대상이 아니다(P7 §5)
     }
     assert items["가상 대상 없음"]["target"] is None
 
