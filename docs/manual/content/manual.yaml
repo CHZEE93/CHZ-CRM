@@ -16,11 +16,11 @@ meta:
   title: CHZ CRM 사용자 매뉴얼
   subtitle: 영업 담당자 · 영업 관리자 · 연동 운영자 · 운영 관리자를 위한 화면 사용 안내
   version: v1.1
-  baselineLabel: PHASE 6 · develop 66444c3
+  baselineLabel: PHASE 6 · develop 66444c3 + fix/qa2-p6 4b6a76e
   date: 2026-12-27
   history:
     - { version: v1.0, baseline: "MVP · main 09ef1d9 (화면 캡처: develop c4959ac)", date: "2026-12-20", note: "첫 판. 0~10장 (10장: 알려진 한계)" }
-    - { version: v1.1, baseline: "PHASE 6 · develop 66444c3", date: "2026-12-27", note: "홈, 역할·권한, 파이프라인 단계, ERP 매핑 점검, ERP 상태 자동 확인, 다시 로그인 안내를 더함" }
+    - { version: v1.1, baseline: "PHASE 6 · develop 66444c3 + fix/qa2-p6 4b6a76e", date: "2026-12-27", note: "홈, 역할·권한, 파이프라인 단계, ERP 매핑 점검, ERP 상태 자동 확인, 다시 로그인 안내를 더함" }
 
 nextVersion:
   - "Phase가 끝날 때마다 바뀐 화면을 다시 캡처해 이 매뉴얼을 갱신합니다(절차: docs/manual/README.md)."
@@ -144,13 +144,25 @@ chapters:
           - "「비밀번호」를 입력합니다."
           - "「로그인」을 누르고, 실패한 작업은 직접 다시 실행합니다. 자동으로 다시 보내지 않습니다."
           - "작업을 그만두려면 「로그인 화면으로」를 누릅니다."
-          # 다른 사용자 동작의 출처: docs/ux/screen-spec-draft.md §10(세션 만료), fix/qa2-p6 @ 968e8c7(frontend/src/auth/RequireAuth.tsx — 병합 전)
+          # 다른 사용자 동작의 출처: docs/ux/screen-spec-draft.md §10(세션 만료), fix/qa2-p6 @ 4b6a76e(실제 화면에서 확인)
           - "같은 사용자로 로그인하면 작업하던 화면을 이어서 씁니다."
-          - "다른 사용자로 로그인하면 이전 사용자의 화면과 입력은 사라지고 「홈」(홈에 표시할 업무가 없으면 첫 번째 메뉴)으로 갑니다. 뒤로 가기로도 이전 사용자의 화면은 다시 열리지 않습니다."
         tips:
-          # 출처: docs/ux/screen-spec-draft.md §10 뒤로 가기 복원(fix/qa2-p6 @ 4b6a76e — 병합 전)
+          # 출처: docs/ux/screen-spec-draft.md §10 뒤로 가기 복원(fix/qa2-p6 @ 4b6a76e, 실제 화면에서 확인)
           - "다른 사이트에 갔다가 뒤로 돌아오면 화면을 새로 읽습니다. 저장하지 않은 입력은 사라지니 먼저 저장합니다."
         textFrom: [0-home]
+
+      - id: relogin-other-user
+        title: 다른 사용자로 다시 로그인하면
+        roles: [모든 사용자]
+        screenshot: 0-relogin-home
+        crop: { x: 0, y: 0, w: 1440, h: 900 }
+        textFrom: [0-session-expired]
+        steps:
+          # 출처: docs/ux/screen-spec-draft.md §10(세션 만료), fix/qa2-p6 @ 4b6a76e. 캡처는 영업 담당자 화면에서 영업 관리자로 다시 로그인한 직후다
+          - "「로그인이 필요합니다. 다시 로그인해주세요.」 창에서 다른 사용자의 「이메일」과 「비밀번호」를 입력하고 「로그인」을 누릅니다."
+          - "이전 사용자의 화면과 입력은 사라집니다. 저장하지 않은 내용은 되살릴 수 없습니다."
+          - "새 사용자의 「홈」이 열립니다. 홈에 표시할 업무가 없는 사용자는 첫 번째 메뉴 화면이 열립니다."
+          - "뒤로 가기를 눌러도 이전 사용자의 화면은 다시 열리지 않습니다."
 
       - id: role-menus
         type: menus

@@ -317,6 +317,26 @@ async function main() {
       await snap(s.page, '0-session-expired', { password: form.getByLabel('비밀번호'), login: form.locator('[data-action="submit"]'), leave: form.locator('[data-action="to-login"]') });
       await s.ctx.close();
     });
+    // 같은 창에서 다른 사용자(영업 관리자)로 로그인하면 이전 화면·입력은 내려가고 홈이 열린다
+    await step('0-relogin-home', async () => {
+      const s = await newContext(browser, base, REP);
+      ctxs.push(s.ctx);
+      await s.page.goto(`${base}/accounts`, { waitUntil: 'networkidle' });
+      await s.page.getByRole('button', { name: '＋ 신규 고객사' }).click();
+      const d = s.page.getByRole('dialog', { name: '고객사를 등록합니다.' });
+      await d.getByLabel('표시명').fill('해오름 테크');
+      await s.ctx.clearCookies();
+      await d.getByRole('button', { name: '등록완료' }).click();
+      const form = s.page.locator('[data-slot="session-expired-form"]');
+      await form.getByLabel('이메일').fill(MGR);
+      await form.getByLabel('비밀번호').fill(PASS);
+      await form.locator('[data-action="submit"]').click();
+      await s.page.waitForURL((u) => u.pathname === '/');
+      await s.page.locator('[data-screen="home"] [data-area="pendingApproval"] tbody tr').first().waitFor();
+      if (await d.count()) throw new Error('이전 사용자의 창이 남아 있다');
+      await snap(s.page, '0-relogin-home', { nav: s.page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: '홈' }) });
+      await s.ctx.close();
+    });
 
     // ============================================================ 1장 고객사·담당자
     await step('1-accounts-list', async () => {
