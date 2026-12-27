@@ -118,7 +118,7 @@ function fakeServer() {
     }
     return problem(404, 'NOT_FOUND');
   }) as typeof fetch;
-  return { calls, mode, co, values, fetch: fetchFake };
+  return { calls, mode, co, values, audit, fetch: fetchFake };
 }
 
 let server: ReturnType<typeof fakeServer>;
@@ -396,6 +396,24 @@ describe('감사 기록', () => {
     expect(q.get('entityType')).toBe('account');
     fireEvent.change(document.querySelector('[data-filter="from"]')!, { target: { value: '2026-12-02' } });
     await waitFor(() => expect(router.state.location.search).toContain('from=2026-12-02'));
+  });
+
+  // QA2-P6-03 — 대상 종류 코드는 서버 감사 행위 목록(backend shared/audit.py)의 entity_type
+  it.each([
+    ['role', '역할'],
+    ['pipeline_stage', '파이프라인 단계'],
+    ['pipeline', '파이프라인 단계 순서'],
+    ['external_ref', 'ERP 매핑'],
+  ])('대상 종류 %s: 선택지와 행에 `%s`로 보이고, 고르면 그 코드로 조회한다', async (code, label) => {
+    const user = userEvent.setup();
+    server.audit[0]!.entityType = code;
+    renderAt('/admin/audit-log');
+    await waitFor(() => expect(region().querySelectorAll('tr[data-row-id]')).toHaveLength(1));
+    expect(region().querySelector('tbody tr td:nth-child(3)')!.textContent).toBe(label);
+    await user.click(screen.getByRole('button', { name: '대상 종류' }));
+    await user.click(screen.getByRole('menuitemradio', { name: label }));
+    await waitFor(() => expect(lastAudit().get('entityType')).toBe(code));
+    expect(screen.getByRole('button', { name: `대상 종류: ${label}` })).toBeTruthy();
   });
 
   it('대상 링크는 그 화면을 볼 권한이 있을 때만', async () => {
