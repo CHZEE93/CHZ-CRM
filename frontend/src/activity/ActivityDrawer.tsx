@@ -11,7 +11,7 @@ import { detailQuery } from '../api/query';
 import { useCompanySettings, useCurrentUser } from '../auth/UserContext';
 import { canAny } from '../auth/user';
 import { Drawer } from '../detail/Drawer';
-import { Defs } from '../customer/detailParts';
+import { Defs, GoneDrawer, useGoneError } from '../customer/detailParts';
 import { ErrorContent, stateAttrs } from '../ui/states';
 import { ACTIVITY_RESOURCE, TYPE_GLYPH, TYPE_LABEL, useApi, type ActivityDetail, type ActivityItem } from './api';
 import { linksOf, titleOf } from './Timeline';
@@ -26,11 +26,15 @@ export function ActivityDrawer({ item, context, onClose, onEdit }: { item: Activ
   const tz = useCompanySettings()?.timezone;
   const q = useQuery(detailQuery<ActivityDetail>(api, ACTIVITY_RESOURCE, item.id));
   const detail = q.data?.data;
+  const gone = useGoneError(q);
   // 단건 응답은 어느 레코드의 타임라인에서 열었는지 모른다 — `fromLead`는 목록 항목의 값을 이어 쓴다
   const a: ActivityItem = detail ? { ...detail, fromLead: detail.fromLead || item.fromLead } : item;
   const update = detail?.availableActions.find((x) => x.action === 'update');
   const links = linksOf(a).filter((l) => canAny(user, [l.perm]));
   void context; // 서랍은 연결 대상을 모두 보여 준다(자기 레코드 포함 — 어디에 붙은 활동인지 한눈에)
+
+  // 없어졌거나 볼 수 없게 된 활동은 목록에서 가져온 값도 보이지 않는다
+  if (gone) return <GoneDrawer title="활동" noun="활동을" region={DRAWER_REGION} error={gone} onClose={onClose} />;
 
   return (
     <Drawer

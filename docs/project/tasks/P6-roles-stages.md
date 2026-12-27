@@ -1,6 +1,7 @@
 # P6 역할 권한 수정 · 파이프라인 단계 관리 — 설계
 
 - 작성: 2026-12-25 · 기준 커밋 develop 50b86b3 · **설계만**(구현 착수 금지, 코드·마이그레이션·다른 문서는 바꾸지 않았다)
+- 2026-12-27 · P6 문서 묶음 — A-5(조회끼리 묶는 규칙·판정 방법·복사 전제 보강), B-1(새 단계의 견적 발송 기본값을 B-8·구현과 맞춤), E(PHASE 7 backlog) 추가. 기준 구현 b7bcd38.
 - 근거 결정: 오너 2026-12-25(PM item 175) — 역할 화면은 "권한 수정까지", 파이프라인 단계 관리 화면 추가. Domain Expert(DE) 답변 2026-12-25(§D).
 - 표기: **[사실]** 코드·문서로 확인 · **[제안]** 이 설계의 제안 · **[DE 확정]** DE 답변으로 확정.
 - 오류 코드 중 "설계안"은 새 코드 초안이다. 등록부(`shared/error_codes.py`, api §6.2)는 구현 Task에서 바꾼다.
@@ -86,6 +87,14 @@
   3. 행 범위는 OWN·COMPANY. TEAM은 P1이라 거부.
   4. **행위 범위 ≤ 조회 범위** [제안]: 같은 리소스의 `.read`를 FULL로 가진 범위까지만 행위를 줄 수 있다. `lead.read`가 OWN이면 `lead.update`는 OWN만 된다. 조회가 없거나 요약뿐이면 그 리소스의 행위 권한을 줄 수 없다. 첫 마디가 리소스다(`quotation.evidence.read` → `quotation.read`, `integration.mapping.manage` → `integration.read`). `report.read`의 짝은 `opportunity.read`이고 **같은 범위로 저장**한다. 현재 기본 권한표는 이 규칙을 모두 만족한다 [사실: `_TABLE` 대조].
   5. 회사 단위로만 뜻이 있는 권한은 COMPANY만: `catalog.*`, `integration.*`.
+  6. **응답에 다른 레코드 정보가 실리는 조회는 그 레코드의 조회에 묶는다** [Architect 판정, BE-A3 — 조사 근거 P6-BE-A3-leak-survey.md]. 묶는 조회를 **모두 FULL**로 가진 경우에만 줄 수 있고, 범위는 그중 좁은 쪽 이하다.
+     - `task.read`·`activity.read`: `lead.read`와 `opportunity.read` 둘 다.
+     - `quotation.read`: `opportunity.read`.
+     - `quotation.evidence.read`: `opportunity.read`와 `quotation.read` 둘 다.
+     - 행위 권한은 4번으로 같은 리소스의 `.read`에 묶이므로 연쇄로 따라온다.
+  7. **`integration.read`는 묶지 않는다.** 기본표에서 연동 운영자가 `quotation.read` 없이 C를 가진다. 연동 요청의 견적 내용은 이 권한의 본래 범위이고, 편집표 `notice`로 알린다.
+  8. **판정은 교체한 뒤의 전체 집합으로 한다**(고정 권한의 기존 값 포함). 편집표의 `scopeBoundBy`는 배열이다(묶이지 않은 행은 빈 배열).
+- **전제** [M4]: 역할 복사는 원본 권한 행을 이 규칙으로 다시 검사하지 않는다. 묶음 규칙보다 먼저 저장된 새 역할이 없다는 전제다(BE-A2는 배포 전에 BE-A3와 함께 나간다). 이 전제가 바뀌면 기존 역할과 복사 원본을 다시 검사해야 한다.
 - 1번과 4번 때문에 영업 담당자 계열은 고객·담당자 **수정 계열도 OWN까지만** 줄 수 있다. 의도한 결과다.
 - **오류**: 위반은 422 `PERMISSION_NOT_ASSIGNABLE`. 여러 건이면 한 응답에 모두 담는다.
 - **주의**: 영업 담당자 역할의 `opportunity.read`·`quotation.read`·`activity.read`를 COMPANY로 넓히면 다른 담당자의 거래·활동이 보인다. 요구사항 G 표의 기본 역할 정의(타 담당 거래·활동·증빙 거부)보다 넓지만 오너가 허용한 "권한 수정"의 범위로 보고 **막지 않는다**. 화면이 저장 전에 "다른 담당자의 기록까지 볼 수 있게 됩니다"를 확인받는다.
@@ -173,7 +182,7 @@
 ## B. 파이프라인 단계 관리
 
 ### B-1. 진행 단계
-- **추천 [제안]**: 추가·이름 변경·순서 변경·비활성화·재활성화를 허용한다. 새 단계는 `category = OPEN`, 견적 발송은 꺼진 채로 시작하고, 진행 단계의 맨 뒤에 붙는다.
+- **추천 [제안]**: 추가·이름 변경·순서 변경·비활성화·재활성화를 허용한다. 새 단계는 `category = OPEN`이고 진행 단계의 맨 뒤에 붙는다. 견적 발송은 만들 때 `allowsQuoteSend`로 고를 수 있고, 보내지 않으면 꺼진 채(기본 `false`)로 시작한다(B-8).
 - `stage_key`는 시스템이 `CUSTOM_<n>`으로 만든다. `n`은 그 파이프라인의 최댓값 + 1이고, 단계를 지우지 않으므로 다시 쓰이지 않는다.
 - 기존 진행 단계 3종(QUALIFICATION·PROPOSAL·NEGOTIATION)도 같은 규칙으로 끌 수 있다. 이 키에 걸린 로직이 없다(§0.1).
 - **문서 영향**: 단계 추가는 ADR-007의 "MVP는 단계 추가·삭제 불가"와 요구사항 B5·화면 명세 §9.6의 범위를 넓힌다. 근거는 오너 결정(item 175)이다.
@@ -246,7 +255,7 @@
 |---|---|---|
 | `GET /pipeline-stages` | — | 기존 유지. `stageKey`가 문자열로 바뀜 |
 | `GET /admin/pipeline` | — | 추가 제안. `{ id, version, stages: [{ …, openOpportunityCount, availableActions }] }` |
-| `POST /admin/pipeline/stages` | `{ label, allowsQuoteSend? }` | 201. 422 `label` |
+| `POST /admin/pipeline/stages` | `{ label, allowsQuoteSend? }` — `allowsQuoteSend`는 선택, 기본 `false`(B-1) | 201. 422 `label` |
 | `PATCH /admin/pipeline/stages/{id}` | `{ label?, allowsQuoteSend? }` | 409 `STAGE_PROTECTED`(성공·실패의 발송 변경)·`QUOTE_SEND_STAGE_REQUIRED` |
 | `PUT /admin/pipeline/stages/order` | `{ stageIds: [] }` — 진행 단계 전체(비활성 포함) | 빠짐·중복·성공·실패 포함 422 `stageIds`·`INVALID_VALUE` |
 | `POST /admin/pipeline/stages/{id}/actions/{deactivate\|reactivate}` | — | 409 `STAGE_IN_USE`·`OPEN_STAGE_REQUIRED`·`QUOTE_SEND_STAGE_REQUIRED`·`STAGE_PROTECTED`·`INVALID_STATE_TRANSITION` |
@@ -310,3 +319,16 @@
 | 영업 담당자가 다른 담당자의 고객 전체 정보를 보도록 허용 | 아니요. 확대는 별도 오너 승인 | A-5 |
 
 [DE 확인 대기] 항목은 없다.
+
+## E. PHASE 7 backlog (P6에서 하지 않은 것)
+
+근거: P6-BE-A3-leak-survey.md의 판정 결과와 BE-A3 검수(M2·M3). 코드 경로는 `backend/src/chz_crm/modules/` 기준.
+
+| # | 항목 | 지금 동작 | 할 일 |
+|---|---|---|---|
+| 1 | Task 배정 시 연결 레코드 참조 공유 | Task를 배정받은 사람은 자기 조회 범위 밖인 Lead·영업기회의 이름·번호를 Task 응답과 홈 요약에서 본다(`activity/application/present.py`, `home.py`). 기본 역할에도 있다 | **현행 유지.** 바꾸려면 계약 변경이라 Domain Expert 확인이 먼저 필요하다 |
+| 2 | 보관 고객·비활성 담당자의 참조 이름 | 연결된 레코드의 응답에 이름이 그대로 나온다(`customer/application/linking.py`) | 노출 여부 검토 |
+| 3 | 견적 행의 품목 기준가 | `catalog.read` 없이 견적 조회만으로 `lines[].product.basePrice`가 보인다(`quotation/application/present.py`) | 노출 여부 검토 |
+| 4 | `GET /lookups/assignable-members`의 역할 이름 | 로그인한 모든 사용자가 구성원의 역할 이름을 본다 | 노출 여부 검토 |
+| 5 | M2: 요청 단위 매핑 정정의 잠금 | `PUT /integration/requests/{id}/mappings`가 부르는 `mappings.apply_changes`에는 마스터 경로(`master_mappings.load_for_update`)와 같은 어드바이저리 잠금이 없다. 그래서 같은 대상의 첫 등록이 두 경로에서 겹치면 서로 직렬화되지 않는다 | 두 경로가 같은 잠금을 쓰게 한다 |
+| 6 | M3: 값이 같은 매핑 PUT | `version`과 감사는 그대로지만 `updated_at`·`updated_by`(와 `linked_at`·`linked_by`)는 바뀐다(`mappings.upsert`). 목록의 마지막 변경 시각·변경자가 달라 보인다 | 값이 같으면 행을 갱신하지 않게 한다 |

@@ -1,3 +1,4 @@
+import './auth/owner'; // 방문 기록 가드의 popstate 등록이 라우터보다 먼저여야 한다 — 맨 첫 import로 둔다(auth-user-switch 시험이 순서를 확인)
 import { QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
