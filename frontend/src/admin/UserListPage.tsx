@@ -8,11 +8,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { describeError } from '../api/errorCatalog';
 import { isApiErrorOf } from '../api/problem';
 import { detailQuery, refetchAfterVersionConflict } from '../api/query';
 import { useCompanySettings } from '../auth/UserContext';
 import { useApi } from '../customer/api';
+import { GoneDrawer, useGoneError } from '../customer/detailParts';
 import { HeaderActions, resolveActions, type ActionSpec } from '../detail/actions';
 import { Drawer } from '../detail/Drawer';
 import { HeaderError } from '../detail/parts';
@@ -20,7 +20,6 @@ import { ConfirmDialog, useModalFlow } from '../forms';
 import { DataGrid, type GridColumn } from '../list/DataGrid';
 import { DropFilter, FilterBar, ListHead, Pager, RefreshButton, SearchInput, SegmentFilter } from '../list/ListParts';
 import { useListView } from '../list/useListView';
-import { ForbiddenState } from '../pages/states';
 import { focusableIn } from '../ui/focus';
 import { ErrorContent, LiveAnnouncer, LoadingBox } from '../ui/states';
 import { useToast } from '../ui/toast';
@@ -183,29 +182,12 @@ function UserDrawer({ id, roles, timezone, onClose }: { id: string; roles?: read
   const api = useApi();
   const q = useQuery({ ...detailQuery<AdminUserDetail>(api, USER_RESOURCE, id) });
   const u = q.data?.data;
+  const gone = useGoneError(q);
+  if (gone) return <GoneDrawer title="사용자" noun="사용자를" region="user-detail" error={gone} onClose={onClose} />;
   if (!u) {
-    if (isApiErrorOf(q.error, 'forbidden')) {
-      return (
-        <Drawer title="사용자" onClose={onClose} region="user-detail">
-          <ForbiddenState traceId={describeError(q.error).traceId ?? undefined} />
-        </Drawer>
-      );
-    }
-    const notFound = isApiErrorOf(q.error, 'notFound');
     return (
       <Drawer title="사용자" onClose={onClose} region="user-detail">
-        {q.isError ? (
-          notFound ? (
-            <div className="p-empty" data-state="error" role="alert">
-              <b>사용자를 찾을 수 없습니다.</b>
-              <span>삭제되었거나 접근할 수 없습니다.{describeError(q.error).traceId ? ` (요청 참조 ${describeError(q.error).traceId})` : ''}</span>
-            </div>
-          ) : (
-            <ErrorContent error={q.error} title="사용자를 불러오지 못했습니다." onRetry={() => void q.refetch()} />
-          )
-        ) : (
-          <LoadingBox text="사용자를 불러오고 있습니다…" />
-        )}
+        {q.isError ? <ErrorContent error={q.error} title="사용자를 불러오지 못했습니다." onRetry={() => void q.refetch()} /> : <LoadingBox text="사용자를 불러오고 있습니다…" />}
       </Drawer>
     );
   }

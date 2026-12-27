@@ -4,9 +4,10 @@
  * 성공 토스트(화면 상태 5종의 success)의 라이브 영역은 셸에 하나 둔다(FE-03c, src/ui/toast.tsx — useToast()).
  */
 import { useEffect, useState, type MouseEvent } from 'react';
-import { Outlet } from 'react-router';
+import { Outlet, useLocation } from 'react-router';
 import { onPermissionRefreshFailed } from '../api/session';
 import { takeFlashToast } from '../auth/flash';
+import { forgetInputLost } from '../forms/unsaved';
 import { ToastProvider, useToast } from '../ui/toast';
 import { Nav } from './Nav';
 import { TopBar } from './TopBar';
@@ -49,6 +50,8 @@ function SkipLink() {
 export function AppShell() {
   // `메뉴 접기`(1281 이상에서만 의미 있음 — 1280 이하는 스킬 CSS가 늘 접는다). 저장은 하지 않는다.
   const [collapsed, setCollapsed] = useState(false);
+  const { key } = useLocation();
+  useEffect(() => forgetInputLost, [key]);
   return (
     <>
       <SkipLink />

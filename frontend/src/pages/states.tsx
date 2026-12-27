@@ -7,6 +7,7 @@
 import { useState } from 'react';
 import { Link, useRevalidator } from 'react-router';
 import { describeError, FE_DEFAULT_MESSAGES_KO, MESSAGES_KO, type ApiError } from '../api';
+import { INPUT_LOST_TEXT, useInputLost } from '../forms/unsaved';
 import { EmptyContent, StateRegion } from '../ui/states';
 
 export const MSG = {
@@ -60,11 +61,13 @@ export function NotFoundState({ listPath, traceId }: { listPath: string; traceId
   );
 }
 
-export function ForbiddenState({ traceId }: { traceId?: string }) {
+export function ForbiddenState({ traceId, inputLost }: { traceId?: string; /** 안내를 먼저 받은 바깥 틀이 넘긴다 */ inputLost?: boolean }) {
+  const own = useInputLost();
   return (
     <StateRegion as="section" className="p-card c-page-state" kind="error" region="page" data-error="forbidden">
       <div className="p-empty">
         <b>{MSG.forbidden}</b>
+        {(inputLost || own) && <span data-slot="input-lost">{INPUT_LOST_TEXT}</span>}
         <TraceRef traceId={traceId} />
       </div>
     </StateRegion>

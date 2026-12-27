@@ -6,20 +6,18 @@
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { api as defaultApi, type ApiClient } from '../api';
 import { formatDecimal } from '../api/decimal';
 import { formatTaxRate } from '../lookups/catalog';
-import { describeError } from '../api/errorCatalog';
 import { isApiErrorOf } from '../api/problem';
 import { detailQuery, refetchAfterVersionConflict } from '../api/query';
+import { DetailLoadFrame } from '../customer/detailParts';
 import { HeaderActions, resolveActions, withoutRedundantToggle, type ActionSpec } from '../detail/actions';
 import { HeaderError, InfoBanner } from '../detail/parts';
 import { ConfirmDialog, useModalFlow } from '../forms';
 import { useRecordNav } from '../list/useRecordNav';
 import { RecordHeader } from '../shell/RecordHeader';
-import { ForbiddenState } from '../pages/states';
-import { ErrorContent, LoadingBox, stateAttrs } from '../ui/states';
 import { useToast } from '../ui/toast';
 import { ProductFormModal } from './ProductForm';
 import { ERP_LOCK_REASON, PRODUCT_RESOURCE, TYPE_LABEL, erpLocked, prepareSetActive, productList, type ProductDetail } from './products';
@@ -38,31 +36,7 @@ export function ProductDetailPage({ api = defaultApi }: { api?: ApiClient }) {
   const crumbs = [{ label: '상품', to: r.listTo }, { label: p ? `${p.code} ${p.name}` : id }];
   const recordNav = { noun: '상품', state: r.nav, notice: r.notice };
 
-  if (!p) {
-    if (isApiErrorOf(q.error, 'forbidden')) return <ForbiddenState traceId={describeError(q.error).traceId ?? undefined} />;
-    const notFound = isApiErrorOf(q.error, 'notFound');
-    const kind = q.isError ? 'error' : 'loading';
-    return (
-      <div className="c-page" {...stateAttrs(kind, 'product-detail')}>
-        <RecordHeader crumbs={crumbs} recordNav={recordNav} />
-        <section className="p-card">
-          {kind === 'loading' ? (
-            <LoadingBox text="상품을 불러오고 있습니다…" />
-          ) : notFound ? (
-            <div className="p-empty">
-              <b>상품을 찾을 수 없습니다.</b>
-              <span>삭제되었거나 접근할 수 없습니다.{describeError(q.error).traceId ? ` (요청 참조 ${describeError(q.error).traceId})` : ''}</span>
-              <Link className="p-link" to={r.listTo}>
-                목록으로
-              </Link>
-            </div>
-          ) : (
-            <ErrorContent error={q.error} title="상품을 불러오지 못했습니다." onRetry={() => void q.refetch()} />
-          )}
-        </section>
-      </div>
-    );
-  }
+  if (!p) return <DetailLoadFrame q={q} region="product-detail" noun="상품" crumbs={crumbs} recordNav={recordNav} listTo={r.listTo} />;
   return <Loaded p={p} api={api} crumbs={crumbs} recordNav={recordNav} />;
 }
 

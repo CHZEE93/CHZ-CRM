@@ -10,7 +10,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { describeError } from '../api/errorCatalog';
-import { isApiErrorOf } from '../api/problem';
 import { detailQuery } from '../api/query';
 import { useCompanySettings, useCurrentUser } from '../auth/UserContext';
 import { PERM, canAny } from '../auth/user';
@@ -19,6 +18,7 @@ import { Drawer } from '../detail/Drawer';
 import { HeaderError, InfoBanner } from '../detail/parts';
 import { useApi } from '../customer/api';
 import { useModalFlow } from '../forms';
+import { GoneDrawer, useGoneError } from '../customer/detailParts';
 import { focusableIn } from '../ui/focus';
 import { useSettleFocus } from '../ui/useSettleFocus';
 import { ErrorContent, LoadingBox } from '../ui/states';
@@ -27,7 +27,6 @@ import { CancelTaskDialog, ChangeDueDialog, CompleteTaskDialog, ReassignTaskDial
 import { TaskFormModal, type FollowUp } from './TaskForm';
 import { DASH, LINK_KIND_LABEL, TASK_REFRESH_KEYS, TASK_RESOURCE, dayIn, formatDue, taskLinks, type TaskDetail } from './tasks';
 import { DueChip, StatusChip } from './chips';
-import { ForbiddenState } from '../pages/states';
 
 const SPECS: readonly ActionSpec[] = [
   { action: 'change-due', label: '기한 변경', placement: 'secondary' },
@@ -47,29 +46,12 @@ export function TaskDrawer({ id, onClose, onOpenTask }: { id: string; onClose: (
   const api = useApi();
   const q = useQuery({ ...detailQuery<TaskDetail>(api, TASK_RESOURCE, id) });
   const t = q.data?.data;
+  const gone = useGoneError(q);
+  if (gone) return <GoneDrawer title="Task" noun="Task를" region="task-detail" error={gone} onClose={onClose} />;
   if (!t) {
-    if (isApiErrorOf(q.error, 'forbidden')) {
-      return (
-        <Drawer title="Task" onClose={onClose} region="task-detail">
-          <ForbiddenState traceId={describeError(q.error).traceId ?? undefined} />
-        </Drawer>
-      );
-    }
-    const notFound = isApiErrorOf(q.error, 'notFound');
     return (
       <Drawer title="Task" onClose={onClose} region="task-detail">
-        {q.isError ? (
-          notFound ? (
-            <div className="p-empty" data-state="error" role="alert">
-              <b>Task를 찾을 수 없습니다.</b>
-              <span>삭제되었거나 접근할 수 없습니다.{describeError(q.error).traceId ? ` (요청 참조 ${describeError(q.error).traceId})` : ''}</span>
-            </div>
-          ) : (
-            <ErrorContent error={q.error} title="Task를 불러오지 못했습니다." onRetry={() => void q.refetch()} />
-          )
-        ) : (
-          <LoadingBox text="Task를 불러오고 있습니다…" />
-        )}
+        {q.isError ? <ErrorContent error={q.error} title="Task를 불러오지 못했습니다." onRetry={() => void q.refetch()} /> : <LoadingBox text="Task를 불러오고 있습니다…" />}
       </Drawer>
     );
   }

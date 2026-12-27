@@ -17,7 +17,6 @@ import {
   describeReason,
   type ErrorAction,
 } from "../api/errorCatalog";
-import { isApiErrorOf } from "../api/problem";
 import { formatDecimal } from "../api/decimal";
 import { stampIn } from "../activity/time";
 import { useCompanySettings } from "../auth/UserContext";
@@ -52,7 +51,6 @@ import {
 } from "../quotation-flow/QuotationActions";
 import { useRecordNav } from "../list/useRecordNav";
 import { opportunityPath } from "../opportunity/api";
-import { ForbiddenState } from "../pages/states";
 import { RecordHeader } from "../shell/RecordHeader";
 import { MenuButton } from "../ui/Menu";
 import {
@@ -113,10 +111,6 @@ export function QuotationDetailPage() {
   const recordNav = { noun: "견적", state: r.nav, notice: r.notice };
 
   if (!detail) {
-    if (isApiErrorOf(q.error, "forbidden"))
-      return (
-        <ForbiddenState traceId={describeError(q.error).traceId ?? undefined} />
-      );
     return (
       <DetailLoadFrame
         q={q}

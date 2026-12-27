@@ -17,6 +17,7 @@ import { describeError } from '../api/errorCatalog';
 import { captureFocus, releaseFocus, type FocusTarget } from '../ui/focus';
 import { Layer } from '../ui/Layer';
 import { registerLeaveAsk } from './leave';
+import { forgetInputLost, holdUnsaved } from './unsaved';
 import { FormScope, validationSummary, type AppForm, type FormProblem } from './core';
 import type { FieldValues } from 'react-hook-form';
 
@@ -178,7 +179,7 @@ function LeaveGuardInner({ when, logout }: { when: boolean; logout: boolean }) {
 }
 
 /** 저장되지 않은 변경이 있으면 라우터 이동·새로고침·탭 닫기 전에 확인한다. `logout`이면 셸의 로그아웃도 확인한다(forms/leave). 데이터 라우터 밖(일부 테스트)에서는 새로고침 확인만 건다 */
-export function LeaveGuard({ when, logout = false }: { when: boolean; logout?: boolean }) {
+export function LeaveGuard({ when, unsaved = when, logout = false }: { when: boolean; /** 저장하지 않은 입력이 있는가 — 전송 중에는 `when`을 꺼도 입력은 남아 있다 */ unsaved?: boolean; logout?: boolean }) {
   const router = useContext(UNSAFE_DataRouterContext);
   useEffect(() => {
     if (router || !when) return;
@@ -189,6 +190,7 @@ export function LeaveGuard({ when, logout = false }: { when: boolean; logout?: b
     window.addEventListener('beforeunload', h);
     return () => window.removeEventListener('beforeunload', h);
   }, [router, when]);
+  useEffect(() => (unsaved ? holdUnsaved() : undefined), [unsaved]);
   return router ? <LeaveGuardInner when={when} logout={logout} /> : null;
 }
 
@@ -390,6 +392,7 @@ export function ModalForm<V extends FieldValues>({ title, form, size = 'modal', 
 
   const requestClose = useCallback(() => {
     if (form.busy) return;
+    forgetInputLost(); // 창이 남아 있는 채 받은 403의 표시 — 사용자가 닫는 입력은 "사라진" 것이 아니다
     if (form.dirty) setDiscard(true);
     else onClose();
   }, [form.busy, form.dirty, onClose]);
@@ -477,7 +480,7 @@ export function ModalForm<V extends FieldValues>({ title, form, size = 'modal', 
           actions={{ confirm: 'discard', cancel: 'keep-editing' }}
         />
       )}
-      <LeaveGuard when={form.dirty && !form.busy} />
+      <LeaveGuard when={form.dirty && !form.busy} unsaved={form.dirty} />
     </>
   );
 }
@@ -509,7 +512,7 @@ export function InlineForm<V extends FieldValues>({ form, submitLabel, pendingLa
           </div>
         </fieldset>
       </form>
-      <LeaveGuard when={form.dirty && !form.busy} />
+      <LeaveGuard when={form.dirty && !form.busy} unsaved={form.dirty} />
     </FormScope>
   );
 }
