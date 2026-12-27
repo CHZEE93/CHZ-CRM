@@ -6,8 +6,8 @@
  *   필터 줄:   프리셋 세그먼트 · 범위 `내 것 | 전체` · 검색(입력 지연 후 조회) · 셀렉트형 필터 자리 · `▼ 필터` · (빈 칸) · `↻`
  *   페이지네이션: `n건 중 a–b` · `페이지당 50건` · `‹` `p / 전체` `›`
  */
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { Link } from 'react-router';
+import { useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { Link, UNSAFE_DataRouterContext, useLocation } from 'react-router';
 import { formatDecimal } from '../api/decimal';
 import { MenuButton } from '../ui/Menu';
 
@@ -135,7 +135,18 @@ export function SegmentFilter({
 export const SEARCH_DELAY_MS = 300;
 
 /**
- * 검색 입력(스킬 밑줄형 `.p-input.under`): 입력을 멈추고 300ms 뒤 조회(design-system-mapping §3.2), `Enter`는 바로.
+ * 이 화면이 아직 지금 주소의 화면인가. 다른 화면으로 옮기면 라우터의 주소가 먼저 바뀌고 옛 화면은 잠시 뒤에 내려간다 —
+ * 그 사이에 지연된 확정이 주소를 쓰면 **다음 화면의 주소**에 붙는다. 시간을 재지 않고 주소의 경로로 가린다(이동 중이면 가는 곳의 경로).
+ * 데이터 라우터 밖(일부 시험)에서는 늘 참.
+ */
+function useStillHere(): () => boolean {
+  const router = useContext(UNSAFE_DataRouterContext)?.router;
+  const { pathname } = useLocation();
+  return () => !router || (router.state.navigation.location ?? router.state.location).pathname === pathname;
+}
+
+/**
+ * 검색 입력(스킬 밑줄형 `.p-input.under`): 입력을 멈추고 300ms 뒤 조회(design-system-mapping §3.2), `Enter`는 바로. 화면을 떠난 뒤의 지연된 확정은 버린다.
  * URL(q)이 바깥에서 바뀌면(뒤로가기·필터 초기화) 입력 칸도 따라간다.
  */
 export function SearchInput({
@@ -159,12 +170,17 @@ export function SearchInput({
     if (text.trim() !== value) setText(value);
   }
   const commitRef = useRef(onCommit);
+  const stillHere = useStillHere();
+  const stillHereRef = useRef(stillHere);
   useEffect(() => {
     commitRef.current = onCommit;
+    stillHereRef.current = stillHere;
   });
   useEffect(() => {
     if (text.trim() === value) return;
-    const t = setTimeout(() => commitRef.current(text), delay);
+    const t = setTimeout(() => {
+      if (stillHereRef.current()) commitRef.current(text);
+    }, delay);
     return () => clearTimeout(t);
   }, [text, value, delay]);
   return (
