@@ -1,5 +1,6 @@
 """같은 IP의 로그인 시도 제한(owner-decisions §6: 분당 20회 초과 → 429 `RATE_LIMITED`)과 관리자별 사용자 등록 거절 제한
-(P7 §4·C-6: 1시간 거절 10건 → 429 `RATE_LIMITED`, 거절만 센다 — `retry_after` + `add`).
+(P7 §4·C-6: 1시간 거절 10건 → 429 `RATE_LIMITED`, 거절만 센다 — 판단과 예약을 한 잠금에서 하는 `hit`, 거절이 아니면
+`release`로 되돌린다).
 
 프로세스 메모리의 고정 길이 슬라이딩 창이다. 시각은 요청의 업무 시각(Clock)을 받아 테스트에서 옮길 수 있다.
 판단(F-04): API 프로세스가 여러 개면 프로세스마다 따로 센다(MVP는 단일 API 프로세스 가정, architecture §1).
@@ -40,6 +41,14 @@ class LoginRateLimiter:
         """판단 없이 1회를 센다(거절이 난 뒤)."""
         with self._lock:
             self._add(key, now)
+
+    def release(self, key: str, at: datetime) -> None:
+        """`hit`이 `at`에 세운 1회를 되돌린다(예약했지만 세지 않을 결과 — 사용자 등록에서 이메일 거절이 아닌 끝).
+        같은 시각의 기록 하나를 지운다. 이미 창 밖으로 빠졌거나 없으면 아무것도 하지 않는다."""
+        with self._lock:
+            hits = self._hits.get(key)
+            if hits and at in hits:
+                hits.remove(at)
 
     def _wait(self, key: str, now: datetime) -> int | None:
         hits = self._hits.get(key)

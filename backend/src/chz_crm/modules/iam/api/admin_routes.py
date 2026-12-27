@@ -682,7 +682,11 @@ def build_router() -> APIRouter:
         def execute(ctx: CommandContext) -> CommandResult:
             auth = context_authorization(ctx)
             seen.update(now=ctx.now, company_id=ctx.tenant.company_id, actor=ctx.tenant.user_id)
-            wait = limiter.retry_after(str(ctx.tenant.user_id), ctx.now)
+            if "reserved" in seen:  # 같은 요청의 재시도: 앞 시도의 예약을 먼저 돌려준다
+                limiter.release(str(ctx.tenant.user_id), seen.pop("reserved"))
+            # 한도 판단과 1회 예약을 한 잠금 안에서(동시 요청이 함께 판단을 지나 한도를 넘기지 않게). 예약은 이메일
+            # 거절로 끝날 때만 남고 나머지는 아래 `finally`에서 되돌린다
+            wait = limiter.hit(str(ctx.tenant.user_id), ctx.now)
             if (
                 wait is not None
             ):  # 한도 중에는 이메일을 조회하지 않는다(있는·없는 이메일이 같은 429)
@@ -694,6 +698,7 @@ def build_router() -> APIRouter:
                     next_action="RETRY_LATER",
                     headers={"Retry-After": str(wait)},
                 )
+            seen["reserved"] = ctx.now
             row = admin_users.create_user(
                 ctx.session,
                 company_id=ctx.tenant.company_id,
@@ -711,14 +716,14 @@ def build_router() -> APIRouter:
                 resource_ref=f"user:{row.user.id}",
             )
 
+        keep = False  # 예약을 거절 1건으로 남길지(이메일 거절일 때만)
         try:
             return runner.run(Command(authorize=USER_MANAGE.authorize, execute=execute))
         except ApiError as error:
             reason = _CREATE_REJECT_REASONS.get(error.code)
             if reason is not None and seen:
                 # 등록 트랜잭션이 되돌아간 뒤: 이메일 거절만 세고, 거절·한도 초과 모두 보안 이벤트로 남긴다
-                if reason is SecurityEventReason.EMAIL_ALREADY_REGISTERED:
-                    limiter.add(str(seen["actor"]), seen["now"])
+                keep = reason is SecurityEventReason.EMAIL_ALREADY_REGISTERED
                 auth_service.record_user_create_rejected(
                     request.app.state.database,
                     request.app.state.hooks,
@@ -731,6 +736,10 @@ def build_router() -> APIRouter:
                     reason=reason,
                 )
             raise
+        finally:
+            # 성공·다른 422·예외로 끝나면 예약을 되돌린다(정상 등록과 다른 실패는 세지 않는다)
+            if not keep and "reserved" in seen:
+                limiter.release(str(seen["actor"]), seen["reserved"])
 
     def _user_scope(user_id: UUID, *, also_lock: UUID | None = None) -> Any:
         def scope(ctx: CommandContext) -> None:
