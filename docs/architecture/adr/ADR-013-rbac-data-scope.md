@@ -1,6 +1,7 @@
 # ADR-013: RBAC × 데이터 범위 × 접근 수준
 
 - 상태: **Accepted · 2026-11-30 (오너 결정 반영)** · 제안 2026-11-29 · 오너 결정 D-11 (v0.3 개정: 접근 수준 FULL/SUMMARY, 활동 조회 근거 한정, TEAM P1, 이관 행위, 역할표 DE 기준)
+- v1.0.37 · 2026-12-28 · P7 문서 묶음 — 이관 대상 자격, 연결 이름의 범위 확인(아래 "v1.0.37 변경"). 근거: owner-decisions §8 C-7·C-8, docs/project/tasks/P7-security-usability.md §5·§6.
 - v1.0.33 · 2026-12-27 · P6 문서 묶음 — 역할 권한 수정·복사로 새 역할, 역할 테이블 런타임 쓰기 범위 변경(아래 "v1.0.33 변경"). 근거: 오너 결정 2026-12-25, docs/project/tasks/P6-roles-stages.md A.
 - v1.0.14 · 2026-12-09 · 문서 묶음 p3-batch-2 — 활동 조회 근거에 원본 Lead 활동(조회자가 보는 영업기회의 `source_lead_id`) 추가, 견적 철회 주체 = 견적 소유자. 근거: V4-BE(계약 de45e33), V6-BE.
 - v1.0.8 · 2026-12-02 · PHASE 2 검수 판단 일괄 반영(DOC-P2) — `role_permission.access_level`, scope CHECK, 역할 테이블 런타임 쓰기 범위, 소유자 지정 응답, live-contract. 근거: F-05.
@@ -46,3 +47,9 @@
 - **DB 권한**: `crm_app`에 `role` INSERT·UPDATE, `role_permission` INSERT·UPDATE·DELETE를 준다(data-model §3.1). v1.0.8의 "역할 정의에 쓰기 없음"을 대체한다. `crm_worker`는 계속 쓰지 못한다.
 - **반영 시점**: 권한은 요청마다 DB에서 읽으므로 바뀐 권한은 다음 요청부터 적용된다. 역할 권한 수정은 세션을 끊지 않는다(역할 *배정* 변경은 지금처럼 끊는다).
 - 버린 안과 자세한 근거는 docs/project/tasks/P6-roles-stages.md A-1~A-11.
+
+## v1.0.37 변경 (P7, 오너 결정 2026-12-27 C-7·C-8)
+- **이관 대상 자격**: Lead·영업기회의 단건 이관과 재개에서 새 담당자는 활성 구성원이고, 활성 역할로 그 리소스의 조회 권한(`lead.read` 또는 `opportunity.read`)을 **FULL**로 가져야 한다(범위는 묻지 않는다). "단건 이관은 역할을 보지 않는다"는 기존 결정을 대체한다. 비활성화와 함께 하는 일괄 이관은 지금처럼 두 권한을 모두 요구한다. 판정 원천은 `authorization.owner_read_permissions` 한 곳이다. 응답 코드는 api-conventions §3.3.
+- **연결 이름의 범위 확인**: Task·활동·홈 응답에 실리는 Lead·영업기회의 이름과 번호는 요청자의 조회 범위로 확인하고, 읽을 수 없으면 비운다(`restricted: true`). Task·활동 자체의 노출 규칙과 고객·연락처 참조는 그대로다. 멱등 재응답도 재응답 시점의 범위로 다시 확인한다(api-conventions §5·§8).
+- **조회 권한을 잃은 담당자**: 역할 변경을 막지 않고 응답에 사람별 건수만 경고한다(거래명 없음).
+- 버린 안과 근거는 docs/project/tasks/P7-security-usability.md §5·§6.
