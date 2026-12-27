@@ -9,12 +9,19 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
+from uuid import UUID
 
+import pytest
 from httpx import Response
+from sqlalchemy import select
 
+from chz_crm.modules.iam.application import rbac_admin, role_admin
 from chz_crm.modules.iam.domain import role_rules
 from chz_crm.modules.iam.domain.rbac import ROLE_GRANTS, RoleCode
+from chz_crm.modules.iam.infrastructure.rbac_models import Role
 from chz_crm.provisioning import seed_company
+from chz_crm.shared.locking import LockMode, LockOrderViolation, tracker_of
+from chz_crm.shared.tenancy import TenantContext
 from tests.admin.conftest import (
     INITIAL_PASSWORD,
     USERS,
@@ -569,3 +576,47 @@ def test_default_grants_preview_equals_the_table_after_restore(env: Env) -> None
     rep = detail(admin, role_id(admin, "SALES_REP"))
     opp = next(r for r in rep["permissions"] if r["permission"] == "opportunity.read")
     assert opp["defaultGrants"] == [{"scope": "OWN", "accessLevel": "FULL"}]
+
+
+# ---------------------------------------------------------------- 배정 잠금과 잠금 순서 추적기 (Architect 검수 M1)
+
+
+def test_assignment_locks_are_recorded_by_the_lock_order_tracker(env: Env) -> None:
+    """역할 배정은 `company_membership FOR UPDATE` → `role FOR SHARE`를 모두 `lock_rows`로 잡는다 — 추적기에 순서대로
+    남고, 역할을 먼저 잡은 트랜잭션에서 배정하면 추적기가 순서 위반으로 막는다(membership 잠금이 보이기 때문)."""
+    admin, _ = new_company_admins(env, 2, "a3track")
+    member = create_user(admin)
+    tenant = TenantContext(company_id=admin.company_id, user_id=admin.user_id)
+
+    def assign_in_order(s: Any) -> None:
+        assert rbac_admin.assign_roles(
+            s,
+            company_id=admin.company_id,
+            user_id=UUID(member["id"]),
+            roles=["SALES_MANAGER"],
+            now=T0,
+        )
+        tracker = tracker_of(s)
+        held = {(table, mode) for (table, _id), mode in tracker.held.items()}
+        assert held == {("company_membership", LockMode.UPDATE), ("role", LockMode.SHARE)}
+        assert tracker.last is not None and tracker.last[1] == "role"
+        assert tracker.violations == []
+
+    env.database.unit_of_work(now=T0, tenant=tenant).run(assign_in_order)
+
+    def role_first(s: Any) -> None:
+        rid = s.scalar(select(Role.id).where(Role.code == RoleCode.SALES_REP.value))
+        role_admin.lock_roles(s, [rid], LockMode.SHARE)
+        with pytest.raises(LockOrderViolation, match="company_membership"):
+            rbac_admin.assign_roles(
+                s,
+                company_id=admin.company_id,
+                user_id=UUID(member["id"]),
+                roles=["SALES_REP"],
+                now=T0,
+            )
+
+    env.database.unit_of_work(now=T0, tenant=tenant).run(role_first)
+    assert get_user(admin, member["id"])["roles"] == [
+        "SALES_MANAGER"
+    ]  # 막힌 배정은 아무것도 바꾸지 않았다
