@@ -6,6 +6,7 @@
  * 안내 줄의 `후속 Task 만들기`(원본의 연결을 그대로 붙인 등록 폼).
  * 실패(409 TASK_CLOSED·412·403 등)는 서랍을 그대로 두고 창 안 배너(412는 `최신 내용 불러오기`)나 서랍 안 오류 줄로 알린다.
  */
+import { RESTRICTED_LINK } from '../ui/restricted';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
@@ -39,7 +40,7 @@ const SPECS: readonly ActionSpec[] = [
 type Flow = 'edit' | 'complete' | 'cancel' | 'due' | 'reassign' | 'follow';
 
 export function followUpOf(t: Pick<TaskDetail, 'id' | 'title' | 'opportunity' | 'lead' | 'account'>): FollowUp {
-  return { taskId: t.id, title: t.title, opportunity: t.opportunity && { id: t.opportunity.id, name: t.opportunity.name ?? '' }, lead: t.lead && { id: t.lead.id, companyName: t.lead.companyName ?? '' }, account: t.account && { id: t.account.id, name: t.account.name } };
+  return { taskId: t.id, title: t.title, opportunity: t.opportunity && { id: t.opportunity.id, name: t.opportunity.restricted ? RESTRICTED_LINK : (t.opportunity.name ?? '') }, lead: t.lead && { id: t.lead.id, companyName: t.lead.restricted ? RESTRICTED_LINK : (t.lead.companyName ?? '') }, account: t.account && { id: t.account.id, name: t.account.name } };
 }
 
 export function TaskDrawer({ id, onClose, onOpenTask }: { id: string; onClose: () => void; /** 원본 Task 등 다른 Task를 연다 */ onOpenTask: (id: string) => void }) {
@@ -164,7 +165,7 @@ function Loaded({ t, onClose, onOpenTask }: { t: TaskDetail; onClose: () => void
                   <span key={l.kind} className="c-link-item">
                     {i > 0 && ' · '}
                     <span className="c-sub">{LINK_KIND_LABEL[l.kind]} </span>
-                    {linkOk[l.kind] ? (
+                    {l.to && linkOk[l.kind] ? (
                       <Link className="p-link" to={l.to}>
                         {l.label}
                       </Link>

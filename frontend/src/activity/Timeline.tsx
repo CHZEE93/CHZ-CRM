@@ -8,6 +8,7 @@
  *   더 보기 버튼으로 cursor 다음 쪽을 이어 붙인다(무한 스크롤 아님). 누른 뒤 초점은 새로 붙은 첫 항목으로
  * 상태 영역: `activity-timeline` — 불러오는 중·오류·없음(`기록된 활동이 없습니다.`)·검색 결과 없음(필터가 걸렸을 때)
  */
+import { RESTRICTED_LINK } from '../ui/restricted';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useCompanySettings, useCurrentUser } from '../auth/UserContext';
@@ -182,7 +183,8 @@ export function ActivityTimeline({ query, context, onOpen, filtered, canLog, onR
 
 function ActivityRow({ a, tz, context, onOpen }: { a: ActivityItem; tz?: string; context?: { kind: LinkKind; id: string }; onOpen: ActivityTimelineProps['onOpen'] }) {
   const user = useCurrentUser();
-  const links = linksOf(a, context).filter((l) => canAny(user, [l.perm]));
+  // 가려진 거래(링크 없음)는 조회 권한과 무관하게 안내를 보인다
+  const links = linksOf(a, context).filter((l) => !l.to || canAny(user, [l.perm]));
   const summary = summaryOf(a);
   return (
     <li data-activity-id={a.id} data-type={a.activityType} data-from-lead={a.fromLead || undefined}>
@@ -205,7 +207,7 @@ function ActivityRow({ a, tz, context, onOpen }: { a: ActivityItem; tz?: string;
           {links.map((l, i) => (
             <span key={l.key}>
               {i > 0 && ' · '}
-              {l.noun} <Link className="p-link" to={l.to}>{l.text}</Link>
+              {l.noun} {l.to ? <Link className="p-link" to={l.to}>{l.text}</Link> : l.text}
             </span>
           ))}
         </p>
@@ -218,7 +220,8 @@ interface LinkOf {
   key: string;
   noun: string;
   text: string;
-  to: string;
+  /** 없으면 읽을 수 없는 거래(링크 없음) */
+  to?: string;
   perm: string;
 }
 
@@ -228,7 +231,7 @@ export function linksOf(a: ActivityItem, context?: { kind: LinkKind; id: string 
   const skip = (kind: LinkKind, id: string) => context?.kind === kind && context.id === id;
   if (a.account && !skip('account', a.account.id)) out.push({ key: 'account', noun: '고객사', text: a.account.name, to: accountPath(a.account.id), perm: PERM.accountRead });
   if (a.contact && !skip('contact', a.contact.id)) out.push({ key: 'contact', noun: '담당자', text: a.contact.name, to: contactPath(a.contact.id), perm: PERM.contactRead });
-  if (a.lead && !skip('lead', a.lead.id)) out.push({ key: 'lead', noun: 'Lead', text: a.lead.companyName ?? '', to: leadPath(a.lead.id), perm: PERM.leadRead });
-  if (a.opportunity && !skip('opportunity', a.opportunity.id)) out.push({ key: 'opportunity', noun: '영업기회', text: a.opportunity.name ?? '', to: opportunityPath(a.opportunity.id), perm: PERM.opportunityRead });
+  if (a.lead && !skip('lead', a.lead.id)) out.push({ key: 'lead', noun: 'Lead', ...(a.lead.restricted ? { text: RESTRICTED_LINK } : { text: a.lead.companyName ?? '', to: leadPath(a.lead.id) }), perm: PERM.leadRead });
+  if (a.opportunity && !skip('opportunity', a.opportunity.id)) out.push({ key: 'opportunity', noun: '영업기회', ...(a.opportunity.restricted ? { text: RESTRICTED_LINK } : { text: a.opportunity.name ?? '', to: opportunityPath(a.opportunity.id) }), perm: PERM.opportunityRead });
   return out;
 }

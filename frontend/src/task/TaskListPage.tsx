@@ -90,7 +90,7 @@ export function taskColumns(o: ColumnOptions): GridColumn<Task>[] {
         return links.map((l, i) => (
           <span key={l.kind} className="c-link-item">
             {i > 0 && ', '}
-            {o.linkable[l.kind] ? (
+            {l.to && o.linkable[l.kind] ? (
               <Link className="p-link" to={l.to}>
                 {l.label}
               </Link>
