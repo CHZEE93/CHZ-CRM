@@ -90,3 +90,37 @@ describe('같은 화면 안의 주소 변경', () => {
     expect(sp.get('q')).toBe('모터');
   });
 });
+
+// PM 결정: 확정 전에 떠난 검색어는 버린다. 확정된 검색어는 남는다(screen-spec §1 검색 확정)
+describe.each([
+  { to: '/settings', name: '다른 메뉴' },
+  { to: '/contacts', name: '같은 검색 칸이 있는 다른 목록' },
+])('고객사 목록에서 $name로 갔다가 뒤로', ({ to }) => {
+  async function leaveAfter(ms: number) {
+    const router = open('/accounts', 'SALES_REP');
+    const box = await screen.findByRole('textbox', { name: '고객사 검색' });
+    vi.useFakeTimers();
+    fireEvent.change(box, { target: { value: '세림' } });
+    if (ms > 0) await act(() => vi.advanceTimersByTimeAsync(ms));
+    await router.navigate(to);
+    vi.advanceTimersByTime(SEARCH_DELAY_MS);
+    await act(() => vi.advanceTimersByTimeAsync(SEARCH_DELAY_MS));
+    expect(router.state.location.pathname).toBe(to);
+    expect(router.state.location.search).toBe('');
+    await act(() => router.navigate(-1));
+    await act(() => vi.advanceTimersByTimeAsync(SEARCH_DELAY_MS));
+    return { router, box: () => screen.getByRole<HTMLInputElement>('textbox', { name: '고객사 검색' }) };
+  }
+
+  it('확정 전에 떠난 검색어는 남지 않는다', async () => {
+    const { router, box } = await leaveAfter(0);
+    expect(`${router.state.location.pathname}${router.state.location.search}`).toBe('/accounts');
+    expect(box().value).toBe('');
+  });
+
+  it('확정된 검색어는 주소와 검색 칸에 남는다', async () => {
+    const { router, box } = await leaveAfter(SEARCH_DELAY_MS);
+    expect(new URLSearchParams(router.state.location.search).get('q')).toBe('세림');
+    expect(box().value).toBe('세림');
+  });
+});
