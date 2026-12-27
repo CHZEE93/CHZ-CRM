@@ -27,6 +27,7 @@ const ADMIN: CurrentUser = FAKE_USERS.ADMIN;
 
 interface Row {
   permission: string;
+  label: string;
   grants: { scope: string; accessLevel: 'FULL' | 'SUMMARY' }[];
   allowedScopes: string[];
   editable: boolean;
@@ -53,6 +54,8 @@ interface Role {
 const full = (scope: string) => ({ scope, accessLevel: 'FULL' as const });
 const row = (permission: string, scopes: string[] = [], over: Partial<Row> = {}): Row => ({
   permission,
+  // 서버가 주는 이름(권한 목록의 이름과 같은 값)
+  label: permissionLabel(permission),
   grants: scopes.map(full),
   allowedScopes: ['OWN', 'COMPANY'],
   editable: true,
@@ -215,6 +218,25 @@ describe('목록과 편집표는 서버 응답대로', () => {
     expect(options('lead.update')).toEqual(['', 'OWN']);
     // 모르는 행위는 그리지 않는다
     expect([...panel().querySelectorAll('[data-action]')].map((e) => e.getAttribute('data-action')).sort()).toEqual(['copy', 'update', 'update-permissions']);
+  });
+
+  it('권한 이름은 서버의 label을 쓴다 — 행·선택 칸·함께 바뀐 목록·때문 문구·변경 요약', async () => {
+    const srv = fakeServer();
+    const rows = srv.roles.find((r) => r.id === 'r-custom')!.permissions;
+    for (const r of rows) r.label = `서버 이름 ${r.permission}`;
+    const { user } = await openRole(srv);
+    expect(line('lead.read').querySelector('b')!.textContent).toBe('서버 이름 lead.read');
+    expect(select('lead.read').getAttribute('aria-label')).toBe('서버 이름 lead.read 범위');
+    await user.selectOptions(select('lead.read'), '');
+    const by = "'서버 이름 lead.read' 때문";
+    expect(panel().querySelector('[data-slot="cascade-notice"] li')!.textContent).toContain('서버 이름 lead.update: 빠짐');
+    expect(panel().querySelector('[data-slot="cascade-notice"] li')!.textContent).toContain(by);
+    expect(line('lead.update').querySelector('[data-slot="cascaded"]')!.textContent).toContain(by);
+    const summary = panel().querySelector('[data-slot="change-summary"]')!.textContent!;
+    expect(summary).toContain('서버 이름 lead.read: 제거');
+    expect(summary).toContain('서버 이름 lead.update: 제거');
+    expect(summary).toContain(by);
+    expect(summary).not.toContain('Lead 조회');
   });
 
   it('권한 목록의 모든 권한에 표시 이름이 있다', () => {
@@ -675,7 +697,7 @@ describe('저장 — 전체 교체', () => {
       srv.reply(
         problem(422, 'VALIDATION_ERROR', {
           errors: [
-            { field: 'permissions[1]', code: 'PERMISSION_NOT_ASSIGNABLE', message: 'lead.read 권한(전체 보기)이 없어 이 권한을 줄 수 없습니다.' },
+            { field: 'permissions[1]', code: 'PERMISSION_NOT_ASSIGNABLE', message: "'Lead 조회' 권한(전체 보기)이 없어 이 권한을 줄 수 없습니다." },
             { field: 'permissions[3]', code: 'PERMISSION_NOT_ASSIGNABLE', message: '같은 범위로만 줄 수 있습니다.' },
           ],
         }),
@@ -683,7 +705,9 @@ describe('저장 — 전체 교체', () => {
     await user.click(saveButton());
     await waitFor(() => expect(line('lead.update').querySelector('[data-field-error]')).toBeTruthy());
     expect(srv.sentPermissions()[1]).toBe('lead.update:OWN');
-    expect(line('lead.update').querySelector('[data-field-error]')!.textContent).toBe('lead.read 권한(전체 보기)이 없어 이 권한을 줄 수 없습니다.');
+    expect(line('lead.update').querySelector('[data-field-error]')!.textContent).toBe("'Lead 조회' 권한(전체 보기)이 없어 이 권한을 줄 수 없습니다.");
+    // 거부 문구에 권한 코드가 보이지 않는다(서버가 이름으로 쓴다)
+    expect([...panel().querySelectorAll('[data-field-error]')].map((e) => e.textContent).join(' ')).not.toMatch(/[a-z_]+\.[a-z_]+/);
     expect(line('report.read').querySelector('[data-field-error]')!.textContent).toBe('같은 범위로만 줄 수 있습니다.');
     expect(select('report.read').getAttribute('aria-invalid')).toBe('true');
     expect(panel().querySelector('[data-slot="form-banner"]')!.textContent).toContain('2개 항목을 확인해주세요.');

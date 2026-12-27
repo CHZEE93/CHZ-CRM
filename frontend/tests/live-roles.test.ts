@@ -68,13 +68,13 @@ describe.skipIf(!base || !adminEmail || !adminPassword)('실제 백엔드 — �
     const res = await admin.api.get<RoleDetail>(`/admin/roles/${byCode('SALES_REP').id}`);
     expect(res.data.permissions.map((p) => p.permission)).toEqual([...PERMISSION_CATALOG]);
     for (const p of res.data.permissions) {
-      expect(Object.keys(p).sort()).toEqual(['allowedScopes', 'defaultGrants', 'editable', 'grants', 'lockedMessage', 'lockedReason', 'notice', 'permission', 'scopeBoundBy', 'scopeBoundMode']);
+      expect(Object.keys(p).sort()).toEqual(['allowedScopes', 'defaultGrants', 'editable', 'grants', 'label', 'lockedMessage', 'lockedReason', 'notice', 'permission', 'scopeBoundBy', 'scopeBoundMode']);
       expect(Array.isArray(p.scopeBoundBy)).toBe(true);
       expect(Array.isArray(p.defaultGrants)).toBe(true); // 복원 대상 시스템 역할
       expect(p.editable ? p.lockedMessage : typeof p.lockedMessage).toBe(p.editable ? null : 'string');
     }
     // 안내가 붙는 행은 연동 요청 조회 하나
-    expect(res.data.permissions.filter((p) => p.notice !== null).map((p) => [p.permission, p.notice])).toEqual([['integration.read', '회사 전체 연동 요청의 견적 내용(고객, 금액, 단가)이 보입니다.']]);
+    expect(res.data.permissions.filter((p) => p.notice !== null).map((p) => [p.permission, p.notice])).toEqual([['integration.read', '기업 전체 연동 요청의 견적 내용(고객, 금액, 단가)이 보입니다.']]);
     const boundBy = (permission: string) => res.data.permissions.find((p) => p.permission === permission)!.scopeBoundBy;
     expect([boundBy('quotation.read'), boundBy('quotation.evidence.read'), boundBy('quotation.send')]).toEqual([['opportunity.read'], ['opportunity.read', 'quotation.read'], ['quotation.read']]);
     expect(res.version).toBe(res.data.version);

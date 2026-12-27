@@ -29,13 +29,14 @@ import { trimmedTooLong } from './names';
 import { RoleActionDialog } from './RoleActionDialog';
 import { ChangeList, WidenedNotice } from './RoleChanges';
 import { ROLES_TEXT, names, roleErrorDisplay, withReason } from './roleText';
-import { permissionLabel, resourceLabel, resourceOf } from './permissionLabels';
+import { resourceLabel, resourceOf } from './permissionLabels';
 import {
   NONE_LABEL,
   boundOf,
   changedRows,
   effectiveOf,
   grantsText,
+  labelsOf,
   prepareCopyRole,
   prepareRenameRole,
   putPermissions,
@@ -48,6 +49,7 @@ import {
   type Bound,
   type Cascade,
   type Changes,
+  type LabelOf,
   type PermissionRow,
   type RoleAction,
   type RoleDetail,
@@ -213,12 +215,13 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
   const picked: Changes = draft?.picked ?? {};
   const rows = view.permissions;
   const { changes, cascaded } = effectiveOf(rows, picked);
+  const labelOf = labelsOf(rows);
   const cascadeList = Object.entries(cascaded);
-  const [announcement, resetAnnouncement] = useCascadeAnnouncement(cascadeList.length ? `함께 바뀐 권한: ${cascadeList.map(([p, c]) => `${permissionLabel(p)} ${c.to === '' ? '빠짐' : '좁아짐'}`).join(', ')}.` : '');
+  const [announcement, resetAnnouncement] = useCascadeAnnouncement(cascadeList.length ? `함께 바뀐 권한: ${cascadeList.map(([p, c]) => `${labelOf(p)} ${c.to === '' ? '빠짐' : '좁아짐'}`).join(', ')}.` : '');
   const changed = changedRows(rows, changes);
   const widened = widenedRows(rows, changes);
   const dirty = changed.length > 0;
-  const mismatched = changed.length === 0 ? [] : rows.filter((r) => r.editable && mismatchOf(r, boundOf(r, rows, changes), changes));
+  const mismatched = changed.length === 0 ? [] : rows.filter((r) => r.editable && mismatchOf(r, boundOf(r, rows, changes), changes, labelOf));
 
   // 성공 뒤: 반대 전환 버튼이 생겼으면 그리로, 아니면 역할 이름
   const next = useRef<string>('');
@@ -369,7 +372,7 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
           <ul className="c-banner-list">
             {cascadeList.map(([p, c]) => (
               <li key={p}>
-                {permissionLabel(p)}: {c.to === '' ? '빠짐' : `좁아짐 (${scopeLabel(c.from)} → ${scopeLabel(c.to)})`} — {names(c.by)} 때문
+                {labelOf(p)}: {c.to === '' ? '빠짐' : `좁아짐 (${scopeLabel(c.from)} → ${scopeLabel(c.to)})`} — {names(c.by, labelOf)} 때문
               </li>
             ))}
           </ul>
@@ -419,7 +422,7 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
           {dirty && (
             <div data-slot="change-summary">
               <h3 className="c-perm-h">변경 요약 {changed.length}건</h3>
-              <ChangeList rows={changed.filter((r) => !cascaded[r.permission])} changes={changes} />
+              <ChangeList labelOf={labelOf} rows={changed.filter((r) => !cascaded[r.permission])} changes={changes} />
               {CASCADE_GROUPS.map((g) => {
                 const list = changed.filter((r) => cascaded[r.permission] && (changes[r.permission] === '') === g.removed);
                 return list.length === 0 ? null : (
@@ -427,7 +430,7 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
                     <h4 className="c-perm-h">
                       {g.title} {list.length}건
                     </h4>
-                    <ChangeList rows={list} changes={changes} cascaded={cascaded} />
+                    <ChangeList labelOf={labelOf} rows={list} changes={changes} cascaded={cascaded} />
                   </div>
                 );
               })}
@@ -570,15 +573,16 @@ function groupsOf(rows: readonly PermissionRow[]): PermissionRow[][] {
 }
 
 /** 지금 선택이 묶인 범위 밖이면 무엇이 왜 맞지 않는지 */
-function mismatchOf(row: PermissionRow, bound: Bound | null, changes: Changes): string | null {
+function mismatchOf(row: PermissionRow, bound: Bound | null, changes: Changes, labelOf: LabelOf): string | null {
   if (!bound || scopesOf(row, changes).every(bound.allows)) return null;
-  if (bound.limit === null) return `${names(bound.by)} 권한(전체 보기)이 없어 줄 수 없습니다. 해제하거나 ${names(bound.by)} 권한을 먼저 주세요.`;
-  if (bound.mode === 'SAME') return `${names(bound.by)} 범위(${scopeLabel(bound.limit)})와 같아야 합니다. 범위를 바꿔 주세요.`;
-  return `${names(bound.by)} 범위(${scopeLabel(bound.limit)})보다 넓습니다. 범위를 바꿔 주세요.`;
+  if (bound.limit === null) return `${names(bound.by, labelOf)} 권한(전체 보기)이 없어 줄 수 없습니다. 해제하거나 ${names(bound.by, labelOf)} 권한을 먼저 주세요.`;
+  if (bound.mode === 'SAME') return `${names(bound.by, labelOf)} 범위(${scopeLabel(bound.limit)})와 같아야 합니다. 범위를 바꿔 주세요.`;
+  return `${names(bound.by, labelOf)} 범위(${scopeLabel(bound.limit)})보다 넓습니다. 범위를 바꿔 주세요.`;
 }
 
 function PermissionLine({ row, rows, changes, picked, cascade, editable, disabled, error, onChange }: { row: PermissionRow; rows: readonly PermissionRow[]; changes: Changes; picked: boolean; cascade: Cascade | undefined; editable: boolean; disabled: boolean; error: string | undefined; onChange: (value: string) => void }) {
-  const name = permissionLabel(row.permission);
+  const labelOf = labelsOf(rows);
+  const name = row.label;
   const noteId = `perm-note-${row.permission}`;
   const bound = editable ? boundOf(row, rows, changes) : null;
   const current = scopesOf(row, changes);
@@ -586,16 +590,16 @@ function PermissionLine({ row, rows, changes, picked, cascade, editable, disable
   const allowed = row.allowedScopes.filter((s) => !bound || bound.allows(s));
   // 지금 값이 선택지 밖이어도 조용히 바꾸지 않고 그대로 보인다
   const options: string[] = value && !(allowed as string[]).includes(value) ? [...allowed, value] : allowed;
-  const mismatch = editable ? mismatchOf(row, bound, changes) : null;
+  const mismatch = editable ? mismatchOf(row, bound, changes, labelOf) : null;
   // 고를 것도 해제할 것도 없는 행. 직접 고친 행은 잠그지 않는다(초점 유지)
   const unselectable = options.length === 0 && !picked;
   const limited =
     !mismatch && bound && allowed.length < row.allowedScopes.length
       ? bound.limit === null
-        ? `${names(bound.by)} 권한(전체 보기)이 없어 줄 수 없습니다.`
-        : `${names(bound.by)} 범위(${scopeLabel(bound.limit)})에 맞는 선택지만 보입니다.`
+        ? `${names(bound.by, labelOf)} 권한(전체 보기)이 없어 줄 수 없습니다.`
+        : `${names(bound.by, labelOf)} 범위(${scopeLabel(bound.limit)})에 맞는 선택지만 보입니다.`
       : null;
-  const together = cascade ? `${names(cascade.by)} 때문에 함께 ${cascade.to === '' ? '빠집니다' : '좁아졌습니다'}.` : null;
+  const together = cascade ? `${names(cascade.by, labelOf)} 때문에 함께 ${cascade.to === '' ? '빠집니다' : '좁아졌습니다'}.` : null;
   const locked = !row.editable ? row.lockedMessage : null;
   const notes = [row.notice, together, mismatch, error, limited, locked].filter(Boolean);
   return (

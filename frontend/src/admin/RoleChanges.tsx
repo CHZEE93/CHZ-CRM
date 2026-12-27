@@ -1,23 +1,22 @@
 /** 권한 변경의 표시 — 저장 전 요약·넓힘 확인·기본값 복원이 같은 표현을 쓴다 (P6 FE-A2). 새로 켜는 권한의 `notice`는 요약에 함께 */
-import { permissionLabel } from './permissionLabels';
 import { names } from './roleText';
-import { grantsText, scopeLabel, type Cascade, type Changes, type PermissionRow } from './roles';
+import { grantsText, scopeLabel, type Cascade, type Changes, type LabelOf, type PermissionRow } from './roles';
 
 export function changeText(row: PermissionRow, changes: Changes): string {
-  const name = permissionLabel(row.permission);
+  const name = row.label;
   const after = changes[row.permission]!;
   if (after === '') return `${name}: 제거 (${grantsText(row)})`;
   if (row.grants.length === 0) return `${name}: 추가 (${scopeLabel(after)})`;
   return `${name}: 범위 변경 (${grantsText(row)} → ${scopeLabel(after)})`;
 }
 
-export function ChangeList({ rows, changes, cascaded }: { rows: readonly PermissionRow[]; changes: Changes; cascaded?: Readonly<Record<string, Cascade>> }) {
+export function ChangeList({ rows, changes, cascaded, labelOf = (p) => p }: { rows: readonly PermissionRow[]; changes: Changes; cascaded?: Readonly<Record<string, Cascade>>; labelOf?: LabelOf }) {
   return (
     <ul className="c-banner-list">
       {rows.map((r) => (
         <li key={r.permission} data-change={r.permission}>
           {changeText(r, changes)}
-          {cascaded?.[r.permission] && ` — ${names(cascaded[r.permission]!.by)} 때문`}
+          {cascaded?.[r.permission] && ` — ${names(cascaded[r.permission]!.by, labelOf)} 때문`}
           {r.grants.length === 0 && changes[r.permission] !== '' && r.notice && (
             <div className="p-hint" data-slot="change-notice">
               {r.notice}
