@@ -351,6 +351,7 @@ def test_detail_has_full_permission_table_actions_and_etag(env: Env) -> None:
     rows = {r["permission"]: r for r in rep["permissions"]}
     assert rows["account.read"] == {
         "permission": "account.read",
+        "label": "고객 조회·검색",
         "grants": [
             {"scope": "OWN", "accessLevel": "FULL"},
             {"scope": "COMPANY", "accessLevel": "SUMMARY"},
