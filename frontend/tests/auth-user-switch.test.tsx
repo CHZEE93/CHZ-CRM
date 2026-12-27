@@ -248,7 +248,7 @@ describe('다른 사용자로 다시 로그인: 이전 사용자의 화면이 �
     const user = userEvent.setup();
     const srv = server({ role: 'ADMIN' });
     const router = open('/admin/roles', srv);
-    await user.selectOptions(await screen.findByRole('combobox', { name: 'Lead 조회 범위' }), 'OWN');
+    await user.selectOptions(await screen.findByRole('combobox', { name: `${MARK}Lead 조회 범위` }), 'OWN');
     await expire(srv);
     const w = watch();
     await signIn(user, modal());
