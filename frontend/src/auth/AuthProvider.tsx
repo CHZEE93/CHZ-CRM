@@ -13,10 +13,13 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { isApiError, onPasswordChangeRequired, onSessionExpired, setCsrfToken } from '../api';
+import { markReopened } from '../api/activity';
 import { notifyPermissionRefreshFailed, onForbidden } from '../api/session';
+import { checkTab, judge, removeMark, setTabHandlers, writeMark, SESSION_MARK_KEY } from '../api/tabSession';
+import { allowUnload } from '../forms/leave';
 import { clearListPositions } from '../list/listContext';
-import { fetchMe, postLogin, postLogout, type AuthSession } from './me';
-import { readOwner, setHistoryUser, writeOwner } from './owner';
+import { UnsettledSession, postLogin, postLogout, readSession, type AuthSession } from './me';
+import { cover as coverNow, page, readOwner, setHistoryUser, writeOwner } from './owner';
 import { useExpiry, type Cover } from './useExpiry';
 
 /**
@@ -25,7 +28,8 @@ import { useExpiry, type Cover } from './useExpiry';
  */
 const OFFLINE_DEV = (import.meta.env.DEV || import.meta.env.MODE === 'devtools') && import.meta.env.VITE_CRM_FAKE_AUTH === '1';
 
-export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated' | 'error';
+/** `unsettled` = 다른 창의 로그인이 계속 바뀌어 누구의 화면인지 정하지 못했다(P7 §1-5) */
+export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated' | 'error' | 'unsettled';
 
 export interface AuthContextValue {
   status: AuthStatus;
@@ -119,13 +123,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const ctl = new AbortController();
     void (async () => {
       try {
-        const s = OFFLINE_DEV ? (await import('./devOffline')).offlineSession() : await fetchMe(ctl.signal);
+        const s = OFFLINE_DEV ? (await import('./devOffline')).offlineSession() : await readSession(ctl.signal);
         if (ctl.signal.aborted) return;
         accept(s);
       } catch (e) {
         if (ctl.signal.aborted) return;
         if (isApiError(e) && e.kind === 'unauthenticated') {
           setStatus('unauthenticated');
+        } else if (e instanceof UnsettledSession) {
+          setStatus('unsettled');
         } else {
           setError(e);
           setStatus('error');
@@ -146,10 +152,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // 백그라운드 확인·연장. 401이면 만료 신호(위)가 창을 띄우고, 화면은 그대로다
   const probe = useCallback(async () => {
-    accept(await fetchMe(undefined, true));
+    accept(await readSession(undefined, true));
   }, [accept]);
   const extend = useCallback(async () => {
-    accept(await fetchMe(undefined, false));
+    accept(await readSession(undefined, false));
   }, [accept]);
   const { cover, recheck, reset } = useExpiry({ active: status === 'authenticated' && !expired, expiry: session?.expiry, probe, extend });
 
@@ -160,7 +166,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (refreshing.current) return refreshing.current;
     const p = (async () => {
       try {
-        const s = OFFLINE_DEV ? (await import('./devOffline')).offlineSession() : await fetchMe();
+        const s = OFFLINE_DEV ? (await import('./devOffline')).offlineSession() : await readSession();
         accept(s);
         setError(null);
       } catch (e) {
@@ -223,6 +229,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(
     async (email: string, password: string) => {
       const s = await postLogin(email, password);
+      writeMark(s.user.id, s.companyId); // 다른 탭이 알 수 있게(P7 §1)
       const userChanged = accept(s);
       setExpired(false);
       reset();
@@ -233,12 +240,55 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [accept, reset],
   );
 
+  // 다른 탭의 사용자 전환(P7 §1, C-1): 사용자·기업이 바뀌면 바로 가리고 첫 화면으로 다시 연다. 같은 사용자의 새 로그인이면 CSRF 토큰만 바꾼다
+  const relogging = useRef<Promise<void> | null>(null);
+  useEffect(() => {
+    const release = setTabHandlers({
+      changed: () => {
+        coverNow();
+        clearListPositions();
+        markReopened();
+        allowUnload();
+        page.reopen();
+      },
+      relogin: () =>
+        (relogging.current ??= (async () => {
+          try {
+            await probe();
+            setExpired(false);
+            reset();
+          } catch {
+            // 401이면 만료 창이 뜬다. 그 밖의 실패는 다음 검사에서 다시 읽는다
+          } finally {
+            relogging.current = null;
+          }
+        })()),
+    });
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key === SESSION_MARK_KEY) checkTab();
+    };
+    const onShow = () => {
+      if (document.visibilityState !== 'hidden') checkTab();
+    };
+    window.addEventListener('storage', onStorage);
+    document.addEventListener('visibilitychange', onShow);
+    return () => {
+      release();
+      allowUnload(false);
+      window.removeEventListener('storage', onStorage);
+      document.removeEventListener('visibilitychange', onShow);
+    };
+  }, [probe, reset]);
+
   const logout = useCallback(async () => {
+    // 옛 탭의 로그아웃은 보내지 않는다(새 사용자의 세션을 끊게 된다) — 다시 연다
+    if (judge() === 'changed') return checkTab();
     try {
       await postLogout();
     } catch {
       // 이미 만료됐거나 연결이 안 돼도 이 브라우저의 상태는 정리한다(서버 세션은 유휴·절대 만료로 끝난다)
     }
+    removeMark();
     setCsrfToken(null);
     await qc.cancelQueries();
     qc.clear();

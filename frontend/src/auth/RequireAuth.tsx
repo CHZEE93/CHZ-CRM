@@ -12,7 +12,7 @@ import { describeError } from '../api';
 import { LoadingBox } from '../ui/states';
 import { useAuth } from './AuthProvider';
 import { CoverGate } from './CoverGate';
-import { isForeignEntry, markEntry, markEntryStale } from './owner';
+import { isForeignEntry, markEntry, markEntryStale, page } from './owner';
 import { LANDING_STATE, PASSWORD_CHANGE_PATH } from './paths';
 import { UserProvider } from './UserContext';
 
@@ -77,6 +77,21 @@ export function RequireAuth() {
     return (
       <main className="p-body" id="main">
         <LoadingBox text="세션을 확인하는 중입니다." />
+      </main>
+    );
+  }
+  if (auth.status === 'unsettled') {
+    return (
+      <main className="p-body" id="main">
+        <section className="p-card c-page-state" data-state="error" data-state-region="session" role="alert">
+          <div className="p-empty">
+            <b>다른 창에서 로그인이 계속 바뀌고 있습니다.</b>
+            <span>새로 고침해 주세요.</span>
+            <button className="p-btn" type="button" onClick={() => page.reload()}>
+              새로 고침
+            </button>
+          </div>
+        </section>
       </main>
     );
   }

@@ -13,6 +13,7 @@
  * - 실패는 모두 `ApiError`(problem.ts). 401이면 세션 만료 신호(session.ts)를 낸다.
  */
 import { now, userActive } from './activity';
+import { afterReceive, beforeSend } from './tabSession';
 import { buildSearchParams, type QueryInput } from './list';
 import {
   ApiError,
@@ -33,6 +34,10 @@ export const BACKGROUND_REQUEST_HEADER = 'X-Background-Request';
 export const BACKGROUND_REQUEST_VALUE = '1';
 /** 이 시간 안에 사용자 입력이 없었던 GET은 백그라운드다(P7 §2-8) */
 export const ACTIVE_INPUT_MS = 10_000;
+/** 지금 사용자를 알아내는 경로 — 다른 탭의 전환 검사를 받지 않는다(P7 §1-3). 로그아웃은 검사를 받는다 */
+const TAB_CHECK_EXEMPT = new Set(['/auth/login', '/auth/me']);
+/** 사용자가 바뀌어 보내지 않았거나 버린 요청 — 취소와 같이 화면에 오류를 내지 않는다 */
+const dropped = () => new DOMException('다른 탭에서 사용자가 바뀌었습니다.', 'AbortError');
 
 /** 낙관적 잠금 버전을 가진 것: 단건 응답 본문, 목록 항목(api §4 목록 항목에도 version) */
 export interface Versioned {
@@ -273,6 +278,11 @@ export class ApiClient {
     path: string,
     o: RequestOptions & { body?: string; ifMatch?: string | null; idempotencyKey?: string },
   ): Promise<ApiResponse<T>> {
+    const checked = !TAB_CHECK_EXEMPT.has(path);
+    if (checked) {
+      const gate = beforeSend();
+      if (gate !== true && !(await gate)) throw dropped();
+    }
     const url = this.url(path, o.query);
     const info: RequestInfo = { method, url };
     const headers = new Headers(o.headers as Record<string, string> | undefined);
@@ -298,6 +308,8 @@ export class ApiClient {
       throw new ApiError(networkProblem(e), info);
     }
 
+    if (checked && !afterReceive()) throw dropped();
+
     if (!res.ok) {
       const err = await errorFromResponse(res, info);
       if (err.problem.kind === 'unauthenticated') this.onUnauthenticated(err);
@@ -311,6 +323,7 @@ export class ApiClient {
 
     let data: unknown = null;
     const text = res.status === 204 ? '' : await res.text();
+    if (checked && !afterReceive()) throw dropped();
     if (text) {
       try {
         data = JSON.parse(text);

@@ -4,12 +4,14 @@
  */
 import { api, setCsrfToken, type ApiResponse } from '../api';
 import { after, now, type Moment } from '../api/activity';
+import { adoptMark, checkTab, judge, readMark, sameMark, writeMark } from '../api/tabSession';
 import type { MeOut } from '../api/generated';
 import type { CompanySettings, CurrentUser, PermissionGrant, Stage } from './user';
 import type { Expiry } from './useExpiry';
 
 export interface AuthSession {
   user: CurrentUser;
+  companyId: string;
   settings: CompanySettings;
   stages: readonly Stage[];
   csrfToken: string;
@@ -41,6 +43,7 @@ export function sessionFromMe(me: MeOut, receivedAt: Moment = now()): AuthSessio
   // 메뉴·화면을 여는 권한은 FULL 행이 있는 것만(SUMMARY뿐이면 목록 화면 없음 — ui-sitemap §2.3)
   const full = [...new Set(grants.filter((g) => g.accessLevel === 'FULL').map((g) => g.permission))];
   return {
+    companyId: me.company.id,
     user: {
       id: me.user.id,
       name: me.user.displayName,
@@ -88,6 +91,31 @@ export async function postLogin(email: string, password: string): Promise<AuthSe
  */
 export async function postChangePassword(currentPassword: string, newPassword: string): Promise<ApiResponse<null>> {
   return api.post<null>('/auth/password', { currentPassword, newPassword });
+}
+
+/** 시작할 때 표시가 계속 바뀌어 누구의 화면인지 정하지 못했다(P7 §1-5) */
+export class UnsettledSession extends Error {}
+
+/**
+ * `/auth/me`와 탭 표시(P7 §1-5)를 함께 읽는다. 요청 전과 응답 뒤의 표시가 같을 때만 그 응답을 쓰고(다르면 버리고 다시, 최대 3번),
+ * 서버가 말한 사용자가 이긴다 — 저장된 표시가 없거나 다른 사용자의 것이면 새로 쓴다.
+ */
+export async function readSession(signal?: AbortSignal, background?: boolean): Promise<AuthSession> {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    // 이미 다른 사용자가 된 탭은 /auth/me로도 새 사용자를 받아들이지 않는다 — 다시 연다(P7 §1)
+    if (judge() === 'changed') {
+      checkTab();
+      throw new DOMException('다른 탭에서 사용자가 바뀌었습니다.', 'AbortError');
+    }
+    const before = readMark();
+    const s = await fetchMe(signal, background);
+    const after = readMark();
+    if (!sameMark(before, after)) continue;
+    if (after && after.userId === s.user.id && after.companyId === s.companyId) adoptMark(after);
+    else if (after !== undefined) writeMark(s.user.id, s.companyId);
+    return s;
+  }
+  throw new UnsettledSession();
 }
 
 /** 서버 세션 종료. 실패해도(만료·네트워크) 호출부가 화면 상태는 정리한다 */

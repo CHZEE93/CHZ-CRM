@@ -16,7 +16,7 @@ import { message, type ErrorAction, type ErrorDisplay, type FieldMessage } from 
 import { describeError } from '../api/errorCatalog';
 import { captureFocus, releaseFocus, type FocusTarget } from '../ui/focus';
 import { Layer } from '../ui/Layer';
-import { registerLeaveAsk } from './leave';
+import { registerLeaveAsk, unloadAllowed } from './leave';
 import { forgetInputLost, holdUnsaved } from './unsaved';
 import { FormScope, validationSummary, type AppForm, type FormProblem } from './core';
 import type { FieldValues } from 'react-hook-form';
@@ -154,6 +154,7 @@ function LeaveGuardInner({ when }: { when: boolean }) {
   useEffect(() => {
     if (!when) return;
     const h = (e: BeforeUnloadEvent) => {
+      if (unloadAllowed()) return;
       e.preventDefault();
       e.returnValue = '';
     };
@@ -186,6 +187,7 @@ export function LeaveGuard({ when, unsaved = when }: { when: boolean; /** 저장
   useEffect(() => {
     if (router || !when) return;
     const h = (e: BeforeUnloadEvent) => {
+      if (unloadAllowed()) return;
       e.preventDefault();
       e.returnValue = '';
     };
