@@ -574,6 +574,9 @@ def test_replace_permissions_keeps_fixed_reads_bumps_version_and_audits_the_diff
     assert body["version"] == role["version"] + 1 and res.headers["ETag"] == f'"{body["version"]}"'
     fixed = {g for g in default_grants(RoleCode.SALES_REP) if g[0] in role_rules.FIXED}
     assert grants(body) == fixed | {(p, s, "FULL") for p, s in wanted}
+    assert (
+        body.pop("ownershipWarnings") == [] and body.pop("ownershipWarningsTotal") == 0
+    )  # 보유자 없음
     assert detail(admin, role["id"]) == body
 
     (row,) = audit_rows(admin, role["id"], "role.update_permissions")
