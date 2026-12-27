@@ -179,11 +179,11 @@ describe('로그인 안내 문구', () => {
   it('401은 이유를 구분하지 않는 한 문장', async () => {
     expect(loginNotice(await err(unauth())).message).toBe(LOGIN_TEXT.badCredentials);
   });
-  it('429 잠금: 잠금 문구 + 서버가 준 남은 초(수치 20회·1분은 문구에 없다)', async () => {
+  it('429 잠금: 잠금 문구 + 서버가 준 남은 초(단계의 횟수·시간은 문구에 없다)', async () => {
     const n = loginNotice(await err(problem(429, 'ACCOUNT_LOCKED', { detail: LOCK_DETAIL }, { 'Retry-After': '45' })));
     expect(n).toMatchObject({ kind: 'locked', retryAfterSeconds: 45 });
     expect(n.message).toBe(LOGIN_TEXT.locked);
-    expect(LOGIN_TEXT.locked + LOGIN_TEXT.tooManyRequests).not.toMatch(/20회|1분/);
+    expect(LOGIN_TEXT.locked + LOGIN_TEXT.tooManyRequests).not.toMatch(/(5|10|15|20)회|(?<!\d)(1|5|15)분/);
   });
   it('429 IP 제한: 요청이 많습니다', async () => {
     const n = loginNotice(await err(problem(429, 'RATE_LIMITED', { detail: '로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.' }, { 'Retry-After': '7' })));
@@ -379,7 +379,7 @@ describe('로그인 화면', () => {
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain(LOGIN_TEXT.locked);
     expect(document.querySelector('[data-slot="login-retry"]')!.textContent).toBe('45초 후 다시 시도할 수 있습니다.');
-    expect(document.body.textContent).not.toMatch(/20회/);
+    expect(document.body.textContent).not.toMatch(/(5|10|15|20)회/);
   });
 
   it('IP 제한(429): 요청이 많습니다 + 남은 시간', async () => {
