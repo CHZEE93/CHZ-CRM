@@ -10,7 +10,7 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 from uuid import UUID
@@ -121,9 +121,7 @@ class MeOut(ApiModel):
     session: MeSessionOut
 
     @classmethod
-    def of(
-        cls, view: auth_service.MeView, csrf_token: str, session: MeSessionOut | None = None
-    ) -> MeOut:
+    def of(cls, view: auth_service.MeView, csrf_token: str, session: MeSessionOut) -> MeOut:
         return cls(
             user=MeUserOut(id=view.user_id, email=view.email, display_name=view.display_name),
             company=MeCompanyOut(id=view.company_id, name=view.company_name),
@@ -146,11 +144,24 @@ class MeOut(ApiModel):
             stages=[_stage(s) for s in view.stages],
             csrf_token=csrf_token,
             must_change_password=view.must_change_password,
-            session=session
-            or MeSessionOut(  # 계약 커밋 자리값 — BE-2에서 세션 행의 값으로 채운다
-                idle_remaining_seconds=0, absolute_remaining_seconds=0, idle_timeout_seconds=0
-            ),
+            session=session,
         )
+
+
+def session_out(request: Request, principal: contracts.Principal) -> MeSessionOut:
+    """세션 남은 시간(P7 §2): 이 요청에서 인증할 때 읽은(유휴는 갱신한 뒤의) 세션 행 기준, 요청 업무 시각에서 센 초.
+    시각이 아니라 남은 초로 준다(PC 시계 차이 회피). 이미 지났으면 0."""
+    settings: Settings = request.app.state.settings
+    now = request.state.business_now
+
+    def left(at: datetime | None) -> int:
+        return max(0, int((at - now).total_seconds())) if at is not None else 0
+
+    return MeSessionOut(
+        idle_remaining_seconds=left(principal.idle_expires_at),
+        absolute_remaining_seconds=left(principal.absolute_expires_at),
+        idle_timeout_seconds=settings.session_idle_timeout_minutes * 60,
+    )
 
 
 def _stage(s: contracts.StageSummary) -> StageOut:
@@ -268,7 +279,7 @@ def login(body: LoginIn, request: Request, response: Response) -> MeOut:
     request.state.tenant = issued.principal.tenant
     view = auth_service.current_user(database, hooks, issued.principal, now=now)
     _set_session_cookie(response, settings, issued.token)
-    return MeOut.of(view, issued.csrf_token)
+    return MeOut.of(view, issued.csrf_token, session_out(request, issued.principal))
 
 
 @router.post("/logout", status_code=204, responses=problem_responses(401, 403))
@@ -294,7 +305,9 @@ def me(_: AuthenticatedTenant, request: Request) -> MeOut:
         request.state.principal,
         now=request.state.business_now,
     )
-    return MeOut.of(view, tokens.csrf_token_for(token))
+    return MeOut.of(
+        view, tokens.csrf_token_for(token), session_out(request, request.state.principal)
+    )
 
 
 CHANGE_BLOCKED_DETAIL = (

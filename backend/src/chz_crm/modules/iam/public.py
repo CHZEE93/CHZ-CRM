@@ -77,6 +77,9 @@ class Principal:
     csrf_token_hash: str
     #: 비밀번호 변경 강제(`app_user.must_change_password`). 켜져 있으면 요청 가드가 허용 경로 밖을 403으로 막는다
     must_change_password: bool = False
+    #: 이 요청 기준 세션 만료 시각(P7 §2, `/auth/me`·로그인 응답의 `session`). 유휴는 갱신 뒤 값
+    idle_expires_at: datetime | None = None
+    absolute_expires_at: datetime | None = None
 
     @property
     def tenant(self) -> TenantContext:
