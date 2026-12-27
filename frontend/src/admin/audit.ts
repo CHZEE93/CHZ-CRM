@@ -9,7 +9,10 @@
 import type { ApiClient } from '../api/client';
 import type { AuditLogItem, CursorPageAuditLogItem } from '../api/generated';
 import { PERM, canAny, type CurrentUser } from '../auth/user';
+import { ACTION_LABEL, ENTITY_LABEL, FIELD_LABEL, VALUE_LABEL } from './auditTerms';
 import { zonedDayStartIso } from './format';
+import { permissionLabel } from './permissionLabels';
+import { scopeLabel } from './roles';
 
 export type AuditEntry = AuditLogItem;
 
@@ -27,26 +30,7 @@ export interface AuditFilters {
 
 export const EMPTY_FILTERS: AuditFilters = { from: '', to: '', actor: '', entityType: '' };
 
-/** 감사 기록의 `entityType`(= 테이블 이름) 한글 이름. 목록에 없는 값은 원문 그대로 보인다 */
-export const ENTITY_LABEL: Readonly<Record<string, string>> = {
-  account: '고객사',
-  contact: '담당자',
-  lead: 'Lead',
-  opportunity: '영업기회',
-  quotation: '견적',
-  quotation_revision: '견적 개정',
-  task: 'Task',
-  activity: '활동',
-  product: '상품',
-  code_value: '공통 코드',
-  company: '기업 설정',
-  company_membership: '사용자',
-  role: '역할',
-  pipeline_stage: '파이프라인 단계',
-  pipeline: '파이프라인 단계 순서',
-  external_ref: 'ERP 매핑',
-  integration_request: 'ERP 연동 요청',
-};
+export { ENTITY_LABEL };
 
 export const ENTITY_FILTER_OPTIONS = [{ value: '', label: '전체' }, ...Object.entries(ENTITY_LABEL).map(([value, label]) => ({ value, label }))];
 
@@ -86,51 +70,9 @@ export function isSensitiveKey(key: string): boolean {
 
 const norm = (k: string) => k.replace(/_/g, '').toLowerCase();
 
-/** 필드 이름 → 화면 이름(모르는 필드는 원문 그대로) */
-const FIELD_LABEL: Readonly<Record<string, string>> = {
-  name: '이름',
-  businessemail: '업무 이메일',
-  businessphone: '업무 전화',
-  displayname: '표시명',
-  status: '상태',
-  roles: '역할',
-  basecurrency: '기준 통화',
-  timezone: '시간대',
-  code: '코드',
-  label: '표시명',
-  isactive: '사용 여부',
-  sortorder: '순서',
-  requiresnote: '메모 필수',
-  classificationcode: '분류',
-  owneruserid: '담당자',
-  companyname: '회사명',
-  contactname: '담당자명',
-  stageid: '단계',
-  type: '유형',
-  baseprice: '기준가',
-  issellable: '판매 가능',
-};
-
-/** 행위 코드 → 화면 이름(모르는 행위는 원문 그대로) */
-export const ACTION_LABEL: Readonly<Record<string, string>> = {
-  'membership.create': '사용자 등록',
-  'membership.update': '이름 수정',
-  'membership.assign_roles': '역할 변경',
-  'membership.deactivate': '사용자 비활성',
-  'membership.reactivate': '사용자 재활성',
-  'company.update': '기업 설정 수정',
-  'code_value.create': '코드 추가',
-  'code_value.update': '코드 수정',
-  'code_value.activate': '코드 사용',
-  'code_value.deactivate': '코드 사용 안 함',
-  'code_value.delete': '코드 삭제',
-};
-
 export function actionLabel(action: string): string {
   return ACTION_LABEL[action] ?? action;
 }
-
-const VALUE_LABEL: Readonly<Record<string, string>> = { ACTIVE: '활성', INACTIVE: '비활성' };
 
 export interface SummaryOptions {
   /** 역할 코드 → 이름(서버 `/admin/roles`) */
@@ -156,7 +98,24 @@ function show(v: unknown, roleNames?: Readonly<Record<string, string>>): string 
 /** 값이 참조 id인 필드(`*_id`, 값이 uuid인 `*_code` 포함): uuid를 풀어 쓰지 않고 지정·해제·변경으로 */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function isRefId(key: string, ...values: unknown[]): boolean {
+  // ERP ID는 참조 id가 아니라 사람이 확인할 값이다
+  if (key === 'external_id') return false;
   return /_id$/i.test(key) || values.some((v) => typeof v === 'string' && UUID.test(v));
+}
+
+/** 권한 값 `권한:범위:접근수준` → `'이름' 범위`. 범위 낱말은 권한 편집표와 같다. 모양이 다르면 원문 */
+function grantLabel(v: unknown): string {
+  const m = typeof v === 'string' ? /^([^:]+):([^:]+):([^:]+)$/.exec(v) : null;
+  if (!m) return String(v);
+  return `'${permissionLabel(m[1]!)}' ${scopeLabel(m[2]!)}${m[3] === 'SUMMARY' ? '(요약만)' : ''}`;
+}
+
+const GRANTS_SHOWN = 5;
+
+/** 권한 변경은 [빠진 것, 더한 것]이다 — 이전 → 이후가 아니다 */
+function grantChanges(removed: readonly unknown[], added: readonly unknown[]): string {
+  const list = (items: readonly unknown[]) => items.slice(0, GRANTS_SHOWN).map(grantLabel).join(', ') + (items.length > GRANTS_SHOWN ? ` 외 ${items.length - GRANTS_SHOWN}개` : '');
+  return [added.length ? `추가 ${list(added)}` : '', removed.length ? `제거 ${list(removed)}` : ''].filter(Boolean).join(' / ') || '없음';
 }
 
 /** `{ field: [이전, 이후] }` → `이름: 가 → 나`. 민감 키는 값을 `***`로. 최대 max개 + `외 n개` */
@@ -173,6 +132,7 @@ export function summarizeChanges(changes: Record<string, unknown> | null | undef
     }
     if (Array.isArray(v) && v.length === 2) {
       const [before, after] = v as [unknown, unknown];
+      if (k === 'permissions' && Array.isArray(before) && Array.isArray(after)) return `${label}: ${grantChanges(before, after)}`;
       if (isRefId(k, before, after)) return `${label}: ${before == null ? '지정' : after == null ? '해제' : '변경됨'}`;
       return `${label}: ${show(before, opts.roleNames)} → ${show(after, opts.roleNames)}`;
     }

@@ -373,7 +373,7 @@ describe('감사 기록', () => {
     expect(summarizeChanges({ roles: [null, ['SALES_REP']], status: [null, 'ACTIVE'] }, { roleNames: names }).text).toBe('역할: 없음 → 영업 담당자, 상태: 없음 → 활성');
     expect(summarizeChanges({ owner_user_id: ['u1', 'u2'], classification_code: [null, '00000000-0000-4000-8000-000000000001'] }).text).toBe('담당자: 변경됨, 분류: 지정');
     expect(summarizeChanges({ base_currency: ['KRW', 'USD'] }).text).toBe('기준 통화: KRW → USD');
-    expect(summarizeChanges({ acceptance_evidence_ref: [null, 'x'], acceptance_input_hash: [null, 'y'], contact_name: ['가', '나'] }, { max: 5 })).toEqual({ text: 'acceptance_evidence_ref: ***, acceptance_input_hash: ***, 담당자명: 가 → 나', masked: 2 });
+    expect(summarizeChanges({ acceptance_evidence_ref: [null, 'x'], acceptance_input_hash: [null, 'y'], contact_name: ['가', '나'] }, { max: 5 })).toEqual({ text: '수락 증빙: ***, 수락 입력 확인값: ***, 담당자명: 가 → 나', masked: 2 });
   });
 
   it('더 보기: nextCursor로 이어 붙이고, 끝나면 버튼이 사라진다', async () => {

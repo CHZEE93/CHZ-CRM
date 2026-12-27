@@ -112,6 +112,7 @@ function fakeApi() {
   const audit = [
     { id: ID(60), occurredAt: '2026-12-05T01:00:00Z', actor: { id: ID(2), name: '다른 관리자' }, actorType: 'USER', action: 'account.update', entityType: 'account', entityId: ID(70), changes: { name: ['가 회사', '나 회사'], businessEmail: ['***', '***'] }, reason: '등록번호 정정', requestRef: 'req-demo-0001', traceId: TRACE },
     { id: ID(61), occurredAt: '2026-12-04T05:20:00Z', actor: { id: 'u-admin', name: '서하린' }, actorType: 'USER', action: 'company_membership.update', entityType: 'company_membership', entityId: ID(71), changes: { roles: [['SALES_REP'], ['SALES_MANAGER']] }, reason: null, requestRef: null, traceId: TRACE },
+    { id: ID(62), occurredAt: '2026-12-03T02:10:00Z', actor: { id: 'u-admin', name: '서하린' }, actorType: 'USER', action: 'role.update_permissions', entityType: 'role', entityId: ID(72), changes: { permissions: [['lead.read:OWN:FULL'], ['lead.read:COMPANY:FULL', 'quotation.send:OWN:FULL', 'quotation.evidence.read:COMPANY:FULL']] }, reason: null, requestRef: null, traceId: TRACE },
   ];
   const problemBody = (status, code, extra = {}) => ({ type: 'x', title: 'T', status, code, detail: null, traceId: TRACE, errors: [], related: [], nextAction: null, ...extra });
   const actionsOf = (u) => {
