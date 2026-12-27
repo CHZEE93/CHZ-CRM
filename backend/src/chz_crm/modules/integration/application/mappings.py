@@ -308,9 +308,15 @@ def apply_changes(
     request_ref: str,
 ) -> None:
     """등록·정정 + 감사 `integration.mapping.update`(바뀐 값만). 값이 같은 대상은 행도 감사도 쓰지 않는다(P7-BE-1 M3).
-    부르기 전에 대상을 잠가야 한다(`lock_mapping`·`lock_changes`) — 여기서 읽는 변경 전 값이 잠근 뒤의 값이다."""
+    부르기 전에 대상을 잠가야 한다(`lock_mapping`·`lock_changes`) — 여기서 읽는 변경 전 값이 잠근 뒤의 값이다.
+
+    쓰는 순서는 본문 순서가 아니라 (종류, ERP ID)다. 다른 대상들이 같은 ERP ID 여럿을 엇갈린 순서로 쓰면 각자 첫 행을
+    쓴 뒤 `UNIQUE(…, external_id)` 삽입 대기로 서로를 기다려 교착(40P01)이 되기 때문이다. 정렬하면 같은 ID부터 써서
+    뒤쪽이 기다렸다가 `ExternalIdTaken`(기존 중복 422)이 된다. 대상 잠금((종류, id) 순, `lock_changes`)은 모두 이보다
+    먼저 잡으므로 대상 잠금을 기다리는 쪽이 삽입을 쥐고 있는 경우는 없다. 지금 다른 대상에 연결된 ID는 사전 확인
+    (`duplicate_errors`)이 막으므로 삽입이 기다리는 상대는 같은 단계(새 값 쓰기)의 다른 요청뿐이다."""
     before = existing(session, changes)
-    for change in changes:
+    for change in sorted(changes, key=lambda c: (c.entity_type, c.external_id)):
         row_id = upsert(session, change, now=now, actor=actor)
         if row_id is None:
             continue
