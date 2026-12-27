@@ -30,7 +30,7 @@ async function run(kind: 'activity' | 'opp', mode: 'refetch' | 'save403') {
   const inner = kind === 'opp' ? createFakeOpportunityServer().fetch : createFakeActivityServer(createFakeCustomerServer({ role: 'rep' })).fetch;
   const re = kind === 'opp' ? /opportunit|kanban|pipeline/ : /activit/;
   let fail = false;
-  const me = () => ({ user: { id: FAKE_USERS.SALES_REP.id, email: 'a@example.invalid', displayName: '지' }, company: { id: 'c', name: '테스트' }, roles: ['SALES_REP'], roleRefs: [{ code: 'SALES_REP', name: '영업 담당자' }], permissions: grantsFor('SALES_REP').filter((g) => !(fail && g.permission.startsWith(kind === 'opp' ? 'opportunity' : 'activity'))), companySettings: { baseCurrency: 'KRW', currencyMinorUnit: 0, timezone: 'Asia/Seoul', locale: 'ko-KR' }, stages: [], csrfToken: 't', mustChangePassword: false });
+  const me = () => ({ user: { id: FAKE_USERS.SALES_REP.id, email: 'a@example.invalid', displayName: '지' }, company: { id: 'c', name: '테스트' }, roles: ['SALES_REP'], roleRefs: [{ code: 'SALES_REP', name: '영업 담당자' }], permissions: grantsFor('SALES_REP').filter((g) => !(fail && g.permission.startsWith(kind === 'opp' ? 'opportunity' : 'activity'))), session: { idleRemainingSeconds: 1800, absoluteRemainingSeconds: 43200, idleTimeoutSeconds: 1800 }, companySettings: { baseCurrency: 'KRW', currencyMinorUnit: 0, timezone: 'Asia/Seoul', locale: 'ko-KR' }, stages: [], csrfToken: 't', mustChangePassword: false });
   vi.stubGlobal('fetch', (async (input: RequestInfo | URL, init?: RequestInit) => {
     const p = new URL(String(input), 'http://x').pathname;
     const method = init?.method ?? 'GET';

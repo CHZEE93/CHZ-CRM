@@ -341,7 +341,7 @@ describe('사용자 등록', () => {
     await user.type(within(dlg).getByLabelText(/초기 비밀번호/), PW_OK);
     await user.click(within(dlg).getByRole('checkbox', { name: '영업 담당자' }));
     await user.click(within(dlg).getByRole('button', { name: '등록' }));
-    const err = await within(dlg).findByText('이미 등록된 이메일입니다. 다른 이메일을 입력해주세요.');
+    const err = await within(dlg).findByText('이 이메일로는 등록할 수 없습니다. 이메일을 확인해 주세요.');
     expect(err.closest('[data-field="email"]')).toBeTruthy();
     expect(screen.getByRole('dialog')).toBeTruthy();
     expect((within(dlg).getByLabelText(/이메일/) as HTMLInputElement).value).toBe('dup@example.test');

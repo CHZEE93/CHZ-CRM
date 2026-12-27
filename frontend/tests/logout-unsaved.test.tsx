@@ -17,6 +17,7 @@ import type { MeOut } from '../src/api/generated';
 import { buildRoutes } from '../src/app/routes';
 import { AuthProvider } from '../src/auth/AuthProvider';
 import { json } from './helpers/fakeFetch';
+import { SESSION } from './helpers/session';
 import { grantsFor } from './helpers/permissionTable';
 import { QID, cleanupAll, createQuotationServer, setupDom } from './helpers/quotationEnv';
 
@@ -28,6 +29,7 @@ const me = (role: 'SALES_REP' | 'ADMIN'): MeOut => ({
   roles: [role],
   roleRefs: [{ code: role, name: role }],
   permissions: grantsFor(role),
+  session: SESSION,
   companySettings: { baseCurrency: 'KRW', currencyMinorUnit: 0, timezone: 'Asia/Seoul', locale: 'ko-KR' },
   stages: [],
   csrfToken: 'csrf-1',

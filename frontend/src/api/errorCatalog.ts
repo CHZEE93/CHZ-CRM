@@ -55,7 +55,7 @@ export const MESSAGES_KO = {
   'error.systemCodeProtected': '시스템 코드는 삭제하거나 코드·메모 필수 설정을 바꿀 수 없습니다. 표시명과 순서는 바꿀 수 있습니다.',
   'error.codeInUse': '사용 중인 코드는 삭제할 수 없습니다. 대신 사용 안 함으로 바꿔주세요.',
   'error.baseCurrencyLocked': '영업기회나 견적이 있어 기준 통화를 바꿀 수 없습니다.',
-  'error.emailAlreadyRegistered': '이미 등록된 이메일입니다. 다른 이메일을 입력해주세요.',
+  'error.emailAlreadyRegistered': '이 이메일로는 등록할 수 없습니다. 이메일을 확인해 주세요.',
   'error.openRecordsOwned': '열린 소유 레코드가 있습니다. 이관받을 사용자를 선택해 주세요.',
   // P6 파이프라인 단계 409 4개(api-conventions §6.2 v1.0.27, 설계 B-2~B-4)
   'error.stageProtected': '성공·실패 단계는 표시명만 바꿀 수 있습니다.',

@@ -18,6 +18,7 @@ import { buildRoutes } from '../src/app/routes';
 import { AuthProvider } from '../src/auth/AuthProvider';
 import { PASSWORD_CHANGE_TEXT } from '../src/auth/PasswordChangePage';
 import { fakeFetch, json, problem, type Recorded } from './helpers/fakeFetch';
+import { SESSION } from './helpers/session';
 import { grantsFor } from './helpers/permissionTable';
 
 const OLD_PW = 'old-virtual-pw-0001';
@@ -30,6 +31,7 @@ function meOf(mustChangePassword: boolean): MeOut {
     roles: ['SALES_REP'],
     roleRefs: [{ code: 'SALES_REP', name: '영업 담당자' }],
     permissions: grantsFor('SALES_REP'),
+    session: SESSION,
     companySettings: { baseCurrency: 'KRW', currencyMinorUnit: 0, timezone: 'Asia/Seoul', locale: 'ko-KR' },
     stages: [{ stageKey: 'PROSPECT', label: '발굴', category: 'OPEN', allowsQuoteSend: false, sortOrder: 10 }],
     csrfToken: 'csrf-pw',

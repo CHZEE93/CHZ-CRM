@@ -23,6 +23,7 @@ import { accessLevelOf, ROLE_LABEL, type RoleKey } from '../src/auth/user';
 import { HOME_LIMIT, HOME_RESOURCE } from '../src/home/api';
 import { PERMISSION_REFRESH_FAILED } from '../src/shell/AppShell';
 import { fakeFetch, json, problem, type Recorded } from './helpers/fakeFetch';
+import { SESSION } from './helpers/session';
 import { ROLES, grantsFor } from './helpers/permissionTable';
 
 // ---------------------------------------------------------------- 응답 만들기
@@ -37,6 +38,7 @@ function meFor(role: RoleKey, csrf = 'csrf-1', userId = `user-${role}`): MeOut {
     roles: [role],
     roleRefs: [{ code: role, name: ROLE_LABEL[role] }],
     permissions: grantsFor(role),
+    session: SESSION,
     companySettings: { baseCurrency: 'KRW', currencyMinorUnit: 0, timezone: 'Asia/Seoul', locale: 'ko-KR' },
     stages: [
       { stageKey: 'PROPOSAL', label: '제안', category: 'OPEN', allowsQuoteSend: true, sortOrder: 20 },

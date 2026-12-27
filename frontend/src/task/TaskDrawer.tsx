@@ -39,7 +39,7 @@ const SPECS: readonly ActionSpec[] = [
 type Flow = 'edit' | 'complete' | 'cancel' | 'due' | 'reassign' | 'follow';
 
 export function followUpOf(t: Pick<TaskDetail, 'id' | 'title' | 'opportunity' | 'lead' | 'account'>): FollowUp {
-  return { taskId: t.id, title: t.title, opportunity: t.opportunity && { id: t.opportunity.id, name: t.opportunity.name }, lead: t.lead && { id: t.lead.id, companyName: t.lead.companyName }, account: t.account && { id: t.account.id, name: t.account.name } };
+  return { taskId: t.id, title: t.title, opportunity: t.opportunity && { id: t.opportunity.id, name: t.opportunity.name ?? '' }, lead: t.lead && { id: t.lead.id, companyName: t.lead.companyName ?? '' }, account: t.account && { id: t.account.id, name: t.account.name } };
 }
 
 export function TaskDrawer({ id, onClose, onOpenTask }: { id: string; onClose: () => void; /** 원본 Task 등 다른 Task를 연다 */ onOpenTask: (id: string) => void }) {

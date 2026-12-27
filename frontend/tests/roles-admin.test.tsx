@@ -20,6 +20,7 @@ import { PERM, type CurrentUser } from '../src/auth/user';
 import { CASCADE_TIMING } from '../src/admin/RolesPage';
 import { lookupKeys } from '../src/lookups/queries';
 import { renderAppAt, setupDom, type Handler } from './helpers/appEnv';
+import { SESSION } from './helpers/session';
 import { json, problem } from './helpers/fakeFetch';
 import { grantsFor } from './helpers/permissionTable';
 
@@ -1084,6 +1085,7 @@ describe('권한 없음', () => {
       roles: ['ADMIN'],
       roleRefs: [{ code: 'ADMIN', name: '운영 관리자' }],
       permissions: grantsFor('ADMIN'),
+      session: SESSION,
       companySettings: { baseCurrency: 'KRW', currencyMinorUnit: 0, timezone: 'Asia/Seoul', locale: 'ko-KR' },
       stages: [],
       csrfToken: 'csrf-1',

@@ -158,8 +158,8 @@ export interface TaskLink {
 /** 연결 대상 → 링크 목록(영업기회 · Lead · 고객사 순) */
 export function taskLinks(t: Pick<Task, 'opportunity' | 'lead' | 'account'>): TaskLink[] {
   const out: TaskLink[] = [];
-  if (t.opportunity) out.push({ kind: 'opportunity', id: t.opportunity.id, label: t.opportunity.name, to: `/opportunities/${encodeURIComponent(t.opportunity.id)}` });
-  if (t.lead) out.push({ kind: 'lead', id: t.lead.id, label: t.lead.companyName, to: `/leads/${encodeURIComponent(t.lead.id)}` });
+  if (t.opportunity) out.push({ kind: 'opportunity', id: t.opportunity.id, label: t.opportunity.name ?? '', to: `/opportunities/${encodeURIComponent(t.opportunity.id)}` });
+  if (t.lead) out.push({ kind: 'lead', id: t.lead.id, label: t.lead.companyName ?? '', to: `/leads/${encodeURIComponent(t.lead.id)}` });
   if (t.account) out.push({ kind: 'account', id: t.account.id, label: t.account.name, to: `/accounts/${encodeURIComponent(t.account.id)}` });
   return out;
 }

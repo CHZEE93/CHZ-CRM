@@ -23,6 +23,7 @@ import { ROLE_LABEL, type RoleKey } from '../src/auth/user';
 import { createFakeCustomerServer } from '../src/dev/customer/fakeCustomerServer';
 import { createFakeTaskServer } from '../src/dev/task/fakeTaskServer';
 import { json, problem } from './helpers/fakeFetch';
+import { SESSION } from './helpers/session';
 import { grantsFor } from './helpers/permissionTable';
 
 const MARK = 'ZZA';
@@ -58,6 +59,7 @@ function server({ role = 'SALES_REP', otherRole, otherMustChange = false, mustCh
       roles: [r],
       roleRefs: [{ code: r, name: ROLE_LABEL[r] }],
       permissions: grantsFor(r),
+      session: SESSION,
       companySettings: { baseCurrency: 'KRW', currencyMinorUnit: 0, timezone: 'Asia/Seoul', locale: 'ko-KR' },
       stages: [{ stageKey: 'PROPOSAL', label: '제안', category: 'OPEN', allowsQuoteSend: true, sortOrder: 20 }],
       csrfToken: `csrf-${who}`,
@@ -95,7 +97,7 @@ function server({ role = 'SALES_REP', otherRole, otherMustChange = false, mustCh
     }
     if (p === '/admin/roles') return reply({ items: [{ id: 'r-1', code: 'CUSTOM_1', name: '지원', isSystem: false, isActive: true, assignedCount: 1, version: 1 }] });
     if (p === '/admin/roles/r-1') {
-      const permission = { permission: 'lead.read', grants: [], allowedScopes: ['OWN'], editable: true, lockedReason: null, lockedMessage: null, scopeBoundBy: [], scopeBoundMode: null, defaultGrants: null, notice: null };
+      const permission = { permission: 'lead.read', label: 'Lead 조회', grants: [], allowedScopes: ['OWN'], editable: true, lockedReason: null, lockedMessage: null, scopeBoundBy: [], scopeBoundMode: null, defaultGrants: null, notice: null };
       return reply({ id: 'r-1', code: 'CUSTOM_1', name: '지원', isSystem: false, isActive: true, assignedCount: 1, version: 1, permissions: [permission], availableActions: [{ action: 'update-permissions', enabled: true, reasonCode: null }] });
     }
     if (p.startsWith('/integration/')) {

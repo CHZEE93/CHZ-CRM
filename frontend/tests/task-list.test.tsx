@@ -44,7 +44,7 @@ describe('도메인 도우미', () => {
   });
 
   it('연결 링크: 영업기회 · Lead · 고객사 순', () => {
-    const links = taskLinks({ opportunity: { id: 'o', name: '기회', opportunityNumber: 'O' }, lead: null, account: { id: 'a', accountNumber: 'A', name: '고객' } });
+    const links = taskLinks({ opportunity: { id: 'o', name: '기회', opportunityNumber: 'O', restricted: false }, lead: null, account: { id: 'a', accountNumber: 'A', name: '고객' } });
     expect(links.map((l) => [l.kind, l.to])).toEqual([
       ['opportunity', '/opportunities/o'],
       ['account', '/accounts/a'],
