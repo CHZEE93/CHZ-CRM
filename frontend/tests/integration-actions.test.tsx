@@ -285,6 +285,40 @@ describe('매핑 정정', () => {
   });
 });
 
+describe('매핑 정정: 다른 저장과 경합한 412 (currentVersion null, api-conventions v1.0.35)', () => {
+  it('충돌 안내 → 최신 내용 불러오기가 다시 조회해 현재 값을 갱신하고, 입력은 남아 다시 저장된다', async () => {
+    const u = user();
+    const fake = createIntegrationFake();
+    const handle = fake.handle;
+    let raced = false;
+    fake.handle = (req) => {
+      if (req.method === 'PUT' && !raced) {
+        raced = true;
+        // 다른 저장(마스터 매핑)이 먼저 커밋됐다 — 요청의 version은 그대로, 매핑 값만 바뀌었다
+        fake.requestById('ir-31').lines[1]!.mapping = { lineNo: 2, erpItemId: 'ITM-OTHER', erpUom: 'EA' };
+        return { status: 412, body: JSON.stringify({ type: 'x', title: 'T', status: 412, code: 'VERSION_CONFLICT', detail: null, traceId: TRACE, errors: [], related: [], nextAction: null, currentVersion: null }) };
+      }
+      return handle(req);
+    };
+    await open('ir-31', fake);
+    await u.click(within(document.querySelector('tbody[data-line="2"]') as HTMLElement).getByRole('button', { name: /매핑 등록/ }));
+    const dlg = await screen.findByRole('dialog', { name: /매핑을 등록합니다/ });
+    await u.type(within(dlg).getByLabelText(/대상 Item/), 'ITM-MINE');
+    await u.type(within(dlg).getByLabelText(/동등 단위/), 'SET');
+    await u.click(within(dlg).getByRole('button', { name: '매핑 등록' }));
+    expect(await within(dlg).findByText('다른 사용자가 먼저 수정했습니다.')).toBeTruthy();
+    const gets = () => calls(fake, 'GET', /ir-31$/).length;
+    const before = gets();
+    await u.click(within(dlg).getByRole('button', { name: '최신 내용 불러오기' }));
+    await waitFor(() => expect(gets()).toBeGreaterThan(before));
+    await waitFor(() => expect(document.querySelector('[data-slot="mapping-current"]')?.textContent).toContain('ITM-OTHER'));
+    expect((within(screen.getByRole('dialog', { name: /매핑을/ })).getByLabelText(/대상 Item/) as HTMLInputElement).value).toBe('ITM-MINE');
+    await u.click(within(screen.getByRole('dialog', { name: /매핑을/ })).getByRole('button', { name: /^매핑 (등록|정정)$/ }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /매핑을/ })).toBeNull());
+    expect(fake.requestById('ir-31').lines[1]!.mapping!.erpItemId).toBe('ITM-MINE');
+  });
+});
+
 describe('ERP 매핑 점검 화면과의 캐시 연동', () => {
   it('서랍에서 매핑을 저장하면 매핑 목록 캐시(integration/mappings)를 무효화한다', async () => {
     const spy = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
