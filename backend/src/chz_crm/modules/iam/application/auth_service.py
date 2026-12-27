@@ -37,9 +37,11 @@ from chz_crm.modules.iam.domain.auth import (
     SessionPolicy,
     SessionState,
     after_failure,
+    is_stale,
     mask_email,
     normalize_email,
     session_state,
+    unlocked,
 )
 from chz_crm.modules.iam.infrastructure import identity_repository as repo
 from chz_crm.modules.iam.infrastructure import passwords
@@ -48,6 +50,7 @@ from chz_crm.modules.iam.infrastructure.models import (
     INACTIVE,
     AppUser,
     CompanyMembership,
+    LoginThrottle,
     UserSession,
 )
 from chz_crm.modules.iam.public import (
@@ -225,8 +228,8 @@ def _apply_attempt(
         wait = math.ceil((state.locked_until - now).total_seconds())
         _purge(session, policy, now, key)
         return _Verdict(ok=False, reason=Reason.ACCOUNT_LOCKED, retry_after=max(1, wait))
-    if state.lock_expired(now):
-        state = CLEARED
+    state, expired = _settle(throttle, policy, now)
+    if expired:
         event(EventType.ACCOUNT_UNLOCKED, Reason.LOCK_EXPIRED)
 
     reason: Reason | None = None
@@ -260,6 +263,23 @@ def _apply_attempt(
     event(EventType.LOGIN_SUCCEEDED, company_id=candidate.company_id)
     _purge(session, policy, now, key)
     return _Verdict(ok=True)
+
+
+def _settle(
+    throttle: LoginThrottle, policy: AuthPolicy, now: datetime
+) -> tuple[LockoutState, bool]:
+    """잠기지 않은 키 행의 지금 셀 상태(P7 §3-3·4). 끝난 잠금은 `locked_until`만 비우고 횟수는 둔다(해제 이벤트 대상이면
+    두 번째 값 True — 행을 비운 뒤라 같은 잠금의 해제 이벤트는 한 번만 남는다). 마지막 실패(`updated_at`) 뒤
+    `throttle_stale_after`(24시간)가 지났으면 0에서 다시 센다. `updated_at`은 실패 시각만 뜻하므로 건드리지 않는다."""
+    state = LockoutState(failed_count=throttle.failed_count, locked_until=throttle.locked_until)
+    expired = state.lock_expired(now)
+    if expired:
+        state = unlocked(state)
+        throttle.locked_until = None
+    if state.failed_count and is_stale(throttle.updated_at, now, policy.throttle_stale_after):
+        state = CLEARED
+        throttle.failed_count = 0
+    return state, expired
 
 
 def _purge(session: Session, policy: AuthPolicy, now: datetime, keep: str) -> None:
@@ -740,11 +760,8 @@ def _check_current_password(
         event(EventType.PASSWORD_CHANGE_FAILED, Reason.ACCOUNT_LOCKED)
         _purge(session, policy, now, key)
         return _CurrentCheck(ok=False, retry_after=_locked_wait(state, now))
-    if state.lock_expired(now):
-        state = CLEARED
-        throttle.failed_count = 0
-        throttle.locked_until = None
-        throttle.updated_at = now
+    state, expired = _settle(throttle, policy, now)
+    if expired:
         event(EventType.ACCOUNT_UNLOCKED, Reason.LOCK_EXPIRED, detail=PASSWORD_CHANGE_SCOPE)
 
     user = repo.get_user(session, principal.user_id)
@@ -934,8 +951,7 @@ def policy_from_settings(settings: Settings) -> AuthPolicy:
             absolute_timeout=timedelta(hours=settings.session_absolute_timeout_hours),
         ),
         lockout=LockoutPolicy(
-            max_failures=settings.login_max_failures,
-            lock_duration=timedelta(seconds=settings.login_lock_seconds),
+            steps=tuple((n, timedelta(seconds=s)) for n, s in settings.login_lock_steps)
         ),
         throttle_secret=throttle_secret(settings),
         throttle_stale_after=timedelta(hours=settings.login_throttle_stale_hours),

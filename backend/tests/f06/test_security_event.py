@@ -302,7 +302,7 @@ def test_login_success_failure_and_lock_leave_security_events(
     owner_engine: Engine,
     admin_engine: Engine,
 ) -> None:
-    auth = make_auth_app(login_max_failures=2)
+    auth = make_auth_app(login_lock_steps=((2, 60),))
     account: Account = create_account(owner_engine)
 
     assert login(auth.client, account).status_code == 200
