@@ -18,6 +18,7 @@ from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from chz_crm.modules.iam.api.admin_dto import (
+    OWNERSHIP_WARNINGS_LIMIT,
     AdminCodeSetList,
     AdminCodeSetOut,
     AdminCodeValueItem,
@@ -78,6 +79,7 @@ from chz_crm.shared.command import (
 )
 from chz_crm.shared.concurrency import versioned_response
 from chz_crm.shared.errors import ApiError
+from chz_crm.shared.hooks import HookRegistry
 from chz_crm.shared.listing import parse_sort_choice
 from chz_crm.shared.openapi import problem_extension, problem_responses
 from chz_crm.shared.uow import UnitOfWorkDep
@@ -200,16 +202,46 @@ def user_out(
     )
 
 
+def _warnings_out(
+    session: Session, hooks: HookRegistry | None, *, company_id: UUID, membership_ids: list[UUID]
+) -> tuple[list[OwnershipWarningOut], int]:
+    found = admin_users.ownership_warnings(
+        session,
+        hooks,
+        company_id=company_id,
+        membership_ids=membership_ids,
+        limit=OWNERSHIP_WARNINGS_LIMIT,
+    )
+    items = [
+        OwnershipWarningOut(
+            user_id=w.user_id,
+            display_name=w.display_name,
+            open_leads=w.open_leads,
+            open_opportunities=w.open_opportunities,
+        )
+        for w in found.items
+    ]
+    return items, found.total
+
+
 def user_roles_out(
-    session: Session, authorization: Authorization, row: admin_users.UserRow
+    session: Session,
+    hooks: HookRegistry | None,
+    authorization: Authorization,
+    row: admin_users.UserRow,
 ) -> AdminUserRolesOut:
-    """역할 배정 응답(v1.0.36): 사용자 단건 + 담당자 경고."""
+    """역할 배정 응답(v1.0.36): 사용자 단건 + 담당자 경고(대상은 그 사용자 한 명, 변경 뒤 상태)."""
     base = user_out(session, authorization, row)
-    warnings: list[OwnershipWarningOut] = []  # 계약 커밋 자리값 — BE-7에서 계산한다
+    warnings, total = _warnings_out(
+        session,
+        hooks,
+        company_id=row.membership.company_id,
+        membership_ids=[row.membership.id],
+    )
     return AdminUserRolesOut(
         **{name: getattr(base, name) for name in AdminUserOut.model_fields},
         ownership_warnings=warnings,
-        ownership_warnings_total=len(warnings),
+        ownership_warnings_total=total,
     )
 
 
@@ -308,14 +340,25 @@ def role_out(view: role_admin.RoleView) -> AdminRoleDetailOut:
     )
 
 
-def role_change_out(view: role_admin.RoleView) -> AdminRoleChangeOut:
-    """역할 권한 교체·기본값 복원 응답(v1.0.36): 역할 단건 + 담당자 경고."""
+def role_change_out(
+    session: Session, hooks: HookRegistry | None, view: role_admin.RoleView
+) -> AdminRoleChangeOut:
+    """역할 권한 교체·기본값 복원 응답(v1.0.36): 역할 단건 + 담당자 경고(대상은 이 역할을 가진 활성 구성원,
+    변경 뒤 상태 — 바뀐 것이 없어도 계산한다)."""
     base = role_out(view)
-    warnings: list[OwnershipWarningOut] = []  # 계약 커밋 자리값 — BE-7에서 계산한다
+    company_id = view.role.company_id
+    warnings, total = _warnings_out(
+        session,
+        hooks,
+        company_id=company_id,
+        membership_ids=admin_users.role_holder_membership_ids(
+            session, company_id=company_id, role_id=view.role.id
+        ),
+    )
     return AdminRoleChangeOut(
         **{name: getattr(base, name) for name in AdminRoleDetailOut.model_fields},
         ownership_warnings=warnings,
-        ownership_warnings_total=len(warnings),
+        ownership_warnings_total=total,
     )
 
 
@@ -456,7 +499,7 @@ def build_router() -> APIRouter:
         def execute(ctx: CommandContext) -> CommandResult:
             view: role_admin.RoleView = ctx.target
             run(ctx, view)
-            body = role_change_out(view) if warnings else role_out(view)
+            body = role_change_out(ctx.session, ctx.hooks, view) if warnings else role_out(view)
             return CommandResult(body, version=view.role.version)
 
         return runner.run(
@@ -709,9 +752,12 @@ def build_router() -> APIRouter:
         def execute(ctx: CommandContext) -> CommandResult:
             auth = context_authorization(ctx)
             row = run(ctx, auth)
-            return CommandResult(
-                (out or user_out)(ctx.session, auth, row), version=row.membership.version
+            body = (
+                out(ctx.session, ctx.hooks, auth, row)
+                if out is not None
+                else user_out(ctx.session, auth, row)
             )
+            return CommandResult(body, version=row.membership.version)
 
         return runner.run(
             Command(
