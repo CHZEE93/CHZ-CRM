@@ -2,7 +2,7 @@
 
 작성 2026-12-14 · 기준 develop `9ce112c` · 대상: 오너(Project Owner)
 
-갱신 2026-12-27 · P6 문서 묶음 — §3 자리 표시 표(기준 `b7bcd38`), §7-1 백로그 4번
+갱신 2026-12-27 · P6 문서 묶음 — §3에 PHASE 6 구현 화면을 덧붙임(인수 당시 기록은 그대로), §7-1 백로그 4번
 
 위에서부터 순서대로 따라 하면 MVP를 띄우고 업무 흐름을 끝까지 확인할 수 있습니다. 저장소 문서·스크립트·보고서에 있는 내용만 적었습니다. 저장소 밖 근거(Frontend 보고·PM 결정)를 쓴 곳은 그 출처를 따로 적었습니다.
 
@@ -121,15 +121,16 @@ cd frontend && npm ci && npm run dev        # Node 24 이상(package.json engine
 | MVP 추가 ②a | 비밀번호 변경 오입력 제한(20회 뒤 429) | `/password-change` |
 
 - 로그인 화면은 `/login`, 개인 환경설정은 `/settings`입니다.
-- 관리 메뉴의 아래 세 화면은 MVP 인수 시점(`9ce112c`)에 **자리 표시**였습니다. P6에서 바뀐 내용은 표와 같습니다. 자리 표시 화면은 열면 "이후 작업에서 만듭니다" 안내만 나옵니다.
+- 관리 메뉴의 아래 세 화면은 메뉴와 경로는 있지만 **자리 표시**입니다. 열면 "이후 작업에서 만듭니다" 안내만 나옵니다. 화면 코드 대응표에 연결된 실제 화면이 없습니다.
 
-  | 경로 | 상태(`b7bcd38` 기준) | 설명 |
+  | 경로 | 상태 | 대신 쓰는 곳 |
   |---|---|---|
-  | `/admin/roles` 역할·권한 | 서버 기능 있음, 화면은 자리 표시 | 역할 권한 수정·복사·비활성화·기본값 복원 API가 있습니다. 화면은 P6-FE-A2에서 연결합니다. 역할 배정은 `/admin/users`에서 합니다 |
-  | `/admin/pipeline` 파이프라인 단계 | 서버 기능 있음, 화면은 자리 표시 | 단계 추가·이름·순서·견적 발송·비활성화 API가 있습니다. 화면은 P6-FE-B1에서 연결합니다 |
-  | `/admin/erp-mapping` ERP 매핑 점검 | 실제 화면(P6) | 고객·품목별 매핑을 조회하고 고칩니다. 요청별 정정은 지금처럼 `/admin/integrations` 행 서랍에서도 합니다 |
+  | `/admin/roles` 역할·권한 | 자리 표시 | 역할은 고정 4종입니다. 역할 배정은 `/admin/users`에서 합니다 |
+  | `/admin/pipeline` 파이프라인 단계 | 자리 표시 | 단계 관리 화면은 백로그 4번(공통 코드 트리·단계 관리 화면)입니다 |
+  | `/admin/erp-mapping` ERP 매핑 점검 | 자리 표시 | 매핑 정정은 `/admin/integrations` 행 서랍에서 합니다 |
 
 - 위 세 경로를 뺀 표의 모든 경로와 `/settings`는 실제 화면이 연결돼 있습니다.
+- **덧붙임(2026-12-27)**: 위 표는 MVP 인수 당시의 기록입니다. 역할·권한 화면(`/admin/roles`)과 파이프라인 단계 관리 화면(`/admin/pipeline`)은 **PHASE 6에서 구현됨**. 설계: [P6-roles-stages.md](tasks/P6-roles-stages.md) A(역할·권한), B(단계 관리). ERP 매핑 점검 화면(`/admin/erp-mapping`)도 PHASE 6에서 구현됐습니다([api-conventions §10.2](../architecture/api-conventions.md)).
 - MVP 추가 3건의 이름은 QA 보고서의 표기를 따랐습니다. PHASE 4 계획 문서는 저장소에 없습니다.
 
 근거: `docs/project/phase3-execution-plan.md`(단계와 작업), `frontend/src/app/screens.ts`, `frontend/src/app/routes.tsx`(화면 연결·자리 표시), `frontend/src/app/menu.ts`, `frontend/src/admin/index.ts`, `frontend/src/pages/states.tsx`, `frontend/docs/v9-fe-admin.md`, `frontend/docs/v7-fe-integration.md`, `docs/qa/reports/QA-P4-integration.md` §10·§11·§13
@@ -230,7 +231,7 @@ cd frontend && npm ci && npm run dev        # Node 24 이상(package.json engine
 1. 실제 ERP 어댑터, 운영 결정(prod+http 시 api 일관성. OBS-1, PM item 136)
 2. 동시 사용자 확장(다중 프로세스·연결 풀·로그인 IP 제한 공유. perf-p4 §4.1, backend README)
 3. 견적 ERP 상태 자동 갱신
-4. 공통 코드 트리·단계 관리 화면(v9-fe-admin "만들지 않은 것") — 단계 관리는 P6에서 진행(`docs/project/tasks/P6-roles-stages.md` B)
+4. 공통 코드 트리·단계 관리 화면(v9-fe-admin "만들지 않은 것") — 단계 관리는 PHASE 6에서 구현됨(2026-12-27 덧붙임, §3)
 5. 재개 시 소유자 지정(수용 예외)
 6. 일괄 이관 요약 감사 노출(OBS-2, PM item 136)
 7. 다기업 이메일 노출(api-conventions §6.2)
