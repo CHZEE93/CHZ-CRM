@@ -46,12 +46,60 @@ let browser;
 let base;
 const contexts = [];
 const pageErrors = [];
+// 실패 때 남기는 것: 항목의 /api 요청·응답(방식·경로·상태만 — 본문·머리글은 적지 않는다)과 막혔거나 늦은 제출의 버튼 상태
+let traffic = [];
+let submitFailures = [];
+const RESPONSE_MS = 12000;
+
+function watchTraffic(page, n) {
+  const log = (kind, r, more = '') => {
+    const p = new URL(r.url()).pathname;
+    if (p.startsWith('/api/')) traffic.push(`${new Date().toISOString().slice(11, 23)} 창${n} ${kind} ${r.method()} ${p}${more}`);
+  };
+  page.on('request', (r) => log('보냄', r));
+  page.on('response', (res) => log('받음', res.request(), ` ${res.status()}`));
+  page.on('requestfailed', (r) => log('실패', r, ` ${r.failure()?.errorText ?? ''}`));
+}
+
+/** 제출 클릭과 응답 대기를 나눈다 — 클릭이 막힌 것과 응답이 늦은 것이 다른 메시지로 나온다 */
+async function submitAndWait(page, button, match, what) {
+  const response = page.waitForResponse(match, { timeout: 0 });
+  response.catch(() => {});
+  const fail = async (reason) => {
+    const state = await button
+      .evaluate((b) => ({ disabled: b.disabled, reason: (b.closest('[role="dialog"], form') ?? document).querySelector('[data-slot="submit-reason"]')?.textContent ?? '' }), null, { timeout: 1000 })
+      .catch(() => null);
+    const detail = state ? `버튼 disabled=${state.disabled}, 사유 줄 "${state.reason}"` : '버튼을 읽지 못함(화면에 없음)';
+    submitFailures.push(`${what}: ${reason} — ${detail}`);
+    throw new Error(`${what}: ${reason} — ${detail}`);
+  };
+  try {
+    await button.click();
+  } catch (e) {
+    await fail(`제출 클릭이 막힘(${e.message.split('\n')[0]})`);
+  }
+  let timer;
+  const late = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error('late')), RESPONSE_MS);
+  });
+  try {
+    return await Promise.race([response, late]);
+  } catch (e) {
+    return await fail(e.message === 'late' ? `응답이 늦음(클릭 뒤 ${RESPONSE_MS / 1000}초 안에 없음)` : `응답 대기 실패(${e.message.split('\n')[0]})`);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 async function newContext() {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
   ctx.setDefaultTimeout(12000);
   contexts.push(ctx);
-  ctx.on('page', (p) => p.on('pageerror', (e) => pageErrors.push(`[${section}] ${e.message}`)));
+  const n = contexts.length;
+  ctx.on('page', (p) => {
+    p.on('pageerror', (e) => pageErrors.push(`[${section}] ${e.message}`));
+    watchTraffic(p, n);
+  });
   return ctx;
 }
 
@@ -329,7 +377,7 @@ async function sectionB() {
   await tab1.bringToFront();
   await sleep(1500);
   check((await first.count()) === 1 && (await first.getByLabel(/내용/).inputValue()) === SECRET, '같은 사용자의 새 로그인: 다른 탭의 창·입력이 그대로');
-  const [saved] = await Promise.all([tab1.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/api/v1/activities')), first.getByRole('button', { name: '기록' }).click()]);
+  const saved = await submitAndWait(tab1, first.getByRole('button', { name: '기록' }), (r) => r.request().method() === 'POST' && r.url().endsWith('/api/v1/activities'), '활동 기록');
   check(saved.status() === 201, `이어서 저장(새 세션) → ${saved.status()}`);
   await first.waitFor({ state: 'detached' });
 
@@ -408,10 +456,7 @@ async function sectionC() {
     return dlg;
   };
   const submit = async (p, dlg, path) => {
-    const [res] = await Promise.all([
-      p.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes(`/api/v1/${path}/`) && r.url().endsWith('/actions/reopen')),
-      dlg.getByRole('button', { name: '재개', exact: true }).click(),
-    ]);
+    const res = await submitAndWait(p, dlg.getByRole('button', { name: '재개', exact: true }), (r) => r.request().method() === 'POST' && r.url().includes(`/api/v1/${path}/`) && r.url().endsWith('/actions/reopen'), '재개');
     return { status: res.status(), body: await res.json().catch(() => null), sent: res.request().postDataJSON() };
   };
 
@@ -567,10 +612,7 @@ async function sectionF() {
 
   await a.goto(`${base}/admin/roles?role=${role.id}`, { waitUntil: 'networkidle' });
   await a.locator('tr[data-permission="lead.read"] select').selectOption('');
-  const [put] = await Promise.all([
-    a.waitForResponse((r) => r.request().method() === 'PUT' && r.url().endsWith('/permissions')),
-    a.getByRole('button', { name: '권한 저장' }).click(),
-  ]);
+  const put = await submitAndWait(a, a.getByRole('button', { name: '권한 저장' }), (r) => r.request().method() === 'PUT' && r.url().endsWith('/permissions'), '권한 저장');
   const body = await put.json();
   check(put.status() === 200 && body.ownershipWarningsTotal === 1, `Lead 조회를 뺀 권한 저장 → ${put.status()}, 서버 경고 ${body.ownershipWarningsTotal}명 ${JSON.stringify(body.ownershipWarnings?.map((w) => [w.openLeads, w.openOpportunities]))}`);
   await banner.waitFor();
@@ -603,10 +645,7 @@ async function sectionF() {
   const dlg = a.getByRole('dialog', { name: /역할을 변경합니다/ });
   await dlg.locator('[data-role="INTEGRATION_OPERATOR"] input').check();
   await dlg.locator(`[data-role="${role.code}"] input`).uncheck();
-  const [assign] = await Promise.all([
-    a.waitForResponse((r) => r.request().method() === 'PUT' && r.url().endsWith('/roles')),
-    dlg.getByRole('button', { name: '역할 변경' }).click(),
-  ]);
+  const assign = await submitAndWait(a, dlg.getByRole('button', { name: '역할 변경' }), (r) => r.request().method() === 'PUT' && r.url().endsWith('/roles'), '역할 변경');
   const assigned = await assign.json();
   check(assign.status() === 200 && assigned.ownershipWarningsTotal === 1, `역할 배정 변경 → ${assign.status()}, 서버 경고 ${assigned.ownershipWarningsTotal}명`);
   await banner.waitFor();
@@ -618,10 +657,7 @@ async function sectionF() {
   const op = roles.find((r) => r.code === 'INTEGRATION_OPERATOR');
   await a.goto(`${base}/admin/roles?role=${op.id}`, { waitUntil: 'networkidle' });
   await a.locator('[data-action="restore-defaults"]').click();
-  const [restore] = await Promise.all([
-    a.waitForResponse((r) => r.url().endsWith('/actions/restore-defaults')),
-    a.getByRole('dialog').getByRole('button', { name: '기본값 복원' }).click(),
-  ]);
+  const restore = await submitAndWait(a, a.getByRole('dialog').getByRole('button', { name: '기본값 복원' }), (r) => r.url().endsWith('/actions/restore-defaults'), '기본값 복원');
   const restored = await restore.json();
   check(restore.status() === 200 && restored.version === op.version && restored.ownershipWarningsTotal >= 1, `바뀐 것 없는 기본값 복원 → ${restore.status()}, version 그대로 ${restored.version === op.version}, 경고 ${restored.ownershipWarningsTotal}명`);
   await banner.waitFor();
@@ -653,10 +689,7 @@ async function sectionD() {
   await a.goto(`${base}/admin/users`, { waitUntil: 'networkidle' });
   await a.getByLabel('사용자 검색').fill(victim.email);
   await a.getByText(victim.email).first().click();
-  const [unlock] = await Promise.all([
-    a.waitForResponse((r) => r.url().endsWith('/actions/unlock-login')),
-    a.getByRole('button', { name: '로그인 잠금 해제' }).click(),
-  ]);
+  const unlock = await submitAndWait(a, a.getByRole('button', { name: '로그인 잠금 해제' }), (r) => r.url().endsWith('/actions/unlock-login'), '로그인 잠금 해제');
   check(unlock.status() < 300, `관리자 화면의 잠금 해제 → ${unlock.status()}`);
   await a.getByText(`'${victim.name}' 사용자의 로그인 잠금을 해제 처리했습니다.`, { exact: false }).waitFor();
   const free = await userPage(victim.email);
@@ -675,10 +708,7 @@ async function sectionD() {
     if (!(await box.isChecked())) await box.check();
   };
   const submit = async () => {
-    const [res] = await Promise.all([
-      a.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/api/v1/admin/users')),
-      dlg.getByRole('button', { name: '등록' }).click(),
-    ]);
+    const res = await submitAndWait(a, dlg.getByRole('button', { name: '등록' }), (r) => r.request().method() === 'POST' && r.url().endsWith('/api/v1/admin/users'), '등록');
     await sleep(500);
     return { status: res.status(), body: await res.json().catch(() => null), retryAfter: res.headers()['retry-after'] };
   };
@@ -844,10 +874,7 @@ async function sectionG() {
     const dlg = page.getByRole('dialog').last();
     await dlg.locator('select').selectOption({ value: blind.id });
     await setRoles(blind.id, ['INTEGRATION_OPERATOR']);
-    const [res] = await Promise.all([
-      page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes(`/api/v1/${path}/`)),
-      dlg.locator('[data-action="submit"]').click(),
-    ]);
+    const res = await submitAndWait(page, dlg.locator('[data-action="submit"]'), (r) => r.request().method() === 'POST' && r.url().includes(`/api/v1/${path}/`), '제출');
     const body = await res.json().catch(() => null);
     check(res.status() === 422, `${kind} 단건 이관: 조회 권한 없는 후보 → ${res.status()} ${JSON.stringify(body?.errors?.map((e) => `${e.field}:${e.code}`))}`);
     await sleep(800);
@@ -871,7 +898,7 @@ async function sectionG() {
       await sleep(delay);
       await route.continue().catch(() => {});
     });
-    const [res] = await Promise.all([p.waitForResponse((r) => r.request().method() !== 'GET' && r.url().includes('/api/v1/')), submit.click()]);
+    const res = await submitAndWait(p, submit, (r) => r.request().method() !== 'GET' && r.url().includes('/api/v1/'), title);
     await sleep(delay * 4 + 3000);
     const notice = await p.getByText(LOST).count();
     const kept = await dlg.locator('input, textarea').evaluateAll((els) => els.some((e) => e.value.includes('G입력'))).catch(() => false);
@@ -922,6 +949,8 @@ async function main() {
     for (const name of names) {
       section = name;
       steps = [];
+      traffic = [];
+      submitFailures = [];
       console.log(`--- ${name} 시작 ${stamp()}`);
       try {
         await SECTIONS[name]();
@@ -931,6 +960,7 @@ async function main() {
       const failed = steps.filter((s) => !s.ok).length;
       failedTotal += failed;
       writeFileSync(path.join(OUT, `live-p7-flow-${name}.md`), `# live-p7-flow ${name}\n\n${steps.map((s) => `- ${s.note ? '참고' : s.ok ? '통과' : '**실패**'} ${s.text}`).join('\n')}\n\n실패 ${failed}건\n`);
+      if (failed) writeFileSync(path.join(OUT, `live-p7-flow-${name}-failure.log`), [...submitFailures, '', ...traffic, ''].join('\n'));
       console.log(`--- ${name} 끝 ${stamp()} 실패 ${failed}`);
       admin = undefined;
       for (const c of contexts.splice(0)) await c.close().catch(() => {});
