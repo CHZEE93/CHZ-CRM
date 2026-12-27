@@ -18,7 +18,7 @@ from sqlalchemy import Engine, text
 
 from chz_crm.modules.iam.application.tokens import password_change_key
 from chz_crm.modules.iam.domain.auth import LockoutPolicy
-from chz_crm.modules.iam.public import SecurityEventReason, SecurityEventType
+from chz_crm.modules.iam.public import SecurityEventReason, SecurityEventType, unlock_account
 from chz_crm.shared.config import Settings
 from chz_crm.shared.model import new_id
 from tests.conftest import T0
@@ -364,3 +364,62 @@ def test_correct_password_racing_the_fifth_failure_only_one_wins(
             assert row["failed_count"] == 5 and row["locked_until"] is not None
         else:
             assert row["failed_count"] == 1 and row["locked_until"] is None
+
+
+def _unlock_race_round(auth: AuthApp, acct: Account) -> int:
+    """같은 계정에 수동 해제(관리 행위 트랜잭션)와 틀린 로그인을 동시에 보낸다. 로그인 상태 코드를 돌려준다."""
+    barrier = threading.Barrier(2)
+    hooks = auth.app.state.hooks
+    client = auth.new_client()
+
+    def fail() -> int:
+        barrier.wait(LONG_WAIT)
+        return int(login(client, acct, "bad-race").status_code)
+
+    def unlock() -> None:
+        barrier.wait(LONG_WAIT)
+        now = auth.clock.now()
+        auth.database.unit_of_work(now=now, tenant=None).run(
+            lambda s: unlock_account(
+                s,
+                hooks,
+                user_id=acct.user_id,
+                now=now,
+                actor_user_id=acct.user_id,
+                settings=auth.app.state.settings,
+            )
+        )
+
+    try:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            code = pool.submit(fail)
+            done = pool.submit(unlock)
+            done.result()
+            return code.result()
+    finally:
+        client.close()
+
+
+@pytest.mark.parametrize("seeded", [5, 4])
+def test_manual_unlock_racing_a_failure(
+    make_auth_app: AuthAppFactory, owner_engine: Engine, admin_engine: Engine, seeded: int
+) -> None:
+    """수동 해제와 같은 계정의 실패가 겹친다(P7 §3 시험할 것). 키 행 잠금 순서대로 차례가 정해진다.
+
+    잠긴 계정(5): 해제가 먼저면 실패가 1회째(401, 1), 실패가 먼저면 잠금 중 429(미집계) 뒤 해제(0). 이벤트 1건.
+    잠기기 직전(4): 해제가 먼저면 1회째(401, 1, 이벤트 없음), 실패가 먼저면 5회째 잠금 뒤 해제(401, 0, MANUAL 1건).
+    """
+    auth = make_auth_app(**WIDE_POOLS)
+    outcomes: set[tuple[int, int, int]] = set()
+    for _ in range(8):
+        acct = create_account(owner_engine)
+        locked = T0 + timedelta(minutes=1) if seeded == 5 else None
+        _seed(admin_engine, throttle_key(acct.email), seeded, locked)
+        auth.recorder.events.clear()
+        code = _unlock_race_round(auth, acct)
+        row = throttle_row(admin_engine, acct.email)
+        assert row["locked_until"] is None
+        manual = [e for e in auth.recorder.events if e.reason is SecurityEventReason.MANUAL]
+        outcomes.add((code, row["failed_count"], len(manual)))
+    allowed = {(401, 1, 1), (429, 0, 1)} if seeded == 5 else {(401, 1, 0), (401, 0, 1)}
+    assert outcomes <= allowed, outcomes

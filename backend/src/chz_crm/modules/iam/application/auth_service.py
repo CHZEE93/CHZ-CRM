@@ -539,22 +539,26 @@ def unlock_account(
     actor_user_id: UUID,
     settings: Settings,
 ) -> bool:
-    """운영 관리자의 수동 잠금 해제(owner-decisions §6). 그 사용자 이메일 키의 실패 횟수·잠금을 지운다.
-    잠겨 있지 않으면 False. `settings`는 실패 제한 키(HMAC 비밀 키)를 얻는 데 쓴다.
+    """운영 관리자의 수동 잠금 해제(owner-decisions §6·§8 C-5, P7 §3). 그 사용자 이메일 키의 로그인 실패 횟수·잠금을
+    지운다(잠겨 있지 않아도 횟수는 0 — P7 §3-5 "초기화: 수동 해제"). 잠겨 있었을 때만 True와 보안 이벤트
+    `ACCOUNT_UNLOCKED`(사유 `MANUAL`, 행위자)를 남긴다. 비밀번호 변경 오입력 잠금(다른 키)은 건드리지 않는다.
+    `settings`는 실패 제한 키(HMAC 비밀 키)를 얻는 데 쓴다.
 
-    호출하는 쪽 트랜잭션(관리 행위)에서 부르고, 보안 이벤트도 같은 세션에 기록한다(행위가 롤백되면 함께 롤백).
-    사용자 관리 API는 이 Task 범위 밖이다.
+    호출하는 쪽 트랜잭션(관리 행위 `POST /admin/users/{id}/actions/unlock-login`)에서 부르고, 보안 이벤트도 같은
+    세션에 기록한다(행위가 롤백되면 함께 롤백). 키 행을 잠근 뒤 판단하므로 같은 키의 로그인 시도와는 행 잠금 순서로
+    차례가 정해진다.
     """
     user = repo.get_user(session, user_id)
     if user is None:
         return False
-    key = tokens.login_key(policy_from_settings(settings).throttle_secret, user.email)
+    key = tokens.login_key(
+        policy_from_settings(settings).throttle_secret, normalize_email(user.email)
+    )
     throttle = repo.lock_throttle(session, key, now)
-    if not LockoutState(throttle.failed_count, throttle.locked_until).is_locked(now):
-        if throttle.failed_count == 0:
-            session.delete(throttle)  # 방금 만든 빈 행을 남기지 않는다
+    was_locked = LockoutState(throttle.failed_count, throttle.locked_until).is_locked(now)
+    session.delete(throttle)  # 횟수·잠금 초기화 = 행 삭제(방금 만든 빈 행도 남기지 않는다)
+    if not was_locked:
         return False
-    session.delete(throttle)
     _record(
         hooks,
         session,

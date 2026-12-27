@@ -52,6 +52,7 @@ from chz_crm.modules.iam.application import (
     admin_codes,
     admin_company,
     admin_users,
+    auth_service,
     rbac_admin,
     role_admin,
 )
@@ -783,14 +784,23 @@ def build_router() -> APIRouter:
         dependencies=[Depends(USER_MANAGE.declared)],
         responses=problem_responses(401, 403, 404),
     )
-    def unlock_login(user_id: UUID, runner: CommandRunnerDep) -> Response:
+    def unlock_login(user_id: UUID, request: Request, runner: CommandRunnerDep) -> Response:
         """로그인 잠금 해제(v1.0.36, P7 §3, 오너 C-5). 그 사용자의 로그인 실패 횟수와 잠금을 지운다. 잠겨 있지
         않아도 204(본문 없음). `If-Match` 없음(버전 있는 자원이 아니다). 검사 순서: 권한 → 같은 기업 구성원(아니면
         404) → 해제. 잠겨 있었으면 보안 이벤트 `ACCOUNT_UNLOCKED`(사유 `MANUAL`, 행위자)를 남긴다.
         비밀번호 변경 화면의 오입력 잠금은 풀지 않는다(로그인 잠금만)."""
 
         def execute(ctx: CommandContext) -> CommandResult:
-            raise NotImplementedError("P7 BE-3b에서 구현(계약 커밋은 선언만)")
+            row: admin_users.UserRow = ctx.target
+            auth_service.unlock_account(
+                ctx.session,
+                ctx.hooks,
+                user_id=row.user.id,
+                now=ctx.now,
+                actor_user_id=ctx.tenant.user_id,
+                settings=request.app.state.settings,
+            )
+            return CommandResult(None, status=204)
 
         return runner.run(
             Command(
