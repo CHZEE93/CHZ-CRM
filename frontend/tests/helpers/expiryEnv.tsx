@@ -33,6 +33,9 @@ export function expiryServer() {
     idle: 1800,
     absolute: 43_200,
     csrf: 1,
+    mustChange: false,
+    /** `/auth/me`의 응답 지연(ms) — 남은 초는 요청을 받은 때의 값이다 */
+    delayMe: 0,
     calls: [] as Call[],
     /** 이 경로의 응답을 붙든다 */
     hold: null as null | { path: string; release: Promise<void> },
@@ -47,7 +50,7 @@ export function expiryServer() {
     companySettings: { baseCurrency: 'KRW', currencyMinorUnit: 0, timezone: 'Asia/Seoul', locale: 'ko-KR' },
     stages: [],
     csrfToken: `csrf-${state.csrf}`,
-    mustChangePassword: false,
+    mustChangePassword: state.mustChange,
   });
   const company = { id: 'c1', name: '데모 기업', baseCurrency: 'KRW', baseCurrencyMinorUnit: 0, timezone: 'Asia/Seoul', locale: 'ko-KR', settings: {}, version: 1, availableActions: [{ action: 'update', enabled: true, reasonCode: null }] };
   const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -65,7 +68,11 @@ export function expiryServer() {
     if (path === '/auth/logout') return new Response(null, { status: 204 });
     if (state.expired) return problem(401, 'SESSION_EXPIRED');
     if (state.hold?.path === path) await state.hold.release;
-    if (path === '/auth/me') return json(me());
+    if (path === '/auth/me') {
+      const body = me();
+      if (state.delayMe) await new Promise((r) => setTimeout(r, state.delayMe));
+      return json(body);
+    }
     if (path === '/admin/company') {
       if (method === 'GET') return json(company);
       if (state.forbidSave) return problem(403, 'FORBIDDEN');

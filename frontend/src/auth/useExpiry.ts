@@ -21,13 +21,17 @@ const EXTEND_BEFORE_MS = 60_000;
 const WRITING_MS = 5 * 60_000;
 /** 타이머가 늦어지는 것(절전·숨은 탭)에 대비한 최대 간격 */
 const MAX_WAIT_MS = 30_000;
+/** 만료 확인 `/auth/me` 사이의 최소 간격 — 서버의 남은 초가 0·1이어도 요청이 몰리지 않는다. 가림은 이 간격을 기다리지 않는다 */
+const MIN_CHECK_GAP_MS = 1_000;
+
+const leftOf = (e: Expiry) => Math.min(remaining(e.idleAt), remaining(e.absoluteAt));
 
 interface Options {
   /** 타이머를 돌리는가(로그인돼 있고 만료 창이 떠 있지 않음) */
   active: boolean;
   expiry: Expiry | undefined;
-  /** 백그라운드 `/auth/me` — 세션이 살아 있으면 받아들인다(새 `expiry`) */
-  probe: () => Promise<void>;
+  /** 백그라운드 `/auth/me` — 세션이 살아 있으면 받아들이고 새 `expiry`를 돌려준다 */
+  probe: () => Promise<Expiry | undefined>;
   /** 일반 `/auth/me` — 유휴 시간을 늘린다 */
   extend: () => Promise<void>;
 }
@@ -37,20 +41,34 @@ export function useExpiry({ active, expiry, probe, extend }: Options): { cover: 
   const times = useRef<Expiry | undefined>(expiry);
   const calls = useRef({ probe, extend });
   const busy = useRef(false);
-  const verifiedAt = useRef(-Infinity);
+  const checkedAt = useRef(-Infinity);
+  const gone = useRef(false);
 
   useEffect(() => {
     calls.current = { probe, extend };
   });
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+    };
+  }, []);
 
   const verify = useCallback(async () => {
     if (busy.current) return;
     busy.current = true;
-    verifiedAt.current = performance.now();
     focusManager.setFocused(false); // 같은 순간의 창 복귀 재조회가 먼저 나가지 않게
     setCover('checking');
     try {
-      await calls.current.probe();
+      // 서버가 남은 시간 0을 주고도 살아 있다고 하면(경계) 가린 채 간격을 두고 다시 묻는다 — 곧 401이 오거나 남은 시간이 는다
+      for (;;) {
+        const wait = checkedAt.current + MIN_CHECK_GAP_MS - performance.now();
+        if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+        if (gone.current) return;
+        checkedAt.current = performance.now();
+        const next = await calls.current.probe();
+        if (!next || leftOf(next) > 0) break;
+      }
       setCover(null);
     } catch (e) {
       // 401은 만료 신호가 창을 띄운다
@@ -82,22 +100,19 @@ export function useExpiry({ active, expiry, probe, extend }: Options): { cover: 
     if (!running) return;
     let timer: ReturnType<typeof setTimeout>;
     let extendedFor: number | null = null;
-    let first = true;
     const tick = () => {
       clearTimeout(timer);
       const t = times.current!;
       const idle = remaining(t.idleAt);
       const absolute = remaining(t.absoluteAt);
       const left = Math.min(idle, absolute);
-      // 서버가 남은 시간 0을 주고도 살아 있다고 하면(경계) 잇따라 확인하지 않게, 방금(5초 안) 확인했으면 잠깐 뒤에
-      if (left <= 0 && (!first || performance.now() - verifiedAt.current >= 5000)) {
+      if (left <= 0) {
         void verify();
         // 살아 있다는 답이 곧바로 와 `checking`이 그려지지 않아도 타이머가 끊기지 않게 다음 검사를 잡는다(가려지면 정리된다)
-        timer = setTimeout(tick, 5000);
+        timer = setTimeout(tick, MIN_CHECK_GAP_MS);
         return;
       }
-      first = false;
-      if (left > 0 && idle < absolute && left <= EXTEND_BEFORE_MS && userActive(WRITING_MS) && extendedFor !== t.idleAt.wall) {
+      if (idle < absolute && left <= EXTEND_BEFORE_MS && userActive(WRITING_MS) && extendedFor !== t.idleAt.wall) {
         extendedFor = t.idleAt.wall;
         void calls.current.extend().catch(() => {});
       }
