@@ -3,7 +3,7 @@
 //
 //   (백엔드: 빈 볼륨의 자기 compose 프로젝트 api. CRM_SESSION_IDLE_TIMEOUT_MINUTES=2, CRM_LOGIN_IP_MAX_ATTEMPTS=300,
 //    provisioning admin 두 번 — ci-admin@ / b-admin@ (서로 다른 기업))
-//   CRM_DEV_API=http://127.0.0.1:<port> CRM_FLOW_PASSWORD=… npm run live-p7-flow -- [a b c e f p6 d]
+//   CRM_DEV_API=http://127.0.0.1:<port> CRM_FLOW_PASSWORD=… npm run live-p7-flow -- [a b c e f g p6 d]
 //
 // 비밀번호는 환경 변수로만 받고 출력하지 않는다. 데이터는 전부 가상. 결과: docs/admin-check/live-p7-flow-<항목>.md.
 import { chromium } from '@playwright/test';
@@ -815,11 +815,105 @@ async function sectionP6() {
   }
 }
 
-const SECTIONS = { a: sectionA, b: sectionB, c: sectionC, d: sectionD, e: sectionE, f: sectionF, p6: sectionP6 };
+// ================================================================ G 입력 미저장 안내(조회 범위 축소)와 단건 이관 422
+const LOST = '입력하던 내용은 저장되지 않았습니다.';
+
+/** 리소스의 권한 범위를 본인으로 좁히고 `without`을 뺀다 */
+async function narrow(roleId, prefix, without) {
+  const a = await adminPage();
+  const d = await ok(a, 'GET', `/admin/roles/${roleId}`);
+  const permissions = d.permissions
+    .filter((r) => r.editable && !without.includes(r.permission))
+    .flatMap((r) => r.grants.map((g) => ({ permission: r.permission, scope: r.permission.startsWith(prefix) && r.allowedScopes.includes('OWN') ? 'OWN' : g.scope })));
+  return ok(a, 'PUT', `/admin/roles/${roleId}/permissions`, { permissions }, `/admin/roles/${roleId}`);
+}
+
+async function sectionG() {
+  // 1) 단건 이관 422 — 고른 뒤에 후보가 조회 권한을 잃는다
+  const mgr = await makeUser('g-mgr', ['SALES_MANAGER']);
+  const blind = await makeUser('g-blind', ['SALES_REP']);
+  const page = await userPage(mgr.email);
+  const acc = await ok(page, 'POST', '/accounts', { name: `G고객 ${tag}` });
+  const lead = await ok(page, 'POST', '/leads', { companyName: `G이관Lead ${tag}`, contactName: '송하준' });
+  const opp = await ok(page, 'POST', '/opportunities', { accountId: acc.id, name: `G이관기회 ${tag}` });
+  for (const [kind, path, id] of [['Lead', 'leads', lead.id], ['영업기회', 'opportunities', opp.id]]) {
+    await setRoles(blind.id, ['SALES_REP']);
+    await page.goto(`${base}/${path}/${id}`, { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: '더보기' }).click();
+    await page.getByRole('menuitem', { name: '소유자 이관' }).click();
+    const dlg = page.getByRole('dialog').last();
+    await dlg.locator('select').selectOption({ value: blind.id });
+    await setRoles(blind.id, ['INTEGRATION_OPERATOR']);
+    const [res] = await Promise.all([
+      page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes(`/api/v1/${path}/`)),
+      dlg.locator('[data-action="submit"]').click(),
+    ]);
+    const body = await res.json().catch(() => null);
+    check(res.status() === 422, `${kind} 단건 이관: 조회 권한 없는 후보 → ${res.status()} ${JSON.stringify(body?.errors?.map((e) => `${e.field}:${e.code}`))}`);
+    await sleep(800);
+    const text = await dlg.innerText();
+    check(text.includes(body?.errors?.[0]?.message ?? '\u0000'), `${kind} 단건 이관: 422 문구가 창에 보임 — ${body?.errors?.[0]?.message}`);
+    check((await dlg.locator('select').count()) === 1, `${kind} 단건 이관: 창이 남음`);
+    note(`${kind} 422 뒤 선택 값: ${(await dlg.locator('select').inputValue()) === blind.id ? '유지' : '비워짐'}`);
+  }
+
+  // 2) 조회 범위 축소 + 늦은 응답. 창을 연 뒤 관리자가 범위를 좁히고 저장 → 403 → 권한 재조회 → 비우고 다시 읽기
+  let n = 0;
+  const scene = async ({ title, prefix, without, own, delay, open }) => {
+    n += 1;
+    const role = await customRole(`G범위${n}`, 'SALES_MANAGER');
+    const user = await makeUser(`g-u${n}`, [role.code]);
+    const p = await userPage(user.email);
+    const ownerUserId = own ? user.id : mgr.id;
+    const { dlg, submit, secret } = await open(p, ownerUserId);
+    await narrow(role.id, prefix, without);
+    if (delay) await p.route('**/api/v1/**', async (route) => {
+      await sleep(delay);
+      await route.continue().catch(() => {});
+    });
+    const [res] = await Promise.all([p.waitForResponse((r) => r.request().method() !== 'GET' && r.url().includes('/api/v1/')), submit.click()]);
+    await sleep(delay * 4 + 3000);
+    const notice = await p.getByText(LOST).count();
+    const kept = await dlg.locator('input, textarea').evaluateAll((els) => els.some((e) => e.value.includes('G입력'))).catch(() => false);
+    const label = `${title} (${own ? '계속 보이는 대상' : '범위 밖이 되는 대상'}, 지연 ${delay}ms)`;
+    note(`${label}: 저장 응답 ${res.status()}, 창의 입력 ${kept ? '남음' : '사라짐'}, 안내 ${notice}개, 주소 ${new URL(p.url()).pathname}`);
+    check(kept ? notice === 0 : notice === 1, `${label}: 입력이 남거나, 사라졌으면 안내 한 줄`);
+    if (!kept) {
+      const after = await p.locator('body').innerText();
+      check(!after.includes('G입력'), `${label}: 입력값을 다시 보여 주지 않음`);
+      if (!own) check(!after.includes(secret), `${label}: 볼 수 없게 된 대상의 이름이 남지 않음`);
+    }
+    await p.context().close();
+  };
+
+  const leadEdit = async (p, ownerUserId) => {
+    const secret = `G범위Lead${n} ${tag}`;
+    const l = await ok(page, 'POST', '/leads', { companyName: secret, contactName: '송하준', ownerUserId });
+    await p.goto(`${base}/leads/${l.id}`, { waitUntil: 'networkidle' });
+    await p.getByRole('button', { name: '수정', exact: true }).click();
+    const dlg = p.getByRole('dialog').last();
+    await dlg.locator('input[type="text"]:not([role="combobox"])').first().fill(`G입력 ${tag}`);
+    return { dlg, submit: dlg.locator('[data-action="submit"]'), secret };
+  };
+  const taskCancel = async (p, ownerUserId) => {
+    const secret = `G범위Task${n} ${tag}`;
+    const t = await ok(page, 'POST', '/tasks', { title: secret, dueDate: new Date().toISOString().slice(0, 10), accountId: acc.id, ownerUserId });
+    await p.goto(`${base}/tasks?task=${t.id}`, { waitUntil: 'networkidle' });
+    await p.getByRole('button', { name: 'Task 취소' }).click();
+    const dlg = p.getByRole('dialog').last();
+    await dlg.getByLabel('취소 사유').fill('G입력 사유');
+    return { dlg, submit: dlg.locator('[data-action="cancel-confirm"]'), secret };
+  };
+  for (const delay of [0, 1500]) await scene({ title: 'Lead 수정 창', prefix: 'lead.', without: ['lead.update'], own: true, delay, open: leadEdit });
+  await scene({ title: 'Lead 수정 창', prefix: 'lead.', without: ['lead.update'], own: false, delay: 1500, open: leadEdit });
+  await scene({ title: 'Task 취소 창(사유)', prefix: 'task.', without: ['task.cancel'], own: true, delay: 1500, open: taskCancel });
+}
+
+const SECTIONS = { g: sectionG, a: sectionA, b: sectionB, c: sectionC, d: sectionD, e: sectionE, f: sectionF, p6: sectionP6 };
 
 async function main() {
   const wanted = process.argv.slice(2);
-  const names = wanted.length ? wanted : ['a', 'b', 'c', 'e', 'f', 'p6', 'd'];
+  const names = wanted.length ? wanted : ['a', 'b', 'c', 'e', 'f', 'g', 'p6', 'd'];
   const server = await createServer({ root: FRONTEND_DIR, logLevel: 'error', server: { port: PORT, strictPort: true, host: 'localhost' } });
   await server.listen();
   base = `http://localhost:${PORT}`;
