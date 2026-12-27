@@ -160,8 +160,8 @@ export interface TaskLink {
 export function taskLinks(t: Pick<Task, 'opportunity' | 'lead' | 'account'>): TaskLink[] {
   const out: TaskLink[] = [];
   // 읽을 수 없는 거래는 이름 대신 안내, 링크 없음(P7 §5)
-  if (t.opportunity) out.push({ kind: 'opportunity', id: t.opportunity.id, ...(t.opportunity.restricted ? { label: RESTRICTED_LINK } : { label: t.opportunity.name ?? '', to: `/opportunities/${encodeURIComponent(t.opportunity.id)}` }) });
-  if (t.lead) out.push({ kind: 'lead', id: t.lead.id, ...(t.lead.restricted ? { label: RESTRICTED_LINK } : { label: t.lead.companyName ?? '', to: `/leads/${encodeURIComponent(t.lead.id)}` }) });
+  if (t.opportunity) out.push({ kind: 'opportunity', id: t.opportunity.id, ...(t.opportunity.restricted ? { label: RESTRICTED_LINK } : { label: t.opportunity.name ?? '—', to: `/opportunities/${encodeURIComponent(t.opportunity.id)}` }) });
+  if (t.lead) out.push({ kind: 'lead', id: t.lead.id, ...(t.lead.restricted ? { label: RESTRICTED_LINK } : { label: t.lead.companyName ?? '—', to: `/leads/${encodeURIComponent(t.lead.id)}` }) });
   if (t.account) out.push({ kind: 'account', id: t.account.id, label: t.account.name, to: `/accounts/${encodeURIComponent(t.account.id)}` });
   return out;
 }

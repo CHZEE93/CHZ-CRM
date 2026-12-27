@@ -211,8 +211,8 @@ function LinkedRefs({ a }: { a: ActivityDetail }) {
   const parts = [
     a.account && `${LINK_NOUN.account} ${a.account.name}`,
     a.contact && `${LINK_NOUN.contact} ${a.contact.name}`,
-    a.lead && `${LINK_NOUN.lead} ${a.lead.restricted ? RESTRICTED_LINK : a.lead.companyName}`,
-    a.opportunity && `${LINK_NOUN.opportunity} ${a.opportunity.restricted ? RESTRICTED_LINK : a.opportunity.name}`,
+    a.lead && `${LINK_NOUN.lead} ${a.lead.restricted ? RESTRICTED_LINK : (a.lead.companyName ?? '—')}`,
+    a.opportunity && `${LINK_NOUN.opportunity} ${a.opportunity.restricted ? RESTRICTED_LINK : (a.opportunity.name ?? '—')}`,
   ].filter(Boolean);
   return <span data-slot="link-fixed">{parts.join(' · ') || '—'}</span>;
 }

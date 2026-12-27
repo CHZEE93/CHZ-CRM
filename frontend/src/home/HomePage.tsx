@@ -114,10 +114,10 @@ function taskColumns(user: CurrentUser, tz: string, overdue: boolean): Column<Ta
         const type = x.type as keyof typeof TARGET_PATH;
         return canAny(user, [TARGET_PERM[type]]) ? (
           <Link className="p-link" to={`${TARGET_PATH[type]}/${encodeURIComponent(x.id)}`}>
-            {x.label}
+            {x.label ?? '—'}
           </Link>
         ) : (
-          x.label
+          (x.label ?? '—')
         );
       },
     },

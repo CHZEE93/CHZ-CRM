@@ -231,7 +231,7 @@ export function linksOf(a: ActivityItem, context?: { kind: LinkKind; id: string 
   const skip = (kind: LinkKind, id: string) => context?.kind === kind && context.id === id;
   if (a.account && !skip('account', a.account.id)) out.push({ key: 'account', noun: '고객사', text: a.account.name, to: accountPath(a.account.id), perm: PERM.accountRead });
   if (a.contact && !skip('contact', a.contact.id)) out.push({ key: 'contact', noun: '담당자', text: a.contact.name, to: contactPath(a.contact.id), perm: PERM.contactRead });
-  if (a.lead && !skip('lead', a.lead.id)) out.push({ key: 'lead', noun: 'Lead', ...(a.lead.restricted ? { text: RESTRICTED_LINK } : { text: a.lead.companyName ?? '', to: leadPath(a.lead.id) }), perm: PERM.leadRead });
-  if (a.opportunity && !skip('opportunity', a.opportunity.id)) out.push({ key: 'opportunity', noun: '영업기회', ...(a.opportunity.restricted ? { text: RESTRICTED_LINK } : { text: a.opportunity.name ?? '', to: opportunityPath(a.opportunity.id) }), perm: PERM.opportunityRead });
+  if (a.lead && !skip('lead', a.lead.id)) out.push({ key: 'lead', noun: 'Lead', ...(a.lead.restricted ? { text: RESTRICTED_LINK } : { text: a.lead.companyName ?? '—', to: leadPath(a.lead.id) }), perm: PERM.leadRead });
+  if (a.opportunity && !skip('opportunity', a.opportunity.id)) out.push({ key: 'opportunity', noun: '영업기회', ...(a.opportunity.restricted ? { text: RESTRICTED_LINK } : { text: a.opportunity.name ?? '—', to: opportunityPath(a.opportunity.id) }), perm: PERM.opportunityRead });
   return out;
 }

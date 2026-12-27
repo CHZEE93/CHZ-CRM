@@ -21,6 +21,8 @@ import { REP, patches, renderTasks, rowsLoaded } from './helpers/taskEnv';
 beforeEach(setupDom);
 afterEach(() => cleanup());
 
+/** 가짜 자료의 Lead·영업기회 id */
+const DEAL_ID = /\b(l|op)-\d{4}\b/;
 /** 서랍(dialog) 위에 열린 창 */
 const topDialog = () =>
   waitFor(() => {
@@ -66,6 +68,11 @@ describe('Task', () => {
     await u.click(within(d).getByRole('button', { name: /저장/ }));
     await waitFor(() => expect(patches(server)).toHaveLength(1));
     expect(Object.keys(patches(server)[0]!.body as object)).toEqual(['title']);
+    // 수정 응답으로 화면이 갱신돼도 가려진 채다. 거래 id는 화면·속성(주소·title·aria)에 없다
+    await waitFor(() => expect(screen.queryAllByRole('dialog')).toHaveLength(1));
+    expect(document.querySelector('[data-slot="links"]')!.textContent).toContain(RESTRICTED);
+    expect(dealLinks(document.body)).toEqual([]);
+    expect(document.body.innerHTML).not.toMatch(DEAL_ID);
   });
 
   it('후속 Task: 고정 연결에도 안내를 보인다(null 없음)', async () => {
@@ -127,5 +134,14 @@ describe('홈', () => {
     renderAppAt('/', () => ({ status: 200, headers: {}, body: JSON.stringify(summary) }), FAKE_USERS.SALES_MANAGER);
     await waitFor(() => expect(document.querySelector('[data-area="today"]')?.textContent).toContain(RESTRICTED));
     expect(dealLinks(document.querySelector('[data-area="today"]')!)).toEqual([]);
+  });
+});
+
+describe('문서에 없는 조합(이름 null인데 restricted false) — 깨지지 않게만', () => {
+  const odd = { opportunity: { id: 'o', name: null, opportunityNumber: null, restricted: false }, lead: { id: 'l', companyName: null, restricted: false } };
+
+  it('이름 자리는 —, "null"이나 빈 링크가 아니다', () => {
+    expect(taskLinks({ ...odd, account: null }).map((l) => l.label)).toEqual(['—', '—']);
+    expect(linksOf({ ...odd, account: null, contact: null } as never).map((l) => l.text)).toEqual(['—', '—']);
   });
 });
