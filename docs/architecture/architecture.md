@@ -1,6 +1,7 @@
 # CHZ CRM — Architecture Document
 
 - **버전 1.0 · 2026-11-30 · 오너 결정 반영** (작성: Architect, 초안 2026-11-29)
+- v1.0.34 · 2026-12-27 · P6 문서 묶음 — §6.2(역할 권한 수정·복사로 새 역할, 관리자 API의 `role`·`role_permission` 쓰기). 근거: [P6-roles-stages.md](../project/tasks/P6-roles-stages.md) A, ADR-013 v1.0.33 — 구현된 내용 기재.
 - v1.0.14 · 2026-12-09 · 문서 묶음 p3-batch-2 — §6.3(활동 조회 근거에 조회자가 보는 영업기회의 원본 Lead 활동 추가, 목록·상세·`relatedCounts`가 같은 스코프 함수). 근거: V4-BE 설계 이탈 수용(계약 de45e33).
 - v1.0.8 · 2026-12-02 · PHASE 2 검수 판단 일괄 반영(DOC-P2) — §4.3(`security_event` 기록 = iam 선언·audit 구현 훅, audit는 조회만), §6.1(로그인 실패 제한·CSRF·요청마다 활성 재확인), §6.2(`role_permission.access_level`), §7(live-contract CI 필수, 운영 문서 경로 비활성). 근거: F-04, F-05, F-06.
 - v1.0.5 · 2026-11-30 · F-09 검수 판단 반영 — §4.2(레이어 규칙: application → infrastructure 허용, api → infrastructure 금지, domain의 FastAPI·Starlette 금지), §4.3(의존 허용 = 상류 전체, audit → iam 허용, Integration은 동기 훅 구독, 훅 등록 지점 `composition.py`), §7(CI 프론트엔드 단계, 이미지 접두사). 근거: F-09 (05398a6).
@@ -163,8 +164,8 @@ flowchart TD
 
 ### 6.2 RBAC
 - 권한 문자열: `<resource>.<action>` — 예: `account.read`, `account.update`, `opportunity.change_stage`, `quotation.approve`, `quotation.accept`, `admin.user.manage`.
-- `role_permission(role_id, permission, scope)` — 같은 권한이라도 역할별로 범위가 다르다. (v1.0.8, F-05) 접근 수준 `access_level`(`FULL|SUMMARY`)을 함께 저장하고, scope CHECK는 `OWN`·`COMPANY`만(TEAM은 P1). 런타임 역할은 `role`·`role_permission`을 쓰지 않고 `membership_role`(역할 배정)만 쓴다([ADR-013](adr/ADR-013-rbac-data-scope.md) v1.0.8).
-- 기본 역할(시드, MVP는 고정 세트 — 사용자 정의 역할 편집 UI는 P2) `[DE G1]`:
+- `role_permission(role_id, permission, scope)` — 같은 권한이라도 역할별로 범위가 다르다. (v1.0.8, F-05) 접근 수준 `access_level`(`FULL|SUMMARY`)을 함께 저장하고, scope CHECK는 `OWN`·`COMPANY`만(TEAM은 P1). (v1.0.34, P6) 관리자 API(`admin.role.manage`)가 `role`·`role_permission`(역할 정의)과 `membership_role`(역할 배정)을 쓴다. DB 쓰기 권한은 `crm_app`에만 있고 `crm_worker`는 역할 정의를 쓰지 못한다([ADR-013](adr/ADR-013-rbac-data-scope.md) v1.0.33).
+- 기본 역할(아래 표는 시드 기본값) `[DE G1]`. (v1.0.34, P6) `ADMIN`은 이름·권한·상태가 고정이고, 나머지 역할은 관리자가 권한을 바꿀 수 있다. 새 역할은 `ADMIN`을 뺀 기존 역할을 복사해서만 만든다. 근거: [P6-roles-stages.md](../project/tasks/P6-roles-stages.md) A-1·A-2, [ADR-013](adr/ADR-013-rbac-data-scope.md) v1.0.33:
 
 | 역할 | 핵심 권한 | 기본 범위 |
 |---|---|---|

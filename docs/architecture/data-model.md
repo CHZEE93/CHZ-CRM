@@ -1,6 +1,7 @@
 # CHZ CRM — Data Model / ERD
 
 - **버전 1.0 · 2026-11-30 · 오너 결정 반영** (작성: Architect)
+- v1.0.33 · 2026-12-27 · P6 문서 묶음 — §3.1(`role.version`·`is_active`, 이름 유일, 역할 테이블 런타임 쓰기 범위 — 마이그레이션 0023·0025), §3.2(`pipeline.version`, 단계 키 `CUSTOM_<n>`, 종결 단계 CHECK, 단계 테이블 런타임 쓰기 범위, 단계 관리 범위 — 0024), §3.4(`external_ref.version` — 0025). 근거: docs/project/tasks/P6-roles-stages.md A-10·A-13·B-9 — 구현된 내용 기재.
 - v1.0.23 · 2026-12-13 · §3.2(목록 정렬 인덱스 3개 추가 — `contact(company_id, name, id)`·`account(company_id, name, id)`·`opportunity(company_id, expected_close_date, id)`, 마이그레이션 0022; 컬럼 변경 없음). 근거: 성능 점검 P4(docs/qa/reports/perf-p4.md §4.2·§4.3).
 - v1.0.22 · 2026-12-13 · §3.1(`app_user.must_change_password` boolean NOT NULL DEFAULT false 추가 — 첫 로그인 비밀번호 변경 강제, 마이그레이션 0020; 기존 사용자 false). 근거: P4 오너 결정 ②. `company.updated_at`·`updated_by`(NULL 허용, 마이그레이션 0021 — 기업 설정 변경이 채움, API 응답에는 아직 없음; 기존 행은 NULL = 생성·시드 이후 변경 없음).
 - v1.0.21 · 2026-12-13 · 문서 묶음 p4-batch-3 — §3.1(`company`·`company_membership`·`code_value` `version`, `company.settings` 허용 키·관리 화면 수정 3항목), §3.4(`integration_attempt.action_code`), §5(기간 입력 양끝 포함과 `[시작, 종료)` 변환, Lost 금액 = `expected_amount`, 담당자 진행 건수 = 현재 스냅샷, 통화 묶음). 근거: V7-BE(마이그레이션 0019)·V8-BE·V9-BE(마이그레이션 0018) 구현 — 구현된 내용 기재.
@@ -125,7 +126,7 @@ erDiagram
   login_throttle { string key_hash PK "정규화 이메일 HMAC"; int failed_count; timestamptz locked_until; timestamptz updated_at }
   team { uuid id PK; string name; uuid parent_id; uuid manager_user_id }
   team_member { uuid team_id FK; uuid membership_id FK; boolean is_primary }
-  role { uuid id PK; string code; string name; boolean is_system }
+  role { uuid id PK; string code "시스템 4종 | CUSTOM_n"; string name "기업 안 유일(대소문자 무시)"; boolean is_system; boolean is_active; int version }
   role_permission { uuid role_id FK; string permission; string scope "OWN|COMPANY (TEAM은 P1)"; string access_level "FULL|SUMMARY" }
   membership_role { uuid membership_id FK; uuid role_id FK }
   code_set { uuid id PK; string code "LEAD_SOURCE, LOSS_REASON, DISQUALIFY_REASON, ACCOUNT_CLASS ..."; boolean is_system }
@@ -153,7 +154,10 @@ erDiagram
 - **역할·권한** (v1.0.8, F-05 검수 판단):
   - `role_permission.access_level` `FULL|SUMMARY` — api §3.2 표의 **S**(COMPANY 요약)를 데이터로 표현한다. `/auth/me`의 permissions 항목에 `accessLevel`로 나간다(api §9).
   - `role_permission.scope` CHECK는 **`OWN`·`COMPANY`만**. TEAM은 P1에서 마이그레이션으로 CHECK에 추가한다.
-  - 런타임 역할(`crm_app`)은 `role`·`role_permission`에 **쓰기 권한이 없다**(MVP 역할 정의는 시드 고정). **`membership_role` 쓰기는 `crm_app`에 유지**한다(역할 배정, `admin.role.manage`).
+  - (v1.0.33, P6 — v1.0.8의 "역할 정의에 런타임 쓰기 없음"을 바꿈, 마이그레이션 0023) `crm_app`은 `role` INSERT·UPDATE와 `role_permission` INSERT·UPDATE·DELETE를 가진다. `role` DELETE는 없고(역할은 지우지 않고 끈다) `crm_worker`는 둘 다 쓰지 못한다. **`membership_role` 쓰기는 `crm_app`에 유지**한다(역할 배정, `admin.role.manage`). RLS 정책은 그대로다.
+  - (v1.0.33, 0023) `role.version int NOT NULL DEFAULT 1`(역할 변경의 `If-Match`, 권한 행만 바뀌어도 오른다), `role.is_active boolean NOT NULL DEFAULT true`, `CHECK (NOT is_system OR is_active)`(시스템 역할은 항상 활성). 꺼진 역할은 권한을 주지 않는다.
+  - (v1.0.33, 0023·0025) 역할 이름은 기업 안에서 유일하다(비활성 포함): `UNIQUE(company_id, name)` + 대소문자 무시 유일 인덱스 `(company_id, lower(name))`. 0025는 대소문자만 다른 기존 이름이 있으면 고치지 않고 멈춘다.
+  - (v1.0.33) 새 역할의 코드는 서버가 `CUSTOM_<n>`으로 만든다. 시드 재실행은 이미 있는 역할을 고치지 않고 `ADMIN`의 빠진 권한만 채운다.
   - 소유자 지정·이관·배정에서 **다른 기업 사용자나 없는 사용자를 지정해도 409 `INACTIVE_ASSIGNEE`**로 답한다 — 비활성 사용자와 같은 응답이라 다른 기업·없는 사용자의 존재가 드러나지 않는다(api §6.2).
 - `code_value.requires_note`: 손실 사유 "기타"처럼 메모가 필수인 코드를 화면과 서버가 같은 속성으로 판단한다(Frontend §2.6). 표시명은 설정, 코드와 `requires_note`는 시스템 코드셋에서 변경 불가.
 - `company`: 테넌트 루트. 기업 컬럼 없음, RLS 적용(`id = current_setting('app.company_id')::uuid`), 런타임 역할은 UPDATE만(§2, v1.0.3).
@@ -190,8 +194,8 @@ erDiagram
   contact { uuid id PK; uuid account_id FK "생성 후 변경 불가"; string name; string business_email; string email_normalized; string business_phone; string phone_e164; string job_title; string status "ACTIVE|INACTIVE"; uuid owner_user_id; uuid owner_team_id; jsonb custom_fields; int version }
   account_address { uuid id PK; uuid account_id FK; string type "BILLING|SHIPPING|OTHER"; string line1; string city; string postal_code; string country; boolean is_default }
   lead { uuid id PK; string company_name; string contact_name; string email; string phone; uuid source_code; string status "NEW|CONTACTING|QUALIFIED|CONVERTED|DISQUALIFIED"; uuid disqualify_reason_code; string disqualify_note; string conversion_input_hash; jsonb conversion_result; uuid converted_account_id; uuid converted_contact_id; uuid converted_opportunity_id; timestamptz converted_at; uuid owner_user_id; uuid owner_team_id; jsonb custom_fields; int version }
-  pipeline { uuid id PK; string name; boolean is_default; boolean is_active }
-  pipeline_stage { uuid id PK; uuid pipeline_id FK; string stage_key "QUALIFICATION|PROPOSAL|NEGOTIATION|WON|LOST"; string label; int sort_order; string category "OPEN|WON|LOST"; boolean allows_quote_send; boolean is_active }
+  pipeline { uuid id PK; string name; boolean is_default; boolean is_active; int version }
+  pipeline_stage { uuid id PK; uuid pipeline_id FK; string stage_key "QUALIFICATION|PROPOSAL|NEGOTIATION|WON|LOST|CUSTOM_n"; string label; int sort_order; string category "OPEN|WON|LOST"; boolean allows_quote_send; boolean is_active }
   opportunity { uuid id PK; string opportunity_number; string name; uuid account_id FK "생성 후 변경 불가"; uuid primary_contact_id; uuid pipeline_id FK; uuid stage_id FK; string status "OPEN|WON|LOST"; numeric expected_amount; date expected_close_date; uuid last_open_stage_id; timestamptz closed_at; uuid closed_owner_user_id; numeric won_amount; uuid won_quotation_revision_id "FK 없음"; uuid loss_reason_code; string close_note; uuid source_lead_id; uuid owner_user_id; uuid owner_team_id; jsonb custom_fields; int version }
   opportunity_stage_history { uuid id PK; uuid opportunity_id FK; uuid from_stage_id; uuid to_stage_id; string from_status; string to_status; string transition "ADVANCE|REGRESS|WIN|LOSE|REOPEN|TRANSFER"; string reason; uuid loss_reason_code "LOSE 이력의 실패 사유(code_value 복합 FK)"; uuid owner_user_id_snapshot; numeric amount_snapshot; timestamptz changed_at; uuid changed_by }
   opportunity_contact { uuid opportunity_id FK; uuid contact_id FK; string role }
@@ -241,7 +245,11 @@ erDiagram
 
 #### 영업기회
 
-- 단일 파이프라인, 고정 단계 키 5개. 관리자는 OPEN 단계의 표시명·순서만 바꾼다 (ADR-007).
+- 단일 파이프라인. 기본 단계 키 5개 + 관리자가 추가한 진행 단계 `CUSTOM_<n>`(v1.0.33, P6). 관리자는 진행(OPEN) 단계를 추가하고 표시명·순서·견적 발송 가능 여부를 바꾸고 끄거나 다시 켠다. 성공·실패 단계는 표시명만 바꾼다. 단계는 지우지 않는다 (ADR-007 v1.0.33).
+  - (0024) `pipeline.version int NOT NULL DEFAULT 1`: 단계 설정 전체의 `If-Match`. `pipeline_stage`에는 버전이 없다.
+  - (0024) CHECK: `stage_key`는 기본 키 5개 또는 `CUSTOM_` + 양의 정수, 성공·실패 단계는 항상 활성이고 견적 발송 꺼짐(`category = 'OPEN' OR (is_active AND NOT allows_quote_send)`). 키·범주 일치 CHECK와 유일 제약은 그대로다.
+  - (0024) 런타임 권한: `pipeline`은 `crm_app` SELECT·UPDATE, `pipeline_stage`는 `crm_app` SELECT·INSERT·UPDATE, `crm_worker`는 둘 다 SELECT만. `FOR SHARE`에 UPDATE 권한이 필요해 `pipeline` UPDATE를 남긴다.
+  - 활성 진행 단계 1개 이상, 그중 견적 발송 가능 단계 1개 이상을 유지한다. 열린 기회가 있는 단계는 끌 수 없다(잠금: 규칙 문서 §3.2).
 - `(stage_id, status)` → `pipeline_stage(id, category)` 복합 FK로 상태와 단계 범주의 일치를 DB가 강제 (V-20).
 - 전이표 `[DE 인수 기준 B]`:
 
@@ -258,7 +266,7 @@ erDiagram
   - 유효한 PENDING_APPROVAL/APPROVED/SENT → 요청에 `withdrawQuotation: { reason }`이 있으면 **같은 트랜잭션에서 철회 후 Lost**(한 다이얼로그, 사유·감사는 각각 기록, 함께 저장). 없으면 409 `OPEN_QUOTATION_EXISTS`.
   - 만료된 버전은 규칙 문서 §6과 아래 만료 규칙대로 기록만 한다.
   - Lost가 실패하면 DRAFT 단독 철회도 남지 않는다(같은 트랜잭션).
-- **견적 작성·발송 단계 조건** `[DE Frontend 규칙 4]`: 활성 진행 단계면 견적 작성·개정·승인 요청 가능. **발송만** `allows_quote_send=true`(제안·협상) 단계에서 가능.
+- **견적 작성·발송 단계 조건** `[DE Frontend 규칙 4]`: 활성 진행 단계면 견적 작성·개정·승인 요청 가능. **발송만** `allows_quote_send=true` 단계(시드 기본값은 제안·협상, 단계 관리에서 바꿀 수 있다)에서 가능.
 - **이관** (V-26): 기회·Lead·Account의 소유자 변경은 `transfer` 행위로만(영업 관리자). 기회 이관은 `OpportunityOwnerChangedHook`으로 견적 소유자를 함께 바꾼다. 종료된 기회를 이관해도 실적은 `closed_owner_user_id`에 남는다 `[DE 인수 기준 F]`.
 - 종료 시 `closed_at`(서버 기록 시각), `closed_owner_user_id`. 재개 시 null로 되돌리고 history에 남김.
 - 모든 전이: 조건부 갱신 + 잠금표 + history + Audit.
@@ -348,7 +356,7 @@ erDiagram
   outbox_event { uuid id PK "event_id"; string event_type; int event_version; string aggregate_type; uuid aggregate_id; int aggregate_version; string idempotency_key; uuid correlation_id; uuid causation_id; jsonb payload; string status "PENDING|PROCESSING|SENT|FAILED|DEAD"; int attempts; timestamptz next_attempt_at; timestamptz claimed_at; timestamptz claim_expires_at; text last_error; timestamptz occurred_at; timestamptz sent_at }
   integration_request { uuid id PK; string request_type "SALES_ORDER"; string target_system "ERP"; string target_id; uuid source_revision_id; string idempotency_key; uuid event_id "고정"; jsonb commercial_snapshot "불변"; string commercial_snapshot_hash; string status "PENDING|PROCESSING|SUCCEEDED|RETRYABLE_FAILURE|ACTION_REQUIRED"; string action_code; jsonb action_detail; int auto_attempts; timestamptz next_attempt_at; timestamptz claimed_at; timestamptz claim_expires_at; string external_order_ref; boolean is_mock; int version }
   integration_attempt { uuid id PK; uuid request_id FK; int attempt_no; string trigger "AUTO|MANUAL_RESUME"; jsonb resolved_mapping; timestamptz started_at; timestamptz finished_at; string result "ACCEPTED|DUPLICATE|RETRYABLE_ERROR|PERMANENT_ERROR|ACTION_REQUIRED|CLAIM_EXPIRED"; string action_code "시도 이력 표시용"; text error; uuid trace_id }
-  external_ref { uuid id PK; string system "ERP|MES|WMS"; string target_id; string entity_type "CUSTOMER|PRODUCT|SALES_ORDER"; uuid entity_id; string external_id; string external_code; string external_uom; timestamptz linked_at; uuid linked_by }
+  external_ref { uuid id PK; string system "ERP|MES|WMS"; string target_id; string entity_type "CUSTOMER|PRODUCT|SALES_ORDER"; uuid entity_id; string external_id; string external_code; string external_uom; timestamptz linked_at; uuid linked_by; int version }
   inbox_message { uuid id PK; string source; string message_id; string message_type; jsonb payload; string status "RECEIVED|PROCESSED|FAILED|IGNORED"; text last_error; timestamptz received_at; timestamptz processed_at }
   idempotency_record { uuid id PK; uuid user_id; string idem_key; string request_hash; string status "IN_PROGRESS|COMPLETED"; int response_status; jsonb response_body; jsonb response_headers "ETag·Location만"; string resource_ref; timestamptz expires_at }
   mock_erp_order { uuid id PK; string idempotency_key; string order_ref; string commercial_snapshot_hash; timestamptz created_at }
@@ -359,7 +367,7 @@ erDiagram
 - `outbox_event`: `UNIQUE(company_id, event_type, idempotency_key)` (V-01). 알림성 이벤트 전용(`crm.customer.*`, `crm.quotation.accepted`).
 - `integration_request`: 수주 요청의 **유일한 전달 큐이자 업무 상태** (V-16). `UNIQUE(company_id, request_type, idempotency_key)`, 키 = 수락 버전 ID. **상업 스냅샷**(고객·라인·금액·조건)은 불변이고 해시 대상이다. **매핑(ERP 고객·품목·단위 ID)은 스냅샷에 넣지 않고 전달 시점에 `external_ref`에서 조회**해 `integration_attempt.resolved_mapping`에 남긴다 (V-17, `[DE 인수 기준 D/E]`).
 - `integration_attempt.action_code` (v1.0.21, V7-BE 마이그레이션 0019): 그 시도가 남긴 조치 사유 코드(결과가 ACTION_REQUIRED·PERMANENT_ERROR이거나 재시도 소진일 때 요청 행 `action_code`에 쓴 값과 같음), 그 밖은 NULL. 요청 행의 `action_code`는 정정·재개 후 지워지므로 **시도 이력 표시용**으로 시도 행에 따로 남긴다(연동 요청 상세의 시도 목록 `actionCode`). `UNIQUE(company_id, request_id, attempt_no)`.
-- `external_ref`: `UNIQUE(company_id, system, target_id, entity_type, external_id)`, `UNIQUE(company_id, system, target_id, entity_type, entity_id)`. 품목은 Item + UOM 조합.
+- `external_ref`: `UNIQUE(company_id, system, target_id, entity_type, external_id)`, `UNIQUE(company_id, system, target_id, entity_type, entity_id)`. 품목은 Item + UOM 조합. (v1.0.33, 마이그레이션 0025) `version int NOT NULL DEFAULT 1`: 등록 1, 값(ERP ID·단위)이 바뀐 정정마다 +1, 매핑 정정의 `If-Match`(api §10.2).
 - `idempotency_record`: `UNIQUE(company_id, user_id, idem_key)`, 24시간 보존 (규칙 문서 §7).
   - (v1.0.6, F-07 (733627d)) `response_headers jsonb`: 재생 때 복원할 헤더 — **`ETag`·`Location`만** 저장한다(`Set-Cookie` 등 저장 금지). 정리 인덱스 `(company_id, expires_at)`.
   - (v1.0.6) 일반 기업 테이블 RLS + **`crm_worker` 전용 SELECT·DELETE 정책 `USING (expires_at < now())`**. Worker가 기업 컨텍스트 없이 만료 행만 보고 일 1회 작은 묶음으로 삭제한다. `now()`는 보존 정리 예외(규칙 문서 §6·§7).
