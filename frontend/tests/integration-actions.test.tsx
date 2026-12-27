@@ -296,7 +296,7 @@ describe('매핑 정정: 다른 저장과 경합한 412 (currentVersion null, ap
         raced = true;
         // 다른 저장(마스터 매핑)이 먼저 커밋됐다 — 요청의 version은 그대로, 매핑 값만 바뀌었다
         fake.requestById('ir-31').lines[1]!.mapping = { lineNo: 2, erpItemId: 'ITM-OTHER', erpUom: 'EA' };
-        return { status: 412, body: JSON.stringify({ type: 'x', title: 'T', status: 412, code: 'VERSION_CONFLICT', detail: null, traceId: TRACE, errors: [], related: [], nextAction: null, currentVersion: null }) };
+        return { status: 412, headers: {}, body: JSON.stringify({ type: 'x', title: 'T', status: 412, code: 'VERSION_CONFLICT', detail: null, traceId: TRACE, errors: [], related: [], nextAction: null, currentVersion: null }) };
       }
       return handle(req);
     };
