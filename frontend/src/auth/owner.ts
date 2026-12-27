@@ -42,6 +42,12 @@ function entryState(path: string): Record<string, unknown> | null {
   return typeof state?.idx === 'number' ? state : null; // 브라우저 라우터는 모든 항목에 idx를 둔다
 }
 
+/** 지금 항목에 표시된 사용자(표시가 없으면 undefined) */
+export function entryOwner(path: string): string | undefined {
+  const owner = entryState(path)?.[ENTRY_KEY];
+  return typeof owner === 'string' ? owner : undefined;
+}
+
 /** 지금 항목이 `userId`가 아닌 사용자의 것인가 */
 export function isForeignEntry(userId: string, path: string): boolean {
   const owner = entryState(path)?.[ENTRY_KEY];

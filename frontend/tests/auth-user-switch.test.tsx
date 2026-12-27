@@ -36,10 +36,11 @@ interface Opts {
   /** 재로그인하는 사람의 역할(기본 = A와 같음) */
   otherRole?: RoleKey;
   otherMustChange?: boolean;
+  mustChange?: boolean;
 }
 
 /** A로 시작하는 서버. `expire()` 뒤의 로그인은 `next`가 정한 사람(기본 B) */
-function server({ role = 'SALES_REP', otherRole, otherMustChange = false }: Opts = {}) {
+function server({ role = 'SALES_REP', otherRole, otherMustChange = false, mustChange = false }: Opts = {}) {
   const customers = createFakeCustomerServer({ role: 'rep' });
   const tasks = createFakeTaskServer({ role: 'rep' });
   const integration = createIntegrationFake();
@@ -58,7 +59,7 @@ function server({ role = 'SALES_REP', otherRole, otherMustChange = false }: Opts
       companySettings: { baseCurrency: 'KRW', currencyMinorUnit: 0, timezone: 'Asia/Seoul', locale: 'ko-KR' },
       stages: [{ stageKey: 'PROPOSAL', label: '제안', category: 'OPEN', allowsQuoteSend: true, sortOrder: 20 }],
       csrfToken: `csrf-${who}`,
-      mustChangePassword: who === 'B' && otherMustChange,
+      mustChangePassword: who === 'B' ? otherMustChange : mustChange,
     };
   };
   const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -563,5 +564,88 @@ describe('사용자 전환 뒤 주소 직접 열기·새로 고침·링크·뒤�
     w.stop();
     expect(w.exposed).toEqual([]);
     expect(srv.afterLogin.filter((r) => r.includes('a-1001'))).toEqual([]);
+  });
+
+  /** 앞선 시험이 남긴 앞쪽 기록을 잘라, `history.length`가 지금 위치를 가리키게 한다 */
+  const trimHistory = () => window.history.pushState(null, '', '/');
+
+  /** 로그인·비밀번호 변경 화면의 항목에는 표시가 없고 돌아갈 주소(state.from)만 있다 */
+  async function returnToEntry(length: number) {
+    await go(length - window.history.length);
+  }
+
+  it('이전 사용자가 남긴 로그인 화면 항목으로 돌아가도 그 사용자의 주소·검색어로 옮기지 않는다', async () => {
+    const user = userEvent.setup();
+    const srv = server();
+    trimHistory();
+    open('/accounts?q=%EC%83%98%ED%94%8C', srv, true);
+    await waitFor(() => expect(rows()).toBeGreaterThan(0));
+    await expire(srv);
+    await user.click(within(modal()).getByRole('button', { name: '로그인 화면으로' }));
+    await screen.findByRole('heading', { name: '로그인' });
+    const entry = window.history.length;
+    const router = typeAddress(srv, '/login');
+    await screen.findByRole('heading', { name: '로그인' });
+    await signIn(user, loginForm()!);
+    await landed(router);
+    const before = srv.afterLogin.length;
+    const w = watch();
+    await returnToEntry(entry);
+    await landed(router);
+    w.stop();
+    expect(w.exposed).toEqual([]);
+    expect(router.state.location.search).toBe('');
+    expect(carriesA(srv.afterLogin.slice(before))).toEqual([]);
+  });
+
+  it('그 항목에서 지금 사용자의 세션이 끝나 다시 로그인해도 이전 사용자의 주소로 가지 않는다', async () => {
+    const user = userEvent.setup();
+    const srv = server();
+    trimHistory();
+    open('/accounts?q=%EC%83%98%ED%94%8C', srv, true);
+    await waitFor(() => expect(rows()).toBeGreaterThan(0));
+    await expire(srv);
+    await user.click(within(modal()).getByRole('button', { name: '로그인 화면으로' }));
+    await screen.findByRole('heading', { name: '로그인' });
+    const entry = window.history.length;
+    let router = typeAddress(srv, '/login');
+    await screen.findByRole('heading', { name: '로그인' });
+    await signIn(user, loginForm()!);
+    await landed(router);
+    cleanup();
+    srv.state.expired = true;
+    await returnToEntry(entry);
+    const before = srv.afterLogin.length;
+    router = load(srv);
+    await screen.findByRole('heading', { name: '로그인' });
+    const w = watch();
+    await signIn(user, loginForm()!);
+    await landed(router);
+    w.stop();
+    expect(w.exposed).toEqual([]);
+    expect(router.state.location.search).toBe('');
+    expect(carriesA(srv.afterLogin.slice(before))).toEqual([]);
+  });
+
+  it('이전 사용자가 남긴 비밀번호 변경 화면 항목으로 돌아가도 그 사용자의 주소·검색어로 옮기지 않는다', async () => {
+    const user = userEvent.setup();
+    const srv = server({ mustChange: true });
+    trimHistory();
+    open('/accounts?q=%EC%83%98%ED%94%8C', srv, true);
+    await waitFor(() => expect(window.location.pathname).toBe('/password-change'));
+    const entry = window.history.length;
+    srv.state.expired = true;
+    const router = typeAddress(srv, '/login');
+    await screen.findByRole('heading', { name: '로그인' });
+    await signIn(user, loginForm()!);
+    await landed(router);
+    const before = srv.afterLogin.length;
+    const w = watch();
+    await returnToEntry(entry);
+    await landed(router);
+    w.stop();
+    expect(w.exposed).toEqual([]);
+    expect(router.state.location.search).toBe('');
+    expect(carriesA(srv.afterLogin.slice(before))).toEqual([]);
   });
 });

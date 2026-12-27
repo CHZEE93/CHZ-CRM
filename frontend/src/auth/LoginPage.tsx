@@ -5,12 +5,13 @@
  * 화면 테마 3선택지(FE-05, design-system-mapping §10.3 ③): 카드 아래쪽에 ThemeSetting을 둔다 — 로그인 전에도 바꿀 수 있다. 저장·OS 변경 감지는 main.tsx의 startThemeSync.
  * 세션 만료 로그인 모달(SessionExpiredModal)에는 두지 않는다.
  */
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import { describeError } from '../api';
 import { ThemeSetting } from '../theme/ThemeChoice';
 import { LoadingBox } from '../ui/states';
 import { useAuth } from './AuthProvider';
+import { entryOwner, markEntry, readOwner } from './owner';
 import { LANDING_STATE, PASSWORD_CHANGE_PATH } from './paths';
 import { LoginFields, LoginNoticeBanner, useLoginForm } from './loginForm';
 
@@ -19,6 +20,25 @@ export function safeReturnPath(from: unknown): string {
   if (typeof from !== 'string' || !from.startsWith('/') || from.startsWith('//') || from.startsWith('/\\')) return '/';
   if (from === '/login' || from.startsWith('/login?') || from.startsWith('/login/') || from.startsWith('/login#')) return '/';
   return from;
+}
+
+/**
+ * `/login`·`/password-change`의 돌아갈 주소(state.from). 주소(검색어·id 포함)를 품은 항목이 방문 기록에 남아
+ * 다음 사용자가 뒤로 가기로 닿을 수 있으므로, 그 항목에도 주소를 보던 사용자를 표시한다(owner.ts).
+ * 돌려주는 함수는 그 사용자가 아니면 홈을 준다.
+ */
+export function useReturnPath(): (userId: string | undefined) => string {
+  const location = useLocation();
+  // 항목마다 처음 그릴 때 한 번 읽는다 — 이동한 직후의 재렌더에서는 방문 기록이 이미 다른 항목이다
+  const { from, path, owner } = useMemo(() => {
+    const from = safeReturnPath((location.state as { from?: unknown } | null)?.from);
+    const path = `${location.pathname}${location.search}`;
+    return { from, path, owner: from === '/' ? undefined : (entryOwner(path) ?? readOwner()?.id) };
+  }, [location]);
+  useLayoutEffect(() => {
+    if (owner !== undefined) markEntry(owner, path);
+  }, [location, owner, path]);
+  return (userId) => (owner !== undefined && userId !== undefined && owner !== userId ? '/' : from);
 }
 
 /** 로그인 화면이 열리면 이메일 칸에 초점(키보드만으로 바로 입력) */
@@ -33,8 +53,7 @@ function FocusEmail() {
 export function LoginPage() {
   const auth = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
-  const from = safeReturnPath((location.state as { from?: unknown } | null)?.from);
+  const returnPath = useReturnPath();
   const titleId = useId();
 
   useEffect(() => {
@@ -45,12 +64,14 @@ export function LoginPage() {
     login: auth.login,
     // 같은 사용자의 만료 뒤 재로그인이면 원래 경로, 다른 사용자면 홈(이전 사용자의 화면·캐시를 잇지 않는다)
     // 비밀번호를 바꿔야 하는 계정이면 셸 대신 변경 화면으로(원래 경로는 그대로 넘긴다)
-    onSuccess: ({ userChanged, session }) =>
-      navigate(session.mustChangePassword ? PASSWORD_CHANGE_PATH : userChanged ? '/' : from, { replace: true, state: session.mustChangePassword ? { from: userChanged ? '/' : from } : LANDING_STATE }),
+    onSuccess: ({ userChanged, session }) => {
+      const from = userChanged ? '/' : returnPath(session.user.id);
+      return navigate(session.mustChangePassword ? PASSWORD_CHANGE_PATH : from, { replace: true, state: session.mustChangePassword ? { from } : LANDING_STATE });
+    },
   });
 
   // 이미 로그인한 채 /login을 열었다(만료 상태가 아님) → 원래 경로나 홈으로. 방금 이 화면에서 로그인하는 중(form.busy)에는 onSuccess가 이동한다.
-  if (auth.status === 'authenticated' && !auth.expired && !form.busy) return <Navigate to={from} replace state={LANDING_STATE} />;
+  if (auth.status === 'authenticated' && !auth.expired && !form.busy) return <Navigate to={returnPath(auth.session?.user.id)} replace state={LANDING_STATE} />;
 
   if (auth.status === 'loading') {
     return (
