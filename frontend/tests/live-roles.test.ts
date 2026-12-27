@@ -27,6 +27,7 @@ describe.skipIf(!base || !adminEmail || !adminPassword)('실제 백엔드 — �
   let system: RoleSummary[];
   let mine: RoleDetail; // 이 파일이 복사해 만든 역할
   const made: string[] = []; // 만든 사용자 id
+  const madeRoles: string[] = []; // 만든 역할 id — 끝나면 끈다(역할은 지울 수 없다)
 
   const list = async () => (await admin.api.get<AdminRoleList>('/admin/roles', { query: { includeInactive: true } })).data.items;
   const detail = async (id: string, c: Client = admin) => (await c.api.get<RoleDetail>(`/admin/roles/${id}`)).data;
@@ -55,6 +56,11 @@ describe.skipIf(!base || !adminEmail || !adminPassword)('실제 백엔드 — �
     for (const id of made) {
       const u = (await admin.api.get<AdminUserOut>(`/admin/users/${id}`)).data;
       if (u.status === 'ACTIVE') await admin.api.prepareAction(`/admin/users/${id}/actions/deactivate`, u).send();
+    }
+    // 사용자를 먼저 껐으므로 활성 구성원이 없다(ROLE_IN_USE는 활성 구성원만 센다)
+    for (const id of madeRoles) {
+      const r = await detail(id);
+      if (r.isActive) await prepareRoleAction(admin.api, r, 'deactivate').send();
     }
   });
 
@@ -92,6 +98,7 @@ describe.skipIf(!base || !adminEmail || !adminPassword)('실제 백엔드 — �
     expect(res.status).toBe(201);
     expect(res.data.permissions.every((p) => p.defaultGrants === null)).toBe(true);
     mine = res.data;
+    madeRoles.push(mine.id);
     expect(mine).toMatchObject({ name: `대조역할 Case ${t}`, isSystem: false, isActive: true, assignedCount: 0 });
     expect(mine.code).toMatch(/^CUSTOM_\d+$/);
     expect(mine.permissions.map((p) => p.grants)).toEqual(source.permissions.map((p) => p.grants));
@@ -151,6 +158,7 @@ describe.skipIf(!base || !adminEmail || !adminPassword)('실제 백엔드 — �
 
   it('배정 없는 복사 역할: 비활성화 → 선택지에서 빠짐 → 재활성화, 낡은 If-Match 412', async () => {
     const spare = (await prepareCopyRole(admin.api, { name: `대조여분 ${t}`, sourceRoleId: mine.id }).send()).data;
+    madeRoles.push(spare.id);
     const choices = async () => (await admin.api.get<AdminRoleList>('/admin/roles')).data.items.map((r) => r.id);
     const off = (await prepareRoleAction(admin.api, spare, 'deactivate').send()).data;
     expect(off).toMatchObject({ isActive: false, version: spare.version + 1 });
