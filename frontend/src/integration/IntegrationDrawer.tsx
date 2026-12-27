@@ -8,12 +8,13 @@
  * 견적 본문·수락 증빙·영업 메모로 가는 링크는 두지 않는다(§9.3 [DE G 보완]). 시각은 서버 값을 기업 시간대로 표기만 한다.
  */
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { describeReason } from '../api/errorCatalog';
 import { formatMoney } from '../api/decimal';
 import { detailQuery } from '../api/query';
 import { stampIn } from '../activity/time';
 import { useCompanySettings } from '../auth/UserContext';
-import { Defs } from '../customer/detailParts';
+import { Defs, GoneDrawer, useGoneError } from '../customer/detailParts';
 import { Drawer } from '../detail/Drawer';
 import { ErpStatusChip } from '../quotation-accept/ErpStatus';
 import { ErrorContent, LoadingBox, stateAttrs } from '../ui/states';
@@ -59,11 +60,17 @@ export function IntegrationDrawer({ item, id, onClose, onRetry, onMapping }: Int
   const tz = useCompanySettings()?.timezone;
   const q = useQuery(detailQuery<IntegrationRequestDetail>(api, INTEGRATION_RESOURCE, id));
   const d = q.data?.data;
+  const gone = useGoneError(q);
+  const [seen, setSeen] = useState(false);
+  if (d && !seen) setSeen(true);
   const head = d ?? item;
   const retry = findAction(d, 'retry');
   const mapping = findAction(d, 'update-mappings');
   const canMap = !!mapping?.enabled;
   const last = d ? lastAttempt(d) : null;
+
+  // 없어졌거나 볼 수 없게 된 요청은 목록에서 가져온 값도 보이지 않는다(보여 준 적이 없는 없는 id는 아래의 오류 + 다시 시도)
+  if (gone && (item || seen)) return <GoneDrawer title="연동 요청" noun="연동 요청을" region={REGION_DRAWER} error={gone} onClose={onClose} />;
 
   return (
     <Drawer

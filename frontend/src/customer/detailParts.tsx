@@ -5,11 +5,14 @@
  *  - `Defs`             정의 목록(라벨 · 값)
  */
 import type { UseQueryResult } from '@tanstack/react-query';
-import { Fragment, useEffect, type ComponentProps, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type ComponentProps, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { ApiResponse } from '../api/client';
 import { describeError } from '../api/errorCatalog';
 import { isApiErrorOf } from '../api/problem';
+import { isGone } from '../api/query';
+import { Drawer } from '../detail/Drawer';
+import { ForbiddenState } from '../pages/states';
 import { RecordHeader } from '../shell/RecordHeader';
 import { ErrorContent, LoadingBox, stateAttrs } from '../ui/states';
 import { DASH } from './lists';
@@ -63,6 +66,7 @@ export function DetailLoadFrame({
   recordNav: RecordNav;
   listTo: string;
 }) {
+  if (isApiErrorOf(q.error, 'forbidden')) return <ForbiddenState traceId={describeError(q.error).traceId ?? undefined} />;
   const notFound = isApiErrorOf(q.error, 'notFound');
   const kind = q.isError ? 'error' : 'loading';
   const trace = q.isError ? describeError(q.error).traceId : null;
@@ -85,6 +89,37 @@ export function DetailLoadFrame({
         )}
       </section>
     </div>
+  );
+}
+
+/**
+ * 서랍의 대상이 없어졌거나(404) 볼 수 없게(403) 됐으면 그 오류. 목록에서 받은 값을 대신 보여 주는 서랍이 쓴다 —
+ * 다시 조회하는 동안(오류가 잠깐 비는 동안)에도 유지하고, 내용을 다시 받으면 푼다.
+ */
+export function useGoneError(q: { data: unknown; error: unknown }): unknown {
+  const [gone, setGone] = useState<unknown>(null);
+  if (q.data !== undefined) {
+    if (gone !== null) setGone(null);
+    return null;
+  }
+  if (isGone(q.error) && gone !== q.error) setGone(q.error);
+  return isGone(q.error) ? q.error : gone;
+}
+
+/** 없음·권한 없음만 남긴 서랍 — 상세 화면의 안내와 같은 문구(screen-spec §10) */
+export function GoneDrawer({ title, noun, region, error, onClose }: { title: string; noun: string; region: string; error: unknown; onClose: () => void }) {
+  const trace = describeError(error).traceId;
+  return (
+    <Drawer title={title} onClose={onClose} region={region}>
+      {isApiErrorOf(error, 'forbidden') ? (
+        <ForbiddenState traceId={trace ?? undefined} />
+      ) : (
+        <div className="p-empty" data-state="error" role="alert">
+          <b>{noun} 찾을 수 없습니다.</b>
+          <span>삭제되었거나 접근할 수 없습니다.{trace ? ` (요청 참조 ${trace})` : ''}</span>
+        </div>
+      )}
+    </Drawer>
   );
 }
 

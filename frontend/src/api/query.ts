@@ -9,9 +9,12 @@
  *   [resource, 'detail', id, ...sub]              단건의 하위(예: ['quotations','detail',id,'revisions',2])
  * resource는 API 경로의 첫 조각(`accounts`, `quotations`, `admin/users` …).
  *
+ * 단건(`'detail'` 키) 재조회가 404·403이면 캐시의 옛 내용을 버린다(screen-spec §10) — 화면은 내용 없이 오류만 받아 없음·권한 없음
+ * 안내를 그린다. 화면마다 따로 처리하지 않는다. 500·네트워크 오류는 보던 내용을 유지한다.
+ *
  * 재시도: 조회(query)만, 일시 오류(네트워크·502·503·504)일 때 최대 2번. 변경(mutation)은 재시도하지 않는다.
  */
-import { QueryClient, type QueryKey } from '@tanstack/react-query';
+import { QueryCache, QueryClient, type QueryKey } from '@tanstack/react-query';
 import type { ApiClient, ApiResponse } from './client';
 import { buildListParams, normalizeListParams, type ListParams } from './list';
 import { isApiError, isApiErrorOf, isTransient } from './problem';
@@ -23,8 +26,18 @@ export function shouldRetryQuery(failureCount: number, error: unknown): boolean 
   return isApiError(error) && isTransient(error.problem);
 }
 
+/** 대상이 없거나 볼 수 없게 됐다 — 보던 내용도 남기지 않는다 */
+export function isGone(error: unknown): boolean {
+  return isApiErrorOf(error, 'notFound') || isApiErrorOf(error, 'forbidden');
+}
+
 export function createQueryClient(): QueryClient {
   return new QueryClient({
+    queryCache: new QueryCache({
+      onError: (error, query) => {
+        if (query.queryKey[1] === 'detail' && query.state.data !== undefined && isGone(error)) query.setState({ data: undefined, dataUpdatedAt: 0 });
+      },
+    }),
     defaultOptions: {
       queries: {
         retry: shouldRetryQuery,
