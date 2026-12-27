@@ -44,9 +44,10 @@ export function RoleActionDialog({ api, role, action, latest, onDone, onCancel, 
   const restore = action === 'restore-defaults' ? restoreChanges(role.permissions) : null;
   const changed = restore ? changedRows(role.permissions, restore) : [];
   const widened = restore ? widenedRows(role.permissions, restore) : [];
-  // 거부 응답의 건수(ROLE_IN_USE) — 문구는 배너의 서버 문구 그대로
-  const inUse = isApiError(error) && error.code === 'ROLE_IN_USE' ? (error.problem.body as { assignedCount?: unknown } | null)?.assignedCount : undefined;
-  const count = <p data-slot="assigned-count">배정된 구성원 {role.assignedCount}명</p>;
+  // 건수는 한 번만 — ROLE_IN_USE의 서버 문구는 사용 중인 인원을 스스로 말하므로 그때는 화면의 건수를 덧붙이지 않는다
+  const refused = isApiError(error) && error.code === 'ROLE_IN_USE' ? error.problem : null;
+  const inUse = (refused?.body as { assignedCount?: unknown } | null | undefined)?.assignedCount;
+  const count = refused?.detail ? null : <p data-slot="assigned-count">배정된 구성원 {typeof inUse === 'number' ? inUse : role.assignedCount}명</p>;
 
   const text = {
     deactivate: { title: `'${role.name}' 역할을 비활성화합니다.`, confirm: '비활성화', lead: '이 역할은 사용자에게 지정하는 선택지에서 빠집니다. 다시 켤 수 있습니다.' },
@@ -62,7 +63,6 @@ export function RoleActionDialog({ api, role, action, latest, onDone, onCancel, 
         <>
           <p>{restore && changed.length === 0 ? '이미 기본값과 같습니다. 바뀌는 권한이 없습니다.' : text.lead}</p>
           {count}
-          {typeof inUse === 'number' && <p data-slot="in-use">사용 중인 구성원 {inUse}명</p>}
           {action === 'restore-defaults' && !restore && <p data-slot="restore-unknown">되돌리면 조회 범위가 넓어질 수 있습니다.</p>}
           {widened.length > 0 && restore && (
             <>

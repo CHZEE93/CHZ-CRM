@@ -913,8 +913,20 @@ describe('비활성화·재활성화·기본값 복원', () => {
     const before = reads();
     await confirm(user);
     await waitFor(() => expect(screen.getByRole('dialog').querySelector('[data-slot="form-banner"]')!.textContent).toContain(detail));
-    expect(screen.getByRole('dialog').querySelector('[data-slot="in-use"]')?.textContent).toBe(code === 'ROLE_IN_USE' ? '사용 중인 구성원 7명' : undefined);
+    // 사용 중 거부의 인원은 서버 문구가 말한다 — 화면의 건수 줄을 겹쳐 두지 않는다
+    expect(screen.getByRole('dialog').querySelector('[data-slot="assigned-count"]') === null).toBe(code === 'ROLE_IN_USE');
     await waitFor(() => expect(reads()).toBe(before + 1));
+  });
+
+  it('409 ROLE_IN_USE에 서버 문구(detail)가 없으면 화면의 건수 한 줄이 거부 응답의 인원을 보인다', async () => {
+    const srv = fakeServer();
+    srv.role('r-custom').availableActions = toggles(null, 'INVALID_STATE_TRANSITION');
+    const fake = withActions(srv, off);
+    const { user } = await open(fake.handle);
+    await user.click(button('deactivate')!);
+    fake.ctl.refuse = problem(409, 'ROLE_IN_USE', { detail: null, assignedCount: 7 });
+    await confirm(user);
+    await waitFor(() => expect(screen.getByRole('dialog').querySelector('[data-slot="assigned-count"]')!.textContent).toBe('배정된 구성원 7명'));
   });
 
   it('412: 최신 내용을 불러온 뒤 새 버전으로. 이중 제출은 한 번만', async () => {
