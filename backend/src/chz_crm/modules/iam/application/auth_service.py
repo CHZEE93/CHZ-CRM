@@ -377,9 +377,10 @@ class _Rejection:
 
 
 def authenticate(
-    database: Database, policy: SessionPolicy, *, token: str, now: datetime
+    database: Database, policy: SessionPolicy, *, token: str, now: datetime, refresh: bool = True
 ) -> Principal:
-    """세션 토큰으로 주체를 찾는다. 실패는 `SessionRejected`. 성공하면 유휴 만료를 늘린다."""
+    """세션 토큰으로 주체를 찾는다. 실패는 `SessionRejected`. 성공하면 유휴 만료를 늘린다(`refresh=False`면 늘리지 않고
+    세션 행에 쓰지도 않는다 — 자동 조회 `X-Background-Request`, `chz_crm.shared.background_request`)."""
 
     def check(session: Session) -> Principal | _Rejection:
         row = repo.find_session_by_token_hash(session, tokens.token_hash(token))
@@ -406,8 +407,9 @@ def authenticate(
             row.revoked_at = now
             row.revoked_reason = reason.value
             return _Rejection(UNAUTHENTICATED)
-        row.last_seen_at = now
-        row.idle_expires_at = policy.idle_expiry(now)
+        if refresh:
+            row.last_seen_at = now
+            row.idle_expires_at = policy.idle_expiry(now)
         return Principal(
             user_id=row.user_id,
             company_id=row.company_id,

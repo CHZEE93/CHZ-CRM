@@ -192,6 +192,8 @@ class PermissionGrant:
 class AuthorizationSummary:
     roles: tuple[str, ...] = ()
     permissions: tuple[PermissionGrant, ...] = ()
+    #: 활성 역할의 (코드, 이름) — `roles`와 같은 순서·같은 집합(`/auth/me` `roleRefs`)
+    role_refs: tuple[tuple[str, str], ...] = ()
 
 
 @runtime_checkable
@@ -287,7 +289,7 @@ def role_seeder(conn: Connection, company_id: UUID, actor_user_id: UUID, now: da
 
 
 def assign_roles(
-    session: Session, *, company_id: UUID, user_id: UUID, roles: Sequence[RoleCode], now: datetime
+    session: Session, *, company_id: UUID, user_id: UUID, roles: Sequence[str], now: datetime
 ) -> bool:
     """membership 역할 변경(호출하는 쪽 트랜잭션). 바뀌면 그 membership 세션을 즉시 무효화하고 True."""
     from chz_crm.modules.iam.application import rbac_admin

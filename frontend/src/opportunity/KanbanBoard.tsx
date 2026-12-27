@@ -217,7 +217,7 @@ export function KanbanBoard({ def, ls, data, timezone, canCreate, onCreate }: Ka
           const count = sum?.count;
           const colKind = q?.isError ? 'error' : !q || q.isPending ? 'loading' : items.length === 0 ? 'empty' : undefined;
           // 드래그 중 열의 상태: 놓을 수 있음(`ready`·위에 있으면 `over`) / 지금 단계(`same`)
-          const drop = !dragging ? undefined : dragging.fromStageId === s.id ? 'same' : overStage === s.id ? 'over' : 'ready';
+          const drop = !dragging || !s.isActive ? undefined : dragging.fromStageId === s.id ? 'same' : overStage === s.id ? 'over' : 'ready';
           return (
             <section
               className="c-kcol"
@@ -226,8 +226,8 @@ export function KanbanBoard({ def, ls, data, timezone, canCreate, onCreate }: Ka
               data-drop={drop}
               aria-labelledby={`kh-${s.id}`}
               onDragOver={(e) => {
-                if (!dragRef.current || dragRef.current.fromStageId === s.id) {
-                  e.dataTransfer.dropEffect = 'none'; // 같은 열 — 금지 커서
+                if (!dragRef.current || dragRef.current.fromStageId === s.id || !s.isActive) {
+                  e.dataTransfer.dropEffect = 'none'; // 같은 열·비활성 단계 — 금지 커서
                   return;
                 }
                 e.preventDefault(); // 놓을 수 있는 열
@@ -361,7 +361,7 @@ function Card({ o, stageId, columns, def, ls, selected, today, boardRef, mover, 
       : [
           ...(canMove
             ? columns
-                .filter((c) => c.id !== stageId)
+                .filter((c) => c.id !== stageId && c.isActive)
                 .map((c) => ({
                   label: `'${c.label}'(으)로 이동`,
                   disabled: busy || !stageAct?.enabled,

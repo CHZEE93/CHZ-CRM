@@ -178,6 +178,13 @@ describe('crm-ext.css — P5-08 글자 크기 체계(design-system-mapping §2.3
     }
   });
 
+  it('폼 안 소제목(.c-form-sub-h)은 섹션 제목 14/600, 활동 날짜 머리(.c-act-dayh)는 라벨·메타 12/500', () => {
+    expect(block('.c-form-sub-h')).toContain('font-size: 14px');
+    expect(block('.c-form-sub-h')).toContain('font-weight: 600');
+    expect(block('.c-act-dayh')).toContain('font-size: 12px');
+    expect(block('.c-act-dayh')).toContain('font-weight: 500');
+  });
+
   it('확장 CSS의 font-size는 체계 값(11·12·13·14·18·20·28)만 쓴다', () => {
     const sizes = new Set([...body.matchAll(/font-size:\s*(\d+)px/g)].map((m) => Number(m[1])));
     expect([...sizes].filter((s) => ![11, 12, 13, 14, 18, 20, 28].includes(s))).toEqual([]);
@@ -193,5 +200,22 @@ describe('crm-ext.css — 대시보드 표 행 머리', () => {
 describe('crm-ext.css — 대시보드 표 셀', () => {
   it('셀 줄바꿈 허용(white-space: normal) — 벤더 .p-table의 nowrap이 큰 금액에서 390px 본문을 넘치게 하던 것을 막는다', () => {
     expect(block('.p-app .c-dash-table th, .p-app .c-dash-table td')).toContain('white-space: normal');
+  });
+});
+
+describe('crm-ext.css — 역할 머리', () => {
+  it('공백 없는 긴 역할 이름은 머리 안에서 접고, 상태·배정 수·버튼은 다음 줄로 넘긴다', () => {
+    expect(block('.p-app [data-record="role"] > .p-card-h')).toContain('flex-wrap: wrap');
+    expect(block('.p-app [data-record="role"] > .p-card-h h2')).toContain('overflow-wrap: anywhere');
+  });
+});
+
+describe('crm-ext.css — 알림(토스트) 쌓임', () => {
+  it('라이브 영역(fixed)이 벤더 토스트와 같은 z-index를 가진다 — 없으면 표의 고정 열·창 가림막 아래로 간다', () => {
+    const z = (css_: string) => Number(/z-index:\s*(\d+)/.exec(css_)?.[1]);
+    const toast = z(/\n\.p-toast \{([^}]*)\}/.exec(pallet)![1]!);
+    const overlay = z(/\n\.p-overlay \{([^}]*)\}/.exec(pallet)![1]!);
+    expect(z(block('.c-toast-live'))).toBe(toast);
+    expect(toast).toBeGreaterThan(overlay);
   });
 });

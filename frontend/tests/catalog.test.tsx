@@ -45,9 +45,9 @@ function product(n: number, over: Partial<Product> = {}): Product {
 /** 서버가 주는 availableActions를 경우별로 바꿔 끼운다(null = 기본: 수정 + 상태 전환) */
 let serverActions: ProductDetail['availableActions'] | null = null;
 
-/** 계약: 단건·POST·PATCH·행위 응답(ProductOut)은 availableActions를 포함한다(화면은 아직 쓰지 않음 — V5-FE-b). */
+/** 계약: 단건·POST·PATCH·행위 응답(ProductOut)은 availableActions를 포함한다. 실서버는 두 전환을 모두 주고 이미 그 상태인 쪽을 INVALID_STATE_TRANSITION으로 비활성 표기한다 */
 function detail(p: Product): ProductDetail {
-  const actions: ProductDetail['availableActions'] = [{ action: 'update', enabled: true, reasonCode: null }, { action: p.isActive ? 'deactivate' : 'activate', enabled: true, reasonCode: null }];
+  const actions: ProductDetail['availableActions'] = [{ action: 'update', enabled: true, reasonCode: null }, { action: 'activate', enabled: !p.isActive, reasonCode: p.isActive ? 'INVALID_STATE_TRANSITION' : null }, { action: 'deactivate', enabled: p.isActive, reasonCode: p.isActive ? null : 'INVALID_STATE_TRANSITION' }];
   return { ...p, availableActions: serverActions ?? actions };
 }
 
@@ -282,6 +282,24 @@ describe('상품 상세', () => {
     expect(screen.queryByRole('button', { name: '수정' })).toBeNull();
     expect(screen.queryByRole('button', { name: '비활성' })).toBeNull();
     expect(screen.queryByRole('button', { name: '활성으로 전환' })).toBeNull();
+  });
+
+  it.each([
+    [ID(1), '비활성', '활성으로 전환'],
+    [ID(3), '활성으로 전환', '비활성'],
+  ])('지금 상태에서 뜻 없는 전환(INVALID_STATE_TRANSITION)은 그리지 않는다: %s → `%s`만', async (id, shown, hidden) => {
+    renderAt(`/products/${id}`);
+    expect(await screen.findByRole('button', { name: shown })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: hidden })).toBeNull();
+  });
+
+  it('다른 사유의 비활성 전환은 사유와 함께 계속 보인다', async () => {
+    serverActions = [{ action: 'deactivate', enabled: false, reasonCode: 'FORBIDDEN' }];
+    renderAt(`/products/${ID(1)}`);
+    await screen.findByRole('heading', { level: 2, name: 'P-001 상품 1' });
+    const btn = screen.getByRole('button', { name: '비활성' });
+    expect(btn.getAttribute('aria-disabled')).toBe('true');
+    expect(btn.getAttribute('title')).toBeTruthy();
   });
 
   it('비활성 상품: 회색 칩·안내, 활성으로 전환 버튼', async () => {

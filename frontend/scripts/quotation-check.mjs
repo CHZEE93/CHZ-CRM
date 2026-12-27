@@ -190,7 +190,7 @@ function fakeApi(state) {
 
     if (p === '/products') return reply(200, { items: PRODUCTS.filter((x) => x.isActive && (!url.searchParams.get('q') || x.code.toLowerCase().includes(url.searchParams.get('q').toLowerCase()) || x.name.includes(url.searchParams.get('q')))).map((x) => ({ version: 1, id: x.id, code: x.code, name: x.name, type: x.type, uomId: ID(90), uomCode: x.uomCode, uomName: x.uomCode, basePrice: x.basePrice, defaultTaxRateId: null, defaultTaxRateCode: null, defaultTaxRate: null, isActive: x.isActive, isSellable: x.isSellable, masterSource: 'CRM' })), page: 1, pageSize: 30, total: 3 });
     if (p === '/contacts') return reply(200, { items: [{ id: ID(60), name: '김도윤', jobTitle: '부장', accessLevel: 'FULL' }, { id: ID(61), name: '박서연', jobTitle: '대리', accessLevel: 'FULL' }], page: 1, pageSize: 100, total: 2 });
-    if (p === '/lookups/assignable-members') return reply(200, { items: [{ userId: 'u-eunsol', displayName: '지은솔', email: 'x@example.invalid', roles: [] }] });
+    if (p === '/lookups/assignable-members') return reply(200, { items: [{ userId: 'u-eunsol', displayName: '지은솔', roles: [], transferEligible: true }] });
     if (p === '/pipeline-stages') return reply(200, { items: [{ id: 's-prop', pipelineId: 'pl-1', stageKey: 'PROPOSAL', label: '제안', category: 'OPEN', sortOrder: 20, isActive: true }] });
     if (p === `/opportunities/${OPP}`)
       return reply(

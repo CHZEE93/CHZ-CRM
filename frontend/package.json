@@ -44,14 +44,19 @@
     "integration-check": "node scripts/integration-check.mjs",
     "live-integration-flow": "node scripts/live-integration-flow.mjs",
     "admin-check": "node scripts/admin-check.mjs",
+    "home-mapping-check": "node scripts/home-mapping-check.mjs",
     "live-admin-flow": "node scripts/live-admin-flow.mjs",
+    "live-pipeline-flow": "node scripts/live-pipeline-flow.mjs",
+    "live-roles-flow": "node scripts/live-roles-flow.mjs",
     "accept-check": "node scripts/accept-check.mjs",
     "quotation-check": "node scripts/quotation-check.mjs",
     "live-activity-flow": "node scripts/live-activity-flow.mjs",
     "live-catalog-flow": "node scripts/live-catalog-flow.mjs",
     "live-quotation-flow": "node scripts/live-quotation-flow.mjs",
     "live-quotation-transition-flow": "node scripts/live-quotation-transition-flow.mjs",
-    "live-dashboard-flow": "node scripts/live-dashboard-flow.mjs"
+    "live-dashboard-flow": "node scripts/live-dashboard-flow.mjs",
+    "manual:screenshots": "node scripts/manual-screenshots.mjs",
+    "manual:build": "node ../scripts/build-manual.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "5.108.4",
@@ -77,10 +82,12 @@
     "eslint-plugin-react-hooks": "7.1.1",
     "globals": "17.14.0",
     "jsdom": "29.1.1",
+    "pptxgenjs": "4.0.1",
     "tailwindcss": "4.3.5",
     "typescript": "6.0.3",
     "typescript-eslint": "8.74.0",
     "vite": "8.4.0",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "yaml": "2.9.1"
   }
 }

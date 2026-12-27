@@ -75,14 +75,15 @@ describe.skipIf(!base || !adminEmail || !adminPassword || !devPassword)('실제 
   });
 
   // ------------------------------------------------------------ 조회
-  it('assignable-members: 4개 역할 모두 로그인만으로 200, {userId, displayName, roles:[{code,name}]}, 시드 사용자와 역할이 보인다', async () => {
+  it('assignable-members: 4개 역할 모두 로그인만으로 200, {userId, displayName, roles:[{code,name}], transferEligible}, 시드 사용자와 역할이 보인다', async () => {
     for (const s of [admin, rep, manager, operator]) {
       const res = await s.api.get<AssignableMemberList>('/lookups/assignable-members');
       expect(res.status).toBe(200);
       expect(Object.keys(res.data)).toEqual(['items']);
       for (const m of res.data.items) {
-        expect(Object.keys(m).sort()).toEqual(['displayName', 'roles', 'userId']);
+        expect(Object.keys(m).sort()).toEqual(['displayName', 'roles', 'transferEligible', 'userId']);
         expect(typeof m.displayName).toBe('string');
+        expect(typeof m.transferEligible).toBe('boolean');
         for (const r of m.roles) expect(Object.keys(r).sort()).toEqual(['code', 'name']);
       }
     }

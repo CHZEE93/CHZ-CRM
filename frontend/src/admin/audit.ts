@@ -41,6 +41,10 @@ export const ENTITY_LABEL: Readonly<Record<string, string>> = {
   code_value: '공통 코드',
   company: '기업 설정',
   company_membership: '사용자',
+  role: '역할',
+  pipeline_stage: '파이프라인 단계',
+  pipeline: '파이프라인 단계 순서',
+  external_ref: 'ERP 매핑',
   integration_request: 'ERP 연동 요청',
 };
 

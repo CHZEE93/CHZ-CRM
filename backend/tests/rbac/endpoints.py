@@ -1217,6 +1217,152 @@ ADMIN_ENDPOINTS: list[Endpoint] = [
 
 ENDPOINTS.extend(ADMIN_ENDPOINTS)
 
+# ---------------------------------------------------------------- P6 파이프라인 단계 관리 (BE-B1)
+# 모든 명령은 낡은 If-Match(412)로 보낸다 — 403·404 검사에서 관리자가 불러도 공용 파이프라인이 바뀌지 않는다.
+# 범위 안 성공(`test_in_scope_commands_succeed`)은 권한·행 범위를 통과해 If-Match 단계(412)에 닿는지로 본다.
+# 값·규칙·버전 검증은 tests/sales/test_pipeline_admin.py.
+
+ADMIN_PIPELINE_STAGE = Resource(
+    name="admin_pipeline_stage",
+    read_permission="admin.pipeline.manage",
+    list_path=f"{ADMIN}/pipeline",
+    summary_fields=frozenset(),
+    summary_eligible=lambda r: False,
+    level_of=lambda item: "FULL",
+)
+_PIPE = "admin.pipeline.manage"
+_STAGE = f"{ADMIN}/pipeline/stages/{{stage_id}}"
+
+
+def _stale(body: dict[str, Any] | None = None) -> Builder:
+    return lambda w, m, r: Call(json=body, headers=_STALE)
+
+
+PIPELINE_ENDPOINTS: list[Endpoint] = [
+    Endpoint("GET", f"{ADMIN}/pipeline", _PIPE, Kind.OTHER),
+    Endpoint(
+        "POST",
+        f"{ADMIN}/pipeline/stages",
+        _PIPE,
+        Kind.CREATE,
+        ADMIN_PIPELINE_STAGE,
+        build=_stale({"label": "스위트 단계"}),
+        ok=412,
+    ),
+    Endpoint(
+        "PUT",
+        f"{ADMIN}/pipeline/stages/order",
+        _PIPE,
+        Kind.OTHER,
+        build=lambda w, m, r: Call(json={"stageIds": [str(new_id())]}, headers=_STALE),
+        ok=412,
+    ),
+    Endpoint(
+        "PATCH",
+        _STAGE,
+        _PIPE,
+        Kind.COMMAND,
+        ADMIN_PIPELINE_STAGE,
+        build=_stale({"label": "스위트 표시명"}),
+        ok=412,
+    ),
+    Endpoint(
+        "POST",
+        f"{_STAGE}/actions/deactivate",
+        _PIPE,
+        Kind.COMMAND,
+        ADMIN_PIPELINE_STAGE,
+        build=_stale(),
+        ok=412,
+    ),
+    Endpoint(
+        "POST",
+        f"{_STAGE}/actions/reactivate",
+        _PIPE,
+        Kind.COMMAND,
+        ADMIN_PIPELINE_STAGE,
+        build=_stale(),
+        ok=412,
+    ),
+]
+
+ENDPOINTS.extend(PIPELINE_ENDPOINTS)
+
+# ---------------------------------------------------------------- P6 역할 조회·복사·이름·권한 (BE-A2)
+# 레코드 = 기업마다 SALES_REP를 복사한 새 역할(admin_records.admin_role). 변경 명령은 낡은 If-Match(412)로 보낸다 —
+# 검사 순서가 권한 → 존재(404) → If-Match → 규칙이라 범위 안 성공은 If-Match 단계(412)에 닿는지로 본다.
+# 생성(복사)은 실제로 만든다(새 역할은 아무에게도 배정되지 않아 다른 시험의 권한에 영향이 없다).
+# 값·규칙·버전·경합 검증은 tests/admin/test_roles_a2.py·test_roles_a2_races.py.
+
+ADMIN_ROLE = Resource(
+    name="admin_role",
+    read_permission="admin.role.manage",
+    list_path=f"{ADMIN}/roles",
+    summary_fields=frozenset(),
+    summary_eligible=lambda r: False,
+    level_of=lambda item: "FULL",
+)
+_ROLE_MANAGE = "admin.role.manage"
+_ROLE = f"{ADMIN}/roles/{{role_id}}"
+
+
+def _copy_body(world: World, member: Member, record: Record | None) -> Call:
+    from tests.rbac.admin_records import sales_rep_role_id
+
+    return Call(
+        json={
+            "name": f"스위트 복사 {new_id().hex[-12:]}",
+            "sourceRoleId": str(sales_rep_role_id(world, member.company_id, member.user_id)),
+        }
+    )
+
+
+ROLE_ENDPOINTS: list[Endpoint] = [
+    Endpoint("GET", _ROLE, _ROLE_MANAGE, Kind.DETAIL, ADMIN_ROLE),
+    Endpoint(
+        "POST",
+        f"{ADMIN}/roles",
+        _ROLE_MANAGE,
+        Kind.CREATE,
+        ADMIN_ROLE,
+        build=_copy_body,
+        ok=201,
+    ),
+    Endpoint(
+        "PATCH",
+        _ROLE,
+        _ROLE_MANAGE,
+        Kind.COMMAND,
+        ADMIN_ROLE,
+        build=_stale({"name": "스위트 이름"}),
+        ok=412,
+    ),
+    Endpoint(
+        "PUT",
+        f"{_ROLE}/permissions",
+        _ROLE_MANAGE,
+        Kind.COMMAND,
+        ADMIN_ROLE,
+        build=_stale({"permissions": [{"permission": "lead.read", "scope": "OWN"}]}),
+        ok=412,
+    ),
+    # P6 BE-A3 상태·복원 — 같은 방식(낡은 If-Match 412). 값·사유·경합은 tests/admin/test_roles_a3*.py
+    *[
+        Endpoint(
+            "POST",
+            f"{_ROLE}/actions/{name}",
+            _ROLE_MANAGE,
+            Kind.COMMAND,
+            ADMIN_ROLE,
+            build=_stale(),
+            ok=412,
+        )
+        for name in ("deactivate", "reactivate", "restore-defaults")
+    ],
+]
+
+ENDPOINTS.extend(ROLE_ENDPOINTS)
+
 
 def _user_json_if_match(body: dict[str, Any] | None = None) -> Builder:
     """사용자(membership) 버전은 비활성 레코드가 2라서 실제 값을 읽어 보낸다."""
@@ -1312,3 +1458,34 @@ INTEGRATION_ENDPOINTS: list[Endpoint] = [
 ]
 
 ENDPOINTS.extend(INTEGRATION_ENDPOINTS)
+
+# ---------------------------------------------------------------- P6 홈 요약·마스터 단위 ERP 매핑
+# 홈 요약: 인증만(영역별 읽기 권한 판정, 값은 tests/activity/test_home_tasks.py·tests/integration/test_home_summary.py).
+# 매핑: 조회 integration.read, 정정 integration.mapping.manage(연동 운영자만, COMPANY). 정정은 마스터 id가 대상이고
+# 소유자 없는 리소스라 권한 검사(403)만 하고, 없는 고객 id의 404가 "허용"이다(값 검증은 tests/integration).
+P6_MAPPING_FIXED_ID = "00000000-0000-4000-8000-0000000000a1"
+
+P6_ENDPOINTS: list[Endpoint] = [
+    Endpoint("GET", "/api/v1/home/summary", AUTHENTICATED, Kind.OTHER),
+    Endpoint(
+        "GET",
+        "/api/v1/integration/mappings",
+        "integration.read",
+        Kind.OTHER,
+        build=lambda w, m, r: Call(params={"targetType": "CUSTOMER"}),
+    ),
+    Endpoint(
+        "PUT",
+        "/api/v1/integration/mappings/{target_type}/{target_id}",
+        "integration.mapping.manage",
+        Kind.OTHER,
+        build=lambda w, m, r: Call(
+            json={"erpId": f"ERP-RB-{new_id().hex[-10:]}"}, headers={"If-Match": '"0"'}
+        ),
+        ok=404,
+        path_fill="CUSTOMER",
+        fills={"target_id": P6_MAPPING_FIXED_ID},
+    ),
+]
+
+ENDPOINTS.extend(P6_ENDPOINTS)

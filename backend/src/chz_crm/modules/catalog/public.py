@@ -11,8 +11,10 @@ from __future__ import annotations
 from collections.abc import Collection
 from dataclasses import dataclass
 from decimal import Decimal
+from typing import Any, cast
 from uuid import UUID
 
+from sqlalchemy import Select, case, select
 from sqlalchemy.orm import Session
 
 from chz_crm.shared.errors import ApiError, FieldError
@@ -105,3 +107,17 @@ def require_selectable_product(
         base_price=product.base_price,
         default_tax_rate_id=product.default_tax_rate_id,
     )
+
+
+def mapping_targets() -> Select[Any]:
+    """ERP 매핑 목록의 품목 쪽 행(P6). 열: `id`·`number`(품목 코드)·`name`·`status`(`ACTIVE|INACTIVE`).
+    기업 범위는 ORM 자동 필터·RLS가 정한다. 행 단위 권한은 없다(연동 조회 권한이 기준)."""
+    from chz_crm.modules.catalog.infrastructure.models import Product
+
+    stmt = select(
+        Product.id.label("id"),
+        Product.code.label("number"),
+        Product.name.label("name"),
+        case((Product.is_active.is_(True), "ACTIVE"), else_="INACTIVE").label("status"),
+    )
+    return cast("Select[Any]", stmt)

@@ -68,7 +68,7 @@ from chz_crm.shared.listing import FieldType, FilterField, ListQuery, ListSpec, 
 RETRY = "retry"
 UPDATE_MAPPINGS = "update-mappings"
 #: 422 필드 코드: ERP ID가 같은 대상 ERP의 다른 고객·품목에 이미 연결됨(api §6.2, PM 승인 2026-12-12)
-EXTERNAL_ID_ALREADY_LINKED = "EXTERNAL_ID_ALREADY_LINKED"
+EXTERNAL_ID_ALREADY_LINKED = mappings.EXTERNAL_ID_ALREADY_LINKED
 
 
 def _search(q: str) -> Any:
@@ -281,53 +281,13 @@ def update_mappings(
         )
 
     # 같은 ERP ID가 다른 CRM 엔터티에 이미 연결됐거나 이번 본문 안에서 겹치면 거부(UNIQUE external_id)
-    for entity_type in (mappings.CUSTOMER, mappings.PRODUCT):
-        typed = [c for c in changes if c.entity_type == entity_type]
-        owners = mappings.owners_of_external_ids(
-            session, entity_type, [c.external_id for c in typed]
-        )
-        claimed: dict[str, UUID] = {}
-        for change in typed:
-            owner = owners.get(change.external_id)
-            other = claimed.setdefault(change.external_id, change.entity_id)
-            if (owner is not None and owner != change.entity_id) or other != change.entity_id:
-                errors.append(
-                    (
-                        change.field,
-                        EXTERNAL_ID_ALREADY_LINKED,
-                        "이 ERP ID는 다른 "
-                        + ("고객" if entity_type == mappings.CUSTOMER else "품목")
-                        + "에 이미 연결되어 있습니다.",
-                    )
-                )
+    errors.extend(mappings.duplicate_errors(session, changes))
     if errors:
         raise validation_errors(errors)
 
-    before = mappings.existing(session, changes)
-    for change in changes:
-        row_id = mappings.upsert(session, change, now=now, actor=actor)
-        old = before.get((change.entity_type, change.entity_id))
-        diff: dict[str, tuple[Any, Any]] = {}
-        if old is None or old[0] != change.external_id:
-            diff["external_id"] = (old[0] if old else None, change.external_id)
-        if change.entity_type == mappings.PRODUCT and (
-            old is None or old[1] != change.external_uom
-        ):
-            diff["external_uom"] = (old[1] if old else None, change.external_uom)
-        if diff:
-            record_audit(
-                session,
-                "integration.mapping.update",
-                entity_id=row_id,
-                changes=diff,
-                context=AuditContext(
-                    request_ref=f"integration_request:{request.id}",
-                    extra={
-                        "entityType": change.entity_type,
-                        "entityId": str(change.entity_id),
-                    },
-                ),
-            )
+    mappings.apply_changes(
+        session, changes, now=now, actor=actor, request_ref=f"integration_request:{request.id}"
+    )
     # 요청 행은 바뀐 값이 없어도 version을 올린다(If-Match 대상 — 매핑 상태 표현이 바뀌었다)
     flag_modified(request, "updated_at")
     session.flush()

@@ -20,6 +20,12 @@ Activity가 구현을 등록해 채운다 — composition root가 `provider="act
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from datetime import date, datetime
+from uuid import UUID
+
+from sqlalchemy.orm import Session
+
 from chz_crm.modules.customer import public as customer
 from chz_crm.modules.customer.public import AccountRelatedCounter, ContactRelatedCounter
 from chz_crm.modules.iam import public as iam
@@ -76,10 +82,51 @@ def owned_records() -> iam.OwnedRecordHandler:
     return ActivityOwnedRecords()
 
 
+@dataclass(frozen=True, slots=True)
+class HomeTask:
+    """홈 요약의 Task 한 건(링크에 필요한 최소 필드)."""
+
+    id: UUID
+    title: str
+    due_at: datetime
+    due_date_only: bool
+    #: `due_date_only`일 때 입력한 날짜(기업 시간대)
+    due_date: date | None
+    #: `OPPORTUNITY | LEAD | ACCOUNT | None` — 영업기회 > Lead > 고객 순으로 하나
+    target_type: str | None
+    target_id: UUID | None
+    target_label: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class HomeTaskArea:
+    count: int
+    items: tuple[HomeTask, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class HomeTasks:
+    today: HomeTaskArea
+    overdue: HomeTaskArea
+
+
+def home_tasks(
+    session: Session, authorization: iam.Authorization, *, limit: int
+) -> HomeTasks | None:
+    """홈 요약: 내가 담당인 열린 Task의 오늘·지난 건수와 상위 `limit`건. `task.read` 없으면 None."""
+    from chz_crm.modules.activity.application import home
+
+    return home.home_tasks(session, authorization, limit=limit)
+
+
 __all__ = [
+    "HomeTask",
+    "HomeTaskArea",
+    "HomeTasks",
     "account_related_counter",
     "contact_related_counter",
     "customer_related_actions",
+    "home_tasks",
     "lead_related_counter",
     "opportunity_related_counter",
     "owned_records",

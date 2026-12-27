@@ -74,6 +74,34 @@ export function resolveActions(specs: readonly ActionSpec[], available: readonly
   return out;
 }
 
+/**
+ * 상태 전환 쌍(활성/비활성처럼 둘 중 하나만 뜻이 있는 것)에서, 서버가 '이미 그 상태'(`INVALID_STATE_TRANSITION`)로 비활성 표기한 쪽은
+ * 목록에서 뺀다(screen-spec §1). 지정한 행위의 그 사유만 — 권한·다른 사유의 비활성은 사유와 함께 계속 보인다.
+ */
+export function withoutRedundantToggle(available: readonly AvailableAction[] | undefined, pair: readonly string[]): AvailableAction[] | undefined {
+  return available?.filter((a) => !(pair.includes(a.action) && a.enabled === false && a.reasonCode === 'INVALID_STATE_TRANSITION'));
+}
+
+export interface BlockedLine {
+  key: string;
+  /** 사유 앞에 댈 행위 이름. 두 전환의 사유를 한 번만 적을 때는 null */
+  label: string | null;
+  action: ResolvedAction;
+}
+
+/**
+ * 그릴 버튼과 그 아래 사유 줄. 상태 전환 쌍이 둘 다 비활성이고 사유 코드가 같으면 두 버튼을 빼고 사유만 한 번 남긴다.
+ * 판단은 서버의 enabled·reasonCode만 쓴다.
+ */
+export function collapseBlockedPair(all: readonly ResolvedAction[], pair: readonly [string, string]): { actions: ResolvedAction[]; blocked: BlockedLine[] } {
+  const [off, on] = pair.map((name) => all.find((a) => a.action === name && !a.enabled));
+  const same = off && on && off.source?.reasonCode === on.source?.reasonCode ? off : null;
+  const actions = same ? all.filter((a) => !pair.includes(a.action)) : [...all];
+  const blocked: BlockedLine[] = actions.filter((a) => !a.enabled).map((a) => ({ key: a.action, label: a.label, action: a }));
+  if (same) blocked.push({ key: 'toggle', label: null, action: same });
+  return { actions, blocked };
+}
+
 export type ActionHandler = (action: ResolvedAction) => void;
 
 /** 버튼 하나. 비활성은 `aria-disabled` + 사유(`title`, `aria-describedby`) — 누르면 아무 일도 없다 */

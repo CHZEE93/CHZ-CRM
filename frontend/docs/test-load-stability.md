@@ -71,6 +71,8 @@
 live 단계 전체의 `POST /auth/login`을 api 접근 로그(`http.request`)로 실제로 셌다.
 - 수정 전(develop): **20회**(한도 100%) — live-backend 7 · customer-lookups 4 · lead 6 · 공유 세션 3(관리자·영업 담당자·영업 관리자, 파일 간 한 번). live-admin이 1회를 더하면 21회가 되어 429가 났다.
 - 수정 후: **9회**(한도의 45%, live-admin 포함): 공유 세션 3 + 운영자(integration-operator) 1 + **의도한 로그인 시험 4**(live-backend FE-04: 잘못된 비밀번호 401 · 로그인→/auth/me · 로그아웃 · 다른 Origin 403) + live-admin 1(시험이 만든 사용자의 로그인).
+- 그 뒤 편입(P6): **12회**(한도의 60%) — 위 9회 + `live-customer-rep`의 영업 담당자 2 로그인 1 + `live-roles`가 만든 사용자 로그인 2.
+- `live-roles`(P6 FE-A2)는 `live-pipeline`과 같은 **마지막 묶음**(`LIVE_LAST_TEST_FILE`)에서 `--no-file-parallelism`으로 한 파일씩 돈다: 만든 역할이 남으므로 역할 4개를 기대하는 `live-admin`(주 묶음)보다 뒤여야 한다. 끝나면 만든 사용자와 역할을 비활성화한다. `live-pipeline`은 역할 목록을 읽지 않아 두 파일의 순서는 상관없다.
 - 줄인 곳: customer-lookups(관리자·영업 담당자·영업 관리자 → `liveSignIn` 공유), lead(영업 담당자·영업 관리자 beforeAll와 원시 요청용 로그인 3 → 공유 세션의 fetch·csrf), live-backend(상품 카탈로그 관리자·읽기 전용, 고객사 관리자 → 공유). 서버 한도 설정은 건드리지 않았다.
 
 ### 실행 쪽: live 단계 작업자 수 상한 (측정)

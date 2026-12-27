@@ -39,6 +39,16 @@ describe('기본 요청', () => {
     expect(calls[0]!.headers.has('X-CSRF-Token')).toBe(false);
   });
 
+  it('X-Background-Request는 background를 준 GET에만(기본·POST·PATCH·행위에는 없음)', async () => {
+    const { api, calls } = client(json({ version: 1 }));
+    await api.get('/x');
+    await api.get('/x', { background: true });
+    await api.post('/x', {}, { background: true });
+    await api.patch('/x', { version: 1 }, {}, { background: true });
+    await api.prepareAction('/x/actions/go', { version: 1 }).send();
+    expect(calls.map((c) => c.headers.get('X-Background-Request'))).toEqual([null, '1', null, null, null]);
+  });
+
   it('상태 변경 요청에는 X-CSRF-Token, JSON 본문', async () => {
     const { api, calls } = client(json({ id: 'a', version: 4 }));
     await api.patch('/accounts/a', { version: 3 }, { name: 'x' });

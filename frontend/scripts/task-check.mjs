@@ -14,6 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, preview } from 'vite';
 import { contrastInPage } from './contrast-in-page.mjs';
+import { checkDisabled } from './disabled-in-page.mjs';
 import { mockAuth } from './mock-auth.mjs';
 import { hasOverflow } from './overflow-in-page.mjs';
 
@@ -33,9 +34,9 @@ const TRACE = '4bf92f3577b34da6a3ce929d0e0e4736';
 const ME = { id: 'u-eunsol', name: '지은솔' };
 const OTHER = { id: 'u-minjae', name: '한민재' };
 const MEMBERS = [
-  { userId: 'u-eunsol', displayName: '지은솔', roles: [{ code: 'SALES_REP', name: '영업 담당자' }] },
-  { userId: 'u-manager', displayName: '한도윤', roles: [{ code: 'SALES_MANAGER', name: '영업 관리자' }] },
-  { userId: 'u-minjae', displayName: '한민재', roles: [{ code: 'SALES_REP', name: '영업 담당자' }] },
+  { userId: 'u-eunsol', displayName: '지은솔', roles: [{ code: 'SALES_REP', name: '영업 담당자' }], transferEligible: true },
+  { userId: 'u-manager', displayName: '한도윤', roles: [{ code: 'SALES_MANAGER', name: '영업 관리자' }], transferEligible: true },
+  { userId: 'u-minjae', displayName: '한민재', roles: [{ code: 'SALES_REP', name: '영업 담당자' }], transferEligible: true },
 ];
 const OPP = { id: 'op-0412', name: '라인 증설', opportunityNumber: 'OP-0412' };
 const ACC = { id: 'ac-1', name: '세림전자', accountNumber: 'AC-0001' };
@@ -221,6 +222,7 @@ async function main() {
         await page.goto(`${base}/tasks?scope=all&status=done&task=t-5`, { waitUntil: 'networkidle' });
         await page.waitForSelector('.c-drawer [data-slot="completed-at"]');
         const n5 = await scan(page, `${label} 완료 서랍`);
+        await checkDisabled(page, `${label} 완료 서랍`, fail, ['btn.primary', 'btn.danger']);
         if (width === 1440) await page.screenshot({ path: path.join(SHOTS, `task-drawer-done-${theme}-${width}.png`) });
         // 등록 모달
         await page.goto(`${base}/tasks`, { waitUntil: 'networkidle' });

@@ -3,7 +3,7 @@
  *
  * 화면은 그대로 두고 그 위에 모달만 띄운다(입력 중이던 폼·스크롤·서랍이 살아 있다). 다시 로그인하면 모달을 내리고 초점은 모달을 연
  * 요소(만료 신호가 왔을 때 초점이 있던 곳)로 돌아간다. 실패한 원 요청은 **자동으로 다시 보내지 않는다** — 사용자가 다시 실행한다.
- * 다른 사용자로 로그인하면 이전 사용자의 데이터가 남지 않도록 캐시를 비우고 홈으로 이동한다(AuthProvider.login의 userChanged).
+ * 다른 사용자로 로그인하면 이전 화면 전체를 내리고 `/`로 옮긴다(AuthProvider의 handover → RequireAuth). 이 창은 따로 이동하지 않는다.
  * 닫기(Esc·바깥 클릭)는 없다 — 나가려면 `로그인 화면으로`.
  */
 import { useId } from 'react';
@@ -24,9 +24,8 @@ function ExpiredDialog() {
   const form = useLoginForm({
     defaultEmail: auth.session?.user.email ?? '',
     login: auth.login,
-    onSuccess: ({ userChanged }) => {
-      if (userChanged) navigate('/', { replace: true });
-    },
+    // 같은 사용자는 화면을 그대로 잇고, 다른 사용자의 이동은 RequireAuth가 한다 — 이 창이 할 일은 없다
+    onSuccess: noop,
   });
   const goLogin = () => navigate('/login', { replace: true, state: { from: `${location.pathname}${location.search}${location.hash}` } });
   return (

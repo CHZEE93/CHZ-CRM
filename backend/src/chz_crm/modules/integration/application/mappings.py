@@ -18,12 +18,15 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from chz_crm.modules.integration.infrastructure.models import ExternalRef
+from chz_crm.shared.audit import AuditContext, record_audit
 from chz_crm.shared.model import new_id
 from chz_crm.shared.sql import tenant_sql
 
 ERP = "ERP"
 #: 연동 대상 ERP 식별자. MVP는 기업당 ERP 1개(Mock) — 다중 대상은 P2
 DEFAULT_TARGET_ID = "default"
+#: 422 필드 코드: ERP ID가 같은 대상 ERP의 다른 고객·품목에 이미 연결됨(api §6.2, PM 승인 2026-12-12)
+EXTERNAL_ID_ALREADY_LINKED = "EXTERNAL_ID_ALREADY_LINKED"
 CUSTOMER = "CUSTOMER"
 PRODUCT = "PRODUCT"
 
@@ -162,13 +165,17 @@ _UPSERT = (
     "ON CONFLICT (company_id, system, target_id, entity_type, entity_id) DO UPDATE SET "
     "external_id = EXCLUDED.external_id, external_uom = EXCLUDED.external_uom, "
     "linked_at = EXCLUDED.linked_at, linked_by = EXCLUDED.linked_by, "
-    "updated_at = EXCLUDED.updated_at, updated_by = EXCLUDED.updated_by "
+    "updated_at = EXCLUDED.updated_at, updated_by = EXCLUDED.updated_by, "
+    "version = external_ref.version + CASE WHEN (external_ref.external_id, external_ref.external_uom) "
+    "IS DISTINCT FROM (EXCLUDED.external_id, EXCLUDED.external_uom) THEN 1 ELSE 0 END "
     "RETURNING id"
 )
 
 
 def upsert(session: Session, change: MappingChange, *, now: datetime, actor: UUID) -> UUID:
-    """한 문장으로 등록·정정하고 행 id를 돌려준다."""
+    """한 문장으로 등록·정정하고 행 id를 돌려준다. `external_ref`를 쓰는 **유일한** 곳이다(요청 단위·마스터 단위 정정
+    공용, Worker는 읽기만). 등록은 `version` 1(열 기본값), 정정은 값(ERP ID·단위)이 바뀔 때만 +1(`If-Match` 대상, 0025 —
+    역할 version과 같이 바뀐 것이 없으면 그대로)."""
     row_id: UUID = tenant_sql(
         session,
         _UPSERT,
@@ -185,3 +192,66 @@ def upsert(session: Session, change: MappingChange, *, now: datetime, actor: UUI
         },
     ).scalar_one()
     return row_id
+
+
+# ---------------------------------------------------------------- 정정 규칙 (요청 단위·마스터 단위 공용)
+
+
+def duplicate_errors(
+    session: Session, changes: Sequence[MappingChange]
+) -> list[tuple[str, str, str]]:
+    """같은 ERP ID가 다른 CRM 엔터티에 이미 연결됐거나 이번 변경 묶음 안에서 겹치면 422 필드 오류 목록
+    (`EXTERNAL_ID_ALREADY_LINKED`, `UNIQUE(…, external_id)` 사전 확인)."""
+    errors: list[tuple[str, str, str]] = []
+    for entity_type in (CUSTOMER, PRODUCT):
+        typed = [c for c in changes if c.entity_type == entity_type]
+        owners = owners_of_external_ids(session, entity_type, [c.external_id for c in typed])
+        claimed: dict[str, UUID] = {}
+        for change in typed:
+            owner = owners.get(change.external_id)
+            other = claimed.setdefault(change.external_id, change.entity_id)
+            if (owner is not None and owner != change.entity_id) or other != change.entity_id:
+                errors.append(
+                    (
+                        change.field,
+                        EXTERNAL_ID_ALREADY_LINKED,
+                        "이 ERP ID는 다른 "
+                        + ("고객" if entity_type == CUSTOMER else "품목")
+                        + "에 이미 연결되어 있습니다.",
+                    )
+                )
+    return errors
+
+
+def apply_changes(
+    session: Session,
+    changes: Sequence[MappingChange],
+    *,
+    now: datetime,
+    actor: UUID,
+    request_ref: str,
+) -> None:
+    """등록·정정 + 감사 `integration.mapping.update`(바뀐 값만, 값이 같으면 감사 없음)."""
+    before = existing(session, changes)
+    for change in changes:
+        row_id = upsert(session, change, now=now, actor=actor)
+        old = before.get((change.entity_type, change.entity_id))
+        diff: dict[str, tuple[Any, Any]] = {}
+        if old is None or old[0] != change.external_id:
+            diff["external_id"] = (old[0] if old else None, change.external_id)
+        if change.entity_type == PRODUCT and (old is None or old[1] != change.external_uom):
+            diff["external_uom"] = (old[1] if old else None, change.external_uom)
+        if diff:
+            record_audit(
+                session,
+                "integration.mapping.update",
+                entity_id=row_id,
+                changes=diff,
+                context=AuditContext(
+                    request_ref=request_ref,
+                    extra={
+                        "entityType": change.entity_type,
+                        "entityId": str(change.entity_id),
+                    },
+                ),
+            )

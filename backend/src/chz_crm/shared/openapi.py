@@ -4,6 +4,7 @@
   (`HTTPValidationError`)는 실제 응답과 다르므로 지운다.
 - 412는 `VersionConflictProblem`(Problem + `currentVersion`).
 - 라우트는 `responses=problem_responses(400, 412, 428)`로 낼 수 있는 오류를 선언한다.
+- 모든 GET 작업에 공통 헤더 `X-Background-Request`(자동 조회 표시)를 선언한다.
 - 목록 필터·정렬·페이지 파라미터는 `ListSpec.openapi_extra()`(라우트 `openapi_extra`)가 넣고,
   `If-Match`·`Idempotency-Key` 헤더는 명령 실행기 의존성(`chz_crm.shared.command`)이 드러낸다.
 """
@@ -16,6 +17,11 @@ from fastapi import FastAPI
 from fastapi.openapi.utils import get_openapi
 from pydantic.json_schema import models_json_schema
 
+from chz_crm.shared.background_request import (
+    BACKGROUND_REQUEST_DESCRIPTION,
+    BACKGROUND_REQUEST_HEADER,
+    BACKGROUND_REQUEST_VALUE,
+)
 from chz_crm.shared.concurrency import version_conflict_schema
 from chz_crm.shared.error_codes import FIELD_CODES, NEXT_ACTIONS, PROBLEM_CODES
 from chz_crm.shared.errors import PROBLEM_JSON, Problem
@@ -121,6 +127,25 @@ def _inject_code_enums(components: dict[str, Any]) -> None:
     }
 
 
+def _add_background_header(path_item: dict[str, Any]) -> None:
+    """모든 GET 작업에 공통 헤더 `X-Background-Request`를 선언한다(처리는 `shared.background_request`)."""
+    operation = path_item.get("get")
+    if not isinstance(operation, dict):
+        return
+    params = operation.setdefault("parameters", [])
+    if any(p.get("in") == "header" and p.get("name") == BACKGROUND_REQUEST_HEADER for p in params):
+        return
+    params.append(
+        {
+            "name": BACKGROUND_REQUEST_HEADER,
+            "in": "header",
+            "required": False,
+            "description": BACKGROUND_REQUEST_DESCRIPTION,
+            "schema": {"type": "string", "enum": [BACKGROUND_REQUEST_VALUE]},
+        }
+    )
+
+
 def customize_openapi(schema: dict[str, Any]) -> dict[str, Any]:
     components = schema.setdefault("components", {}).setdefault("schemas", {})
     _, defs = models_json_schema(
@@ -133,6 +158,7 @@ def customize_openapi(schema: dict[str, Any]) -> dict[str, Any]:
         components.pop(name, None)
 
     for path_item in schema.get("paths", {}).values():
+        _add_background_header(path_item)
         for operation in path_item.values():
             if not isinstance(operation, dict) or "responses" not in operation:
                 continue

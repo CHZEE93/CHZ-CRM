@@ -199,6 +199,12 @@ describe('대시보드 화면', () => {
     expect(screen.getAllByText(/기준 2026-12-09 14:05/).length).toBe(4);
   });
 
+  it('모르는 stageKey(서버가 만든 새 단계)도 서버 표시명·건수로 그린다', async () => {
+    renderDash(server({ 'pipeline-summary': json({ ...PIPELINE, stages: [{ stageId: 's9', stageKey: 'CUSTOM_7', label: '현장 실사', sortOrder: 40, count: 3, amounts: [] }] }) }));
+    await waitFor(() => expect(document.querySelector('[data-stage="CUSTOM_7"]')?.textContent).toContain('현장 실사'));
+    expect(document.querySelector('[data-stage="CUSTOM_7"]')!.textContent).toContain('3');
+  });
+
   it('전체 기간이면 단계가 해당 단계 필터가 걸린 영업기회 테이블로 연결된다', async () => {
     renderDash(server(), '/dashboard?period=all');
     await waitFor(() => expect(region('dashboard-pipeline').getAttribute('data-state')).toBe('success'));

@@ -242,7 +242,7 @@ async function main() {
       const select = page.getByLabel(/이관받을 사용자/);
       await page.waitForSelector('[data-state-region="transfer-target-select"] select option[value]:not([value=""])', { state: 'attached' });
       const labels = await select.locator('option[value]:not([value=""])').allTextContents();
-      check(labels.length > 0 && labels.every((l) => /영업/.test(l)) && !labels.some((l) => l.includes(NEW_NAME)), `이관 대상은 영업 역할 보유자만, 자기 제외(${labels.length}명)`);
+      check(labels.length > 0 && labels.every((l) => /영업/.test(l)) && !labels.some((l) => l.includes(NEW_NAME)), `이관 대상은 transferEligible(시드의 영업 역할)만, 자기 제외(${labels.length}명)`);
       await select.selectOption({ index: 1 });
       const chosen = labels[0].slice(0, labels[0].lastIndexOf(' · '));
       await page.screenshot({ path: path.join(SHOTS, 'live-admin-user-transfer-light-1440.png') });

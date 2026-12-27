@@ -22,7 +22,7 @@ import type { StageMoveRequest } from '../detail/StageBar';
 import { captureFocus, focusableIn, releaseFocus, restoreFocus, type FocusTarget } from '../ui/focus';
 import { useToast } from '../ui/toast';
 import { LoseDialog } from './ActionDialogs';
-import { prepareOpportunityAction, type OpportunityDetail, type OpportunityItem, type PipelineStageOut } from './api';
+import { isStageRejected, prepareOpportunityAction, refreshIfStageRejected, STAGE_REJECTED_TEXT, type OpportunityDetail,type OpportunityItem, type PipelineStageOut } from './api';
 
 /** 카드 단건(availableActions·version)을 이 시간 동안 캐시 — 드래그 시작·메뉴 열기 직후 이동·실패 처리가 같은 값을 쓴다 */
 export const DETAIL_STALE_MS = 15_000;
@@ -157,7 +157,9 @@ export function useStageMove(api: ApiClient, columns: readonly PipelineStageOut[
       error = e;
       // 412·409는 화면이 낡았다는 뜻 — 서버 값으로 다시 맞춘다
       if (isApiErrorOf(e, 'versionConflict') || isApiErrorOf(e, 'conflict')) void qc.invalidateQueries({ queryKey: ['opportunities'] });
-      if (!isApiErrorOf(e, 'validation') || !reason) fail(item, e);
+      // 다른 관리자가 끈 단계 — 단계 목록을 다시 읽고(열·메뉴가 맞춰진다) 그 사실을 알린다
+      if (refreshIfStageRejected(qc, e)) toast(MOVE_TEXT_KANBAN.failed(item.name, STAGE_REJECTED_TEXT), { tone: 'error' });
+      else if (!isApiErrorOf(e, 'validation') || !reason) fail(item, e);
     } finally {
       commit(() => {
         setOptimistic((o) => {
@@ -180,7 +182,7 @@ export function useStageMove(api: ApiClient, columns: readonly PipelineStageOut[
     if (document.activeElement?.getAttribute('data-focus-key') === `${keyPrefix}${item.id}`) pendingFocus.current = item.id;
     const to = columns.find((c) => c.id === toStageId);
     const from = columns.find((c) => c.id === fromStageId);
-    if (!to || !from) return; // 성공·실패 단계는 열이 없다 — 옮길 수 없다
+    if (!to || !from || !to.isActive) return; // 성공·실패 단계는 열이 없고, 비활성 단계로는 옮기지 않는다
     setBusyId(item.id, true);
     let detail: OpportunityDetail;
     try {
@@ -239,7 +241,7 @@ export function useStageMove(api: ApiClient, columns: readonly PipelineStageOut[
           const cur = back;
           if (!cur) return;
           void run(cur.item, cur.detail, columns.find((c) => c.id === req.to.id)!, input.reason).then((err) => {
-            if (err && isApiErrorOf(err, 'validation')) {
+            if (err && isApiErrorOf(err, 'validation') && !isStageRejected(err)) {
               setBackError(err); // 사유 거부 — 창을 연 채 사유 칸 아래에 표시(카드는 원위치로 돌아갔다)
               return;
             }

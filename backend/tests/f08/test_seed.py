@@ -432,11 +432,11 @@ def test_new_company_gets_document_stage_labels(
     assert _stage_labels(owner_engine, new_company("단계 표시명 가상기업")) == STAGE_LABELS_V3
 
 
-def test_reseed_renames_first_edition_stage_labels_but_keeps_admin_edits(
+def test_reseed_keeps_every_existing_stage_label(
     owner_engine: Engine, new_company: Callable[..., UUID]
 ) -> None:
-    """첫 판(검증·수주·실주)으로 시드된 기업: 재시드하면 문서 용어로 바뀌고, 관리자가 고친 표시명은 그대로.
-    다시 돌려도 같다."""
+    """P6 B-9: 시드는 기존 단계 행을 바꾸지 않는다 — 첫 판 표시명(검증·수주·실주)도 관리자 수정과 구별할 수
+    없으므로 그대로 둔다(첫 판 → 문서 용어 일회 정리는 마이그레이션 0024가 했다). 다시 돌려도 같다."""
     company_id = new_company("단계 표시명 첫 판 가상기업")
     with owner_engine.begin() as conn:  # 첫 판 상태 + 관리자가 고친 표시명 1건
         set_db_company_context(conn, company_id)
@@ -454,7 +454,13 @@ def test_reseed_renames_first_edition_stage_labels_but_keeps_admin_edits(
 
     with owner_engine.begin() as conn:
         seed_company(conn, company_id=company_id, now=T0)
-    expected = {**STAGE_LABELS_V3, "NEGOTIATION": "조건 협의"}
+    expected = {
+        **STAGE_LABELS_V3,
+        "QUALIFICATION": "검증",
+        "WON": "수주",
+        "LOST": "실주",
+        "NEGOTIATION": "조건 협의",
+    }
     assert _stage_labels(owner_engine, company_id) == expected
 
     before_rerun = snapshot(owner_engine, company_id)

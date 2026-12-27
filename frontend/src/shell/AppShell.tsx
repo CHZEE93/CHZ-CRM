@@ -5,6 +5,7 @@
  */
 import { useEffect, useState, type MouseEvent } from 'react';
 import { Outlet } from 'react-router';
+import { onPermissionRefreshFailed } from '../api/session';
 import { takeFlashToast } from '../auth/flash';
 import { ToastProvider, useToast } from '../ui/toast';
 import { Nav } from './Nav';
@@ -17,6 +18,15 @@ function FlashToast() {
     const m = takeFlashToast();
     if (m) toast(m);
   }, [toast]);
+  return null;
+}
+
+export const PERMISSION_REFRESH_FAILED = '권한 정보를 다시 읽지 못했습니다. 메뉴와 버튼이 이전 상태일 수 있습니다.';
+
+/** 403 뒤의 권한 재조회 실패는 화면 어디에도 자리가 없어 오류 토스트로 알린다. 요청 자체의 403 안내는 그 화면에 그대로 있다 */
+function PermissionRefreshNotice() {
+  const toast = useToast();
+  useEffect(() => onPermissionRefreshFailed(() => toast(PERMISSION_REFRESH_FAILED, { tone: 'error' })), [toast]);
   return null;
 }
 
@@ -46,6 +56,7 @@ export function AppShell() {
         <Nav collapsed={collapsed} onToggleCollapsed={() => setCollapsed((c) => !c)} />
         <ToastProvider>
           <FlashToast />
+          <PermissionRefreshNotice />
           <div className="p-main">
             <TopBar />
             <main className="p-body" id="main">

@@ -44,6 +44,7 @@ import {
   type IntegrationStatus,
 } from './api';
 import { MappingDialog, RetryDialog, type MappingTarget } from './dialogs';
+import { MASTER_MAPPING_RESOURCE } from './mappingApi';
 import { IntegrationDrawer } from './IntegrationDrawer';
 
 const KEYS = {
@@ -256,6 +257,8 @@ export function IntegrationListPage() {
     toast(message);
     void qc.invalidateQueries({ queryKey: [INTEGRATION_RESOURCE, 'list'] });
     void qc.invalidateQueries({ queryKey: [INTEGRATION_RESOURCE, 'summary'] });
+    // 같은 매핑 테이블 — ERP 매핑 점검 화면의 목록도 다시 읽는다
+    void qc.invalidateQueries({ queryKey: [MASTER_MAPPING_RESOURCE] });
   };
   const close = () => {
     flow.close();

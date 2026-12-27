@@ -180,6 +180,9 @@ CRM → ERP → MES/POP → WMS 순으로 **독립 시스템**을 만들고 서�
 
 자세한 절차와 근거는 [mvp-acceptance.md](docs/project/mvp-acceptance.md) §1, [backend/README.md](backend/README.md), [frontend/README.md](frontend/README.md)에 있습니다. 여기서는 순서만 요약합니다.
 
+> **Windows 바로 실행**: 저장소 루트의 `start-dev.bat`(더블클릭 또는 cmd)이 Docker 기동 → api 대기 → 프론트 창 → 브라우저를 한 번에 합니다. 처음 한 번은 `.env`를 만든 뒤 `start-dev.bat --init`(npm ci + 계정 시드, 비밀번호는 `.env`·환경 변수에서만 읽음). `--project 이름`·`--dry-run` 지원.
+> 끝낼 때는 `stop-dev.bat`(`docker compose stop`만 — DB 데이터는 지우지 않습니다). 아래 4-1~4-5는 같은 일을 손으로 하는 절차입니다.
+
 ### 4-1. 사전 요구
 
 | 항목 | 내용 |

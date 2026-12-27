@@ -223,11 +223,11 @@ record_security_event(
 ## RBAC·데이터 범위 (F-05)
 
 권한표(api-conventions §3.2)는 **`iam/domain/rbac.py`의 `_TABLE` 한 곳**에 있다. 기업 생성 시드가 기업마다 `role`·
-`role_permission`·(배정은) `membership_role`로 복사한다(RLS, 런타임 역할은 `role`·`role_permission` 읽기만). 범위는 OWN·COMPANY,
+`role_permission`·(배정은) `membership_role`로 복사한다(RLS, 런타임 `crm_app`은 P6 0023부터 역할 정의에 쓸 수 있고 `crm_worker`는 읽기만). 범위는 OWN·COMPANY,
 TEAM은 거부(P1, 코드와 DB CHECK). `role_permission.access_level`(FULL·SUMMARY)이 표의 `S`·`O + S` 칸이다. 권한은 **요청마다 DB에서**
 읽고 세션에 두지 않는다. 역할 변경(`iam.assign_roles`)은 그 membership 세션을 즉시 무효화한다(`ROLES_CHANGED`).
 최초 관리자 시드(`provisioning admin`)는 기업을 준비(역할 4종 포함)한 뒤 ADMIN 역할을 붙인다. 이미 있는 기업은
-`python -m chz_crm.provisioning`(멱등)으로 역할이 채워진다.
+`python -m chz_crm.provisioning`(멱등)으로 역할이 채워진다. 재실행은 **이미 있는 역할을 고치지 않는다**(관리자가 수정한 이름·권한 유지, P6 A-9) — ADMIN만 빠진 권한 행을 채운다.
 
 PHASE 3 모듈이 쓰는 진입점(모두 `chz_crm.modules.iam.public`):
 

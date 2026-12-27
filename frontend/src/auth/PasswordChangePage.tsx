@@ -10,14 +10,15 @@
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
-import { Navigate, useLocation, useNavigate } from 'react-router';
+import { Navigate, useNavigate } from 'react-router';
 import { describeError, isApiError, type ApiResponse } from '../api';
 import { ErrorBanner, FormBanner, FormScope, TextField, useAppForm, type Submission } from '../forms';
 import { ThemeSetting } from '../theme/ThemeChoice';
 import { LoadingBox } from '../ui/states';
 import { useAuth } from './AuthProvider';
 import { queueFlashToast } from './flash';
-import { safeReturnPath } from './LoginPage';
+import { useReturnPath } from './LoginPage';
+import { LANDING_STATE } from './paths';
 import { Countdown, errorId } from './loginForm';
 import { postChangePassword } from './me';
 
@@ -59,8 +60,8 @@ function FocusFirst() {
 export function PasswordChangePage() {
   const auth = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
-  const from = safeReturnPath((location.state as { from?: unknown } | null)?.from);
+  const returnPath = useReturnPath();
+  const from = returnPath(auth.session?.user.id);
   const titleId = useId();
   const [refreshError, setRefreshError] = useState<unknown>(null);
 
@@ -78,7 +79,7 @@ export function PasswordChangePage() {
       return;
     }
     queueFlashToast(PASSWORD_CHANGE_TEXT.done);
-    navigate(from, { replace: true });
+    navigate(from, { replace: true, state: LANDING_STATE });
   };
 
   const form = useAppForm<PasswordValues, null>({
@@ -133,7 +134,7 @@ export function PasswordChangePage() {
     return <Navigate to="/login" replace state={auth.loggedOut ? undefined : { from }} />;
   }
   // 변경이 필요 없는 세션이다(이미 바꿨거나 강제 대상 아님) → 원래 경로·홈. 방금 이 화면에서 제출 중(form.busy)에는 제출 처리(finish)가 이동한다.
-  if (!auth.session.mustChangePassword && !form.busy && refreshError === null) return <Navigate to={from} replace />;
+  if (!auth.session.mustChangePassword && !form.busy && refreshError === null) return <Navigate to={from} replace state={LANDING_STATE} />;
 
   return (
     <div className="p-app c-login-app">

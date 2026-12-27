@@ -134,7 +134,8 @@ def create_opportunity(
     1. 권한: `opportunity.create`와 소유자 지정 범위(OWN 범위면 본인만)를 호출자가 확인했다.
     2. 잠금: 소유자 `iam.lock_assignable_member`(membership FOR SHARE) → (Lead 전환이면 `lead FOR UPDATE`) →
        기존 고객 `customer.lock_linkable_account`(account FOR SHARE, 보관이면 409). 같은 트랜잭션에서 막 만든
-       고객·담당자는 잠그지 않아도 된다.
+       고객·담당자는 잠그지 않아도 된다. 이 함수가 그 뒤에 기본 파이프라인 `pipeline FOR SHARE`를 잡고 시작 단계를
+       새로 읽는다(P6 B-7) — 호출자는 이 호출 뒤에 `pipeline`보다 앞 순서 행(lead·account·opportunity)을 잠그지 않는다.
     3. 번호: `allocate_number`는 결번 허용 사전 할당 —
        `lambda: iam.preallocate_number(database, tenant=..., doc_type=iam.DocType.OPPORTUNITY, now=...)`
        (보조 풀 독립 트랜잭션, rules §8). 검증을 통과한 뒤에만 부른다.
@@ -386,7 +387,7 @@ def lock_opportunity_for_update(session: Session, opportunity_id: UUID) -> Oppor
 
 
 def stage_allows_quote_send(session: Session, opportunity_id: UUID) -> bool:
-    """기회의 현재 단계가 견적 발송 허용(`allows_quote_send`, 제안·협상)인가. 범위 검사 없음 — 호출자가 기회를
+    """기회의 현재 단계가 견적 발송 허용(`allows_quote_send`) 단계인가. 범위 검사 없음 — 호출자가 기회를
     `FOR SHARE`로 잠근 뒤 부른다(단계 변경 `FOR UPDATE`와 직렬화, rules §3.2). 없는 기회는 False."""
     from sqlalchemy import select
 

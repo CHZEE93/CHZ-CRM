@@ -55,3 +55,42 @@ export function notifyPasswordChangeRequired(error: ApiError): void {
     }
   }
 }
+
+/**
+ * 권한 없음 신호 (P6 A-6): 403 `FORBIDDEN`을 받을 때마다 낸다. 로그인 뒤에 권한이 바뀌었을 수 있어 AuthProvider가
+ * `/auth/me`를 다시 읽는다(최소 간격 있음). 원 요청은 그대로 실패하고 화면의 권한 없음 안내도 그대로다.
+ */
+export type ForbiddenListener = (error: ApiError) => void;
+
+const forbiddenListeners = new Set<ForbiddenListener>();
+
+export function onForbidden(listener: ForbiddenListener): () => void {
+  forbiddenListeners.add(listener);
+  return () => {
+    forbiddenListeners.delete(listener);
+  };
+}
+
+export function notifyForbidden(error: ApiError): void {
+  for (const l of [...forbiddenListeners]) {
+    try {
+      l(error);
+    } catch (e) {
+      console.error('[session] 권한 없음 구독자 오류', e);
+    }
+  }
+}
+
+/** 403 뒤의 `/auth/me` 재조회가 401이 아닌 이유로 실패했다(AuthProvider가 내고 셸이 알린다). 화면·권한은 옛 값 그대로다 */
+const refreshFailedListeners = new Set<() => void>();
+
+export function onPermissionRefreshFailed(listener: () => void): () => void {
+  refreshFailedListeners.add(listener);
+  return () => {
+    refreshFailedListeners.delete(listener);
+  };
+}
+
+export function notifyPermissionRefreshFailed(): void {
+  for (const l of [...refreshFailedListeners]) l();
+}

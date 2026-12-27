@@ -2,9 +2,9 @@
  * 주 메뉴 — docs/ux/ui-sitemap.md §2.2 순서, §2.3 역할별 노출. 권한이 없는 메뉴는 숨긴다(screen-spec §10).
  * 메뉴의 권한은 해당 화면(screens.ts)의 권한을 그대로 쓴다 — 메뉴와 경로 가드가 어긋나지 않게.
  */
-import { canAny, type CurrentUser, type Permission } from '../auth/user';
+import type { CurrentUser, Permission } from '../auth/user';
 import type { IconName } from '../shell/icons';
-import { SCREENS } from './screens';
+import { SCREENS, canView } from './screens';
 
 export interface MenuLeaf {
   kind: 'leaf';
@@ -13,6 +13,7 @@ export interface MenuLeaf {
   to: string;
   icon: IconName;
   perm?: readonly Permission[];
+  allow?: (user: Pick<CurrentUser, 'permissions'>) => boolean;
 }
 
 export interface MenuGroup {
@@ -28,7 +29,7 @@ export type MenuEntry = MenuLeaf | MenuGroup;
 function leaf(to: string, label: string, icon: IconName): MenuLeaf {
   const screen = SCREENS.find((s) => `/${s.path}` === to);
   if (!screen) throw new Error(`메뉴 ${label}의 경로 ${to}가 screens.ts에 없습니다.`);
-  return { kind: 'leaf', key: to, label, to, icon, perm: screen.perm };
+  return { kind: 'leaf', key: to, label, to, icon, perm: screen.perm, allow: screen.allow };
 }
 
 export const MENU: readonly MenuEntry[] = [
@@ -81,9 +82,9 @@ export function visibleMenu(user: Pick<CurrentUser, 'permissions'>, menu: readon
   const out: MenuEntry[] = [];
   for (const e of menu) {
     if (e.kind === 'leaf') {
-      if (canAny(user, e.perm)) out.push(e);
+      if (canView(user, e)) out.push(e);
     } else {
-      const children = e.children.filter((c) => canAny(user, c.perm));
+      const children = e.children.filter((c) => canView(user, c));
       if (children.length) out.push({ ...e, children });
     }
   }

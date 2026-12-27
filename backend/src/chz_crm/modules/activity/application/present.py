@@ -222,3 +222,11 @@ def task_detail(
         **_task_fields(task, refs, bounds),
         available_actions=task_actions(authorization, task),
     )
+
+
+#: 홈 요약(`home.py`)이 Task 참조 요약을 쓰는 공개 이름
+TaskRefs = _Refs
+
+
+def task_refs(session: Session, rows: Sequence[Task]) -> TaskRefs:
+    return _task_refs(session, rows)

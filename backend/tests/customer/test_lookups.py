@@ -46,11 +46,12 @@ def test_every_role_reads_every_lookup(env: Env, role: str) -> None:
 # ---------------------------------------------------------------- 배정 가능 구성원
 
 
-def test_assignable_members_expose_only_id_name_and_roles(env: Env) -> None:
+def test_assignable_members_expose_only_id_name_roles_and_transfer_eligible(env: Env) -> None:
     rep = env.user("A", "rep")
     res = rep.get(f"{L}/assignable-members")
     items = _items(res)
-    assert {frozenset(i) for i in items} == {frozenset({"userId", "displayName", "roles"})}
+    keys = frozenset({"userId", "displayName", "roles", "transferEligible"})
+    assert {frozenset(i) for i in items} == {keys}
     for item in items:
         assert all(set(r) == {"code", "name"} for r in item["roles"])
     # 이메일·연락처가 어디에도 나가지 않는다
@@ -295,12 +296,18 @@ def test_lookup_ids_are_accepted_by_the_product_form(env: Env) -> None:
     assert res.json()["uomId"] == uom["id"] and res.json()["defaultTaxRateId"] == rate["id"]
 
 
-# ---------------------------------------------------------------- 새 권한 시드 (이미 있는 기업은 provisioning 재실행)
+# ---------------------------------------------------------------- 새 권한 시드: 기존 기업에 자동 반영 안 함 (P6 A-9)
 
 
-def test_provisioning_rerun_restores_the_new_permissions(env: Env) -> None:
-    """이미 있는 기업: 새 권한(contact.deactivate·contact.reactivate) 행이 없어도 재실행이 채운다."""
-    from sqlalchemy import delete
+def test_provisioning_rerun_does_not_restore_deleted_permissions_of_existing_roles(
+    env: Env,
+) -> None:
+    """P6 A-9: 이미 있는 역할(ADMIN 제외)의 권한 행은 재실행으로 되살아나지 않는다 — 관리자가 뺀 권한을 지키기 위해서다.
+
+    이전에는 재실행이 새 권한(contact.deactivate·contact.reactivate) 행을 기존 기업에 채웠다. 이제 새 권한 문자열을
+    기존 기업에 반영하려면 그 릴리스가 데이터 마이그레이션을 명시한다(설계 문서 A-9 운영 규칙).
+    (ADMIN만 빠진 행을 채운다 — `tests/admin/test_roles_a1.py`)"""
+    from sqlalchemy import delete, insert
 
     from chz_crm.modules.iam.infrastructure.rbac_models import RolePermission
     from chz_crm.provisioning import seed_company
@@ -321,10 +328,25 @@ def test_provisioning_rerun_restores_the_new_permissions(env: Env) -> None:
         assume_owner_role(conn)
         set_db_company_context(conn, company)
         before = rows(conn)
+        saved = [
+            dict(r._mapping)
+            for r in conn.execute(
+                select(RolePermission).where(RolePermission.permission.in_(names))
+            )
+        ]
         conn.execute(delete(RolePermission).where(RolePermission.permission.in_(names)))
         assert rows(conn) == set()
-    with env.owner_engine.begin() as conn:
-        seed_company(conn, company_id=company, now=T0)
+    try:
+        with env.owner_engine.begin() as conn:
+            seed_company(conn, company_id=company, now=T0)
+        with env.owner_engine.begin() as conn:
+            assume_owner_role(conn)
+            assert rows(conn) == set()  # 되살아나지 않는다
+    finally:  # 같은 모듈의 다른 시험이 쓰는 기업 B의 권한을 되돌려 놓는다
+        with env.owner_engine.begin() as conn:
+            assume_owner_role(conn)
+            set_db_company_context(conn, company)
+            conn.execute(insert(RolePermission), saved)
     with env.owner_engine.begin() as conn:
         assume_owner_role(conn)
         assert rows(conn) == before

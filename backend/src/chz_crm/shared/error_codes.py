@@ -35,6 +35,8 @@ DOCUMENTED_FIELD_CODES: frozenset[str] = frozenset(
         "ACCEPTED_AT_OUT_OF_RANGE",
         "EVIDENCE_REF_REQUIRED",
         "EXTERNAL_ID_ALREADY_LINKED",  # V7 매핑 정정: ERP ID가 다른 고객·품목에 이미 연결됨
+        # P6 역할 권한 교체: 다른 역할에 줄 수 없는 권한·범위·접근 수준 조합(P6-roles-stages.md A-3·A-5)
+        "PERMISSION_NOT_ASSIGNABLE",
     }
 )
 
@@ -143,6 +145,15 @@ USED_PROBLEM_CODES: set[str] = {
     "QUOTATION_INCOMPLETE",
     # V7 ERP 연동 (C-11): 재개·매핑 정정 불가 상태(SUCCEEDED·PROCESSING 등)
     "INTEGRATION_NOT_RETRYABLE",
+    # P6 파이프라인 단계 관리 (docs/project/tasks/P6-roles-stages.md B-2~B-4)
+    "STAGE_PROTECTED",
+    "STAGE_IN_USE",
+    "OPEN_STAGE_REQUIRED",
+    "QUOTE_SEND_STAGE_REQUIRED",
+    # P6 역할 권한 수정 (P6-roles-stages.md A-1): 운영 관리자 역할 수정·시스템 역할 이름 변경
+    "SYSTEM_ROLE_PROTECTED",
+    # P6 BE-A3 (A-2): 활성 구성원에게 배정된 역할의 비활성화
+    "ROLE_IN_USE",
 }
 
 #: api-conventions §6.2에 문서화됐지만 **아직 구현되지 않아 쓰는 곳이 없는** 409 업무 코드(PHASE 3 등).

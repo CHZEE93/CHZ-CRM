@@ -18,9 +18,10 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Literal, Protocol, runtime_checkable
+from typing import Any, Literal, Protocol, cast, runtime_checkable
 from uuid import UUID
 
+from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
 
 from chz_crm.modules.customer.application.dto import AccountRefOut, ContactRef
@@ -369,6 +370,20 @@ def owned_records() -> iam.OwnedRecordHandler:
     return CustomerOwnedRecords()
 
 
+def mapping_targets() -> Select[Any]:
+    """ERP 매핑 목록의 고객 쪽 행(P6). 열: `id`·`number`(고객 번호)·`name`·`status`(`ACTIVE|ARCHIVED`).
+    기업 범위는 ORM 자동 필터·RLS가 정한다. 행 단위 권한은 없다(연동 조회 권한이 기준)."""
+    from chz_crm.modules.customer.infrastructure.models import Account
+
+    stmt = select(
+        Account.id.label("id"),
+        Account.account_number.label("number"),
+        Account.name.label("name"),
+        Account.status.label("status"),
+    )
+    return cast("Select[Any]", stmt)
+
+
 __all__ = [
     "ACCOUNT_ARCHIVE_GUARD",
     "ACCOUNT_RELATED_COUNTER",
@@ -400,6 +415,7 @@ __all__ = [
     "create_contact",
     "is_active_contact_of",
     "lock_linkable_account",
+    "mapping_targets",
     "owned_records",
     "readable_account",
     "readable_contact",

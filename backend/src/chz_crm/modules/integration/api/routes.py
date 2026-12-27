@@ -22,6 +22,7 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse, Response
 
 from chz_crm.modules.iam import public as iam
+from chz_crm.modules.integration.application import master_mappings
 from chz_crm.modules.integration.application import requests as service
 from chz_crm.modules.integration.application.access import (
     INTEGRATION_MAPPING_MANAGE,
@@ -34,6 +35,10 @@ from chz_crm.modules.integration.application.dto import (
     IntegrationRequestItem,
     IntegrationRequestSummaryOut,
     IntegrationRetryIn,
+    MappingDetail,
+    MappingItem,
+    MappingTargetType,
+    MappingUpdateIn,
 )
 from chz_crm.shared.command import (
     Command,
@@ -44,12 +49,13 @@ from chz_crm.shared.command import (
     VersionedCommandRunnerDep,
 )
 from chz_crm.shared.concurrency import versioned_response
-from chz_crm.shared.listing import CursorPage, ListQuery
+from chz_crm.shared.listing import CursorPage, ListQuery, Page
 from chz_crm.shared.openapi import idempotency_key_required, problem_responses
 from chz_crm.shared.uow import UnitOfWorkDep
 
 REQUESTS = "/integration/requests"
 REQUEST = f"{REQUESTS}/{{request_id}}"
+MAPPINGS = "/integration/mappings"
 
 
 def _auth(ctx: CommandContext) -> iam.Authorization:
@@ -182,6 +188,66 @@ def build_router() -> APIRouter:
                     ctx, service.retry(ctx.session, ctx.target, body, now=ctx.now)
                 ),
                 idempotency=IdempotencyMode.REQUIRED,
+            )
+        )
+
+    # ------------------------------------------------------------ 마스터 단위 ERP 매핑 (P6)
+
+    @router.get(
+        MAPPINGS,
+        response_model=Page[MappingItem],
+        responses=problem_responses(400, 401, 403),
+        openapi_extra=master_mappings.openapi_extra(),
+    )
+    def list_mappings(
+        auth: Annotated[iam.Authorization, Depends(INTEGRATION_READ)],
+        parsed: Annotated[tuple[str, ListQuery], Depends(master_mappings.parse_request)],
+        uow: UnitOfWorkDep,
+    ) -> JSONResponse:
+        """고객·품목별 ERP 매핑 상태 목록(offset). `targetType` 필수. 매핑이 없는 마스터도 나온다(`UNMAPPED`)."""
+        target_type, query = parsed
+
+        def fn(s: Any) -> dict[str, Any]:
+            items, total = master_mappings.list_mappings(s, target_type, query)
+            return query.to_page([i.to_json() for i in items], total).to_json()
+
+        return JSONResponse(uow.run(fn))
+
+    @router.put(
+        f"{MAPPINGS}/{{target_type}}/{{target_id}}",
+        response_model=MappingDetail,
+        dependencies=[Depends(INTEGRATION_MAPPING_MANAGE.declared)],
+        responses=problem_responses(400, 401, 403, 404, 412, 422, 428),
+    )
+    def update_master_mapping(
+        target_type: MappingTargetType,
+        target_id: UUID,
+        body: MappingUpdateIn,
+        runner: VersionedCommandRunnerDep,
+    ) -> Response:
+        """마스터 단위 ERP 매핑 등록·정정(고객 `erpId`, 품목 `erpId` + 선택 `erpUom`). 요청 단위
+        `PUT /integration/requests/{id}/mappings`와 같은 규칙·감사(`integration.mapping.update`). `If-Match` 필수 —
+        목록 항목의 `version`(매핑 없음 = 0). 다른 고객·품목에 이미 연결된 ERP ID는 422 `EXTERNAL_ID_ALREADY_LINKED`."""
+
+        def scope(ctx: CommandContext) -> None:
+            ctx.target = master_mappings.load_for_update(ctx.session, target_type, target_id)
+
+        def execute(ctx: CommandContext) -> CommandResult:
+            item = master_mappings.update_mapping(
+                ctx.session, target_type, target_id, body, now=ctx.now, actor=ctx.tenant.user_id
+            )
+            return CommandResult(
+                master_mappings.detail(_auth(ctx), item),
+                version=item.version,
+                resource_ref=f"integration_mapping:{target_type}:{target_id}",
+            )
+
+        return runner.run(
+            Command(
+                authorize=INTEGRATION_MAPPING_MANAGE.authorize,
+                scope=scope,
+                current_version=lambda ctx: ctx.target.version,
+                execute=execute,
             )
         )
 

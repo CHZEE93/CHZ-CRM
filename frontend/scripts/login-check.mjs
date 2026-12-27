@@ -9,6 +9,10 @@
 //     — 콘솔 오류·경고 0, 페이지 가로 스크롤 없음, 그려진 값 기준 대비 전수 검사(4.5:1, 승인 예외만 남는지)
 //  2. 키보드만으로 로그인(이메일 초점 → 입력 → Tab → 비밀번호 → Enter) → 원래 가려던 경로로 복귀
 //  3. 세션 만료: 입력 중이던 내용 유지, 초점이 비밀번호 칸, 키보드로 재로그인 → 모달 닫힘·입력 유지·초점 복귀, 원 요청 자동 재전송 없음
+//     다른 사용자로 재로그인하면 이탈 확인 없이 이전 화면·입력이 내려가고(프레임마다 확인) 뒤로 가기로도 돌아가지 않는다
+//     검색 확정(Enter) 직후 이동, 자동 검색 확정(입력 멈춤 약 300ms)과 겹친 이동, 영업기회 행 클릭 직후 이동(실제 키·마우스, CPU 1·10배) 뒤
+//     다른 사용자가 뒤로 가기로 어디에 닿아도 이전 사용자의 검색어·레코드 id가 없고, 주소 직접 열기·새로 고침은 그대로 열리며,
+//     전환 없는 탭의 뒤로 가기는 보던 화면으로 돌아간다(QA2-P6-04). 영업기회 응답은 opportunity-check와 같은 가짜 응답 계층
 //  4. 로그인 화면(.p-app 밖)에도 대비 보정 규칙이 적용되는지(오류 글자·링크색)
 //  5. 비밀번호 변경 화면(P4-C-FE): mustChangePassword 세션이 어느 주소로 들어와도 변경 화면으로, 업무 API 호출 0, 키보드 통과(현재→새→확인→변경),
 //     422 다중 필드 안내·초점, 확인 칸 불일치, 성공 뒤 원래 경로 복귀 + 알림, 로그아웃. 스크린샷은 빈 칸 또는 가려진 상태만(가상 값)
@@ -16,7 +20,7 @@
 import { chromium } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build, preview } from 'vite';
 import { contrastInPage } from './contrast-in-page.mjs';
 import { jsonResponse, mockAuth, problem } from './mock-auth.mjs';
@@ -74,6 +78,132 @@ const active = (page) =>
     return a && a !== document.body ? { tag: a.tagName.toLowerCase(), type: a.getAttribute('type'), label: a.id ? document.querySelector(`label[for="${a.id}"]`)?.textContent ?? '' : a.textContent?.trim().slice(0, 20), inLayer: !!a.closest('.c-layer') } : { tag: 'body' };
   });
 const row = (screen, theme, width, ok, note = '') => rows.push({ screen, theme, width, ok, note });
+
+/**
+ * QA2-P6-04: 화면이 그려지기 전에 다음 메뉴로 간 방문 기록도 다른 사용자에게 검색어·레코드 id를 보이지 않는다.
+ * 이동은 모두 실제 입력으로 잇는다. 검색어는 이 점검의 가상 값이다.
+ * kind: enter(검색 확정 직후) | debounce(자동 확정 시점과 겹침) | row(행 클릭 직후)
+ */
+const HISTORY_CASES = [
+  { kind: 'enter', rate: 1, waits: [0, 0, 0, 0] },
+  { kind: 'enter', rate: 10, waits: [100, 100, 100, 100] },
+  { kind: 'debounce', rate: 1, waits: [270, 280, 290, 294, 297, 300, 303, 306, 310, 320, 330, 340] },
+  { kind: 'row', rate: 1, waits: [0, 0, 20, 50] },
+  { kind: 'row', rate: 10, waits: [0, 0, 100, 100] },
+];
+const WORD = 'QA6A';
+
+async function loadOpportunityFake() {
+  await build({
+    root: FRONTEND_DIR,
+    configFile: false,
+    logLevel: 'warn',
+    build: { ssr: 'src/dev/opportunity/fakeOpportunityServer.ts', outDir: '.compare-tmp/fake-login-opportunity', emptyOutDir: true, minify: false, rollupOptions: { output: { entryFileNames: 'fake.mjs', format: 'es' } } },
+  });
+  return import(pathToFileURL(path.join(FRONTEND_DIR, '.compare-tmp/fake-login-opportunity/fake.mjs')).href);
+}
+
+async function historyOwnerFlow(browser, base, fake, { kind, rate, waits }) {
+  const lbl = `history/${kind}/${rate}x`;
+  const { ctx, page, state } = await newPage(browser, 'light', 1440, lbl, {});
+  const server = fake.createFakeOpportunityServer({ role: 'rep' });
+  await ctx.route(/\/api\/v1\/(opportunities|pipeline-stages|accounts|contacts)(\/|\?|$)/, async (route) => {
+    const req = route.request();
+    const res = await server.fetch(req.url(), { method: req.method(), headers: req.headers(), body: req.postData() ?? undefined });
+    await route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers.entries()), body: await res.text() });
+  });
+  const address = () => page.evaluate(() => decodeURIComponent(location.pathname + location.search));
+  /** 이전 사용자의 것: 주소의 검색어·영업기회 id, 검색 칸의 값, 링크에 남은 검색어 */
+  const exposed = () =>
+    page.evaluate((w) => {
+      const url = decodeURIComponent(location.pathname + location.search);
+      return (
+        url.includes(w) ||
+        /^\/opportunities\/./.test(url) ||
+        [...document.querySelectorAll('input')].some((i) => i.value.includes(w)) ||
+        [...document.querySelectorAll('a')].some((a) => decodeURIComponent(a.getAttribute('href') ?? '').includes(w))
+      );
+    }, WORD);
+  const menu = (name) => page.locator('nav[aria-label="주 메뉴"]').getByRole('link', { name, exact: true }).first();
+  await page.goto(`${base}/opportunities`, { waitUntil: 'networkidle' });
+  const at = {};
+  for (const n of ['Lead', '대시보드', '영업기회']) {
+    const b = await menu(n).boundingBox();
+    at[n] = [b.x + b.width / 2, b.y + b.height / 2];
+  }
+  const cdp = await ctx.newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate });
+  for (const [i, wait] of waits.entries()) {
+    await page.mouse.click(...at['영업기회']);
+    await page.waitForTimeout(400 + 150 * rate);
+    if (kind === 'row') {
+      const cell = await page.locator('tr[data-row-id]').first().boundingBox();
+      await page.mouse.click(cell.x + 20, cell.y + cell.height / 2);
+      if (wait) await page.waitForTimeout(wait);
+      await page.mouse.click(...at['대시보드']);
+    } else {
+      await page.getByLabel('영업기회 검색').click();
+      await page.keyboard.insertText(`${WORD} ${i}`);
+      if (kind === 'enter') await page.keyboard.press('Enter');
+      if (wait) await page.waitForTimeout(wait);
+      await page.mouse.click(...at.Lead);
+      if (kind === 'enter' && wait) await page.waitForTimeout(wait);
+      await page.mouse.click(...at['대시보드']);
+    }
+    await page.waitForTimeout(500 + 150 * rate);
+  }
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+
+  // 전환 전: 같은 사용자의 뒤로 가기는 표시 때문에 홈으로 튕기지 않는다
+  await page.evaluate(() => history.back());
+  await page.waitForTimeout(500);
+  const own = await address();
+  if (own === '/') fail(`${lbl} 전환 없는 탭의 뒤로 가기가 첫 화면으로 감`);
+  await page.evaluate(() => history.forward());
+  await page.waitForTimeout(500);
+
+  await page.getByRole('button', { name: '로그아웃', exact: true }).click();
+  await page.waitForSelector('[data-slot="login-form"]');
+  state.role = 'SALES_MANAGER';
+  await page.getByLabel('이메일').fill('manager@example.invalid');
+  await page.getByLabel('비밀번호').fill(PASSWORD);
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('nav[aria-label="주 메뉴"]');
+  await page.waitForTimeout(500);
+
+  const top = await page.evaluate(() => navigation.currentEntry.index);
+  const hot = await page.evaluate((w) => navigation.entries().filter((e) => decodeURIComponent(e.url).includes(w) || /\/opportunities\/./.test(e.url)).length, WORD);
+  if (!hot) fail(`${lbl} 검색어·id가 든 방문 기록이 만들어지지 않아 점검이 성립하지 않음`);
+  const leaks = [];
+  for (let k = 1; k <= top; k += 1) {
+    await page.evaluate((x) => history.go(-x), k);
+    await page.waitForTimeout(300);
+    if (await exposed()) leaks.push(`-${k} ${await address()}`);
+    const now = await page.evaluate(() => navigation.currentEntry.index);
+    if (now !== top) {
+      await page.evaluate((x) => history.go(x), top - now);
+      await page.waitForTimeout(200);
+    }
+  }
+  if (leaks.length) fail(`${lbl} 다른 사용자의 뒤로 가기에 이전 사용자의 검색어·id가 보임 ${leaks.length}곳: ${leaks.slice(0, 3).join(', ')}`);
+  row(`이동이 겹친 뒤 다른 사용자 뒤로 가기(${kind})에 검색어·id 없음`, 'light', 1440, !leaks.length, `CPU ${rate}배 · 시도 ${waits.length} · 검색어·id가 든 기록 ${hot} · 뒤로 ${top}곳 · 노출 ${leaks.length}`);
+
+  if (kind === 'enter') {
+    // 주소 직접 열기·새로 고침은 지금 사용자의 것
+    await page.goto(`${base}/opportunities?q=own`, { waitUntil: 'networkidle' });
+    await page.reload({ waitUntil: 'networkidle' });
+    const direct = await address();
+    if (direct !== '/opportunities?q=own') fail(`${lbl} 주소 직접 열기·새로 고침이 그대로 열리지 않음: ${direct}`);
+    // 표시 없는 항목에 다른 문서에서 뒤로 가기(back_forward) → 첫 화면
+    await page.evaluate((w) => History.prototype.replaceState.call(history, { usr: null, key: 'raw', idx: 0 }, '', `/opportunities?q=${w}`), WORD);
+    await page.goto(`${base}/leads`, { waitUntil: 'networkidle' });
+    await page.goBack({ waitUntil: 'networkidle' });
+    const back = await address();
+    if (back.includes(WORD)) fail(`${lbl} 표시 없는 항목으로 새 문서 뒤로 가기에 검색어가 남음: ${back}`);
+    row('주소 직접 열기·새로 고침 유지, 표시 없는 항목 뒤로 가기는 첫 화면', 'light', 1440, direct === '/opportunities?q=own' && !back.includes(WORD), `CPU ${rate}배 · ${direct} · ${back}`);
+  }
+  await ctx.close();
+}
 
 async function main() {
   const outDir = path.join(FRONTEND_DIR, '.compare-tmp/dist-login');
@@ -200,6 +330,47 @@ async function main() {
           await ctx.close();
         }
 
+        // ---------------------------------------------- 3-2. 만료 모달에서 다른 사용자로 로그인 → 이전 화면·입력이 남지 않는다
+        {
+          const lbl = `${label}/switch`;
+          const { ctx, page, state } = await newPage(browser, theme, width, lbl, {});
+          await page.goto(base + FORMS, { waitUntil: 'networkidle' });
+          await page.waitForSelector('[data-dev-forms]', { timeout: 15000 });
+          await page.getByRole('button', { name: '활동 기록', exact: true }).click();
+          await page.waitForSelector('.p-modal');
+          await page.getByLabel('제목', { exact: true }).fill('이전 사용자의 입력');
+          await page.evaluate(() => window.__chzDevApi.get('/probe').catch(() => {}));
+          const dialog = page.getByRole('dialog', { name: '로그인이 필요합니다. 다시 로그인해주세요.' });
+          await dialog.waitFor();
+          state.role = 'SALES_MANAGER'; // 로그인 응답의 사용자 id가 달라진다
+          await page.keyboard.type(PASSWORD);
+          // 만료 창이 내려간 뒤의 모든 프레임에서 이전 사용자의 입력이 그려졌는지 본다
+          await page.evaluate(() => {
+            window.__switch = { frames: 0, leaked: 0 };
+            const look = () => {
+              if (!document.querySelector('[data-slot="session-expired-form"]')) {
+                window.__switch.frames += 1;
+                if ([...document.querySelectorAll('input,textarea')].some((i) => i.value.includes('이전 사용자의 입력'))) window.__switch.leaked += 1;
+              }
+              if (window.__switch.frames < 60) requestAnimationFrame(look);
+            };
+            requestAnimationFrame(look);
+          });
+          await page.keyboard.press('Enter');
+          await dialog.waitFor({ state: 'detached' });
+          await page.waitForFunction(() => window.__switch.frames >= 60);
+          const seen = await page.evaluate(() => window.__switch);
+          const at = new URL(page.url()).pathname;
+          const modals = await page.locator('.p-modal').count();
+          if (seen.leaked) fail(`${lbl} 다른 사용자에게 이전 입력이 ${seen.leaked}프레임 보임`);
+          if (at !== '/') fail(`${lbl} 다른 사용자 로그인 뒤 경로가 /가 아님: ${at}`);
+          if (modals) fail(`${lbl} 다른 사용자 로그인 뒤 창이 남음(${modals}개)`);
+          await page.goBack();
+          await page.waitForFunction(() => location.pathname === '/', null, { timeout: 5000 }).catch(() => fail(`${lbl} 뒤로 가기로 이전 사용자의 주소에 머묾: ${page.url()}`));
+          row('세션 만료 → 다른 사용자 로그인 → 이전 화면·입력 없음, 뒤로 가기 차단', theme, width, !seen.leaked && at === '/' && !modals, `${seen.frames}프레임 중 노출 ${seen.leaked}`);
+          await ctx.close();
+        }
+
         // ---------------------------------------------- 5. 비밀번호 변경 강제 화면 (P4-C-FE)
         {
           const lbl = `${label}/pwchange`;
@@ -305,6 +476,8 @@ async function main() {
         }
       }
     }
+    const fake = await loadOpportunityFake();
+    for (const c of HISTORY_CASES) await historyOwnerFlow(browser, base, fake, c);
   } finally {
     await browser.close();
     await server.close();

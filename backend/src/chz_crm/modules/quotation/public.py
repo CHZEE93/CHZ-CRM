@@ -182,6 +182,34 @@ def dashboard_status_counts(
     return dashboard.effective_status_counts(session, authorization, now)
 
 
+@dataclass(frozen=True, slots=True)
+class HomePendingApproval:
+    """홈 요약의 승인 대기 견적 한 건."""
+
+    id: UUID
+    quote_number: str
+    account_id: UUID
+    account_name: str | None
+    #: 최신 개정의 제출 시각
+    submitted_at: datetime | None
+    expires_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class HomePendingApprovals:
+    count: int
+    items: tuple[HomePendingApproval, ...]
+
+
+def home_pending_approvals(
+    session: Session, authorization: iam.Authorization, now: datetime, *, limit: int
+) -> HomePendingApprovals | None:
+    """홈 요약: 내가 승인할 수 있는 견적의 승인 대기(유효 상태, 만료 반영) 건수와 상위 `limit`건. 권한이 없으면 None."""
+    from chz_crm.modules.quotation.application import dashboard
+
+    return dashboard.pending_approvals(session, authorization, now, limit=limit)
+
+
 __all__ = [
     "AMOUNT_MAX",
     "INTEGRATION_SUMMARY_PROVIDER",
@@ -193,6 +221,8 @@ __all__ = [
     "TAX_CALC_MODE",
     "UNIT_PRICE_MAX",
     "AcceptedLine",
+    "HomePendingApproval",
+    "HomePendingApprovals",
     "LineInput",
     "PricedLine",
     "PricingFieldError",
@@ -205,6 +235,7 @@ __all__ = [
     "base_currency_change_guard",
     "calculate_quotation",
     "dashboard_status_counts",
+    "home_pending_approvals",
     "opportunity_lose_hook",
     "opportunity_owner_changed_hook",
     "opportunity_related_counter",

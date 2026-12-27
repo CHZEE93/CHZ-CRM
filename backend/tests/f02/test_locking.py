@@ -45,9 +45,11 @@ def _child(uow: UowFactory, companies: Companies, parent: UUID) -> UUID:
 def test_global_lock_order_matches_rules() -> None:
     assert GLOBAL_LOCK_ORDER == (
         "company_membership",
+        "role",  # P6 A-11 (docs/project/tasks/P6-roles-stages.md, company_membership 바로 다음)
         "lead",
         "account",
         "opportunity",
+        "pipeline",  # P6 B-7 (docs/project/tasks/P6-roles-stages.md rules §3 반영안)
         "quotation",
         "quotation_revision",
         "integration_request",

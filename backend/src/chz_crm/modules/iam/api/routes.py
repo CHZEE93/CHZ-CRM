@@ -20,6 +20,7 @@ from pydantic import Field, SecretStr
 
 from chz_crm.modules.iam import public as contracts
 from chz_crm.modules.iam.api import guards
+from chz_crm.modules.iam.api.lookups import RoleRefOut
 from chz_crm.modules.iam.application import auth_service, tokens
 from chz_crm.modules.iam.application.rate_limit import LoginRateLimiter
 from chz_crm.shared.api_model import ApiModel, ApiRequest
@@ -92,6 +93,8 @@ class MeOut(ApiModel):
     company: MeCompanyOut
     #: 역할 코드(`ADMIN`·`SALES_MANAGER`·`SALES_REP`·`INTEGRATION_OPERATOR`). 요청마다 DB에서 읽는다
     roles: list[str]
+    #: 사용 중(활성)인 역할의 `{ code, name }` — `roles`와 같은 집합·순서. 화면의 역할 이름 표시용(새 역할 포함)
+    role_refs: list[RoleRefOut]
     #: 권한·범위·접근 수준 (메뉴·버튼 노출용, 최종 판단은 서버)
     permissions: list[PermissionOut]
     company_settings: CompanySettingsOut
@@ -109,6 +112,7 @@ class MeOut(ApiModel):
             user=MeUserOut(id=view.user_id, email=view.email, display_name=view.display_name),
             company=MeCompanyOut(id=view.company_id, name=view.company_name),
             roles=list(view.authorization.roles),
+            role_refs=[RoleRefOut(code=c, name=n) for c, n in view.authorization.role_refs],
             permissions=[
                 PermissionOut(
                     permission=g.permission,

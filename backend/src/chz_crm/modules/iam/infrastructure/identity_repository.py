@@ -23,6 +23,7 @@ from chz_crm.modules.iam.infrastructure.models import (
     LoginThrottle,
     UserSession,
 )
+from chz_crm.shared.locking import LockMode, lock_row
 
 # ---------------------------------------------------------------- app_user
 
@@ -59,6 +60,31 @@ def get_membership(
     if for_update:
         stmt = stmt.with_for_update()
     return session.scalars(stmt).one_or_none()
+
+
+def lock_membership(
+    session: Session, *, company_id: UUID, user_id: UUID
+) -> CompanyMembership | None:
+    """membership을 `FOR UPDATE`로 잠그고 잠근 뒤의 값을 돌려준다. 없으면 None.
+
+    `locking.lock_row`로 잡아 잠금 순서 추적기에 남긴다(rules §3.1 첫 자리 `company_membership`). 같은 트랜잭션에서
+    이미 잡은 행이면(`admin_users.lock_row`) 추적기는 새 잠금으로 세지 않는다. 역할 배정(`rbac_admin.assign_roles`)용.
+    """
+    found = get_membership(session, company_id=company_id, user_id=user_id)
+    if found is None:
+        return None
+    return lock_row(session, CompanyMembership, found.id, LockMode.UPDATE)
+
+
+def active_membership_ids(session: Session, *, company_id: UUID) -> list[UUID]:
+    """그 기업의 활성 membership id(역할 사용 건수 계산용). 키 조건 `company_id`로 읽는다."""
+    return list(
+        session.scalars(
+            select(CompanyMembership.id).where(
+                CompanyMembership.company_id == company_id, CompanyMembership.status == ACTIVE
+            )
+        )
+    )
 
 
 def active_member_rows(session: Session, *, company_id: UUID) -> list[tuple[UUID, UUID, str]]:

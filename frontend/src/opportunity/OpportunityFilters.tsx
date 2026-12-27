@@ -9,7 +9,7 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import { DropFilter } from '../list/ListParts';
 import { useAssignableMembers } from '../lookups';
 import { stateAttrs } from '../ui/states';
-import { openStages, usePipelineStages, useApi } from './api';
+import { openStages, stageName, usePipelineStages, useApi } from './api';
 
 function LookupDrop<T>({
   name,
@@ -60,7 +60,7 @@ export function OwnerFilter({ value, onChange }: { value: string; onChange: (v: 
 export function StageFilter({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const api = useApi();
   const q = usePipelineStages(api);
-  // 진행 단계만(성공·실패는 상태 필터가 맡는다)
-  const open = { ...q, data: q.data ? openStages(q.data) : q.data } as typeof q;
-  return <LookupDrop name="stage" label="단계" query={open} toOption={(s) => ({ value: s.id, label: s.label })} value={value} onChange={onChange} unknown="알 수 없는 단계" />;
+  // 진행 단계만(성공·실패는 상태 필터가 맡는다). 비활성 단계는 선택지에서 빼되, URL에 걸려 있으면 `(비활성)`으로 보인다
+  const open = { ...q, data: q.data ? openStages(q.data).filter((s) => s.isActive || s.id === value) : q.data } as typeof q;
+  return <LookupDrop name="stage" label="단계" query={open} toOption={(s) => ({ value: s.id, label: stageName(s) })} value={value} onChange={onChange} unknown="알 수 없는 단계" />;
 }

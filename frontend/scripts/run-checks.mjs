@@ -36,6 +36,7 @@ export const CHECKS = [
   'dashboard-check',
   'integration-check',
   'admin-check',
+  'home-mapping-check',
 ];
 
 function fail(msg) {

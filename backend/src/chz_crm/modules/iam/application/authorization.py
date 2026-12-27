@@ -1,6 +1,6 @@
 """요청 시점 권한 조회와 리소스 스코프 함수 (F-05, ADR-013, architecture §6.3).
 
-- `load_authorization`: 현재 membership의 역할·권한을 **요청마다 DB에서** 읽는다(세션에 복사하지 않는다).
+- `load_authorization`: 현재 membership의 **활성 역할**·권한을 **요청마다 DB에서** 읽는다(세션에 복사하지 않는다).
   활성 membership이 아니면 빈 권한. 호출하는 쪽 트랜잭션(기업 컨텍스트 설정됨)을 쓴다.
 - `RowScope`: 스코프 함수의 결과 — 행 조건(`condition`)과 행별 접근 수준 식(`level`, SQL CASE).
   목록·단건·검색·집계가 같은 결과를 쓴다(`ResourceScope.select`·`get`·`count_by_level`).
@@ -13,7 +13,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, TypeVar
 from uuid import UUID
@@ -48,7 +48,11 @@ def load_authorization(session: Session, *, company_id: UUID, user_id: UUID) -> 
         return Authorization(company_id=company_id, user_id=user_id)
     rows = session.execute(
         select(
-            Role.code, RolePermission.permission, RolePermission.scope, RolePermission.access_level
+            Role.code,
+            Role.name,
+            RolePermission.permission,
+            RolePermission.scope,
+            RolePermission.access_level,
         )
         .select_from(MembershipRole)
         .join(
@@ -59,18 +63,61 @@ def load_authorization(session: Session, *, company_id: UUID, user_id: UUID) -> 
             RolePermission,
             and_(RolePermission.company_id == Role.company_id, RolePermission.role_id == Role.id),
         )
-        .where(MembershipRole.membership_id == membership.id)
+        .where(MembershipRole.membership_id == membership.id, Role.is_active.is_(True))
         .order_by(Role.code, RolePermission.permission, RolePermission.scope)
     ).all()
     roles: dict[str, None] = {}
+    role_names: dict[str, str] = {}
     grants: dict[Grant, None] = {}
-    for code, permission, scope, level in rows:
+    for code, role_name, permission, scope, level in rows:
+        role_names[code] = role_name
         roles[code] = None
         if permission is not None:
             grants[Grant(permission, parse_scope(scope), AccessLevel(level))] = None
     return Authorization(
-        company_id=company_id, user_id=user_id, roles=frozenset(roles), grants=tuple(grants)
+        company_id=company_id,
+        user_id=user_id,
+        roles=frozenset(roles),
+        grants=tuple(grants),
+        role_names=role_names,
     )
+
+
+#: 소유 레코드를 이관받을 수 있는 사람의 기준 권한(P6 A-2). 기본 4종의 결과는 이전 역할 코드 판정과 같다.
+TRANSFER_TARGET_PERMISSIONS: frozenset[str] = frozenset({"lead.read", "opportunity.read"})
+
+
+def transfer_eligible_membership_ids(
+    session: Session, *, company_id: UUID, membership_ids: Sequence[UUID]
+) -> set[UUID]:
+    """**활성 역할**들의 합으로 `lead.read`·`opportunity.read`를 FULL로 모두 가진 membership(일괄, 쿼리 1회).
+
+    비활성화 일괄 이관의 대상 검사와 `GET /lookups/assignable-members`의 `transferEligible`이 함께 쓰는
+    유일한 판정 함수다. 범위(OWN·COMPANY)는 묻지 않는다."""
+    if not membership_ids:
+        return set()
+    rows = session.execute(
+        select(MembershipRole.membership_id, RolePermission.permission)
+        .join(
+            Role,
+            and_(Role.company_id == MembershipRole.company_id, Role.id == MembershipRole.role_id),
+        )
+        .join(
+            RolePermission,
+            and_(RolePermission.company_id == Role.company_id, RolePermission.role_id == Role.id),
+        )
+        .where(
+            MembershipRole.company_id == company_id,
+            MembershipRole.membership_id.in_(list(membership_ids)),
+            Role.is_active.is_(True),
+            RolePermission.access_level == AccessLevel.FULL.value,
+            RolePermission.permission.in_(sorted(TRANSFER_TARGET_PERMISSIONS)),
+        )
+    ).all()
+    held: dict[UUID, set[str]] = {}
+    for membership_id, permission in rows:
+        held.setdefault(membership_id, set()).add(permission)
+    return {m for m, perms in held.items() if perms >= TRANSFER_TARGET_PERMISSIONS}
 
 
 # ---------------------------------------------------------------- 스코프 함수 결과

@@ -6,7 +6,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useCompanySettings } from '../auth/UserContext';
 import { EmptyContent, ErrorContent, LoadingBox, stateAttrs } from '../ui/states';
-import { fetchStageHistory, useApi, type StageHistoryEntry } from './api';
+import { fetchStageHistory, stageName, useApi, type StageHistoryEntry } from './api';
 import { DASH } from './lists';
 
 export const HISTORY_TEXT = {
@@ -36,10 +36,11 @@ export function timeIn(iso: string, timezone = 'Asia/Seoul'): string {
 /** 변경 열 — 이전 → 다음 단계(상태가 바뀐 전이는 상태 이름) */
 export function changeText(e: StageHistoryEntry): string {
   if (e.transition === 'TRANSFER') return `소유자 → ${e.owner.name ?? DASH}`;
-  if (e.transition === 'LOSE') return `${e.fromStage?.label ?? DASH} → 실패${e.lossReason ? ` (${e.lossReason.label})` : ''}`;
-  if (e.transition === 'REOPEN') return `실패 → ${e.toStage.label}`;
-  if (e.transition === 'WIN') return `${e.fromStage?.label ?? DASH} → 성공`;
-  return `${e.fromStage?.label ?? DASH} → ${e.toStage.label}`;
+  const from = e.fromStage ? stageName(e.fromStage) : DASH;
+  if (e.transition === 'LOSE') return `${from} → 실패${e.lossReason ? ` (${e.lossReason.label})` : ''}`;
+  if (e.transition === 'REOPEN') return `실패 → ${stageName(e.toStage)}`;
+  if (e.transition === 'WIN') return `${from} → 성공`;
+  return `${from} → ${stageName(e.toStage)}`;
 }
 
 export function StageHistoryTab({ id }: { id: string }) {

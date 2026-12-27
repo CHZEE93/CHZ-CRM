@@ -41,9 +41,11 @@ import { useModalFlow } from "../forms";
 import { AcceptanceEvidenceCard } from "../quotation-accept/AcceptanceEvidenceCard";
 import {
   ErpActionBanner,
+  ErpRefreshNotice,
   ErpStatusChip,
   useCanOpenIntegration,
 } from "../quotation-accept/ErpStatus";
+import { useErpStatusRefresh } from "../quotation-accept/useErpStatusRefresh";
 import {
   ActionNotice,
   useQuotationActions,
@@ -53,13 +55,19 @@ import { opportunityPath } from "../opportunity/api";
 import { ForbiddenState } from "../pages/states";
 import { RecordHeader } from "../shell/RecordHeader";
 import { MenuButton } from "../ui/Menu";
-import { ErrorContent, LoadingBox, stateAttrs } from "../ui/states";
+import {
+  ErrorContent,
+  LiveAnnouncer,
+  LoadingBox,
+  stateAttrs,
+} from "../ui/states";
 import {
   MAX_LINES,
   STATUS_LABEL,
   editLineOf,
   quotationHref,
   quotationKeys,
+  quotationPath,
   quotationQuery,
   revisionQuery,
   useApi,
@@ -198,6 +206,12 @@ function Loaded({
   const onChanges = useCallback((n: number) => setUnsaved(n), []);
   const flow = useModalFlow<Flow>();
   const canOpenIntegration = useCanOpenIntegration();
+  const erp = useErpStatusRefresh({
+    api,
+    integration: detail.integration,
+    queryKey: quotationKeys.detail(detail.id),
+    path: quotationPath(detail.id),
+  });
 
   const shown = rev ?? detail.latestRevision;
   const isLatest = rev ? rev.isLatest : true;
@@ -254,6 +268,9 @@ function Loaded({
         integration={detail.integration}
         canOpenIntegration={canOpenIntegration}
       />
+      {detail.integration && (
+        <ErpRefreshNotice stopped={erp.stopped} onRefresh={erp.resume} />
+      )}
       {overdue && (
         <span className="c-qwarn" data-slot="validity-passed">
           <span aria-hidden="true">⚠ </span>유효기간 경과
@@ -428,6 +445,7 @@ function Loaded({
         />
       )}
       {qa.dialogs}
+      <LiveAnnouncer text={erp.announcement} />
     </div>
   );
 }

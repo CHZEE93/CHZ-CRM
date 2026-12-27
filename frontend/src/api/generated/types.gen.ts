@@ -807,9 +807,124 @@ export type AdminCompanyOut = {
 };
 
 /**
+ * AdminPipelineOut
+ *
+ * `GET /admin/pipeline`과 모든 단계 변경의 응답. `version` = `If-Match`에 쓰는 파이프라인 버전(헤더 `ETag`).
+ */
+export type AdminPipelineOut = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Stages
+     */
+    stages: Array<AdminPipelineStageOut>;
+    /**
+     * Version
+     */
+    version: number;
+};
+
+/**
+ * AdminPipelineStageOut
+ */
+export type AdminPipelineStageOut = {
+    /**
+     * Allowsquotesend
+     */
+    allowsQuoteSend: boolean;
+    /**
+     * Availableactions
+     */
+    availableActions: Array<AvailableAction>;
+    /**
+     * Category
+     */
+    category: 'OPEN' | 'WON' | 'LOST';
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Isactive
+     */
+    isActive: boolean;
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Openopportunitycount
+     */
+    openOpportunityCount: number;
+    /**
+     * Sortorder
+     */
+    sortOrder: number;
+    /**
+     * Stagekey
+     */
+    stageKey: string;
+};
+
+/**
+ * AdminRoleDetailOut
+ *
+ * 역할 단건(`GET /admin/roles/{id}`)·생성·이름 변경·권한 교체 응답 + `ETag`(= `version`).
+ *
+ * `availableActions`: `update`(이름 변경 — 사유 `SYSTEM_ROLE_PROTECTED`·`SELF_CHANGE_FORBIDDEN`),
+ * `update-permissions`(사유 `SYSTEM_ROLE_PROTECTED`·`SELF_CHANGE_FORBIDDEN`),
+ * `copy`(이 역할을 원본으로 새 역할 만들기 — 사유 `SYSTEM_ROLE_PROTECTED`·`INVALID_STATE_TRANSITION`).
+ */
+export type AdminRoleDetailOut = {
+    /**
+     * Assignedcount
+     */
+    assignedCount: number;
+    /**
+     * Availableactions
+     */
+    availableActions: Array<AvailableAction>;
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Isactive
+     */
+    isActive: boolean;
+    /**
+     * Issystem
+     */
+    isSystem: boolean;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Permissions
+     */
+    permissions: Array<RolePermissionRowOut>;
+    /**
+     * Version
+     */
+    version: number;
+};
+
+/**
  * AdminRoleList
  *
- * 사용자 등록·역할 배정 폼의 역할 선택지(MVP 고정 세트 4종, 값 수가 작아 페이지 없음).
+ * 역할 선택지·목록(기본 활성만, `includeInactive=true`면 꺼진 역할 포함). 값 수가 작아 페이지 없음.
+ * 정렬: 시스템 역할 4종 → 새 역할(코드 순).
  */
 export type AdminRoleList = {
     /**
@@ -822,11 +937,34 @@ export type AdminRoleList = {
  * AdminRoleOut
  */
 export type AdminRoleOut = {
-    code: RoleCode;
+    /**
+     * Assignedcount
+     */
+    assignedCount: number;
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Isactive
+     */
+    isActive: boolean;
+    /**
+     * Issystem
+     */
+    isSystem: boolean;
     /**
      * Name
      */
     name: string;
+    /**
+     * Version
+     */
+    version: number;
 };
 
 /**
@@ -864,7 +1002,7 @@ export type AdminUserItem = {
     /**
      * Roles
      */
-    roles: Array<RoleCode>;
+    roles: Array<string>;
     /**
      * Status
      */
@@ -916,7 +1054,7 @@ export type AdminUserOut = {
     /**
      * Roles
      */
-    roles: Array<RoleCode>;
+    roles: Array<string>;
     /**
      * Status
      */
@@ -971,6 +1109,10 @@ export type AssignableMemberOut = {
      * Roles
      */
     roles: Array<RoleRefOut>;
+    /**
+     * Transfereligible
+     */
+    transferEligible: boolean;
     /**
      * Userid
      */
@@ -1821,7 +1963,7 @@ export type FieldError = {
     /**
      * Code
      */
-    code: 'ACCEPTED_AT_OUT_OF_RANGE' | 'AMOUNT_LIMIT_EXCEEDED' | 'CURRENCY_NOT_SUPPORTED' | 'DECIMAL_PRECISION_EXCEEDED' | 'DECIMAL_SCALE_EXCEEDED' | 'DECIMAL_STRING_REQUIRED' | 'DUPLICATE_PARAMETER' | 'EVIDENCE_REF_REQUIRED' | 'EXTERNAL_ID_ALREADY_LINKED' | 'FILTER_NOT_ALLOWED' | 'INACTIVE_PRODUCT' | 'INVALID_CHOICE' | 'INVALID_CURSOR' | 'INVALID_DECIMAL' | 'INVALID_FILTER_VALUE' | 'INVALID_FORMAT' | 'INVALID_PAGINATION' | 'INVALID_TYPE' | 'INVALID_VALUE' | 'LINE_COUNT_EXCEEDED' | 'MALFORMED_JSON' | 'NOTE_REQUIRED' | 'OUT_OF_RANGE' | 'PAGE_SIZE_EXCEEDED' | 'PRICE_LIMIT_EXCEEDED' | 'QUANTITY_LIMIT_EXCEEDED' | 'REASON_REQUIRED' | 'REGISTRATION_NO_INVALID_CHAR' | 'REQUIRED' | 'SORT_NOT_ALLOWED' | 'TAX_RATE_READ_ONLY' | 'TOO_LONG' | 'TOO_SHORT' | 'UNKNOWN_FIELD' | 'VALID_UNTIL_PASSED';
+    code: 'ACCEPTED_AT_OUT_OF_RANGE' | 'AMOUNT_LIMIT_EXCEEDED' | 'CURRENCY_NOT_SUPPORTED' | 'DECIMAL_PRECISION_EXCEEDED' | 'DECIMAL_SCALE_EXCEEDED' | 'DECIMAL_STRING_REQUIRED' | 'DUPLICATE_PARAMETER' | 'EVIDENCE_REF_REQUIRED' | 'EXTERNAL_ID_ALREADY_LINKED' | 'FILTER_NOT_ALLOWED' | 'INACTIVE_PRODUCT' | 'INVALID_CHOICE' | 'INVALID_CURSOR' | 'INVALID_DECIMAL' | 'INVALID_FILTER_VALUE' | 'INVALID_FORMAT' | 'INVALID_PAGINATION' | 'INVALID_TYPE' | 'INVALID_VALUE' | 'LINE_COUNT_EXCEEDED' | 'MALFORMED_JSON' | 'NOTE_REQUIRED' | 'OUT_OF_RANGE' | 'PAGE_SIZE_EXCEEDED' | 'PERMISSION_NOT_ASSIGNABLE' | 'PRICE_LIMIT_EXCEEDED' | 'QUANTITY_LIMIT_EXCEEDED' | 'REASON_REQUIRED' | 'REGISTRATION_NO_INVALID_CHAR' | 'REQUIRED' | 'SORT_NOT_ALLOWED' | 'TAX_RATE_READ_ONLY' | 'TOO_LONG' | 'TOO_SHORT' | 'UNKNOWN_FIELD' | 'VALID_UNTIL_PASSED';
     /**
      * Field
      */
@@ -1844,6 +1986,195 @@ export type HealthResponse = {
      * Status
      */
     status: string;
+};
+
+/**
+ * HomeActionArea
+ */
+export type HomeActionArea = {
+    /**
+     * Available
+     */
+    available: boolean;
+    /**
+     * Count
+     */
+    count: number | null;
+    /**
+     * Items
+     */
+    items: Array<HomeActionItem> | null;
+};
+
+/**
+ * HomeActionItem
+ *
+ * 링크: `/integration/requests/{id}`. 정렬: 요청 행의 마지막 변경 시각 오름차순, 동률 id.
+ */
+export type HomeActionItem = {
+    /**
+     * Actioncode
+     */
+    actionCode: string | null;
+    /**
+     * Customername
+     */
+    customerName: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Quotenumber
+     */
+    quoteNumber: string;
+    /**
+     * Updatedat
+     */
+    updatedAt: string;
+};
+
+/**
+ * HomeApprovalArea
+ */
+export type HomeApprovalArea = {
+    /**
+     * Available
+     */
+    available: boolean;
+    /**
+     * Count
+     */
+    count: number | null;
+    /**
+     * Items
+     */
+    items: Array<HomeApprovalItem> | null;
+};
+
+/**
+ * HomeApprovalItem
+ *
+ * 링크: `/quotations/{id}`. 정렬: 최신 개정의 제출 시각 오름차순(오래 기다린 순), 동률 id.
+ */
+export type HomeApprovalItem = {
+    /**
+     * Accountid
+     */
+    accountId: string;
+    /**
+     * Accountname
+     */
+    accountName: string | null;
+    /**
+     * Expiresat
+     */
+    expiresAt: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Quotenumber
+     */
+    quoteNumber: string;
+    /**
+     * Submittedat
+     */
+    submittedAt: string | null;
+};
+
+/**
+ * HomeSummary
+ */
+export type HomeSummary = {
+    actionRequired: HomeActionArea;
+    /**
+     * Asof
+     */
+    asOf: string;
+    /**
+     * Asofdate
+     */
+    asOfDate: string;
+    /**
+     * Limit
+     */
+    limit: number;
+    overdue: HomeTaskArea;
+    pendingApproval: HomeApprovalArea;
+    /**
+     * Timezone
+     */
+    timezone: string;
+    today: HomeTaskArea;
+};
+
+/**
+ * HomeTargetRef
+ *
+ * Task의 대상 요약(영업기회 > Lead > 고객 중 하나).
+ */
+export type HomeTargetRef = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Type
+     */
+    type: 'OPPORTUNITY' | 'LEAD' | 'ACCOUNT';
+};
+
+/**
+ * HomeTaskArea
+ */
+export type HomeTaskArea = {
+    /**
+     * Available
+     */
+    available: boolean;
+    /**
+     * Count
+     */
+    count: number | null;
+    /**
+     * Items
+     */
+    items: Array<HomeTaskItem> | null;
+};
+
+/**
+ * HomeTaskItem
+ *
+ * 링크: `/tasks/{id}`(서랍). 정렬: 기한 오름차순, 동률 id.
+ */
+export type HomeTaskItem = {
+    /**
+     * Dueat
+     */
+    dueAt: string;
+    /**
+     * Duedate
+     */
+    dueDate: string | null;
+    /**
+     * Duedateonly
+     */
+    dueDateOnly: boolean;
+    /**
+     * Id
+     */
+    id: string;
+    target: HomeTargetRef | null;
+    /**
+     * Title
+     */
+    title: string;
 };
 
 /**
@@ -2476,6 +2807,127 @@ export type LossReasonSummary = {
 };
 
 /**
+ * MappingDetail
+ *
+ * `PUT` 응답: 목록 항목 + `availableActions`(`update-mapping`).
+ */
+export type MappingDetail = {
+    /**
+     * Availableactions
+     */
+    availableActions: Array<AvailableAction>;
+    /**
+     * Erpid
+     */
+    erpId: string | null;
+    /**
+     * Erpuom
+     */
+    erpUom: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Mappingstatus
+     */
+    mappingStatus: 'MAPPED' | 'UNMAPPED';
+    /**
+     * Mappingupdatedat
+     */
+    mappingUpdatedAt: string | null;
+    mappingUpdatedBy: UserRef | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Number
+     */
+    number: string;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Targettype
+     */
+    targetType: 'CUSTOMER' | 'PRODUCT';
+    /**
+     * Version
+     */
+    version: number;
+};
+
+/**
+ * MappingItem
+ *
+ * 고객·품목 마스터 한 건의 ERP 매핑 상태(목록 항목·단건 공용). 매핑이 없으면 `erpId` 등은 null, `version` 0.
+ *
+ * `version`은 매핑 행(`external_ref`)의 버전이다(등록 1, 값이 바뀐 정정마다 +1, 매핑 없음 = 0).
+ * `PUT`의 `If-Match`에 그대로 쓴다.
+ */
+export type MappingItem = {
+    /**
+     * Erpid
+     */
+    erpId: string | null;
+    /**
+     * Erpuom
+     */
+    erpUom: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Mappingstatus
+     */
+    mappingStatus: 'MAPPED' | 'UNMAPPED';
+    /**
+     * Mappingupdatedat
+     */
+    mappingUpdatedAt: string | null;
+    mappingUpdatedBy: UserRef | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Number
+     */
+    number: string;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Targettype
+     */
+    targetType: 'CUSTOMER' | 'PRODUCT';
+    /**
+     * Version
+     */
+    version: number;
+};
+
+/**
+ * MappingUpdateIn
+ *
+ * 마스터 단위 매핑 등록·정정. 고객은 `erpId`만, 품목은 `erpId` + 선택 `erpUom`(없으면 계약 단위 그대로).
+ */
+export type MappingUpdateIn = {
+    /**
+     * Erpid
+     */
+    erpId: string;
+    /**
+     * Erpuom
+     */
+    erpUom?: string | null;
+};
+
+/**
  * MeCompanyOut
  */
 export type MeCompanyOut = {
@@ -2507,6 +2959,10 @@ export type MeOut = {
      * Permissions
      */
     permissions: Array<PermissionOut>;
+    /**
+     * Rolerefs
+     */
+    roleRefs: Array<RoleRefOut>;
     /**
      * Roles
      */
@@ -2867,6 +3323,28 @@ export type PageLeadItem = {
 };
 
 /**
+ * Page[MappingItem]
+ */
+export type PageMappingItem = {
+    /**
+     * Items
+     */
+    items: Array<MappingItem>;
+    /**
+     * Page
+     */
+    page: number;
+    /**
+     * Pagesize
+     */
+    pageSize: number;
+    /**
+     * Total
+     */
+    total: number;
+};
+
+/**
  * Page[OpportunityItem]
  */
 export type PageOpportunityItem = {
@@ -3077,7 +3555,7 @@ export type PipelineStageOut = {
     /**
      * Stagekey
      */
-    stageKey: 'QUALIFICATION' | 'PROPOSAL' | 'NEGOTIATION' | 'WON' | 'LOST';
+    stageKey: string;
 };
 
 /**
@@ -3125,7 +3603,7 @@ export type Problem = {
     /**
      * Code
      */
-    code: 'ACCOUNT_ARCHIVED' | 'ACCOUNT_HAS_OPEN_WORK' | 'ACCOUNT_LOCKED' | 'ALREADY_ACCEPTED' | 'ALREADY_CONVERTED' | 'BAD_REQUEST' | 'BASE_CURRENCY_LOCKED' | 'CODE_IN_USE' | 'CONTACT_NOT_IN_ACCOUNT' | 'CSRF_FAILED' | 'DUPLICATE_ACCOUNT' | 'DUPLICATE_REQUIRES_ADMIN' | 'EMAIL_ALREADY_REGISTERED' | 'FORBIDDEN' | 'HTTP_ERROR' | 'IDEMPOTENCY_IN_PROGRESS' | 'IDEMPOTENCY_KEY_REQUIRED' | 'IDEMPOTENCY_KEY_REUSED' | 'INACTIVE_ASSIGNEE' | 'INTEGRATION_NOT_RETRYABLE' | 'INTERNAL_ERROR' | 'INVALID_FILTER' | 'INVALID_SORT' | 'INVALID_STATE_TRANSITION' | 'LAST_ADMIN_REQUIRED' | 'LEAD_STEP_SKIPPED' | 'METHOD_NOT_ALLOWED' | 'NOT_ACCEPTABLE' | 'NOT_FOUND' | 'NOT_LATEST_REVISION' | 'OPEN_QUOTATION_EXISTS' | 'OPEN_RECORDS_OWNED' | 'PAGE_SIZE_EXCEEDED' | 'PASSWORD_CHANGE_REQUIRED' | 'PAYLOAD_TOO_LARGE' | 'PRECONDITION_REQUIRED' | 'QUOTATION_EXPIRED' | 'QUOTATION_INCOMPLETE' | 'QUOTATION_NOT_EDITABLE' | 'RATE_LIMITED' | 'SECOND_QUOTATION_LINEAGE' | 'SELF_CHANGE_FORBIDDEN' | 'SELF_DECISION_FORBIDDEN' | 'SERVICE_UNAVAILABLE' | 'SESSION_EXPIRED' | 'STAGE_NOT_ALLOWED' | 'SYSTEM_CODE_PROTECTED' | 'TASK_CLOSED' | 'TASK_TARGET_CLOSED' | 'UNAUTHENTICATED' | 'UNSUPPORTED_MEDIA_TYPE' | 'VALIDATION_ERROR' | 'VERSION_CONFLICT';
+    code: 'ACCOUNT_ARCHIVED' | 'ACCOUNT_HAS_OPEN_WORK' | 'ACCOUNT_LOCKED' | 'ALREADY_ACCEPTED' | 'ALREADY_CONVERTED' | 'BAD_REQUEST' | 'BASE_CURRENCY_LOCKED' | 'CODE_IN_USE' | 'CONTACT_NOT_IN_ACCOUNT' | 'CSRF_FAILED' | 'DUPLICATE_ACCOUNT' | 'DUPLICATE_REQUIRES_ADMIN' | 'EMAIL_ALREADY_REGISTERED' | 'FORBIDDEN' | 'HTTP_ERROR' | 'IDEMPOTENCY_IN_PROGRESS' | 'IDEMPOTENCY_KEY_REQUIRED' | 'IDEMPOTENCY_KEY_REUSED' | 'INACTIVE_ASSIGNEE' | 'INTEGRATION_NOT_RETRYABLE' | 'INTERNAL_ERROR' | 'INVALID_FILTER' | 'INVALID_SORT' | 'INVALID_STATE_TRANSITION' | 'LAST_ADMIN_REQUIRED' | 'LEAD_STEP_SKIPPED' | 'METHOD_NOT_ALLOWED' | 'NOT_ACCEPTABLE' | 'NOT_FOUND' | 'NOT_LATEST_REVISION' | 'OPEN_QUOTATION_EXISTS' | 'OPEN_RECORDS_OWNED' | 'OPEN_STAGE_REQUIRED' | 'PAGE_SIZE_EXCEEDED' | 'PASSWORD_CHANGE_REQUIRED' | 'PAYLOAD_TOO_LARGE' | 'PRECONDITION_REQUIRED' | 'QUOTATION_EXPIRED' | 'QUOTATION_INCOMPLETE' | 'QUOTATION_NOT_EDITABLE' | 'QUOTE_SEND_STAGE_REQUIRED' | 'RATE_LIMITED' | 'ROLE_IN_USE' | 'SECOND_QUOTATION_LINEAGE' | 'SELF_CHANGE_FORBIDDEN' | 'SELF_DECISION_FORBIDDEN' | 'SERVICE_UNAVAILABLE' | 'SESSION_EXPIRED' | 'STAGE_IN_USE' | 'STAGE_NOT_ALLOWED' | 'STAGE_PROTECTED' | 'SYSTEM_CODE_PROTECTED' | 'SYSTEM_ROLE_PROTECTED' | 'TASK_CLOSED' | 'TASK_TARGET_CLOSED' | 'UNAUTHENTICATED' | 'UNSUPPORTED_MEDIA_TYPE' | 'VALIDATION_ERROR' | 'VERSION_CONFLICT';
     /**
      * Detail
      */
@@ -4366,19 +4844,162 @@ export type ReviseIn = {
 };
 
 /**
- * RoleCode
+ * RoleCreateIn
+ *
+ * 새 역할은 기존 역할 복사로만 만든다(P6 A-2): 원본의 권한을 그대로 가져오고 사용자 배정은 따로 한다
+ * (`PUT /admin/users/{id}/roles`). 코드는 서버가 `CUSTOM_<n>`으로 만든다.
  */
-export type RoleCode = 'ADMIN' | 'SALES_MANAGER' | 'SALES_REP' | 'INTEGRATION_OPERATOR';
+export type RoleCreateIn = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Sourceroleid
+     */
+    sourceRoleId: string;
+};
+
+/**
+ * RoleGrantOut
+ */
+export type RoleGrantOut = {
+    /**
+     * Accesslevel
+     */
+    accessLevel: 'FULL' | 'SUMMARY';
+    /**
+     * Scope
+     */
+    scope: 'OWN' | 'COMPANY';
+};
+
+export type RoleInUseProblem = Problem & {
+    /**
+     * ROLE_IN_USE일 때만 있다. 이 역할을 가진 활성 구성원 수(역할 잠근 뒤 센 값, 이름·이메일은 주지 않는다)
+     */
+    assignedCount?: number;
+};
+
+/**
+ * RolePatchIn
+ *
+ * 새 역할(`isSystem = false`)의 이름 변경. 시스템 역할은 409 `SYSTEM_ROLE_PROTECTED`.
+ */
+export type RolePatchIn = {
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
+ * RolePermissionIn
+ */
+export type RolePermissionIn = {
+    /**
+     * Permission
+     */
+    permission: string;
+    /**
+     * Scope
+     */
+    scope: 'OWN' | 'TEAM' | 'COMPANY';
+};
+
+/**
+ * RolePermissionRowOut
+ *
+ * 권한 편집표 한 행(P6 A-12). 권한 목록(api §3.2) 전체가 표 순서로 나온다 — 화면이 규칙을 복제하지 않게.
+ */
+export type RolePermissionRowOut = {
+    /**
+     * Allowedscopes
+     */
+    allowedScopes: Array<'OWN' | 'COMPANY'>;
+    /**
+     * Defaultgrants
+     */
+    defaultGrants: Array<RoleGrantOut> | null;
+    /**
+     * Editable
+     */
+    editable: boolean;
+    /**
+     * Grants
+     */
+    grants: Array<RoleGrantOut>;
+    /**
+     * Lockedmessage
+     */
+    lockedMessage: string | null;
+    /**
+     * Lockedreason
+     */
+    lockedReason: 'PERMISSION_NOT_ASSIGNABLE' | null;
+    /**
+     * Notice
+     */
+    notice: string | null;
+    /**
+     * Permission
+     */
+    permission: string;
+    /**
+     * Scopeboundby
+     */
+    scopeBoundBy: Array<string>;
+    /**
+     * Scopeboundmode
+     */
+    scopeBoundMode: 'AT_MOST' | 'SAME' | null;
+};
+
+/**
+ * RolePermissionsIn
+ *
+ * 권한 **전체 교체**(P6 A-12). 편집표에서 `editable = true`인 권한만 보낸다. 접근 수준은 받지 않는다(모두 FULL).
+ *
+ * 보내지 않은 편집 가능 권한은 빠진다. 고정 권한(`account.read`·`contact.read`)은 서버가 기존 값을 그대로 두고, 보내면
+ * 422다. 규칙 위반은 422 `permissions[n]`(모든 위반 한 번에): 목록 밖 권한 `INVALID_CHOICE`, 같은 권한 두 번
+ * `INVALID_VALUE`, 그 밖(`admin.*`·`audit.read`·고정 권한·TEAM·`catalog.*`/`integration.*`의 OWN·행위 범위가 같은
+ * 리소스 `.read`의 FULL 범위보다 넓음·`report.read`와 `opportunity.read` 범위 다름) `PERMISSION_NOT_ASSIGNABLE`.
+ */
+export type RolePermissionsIn = {
+    /**
+     * Permissions
+     */
+    permissions: Array<RolePermissionIn>;
+};
 
 /**
  * RoleRefOut
  */
 export type RoleRefOut = {
-    code: RoleCode;
+    /**
+     * Code
+     */
+    code: string;
     /**
      * Name
      */
     name: string;
+};
+
+/**
+ * StageCreateIn
+ *
+ * 진행 단계 추가: `category = OPEN`, 진행 단계의 맨 뒤. 키는 서버가 `CUSTOM_<n>`으로 만든다.
+ */
+export type StageCreateIn = {
+    /**
+     * Allowsquotesend
+     */
+    allowsQuoteSend?: boolean;
+    /**
+     * Label
+     */
+    label: string;
 };
 
 /**
@@ -4430,6 +5051,16 @@ export type StageHistoryList = {
 };
 
 /**
+ * StageOrderIn
+ */
+export type StageOrderIn = {
+    /**
+     * Stageids
+     */
+    stageIds: Array<string>;
+};
+
+/**
  * StageOut
  */
 export type StageOut = {
@@ -4456,9 +5087,27 @@ export type StageOut = {
 };
 
 /**
+ * StagePatchIn
+ *
+ * 보낸 필드만 바꾼다(`null` 불가). 성공·실패 단계는 표시명만(발송 변경은 409 `STAGE_PROTECTED`).
+ */
+export type StagePatchIn = {
+    /**
+     * Allowsquotesend
+     */
+    allowsQuoteSend?: boolean | null;
+    /**
+     * Label
+     */
+    label?: string | null;
+};
+
+/**
  * StageRef
  *
  * 단계 참조 요약. 로직은 `category`에 건다 — 표시명(`label`)은 설정값(ADR-007).
+ *
+ * 표시명은 현재 값이다 — 이름을 바꾸면 과거 이력에도 새 이름이 보인다(바꾸기 전 이름은 감사에 남는다, P6 B-6).
  */
 export type StageRef = {
     /**
@@ -4470,13 +5119,17 @@ export type StageRef = {
      */
     id: string;
     /**
+     * Isactive
+     */
+    isActive: boolean;
+    /**
      * Label
      */
     label: string;
     /**
      * Stagekey
      */
-    stageKey: 'QUALIFICATION' | 'PROPOSAL' | 'NEGOTIATION' | 'WON' | 'LOST';
+    stageKey: string;
 };
 
 /**
@@ -4948,7 +5601,7 @@ export type UserCreateIn = {
     /**
      * Roles
      */
-    roles: Array<RoleCode>;
+    roles: Array<string>;
 };
 
 /**
@@ -4957,7 +5610,8 @@ export type UserCreateIn = {
  * 비활성화 요청 본문(선택). 본문이 없거나 `{}`이면 이관 없이 비활성화한다.
  *
  * 대상 사용자에게 열린 소유 레코드(Lead·고객·담당자·영업기회·Task, 견적은 영업기회를 따름)가 있으면
- * `transferToUserId`(같은 기업의 활성 구성원, 영업 역할 보유 — `GET /lookups/assignable-members`)에게 같은
+ * `transferToUserId`(같은 기업의 활성 구성원, 이관 자격 보유 — `GET /lookups/assignable-members`의
+ * `transferEligible`)에게 같은
  * 트랜잭션에서 모두 이관한 뒤 비활성화한다. 열린 레코드가 없으면 이 값은 무시한다.
  */
 export type UserDeactivateIn = {
@@ -5002,7 +5656,7 @@ export type UserRolesIn = {
     /**
      * Roles
      */
-    roles: Array<RoleCode>;
+    roles: Array<string>;
 };
 
 export type VersionConflictProblem = Problem & {
@@ -5052,11 +5706,17 @@ export type UserCreateInWritable = {
     /**
      * Roles
      */
-    roles: Array<RoleCode>;
+    roles: Array<string>;
 };
 
 export type ListAccountsApiV1AccountsGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: {
         /**
@@ -5272,6 +5932,12 @@ export type CreateAccountApiV1AccountsPostResponse = CreateAccountApiV1AccountsP
 
 export type AccountDuplicateCandidatesApiV1AccountsDuplicateCandidatesGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: {
         /**
@@ -5334,6 +6000,12 @@ export type AccountDuplicateCandidatesApiV1AccountsDuplicateCandidatesGetRespons
 
 export type GetAccountApiV1AccountsAccountIdGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path: {
         /**
          * Account Id
@@ -5666,6 +6338,12 @@ export type TransferAccountApiV1AccountsAccountIdActionsTransferPostResponse = T
 
 export type ListActivitiesApiV1ActivitiesGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: {
         /**
@@ -5861,6 +6539,12 @@ export type CreateActivityApiV1ActivitiesPostResponse = CreateActivityApiV1Activ
 
 export type GetActivityApiV1ActivitiesActivityIdGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path: {
         /**
          * Activity Id
@@ -5971,6 +6655,12 @@ export type UpdateActivityApiV1ActivitiesActivityIdPatchResponse = UpdateActivit
 
 export type ListCodeSetsApiV1AdminCodeSetsGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: never;
     url: '/api/v1/admin/code-sets';
@@ -6000,6 +6690,12 @@ export type ListCodeSetsApiV1AdminCodeSetsGetResponse = ListCodeSetsApiV1AdminCo
 
 export type ListCodeValuesApiV1AdminCodeSetsCodeSetIdValuesGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path: {
         /**
          * Code Set Id
@@ -6164,6 +6860,12 @@ export type DeleteCodeValueApiV1AdminCodeSetsCodeSetIdValuesValueIdDeleteRespons
 
 export type GetCodeValueApiV1AdminCodeSetsCodeSetIdValuesValueIdGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path: {
         /**
          * Code Set Id
@@ -6426,6 +7128,12 @@ export type DeactivateCodeValueApiV1AdminCodeSetsCodeSetIdValuesValueIdActionsDe
 
 export type GetCompanyApiV1AdminCompanyGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: never;
     url: '/api/v1/admin/company';
@@ -6512,10 +7220,392 @@ export type UpdateCompanyApiV1AdminCompanyPatchResponses = {
 
 export type UpdateCompanyApiV1AdminCompanyPatchResponse = UpdateCompanyApiV1AdminCompanyPatchResponses[keyof UpdateCompanyApiV1AdminCompanyPatchResponses];
 
-export type ListRolesApiV1AdminRolesGetData = {
+export type GetPipelineApiV1AdminPipelineGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: never;
+    url: '/api/v1/admin/pipeline';
+};
+
+export type GetPipelineApiV1AdminPipelineGetErrors = {
+    /**
+     * 인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)
+     */
+    401: Problem;
+    /**
+     * 권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)
+     */
+    403: Problem;
+};
+
+export type GetPipelineApiV1AdminPipelineGetError = GetPipelineApiV1AdminPipelineGetErrors[keyof GetPipelineApiV1AdminPipelineGetErrors];
+
+export type GetPipelineApiV1AdminPipelineGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: AdminPipelineOut;
+};
+
+export type GetPipelineApiV1AdminPipelineGetResponse = GetPipelineApiV1AdminPipelineGetResponses[keyof GetPipelineApiV1AdminPipelineGetResponses];
+
+export type CreateStageApiV1AdminPipelineStagesPostData = {
+    body: StageCreateIn;
+    headers?: {
+        /**
+         * Idempotency-Key
+         *
+         * 전송 멱등 키(출력 가능한 ASCII 1~200자, 보통 UUID). 보내기마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송. 같은 키·같은 요청이면 첫 성공 응답을 재생, 같은 키·다른 요청이면 422 IDEMPOTENCY_KEY_REUSED, 앞 요청이 처리 중이면 409 IDEMPOTENCY_IN_PROGRESS.
+         */
+        'Idempotency-Key'?: string | null;
+        /**
+         * If-Match
+         *
+         * 낙관적 잠금 버전. 응답의 ETag 또는 본문 version을 `"3"` 형식으로 보낸다(`W/"3"`도 같은 버전으로 본다). 없으면 428, 버전이 다르면 412(currentVersion 포함), 형식 오류·`*`·여러 태그는 400.
+         */
+        'If-Match'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/pipeline/stages';
+};
+
+export type CreateStageApiV1AdminPipelineStagesPostErrors = {
+    /**
+     * 형식 오류·허용되지 않은 필터/정렬·페이지 크기 초과 (INVALID_FILTER, INVALID_SORT, PAGE_SIZE_EXCEEDED, …)
+     */
+    400: Problem;
+    /**
+     * 인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)
+     */
+    401: Problem;
+    /**
+     * 권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)
+     */
+    403: Problem;
+    /**
+     * If-Match 버전 불일치 (VERSION_CONFLICT, currentVersion 포함)
+     */
+    412: VersionConflictProblem;
+    /**
+     * 입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)
+     */
+    422: Problem;
+    /**
+     * If-Match 없음 (PRECONDITION_REQUIRED)
+     */
+    428: Problem;
+};
+
+export type CreateStageApiV1AdminPipelineStagesPostError = CreateStageApiV1AdminPipelineStagesPostErrors[keyof CreateStageApiV1AdminPipelineStagesPostErrors];
+
+export type CreateStageApiV1AdminPipelineStagesPostResponses = {
+    /**
+     * Successful Response
+     */
+    201: AdminPipelineOut;
+};
+
+export type CreateStageApiV1AdminPipelineStagesPostResponse = CreateStageApiV1AdminPipelineStagesPostResponses[keyof CreateStageApiV1AdminPipelineStagesPostResponses];
+
+export type ReorderStagesApiV1AdminPipelineStagesOrderPutData = {
+    body: StageOrderIn;
+    headers?: {
+        /**
+         * Idempotency-Key
+         *
+         * 전송 멱등 키(출력 가능한 ASCII 1~200자, 보통 UUID). 보내기마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송. 같은 키·같은 요청이면 첫 성공 응답을 재생, 같은 키·다른 요청이면 422 IDEMPOTENCY_KEY_REUSED, 앞 요청이 처리 중이면 409 IDEMPOTENCY_IN_PROGRESS.
+         */
+        'Idempotency-Key'?: string | null;
+        /**
+         * If-Match
+         *
+         * 낙관적 잠금 버전. 응답의 ETag 또는 본문 version을 `"3"` 형식으로 보낸다(`W/"3"`도 같은 버전으로 본다). 없으면 428, 버전이 다르면 412(currentVersion 포함), 형식 오류·`*`·여러 태그는 400.
+         */
+        'If-Match'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/pipeline/stages/order';
+};
+
+export type ReorderStagesApiV1AdminPipelineStagesOrderPutErrors = {
+    /**
+     * 형식 오류·허용되지 않은 필터/정렬·페이지 크기 초과 (INVALID_FILTER, INVALID_SORT, PAGE_SIZE_EXCEEDED, …)
+     */
+    400: Problem;
+    /**
+     * 인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)
+     */
+    401: Problem;
+    /**
+     * 권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)
+     */
+    403: Problem;
+    /**
+     * If-Match 버전 불일치 (VERSION_CONFLICT, currentVersion 포함)
+     */
+    412: VersionConflictProblem;
+    /**
+     * 입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)
+     */
+    422: Problem;
+    /**
+     * If-Match 없음 (PRECONDITION_REQUIRED)
+     */
+    428: Problem;
+};
+
+export type ReorderStagesApiV1AdminPipelineStagesOrderPutError = ReorderStagesApiV1AdminPipelineStagesOrderPutErrors[keyof ReorderStagesApiV1AdminPipelineStagesOrderPutErrors];
+
+export type ReorderStagesApiV1AdminPipelineStagesOrderPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: AdminPipelineOut;
+};
+
+export type ReorderStagesApiV1AdminPipelineStagesOrderPutResponse = ReorderStagesApiV1AdminPipelineStagesOrderPutResponses[keyof ReorderStagesApiV1AdminPipelineStagesOrderPutResponses];
+
+export type UpdateStageApiV1AdminPipelineStagesStageIdPatchData = {
+    body: StagePatchIn;
+    headers?: {
+        /**
+         * Idempotency-Key
+         *
+         * 전송 멱등 키(출력 가능한 ASCII 1~200자, 보통 UUID). 보내기마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송. 같은 키·같은 요청이면 첫 성공 응답을 재생, 같은 키·다른 요청이면 422 IDEMPOTENCY_KEY_REUSED, 앞 요청이 처리 중이면 409 IDEMPOTENCY_IN_PROGRESS.
+         */
+        'Idempotency-Key'?: string | null;
+        /**
+         * If-Match
+         *
+         * 낙관적 잠금 버전. 응답의 ETag 또는 본문 version을 `"3"` 형식으로 보낸다(`W/"3"`도 같은 버전으로 본다). 없으면 428, 버전이 다르면 412(currentVersion 포함), 형식 오류·`*`·여러 태그는 400.
+         */
+        'If-Match'?: string | null;
+    };
+    path: {
+        /**
+         * Stage Id
+         */
+        stage_id: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/pipeline/stages/{stage_id}';
+};
+
+export type UpdateStageApiV1AdminPipelineStagesStageIdPatchErrors = {
+    /**
+     * 형식 오류·허용되지 않은 필터/정렬·페이지 크기 초과 (INVALID_FILTER, INVALID_SORT, PAGE_SIZE_EXCEEDED, …)
+     */
+    400: Problem;
+    /**
+     * 인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)
+     */
+    401: Problem;
+    /**
+     * 권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)
+     */
+    403: Problem;
+    /**
+     * 없음 또는 범위 밖
+     */
+    404: Problem;
+    /**
+     * 업무 규칙 거부·멱등 처리 중 (IDEMPOTENCY_IN_PROGRESS, …)
+     */
+    409: Problem;
+    /**
+     * If-Match 버전 불일치 (VERSION_CONFLICT, currentVersion 포함)
+     */
+    412: VersionConflictProblem;
+    /**
+     * 입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)
+     */
+    422: Problem;
+    /**
+     * If-Match 없음 (PRECONDITION_REQUIRED)
+     */
+    428: Problem;
+};
+
+export type UpdateStageApiV1AdminPipelineStagesStageIdPatchError = UpdateStageApiV1AdminPipelineStagesStageIdPatchErrors[keyof UpdateStageApiV1AdminPipelineStagesStageIdPatchErrors];
+
+export type UpdateStageApiV1AdminPipelineStagesStageIdPatchResponses = {
+    /**
+     * Successful Response
+     */
+    200: AdminPipelineOut;
+};
+
+export type UpdateStageApiV1AdminPipelineStagesStageIdPatchResponse = UpdateStageApiV1AdminPipelineStagesStageIdPatchResponses[keyof UpdateStageApiV1AdminPipelineStagesStageIdPatchResponses];
+
+export type DeactivateStageApiV1AdminPipelineStagesStageIdActionsDeactivatePostData = {
+    body?: never;
+    headers?: {
+        /**
+         * Idempotency-Key
+         *
+         * 전송 멱등 키(출력 가능한 ASCII 1~200자, 보통 UUID). 보내기마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송. 같은 키·같은 요청이면 첫 성공 응답을 재생, 같은 키·다른 요청이면 422 IDEMPOTENCY_KEY_REUSED, 앞 요청이 처리 중이면 409 IDEMPOTENCY_IN_PROGRESS.
+         */
+        'Idempotency-Key'?: string | null;
+        /**
+         * If-Match
+         *
+         * 낙관적 잠금 버전. 응답의 ETag 또는 본문 version을 `"3"` 형식으로 보낸다(`W/"3"`도 같은 버전으로 본다). 없으면 428, 버전이 다르면 412(currentVersion 포함), 형식 오류·`*`·여러 태그는 400.
+         */
+        'If-Match'?: string | null;
+    };
+    path: {
+        /**
+         * Stage Id
+         */
+        stage_id: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/pipeline/stages/{stage_id}/actions/deactivate';
+};
+
+export type DeactivateStageApiV1AdminPipelineStagesStageIdActionsDeactivatePostErrors = {
+    /**
+     * 형식 오류·허용되지 않은 필터/정렬·페이지 크기 초과 (INVALID_FILTER, INVALID_SORT, PAGE_SIZE_EXCEEDED, …)
+     */
+    400: Problem;
+    /**
+     * 인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)
+     */
+    401: Problem;
+    /**
+     * 권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)
+     */
+    403: Problem;
+    /**
+     * 없음 또는 범위 밖
+     */
+    404: Problem;
+    /**
+     * 업무 규칙 거부·멱등 처리 중 (IDEMPOTENCY_IN_PROGRESS, …)
+     */
+    409: Problem;
+    /**
+     * If-Match 버전 불일치 (VERSION_CONFLICT, currentVersion 포함)
+     */
+    412: VersionConflictProblem;
+    /**
+     * 입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)
+     */
+    422: Problem;
+    /**
+     * If-Match 없음 (PRECONDITION_REQUIRED)
+     */
+    428: Problem;
+};
+
+export type DeactivateStageApiV1AdminPipelineStagesStageIdActionsDeactivatePostError = DeactivateStageApiV1AdminPipelineStagesStageIdActionsDeactivatePostErrors[keyof DeactivateStageApiV1AdminPipelineStagesStageIdActionsDeactivatePostErrors];
+
+export type DeactivateStageApiV1AdminPipelineStagesStageIdActionsDeactivatePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: AdminPipelineOut;
+};
+
+export type DeactivateStageApiV1AdminPipelineStagesStageIdActionsDeactivatePostResponse = DeactivateStageApiV1AdminPipelineStagesStageIdActionsDeactivatePostResponses[keyof DeactivateStageApiV1AdminPipelineStagesStageIdActionsDeactivatePostResponses];
+
+export type ReactivateStageApiV1AdminPipelineStagesStageIdActionsReactivatePostData = {
+    body?: never;
+    headers?: {
+        /**
+         * Idempotency-Key
+         *
+         * 전송 멱등 키(출력 가능한 ASCII 1~200자, 보통 UUID). 보내기마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송. 같은 키·같은 요청이면 첫 성공 응답을 재생, 같은 키·다른 요청이면 422 IDEMPOTENCY_KEY_REUSED, 앞 요청이 처리 중이면 409 IDEMPOTENCY_IN_PROGRESS.
+         */
+        'Idempotency-Key'?: string | null;
+        /**
+         * If-Match
+         *
+         * 낙관적 잠금 버전. 응답의 ETag 또는 본문 version을 `"3"` 형식으로 보낸다(`W/"3"`도 같은 버전으로 본다). 없으면 428, 버전이 다르면 412(currentVersion 포함), 형식 오류·`*`·여러 태그는 400.
+         */
+        'If-Match'?: string | null;
+    };
+    path: {
+        /**
+         * Stage Id
+         */
+        stage_id: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/pipeline/stages/{stage_id}/actions/reactivate';
+};
+
+export type ReactivateStageApiV1AdminPipelineStagesStageIdActionsReactivatePostErrors = {
+    /**
+     * 형식 오류·허용되지 않은 필터/정렬·페이지 크기 초과 (INVALID_FILTER, INVALID_SORT, PAGE_SIZE_EXCEEDED, …)
+     */
+    400: Problem;
+    /**
+     * 인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)
+     */
+    401: Problem;
+    /**
+     * 권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)
+     */
+    403: Problem;
+    /**
+     * 없음 또는 범위 밖
+     */
+    404: Problem;
+    /**
+     * 업무 규칙 거부·멱등 처리 중 (IDEMPOTENCY_IN_PROGRESS, …)
+     */
+    409: Problem;
+    /**
+     * If-Match 버전 불일치 (VERSION_CONFLICT, currentVersion 포함)
+     */
+    412: VersionConflictProblem;
+    /**
+     * 입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)
+     */
+    422: Problem;
+    /**
+     * If-Match 없음 (PRECONDITION_REQUIRED)
+     */
+    428: Problem;
+};
+
+export type ReactivateStageApiV1AdminPipelineStagesStageIdActionsReactivatePostError = ReactivateStageApiV1AdminPipelineStagesStageIdActionsReactivatePostErrors[keyof ReactivateStageApiV1AdminPipelineStagesStageIdActionsReactivatePostErrors];
+
+export type ReactivateStageApiV1AdminPipelineStagesStageIdActionsReactivatePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: AdminPipelineOut;
+};
+
+export type ReactivateStageApiV1AdminPipelineStagesStageIdActionsReactivatePostResponse = ReactivateStageApiV1AdminPipelineStagesStageIdActionsReactivatePostResponses[keyof ReactivateStageApiV1AdminPipelineStagesStageIdActionsReactivatePostResponses];
+
+export type ListRolesApiV1AdminRolesGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
+    path?: never;
+    query?: {
+        /**
+         * Includeinactive
+         *
+         * true면 꺼진 역할도 포함(기본 false = 활성만, 배정 폼이 그대로 쓴다).
+         */
+        includeInactive?: boolean;
+    };
     url: '/api/v1/admin/roles';
 };
 
@@ -6528,6 +7618,10 @@ export type ListRolesApiV1AdminRolesGetErrors = {
      * 권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)
      */
     403: Problem;
+    /**
+     * 입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)
+     */
+    422: Problem;
 };
 
 export type ListRolesApiV1AdminRolesGetError = ListRolesApiV1AdminRolesGetErrors[keyof ListRolesApiV1AdminRolesGetErrors];
@@ -6541,8 +7635,467 @@ export type ListRolesApiV1AdminRolesGetResponses = {
 
 export type ListRolesApiV1AdminRolesGetResponse = ListRolesApiV1AdminRolesGetResponses[keyof ListRolesApiV1AdminRolesGetResponses];
 
+export type CreateRoleApiV1AdminRolesPostData = {
+    body: RoleCreateIn;
+    headers?: {
+        /**
+         * Idempotency-Key
+         *
+         * 전송 멱등 키(출력 가능한 ASCII 1~200자, 보통 UUID). 보내기마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송. 같은 키·같은 요청이면 첫 성공 응답을 재생, 같은 키·다른 요청이면 422 IDEMPOTENCY_KEY_REUSED, 앞 요청이 처리 중이면 409 IDEMPOTENCY_IN_PROGRESS.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/roles';
+};
+
+export type CreateRoleApiV1AdminRolesPostErrors = {
+    /**
+     * 형식 오류·허용되지 않은 필터/정렬·페이지 크기 초과 (INVALID_FILTER, INVALID_SORT, PAGE_SIZE_EXCEEDED, …)
+     */
+    400: Problem;
+    /**
+     * 인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)
+     */
+    401: Problem;
+    /**
+     * 권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)
+     */
+    403: Problem;
+    /**
+     * 입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)
+     */
+    422: Problem;
+};
+
+export type CreateRoleApiV1AdminRolesPostError = CreateRoleApiV1AdminRolesPostErrors[keyof CreateRoleApiV1AdminRolesPostErrors];
+
+export type CreateRoleApiV1AdminRolesPostResponses = {
+    /**
+     * Successful Response
+     */
+    201: AdminRoleDetailOut;
+};
+
+export type CreateRoleApiV1AdminRolesPostResponse = CreateRoleApiV1AdminRolesPostResponses[keyof CreateRoleApiV1AdminRolesPostResponses];
+
+export type GetRoleApiV1AdminRolesRoleIdGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
+    path: {
+        /**
+         * Role Id
+         */
+        role_id: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/roles/{role_id}';
+};
+
+export type GetRoleApiV1AdminRolesRoleIdGetErrors = {
+    /**
+     * 인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)
+     */
+    401: Problem;
+    /**
+     * 권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)
+     */
+    403: Problem;
+    /**
+     * 없음 또는 범위 밖
+     */
+    404: Problem;
+    /**
+     * 입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)
+     */
+    422: Problem;
+};
+
+export type GetRoleApiV1AdminRolesRoleIdGetError = GetRoleApiV1AdminRolesRoleIdGetErrors[keyof GetRoleApiV1AdminRolesRoleIdGetErrors];
+
+export type GetRoleApiV1AdminRolesRoleIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: AdminRoleDetailOut;
+};
+
+export type GetRoleApiV1AdminRolesRoleIdGetResponse = GetRoleApiV1AdminRolesRoleIdGetResponses[keyof GetRoleApiV1AdminRolesRoleIdGetResponses];
+
+export type RenameRoleApiV1AdminRolesRoleIdPatchData = {
+    body: RolePatchIn;
+    headers?: {
+        /**
+         * Idempotency-Key
+         *
+         * 전송 멱등 키(출력 가능한 ASCII 1~200자, 보통 UUID). 보내기마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송. 같은 키·같은 요청이면 첫 성공 응답을 재생, 같은 키·다른 요청이면 422 IDEMPOTENCY_KEY_REUSED, 앞 요청이 처리 중이면 409 IDEMPOTENCY_IN_PROGRESS.
+         */
+        'Idempotency-Key'?: string | null;
+        /**
+         * If-Match
+         *
+         * 낙관적 잠금 버전. 응답의 ETag 또는 본문 version을 `"3"` 형식으로 보낸다(`W/"3"`도 같은 버전으로 본다). 없으면 428, 버전이 다르면 412(currentVersion 포함), 형식 오류·`*`·여러 태그는 400.
+         */
+        'If-Match'?: string | null;
+    };
+    path: {
+        /**
+         * Role Id
+         */
+        role_id: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/roles/{role_id}';
+};
+
+export type RenameRoleApiV1AdminRolesRoleIdPatchErrors = {
+    /**
+     * 형식 오류·허용되지 않은 필터/정렬·페이지 크기 초과 (INVALID_FILTER, INVALID_SORT, PAGE_SIZE_EXCEEDED, …)
+     */
+    400: Problem;
+    /**
+     * 인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)
+     */
+    401: Problem;
+    /**
+     * 권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)
+     */
+    403: Problem;
+    /**
+     * 없음 또는 범위 밖
+     */
+    404: Problem;
+    /**
+     * 업무 규칙 거부·멱등 처리 중 (IDEMPOTENCY_IN_PROGRESS, …)
+     */
+    409: Problem;
+    /**
+     * If-Match 버전 불일치 (VERSION_CONFLICT, currentVersion 포함)
+     */
+    412: VersionConflictProblem;
+    /**
+     * 입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)
+     */
+    422: Problem;
+    /**
+     * If-Match 없음 (PRECONDITION_REQUIRED)
+     */
+    428: Problem;
+};
+
+export type RenameRoleApiV1AdminRolesRoleIdPatchError = RenameRoleApiV1AdminRolesRoleIdPatchErrors[keyof RenameRoleApiV1AdminRolesRoleIdPatchErrors];
+
+export type RenameRoleApiV1AdminRolesRoleIdPatchResponses = {
+    /**
+     * Successful Response
+     */
+    200: AdminRoleDetailOut;
+};
+
+export type RenameRoleApiV1AdminRolesRoleIdPatchResponse = RenameRoleApiV1AdminRolesRoleIdPatchResponses[keyof RenameRoleApiV1AdminRolesRoleIdPatchResponses];
+
+export type DeactivateRoleApiV1AdminRolesRoleIdActionsDeactivatePostData = {
+    body?: never;
+    headers?: {
+        /**
+         * Idempotency-Key
+         *
+         * 전송 멱등 키(출력 가능한 ASCII 1~200자, 보통 UUID). 보내기마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송. 같은 키·같은 요청이면 첫 성공 응답을 재생, 같은 키·다른 요청이면 422 IDEMPOTENCY_KEY_REUSED, 앞 요청이 처리 중이면 409 IDEMPOTENCY_IN_PROGRESS.
+         */
+        'Idempotency-Key'?: string | null;
+        /**
+         * If-Match
+         *
+         * 낙관적 잠금 버전. 응답의 ETag 또는 본문 version을 `"3"` 형식으로 보낸다(`W/"3"`도 같은 버전으로 본다). 없으면 428, 버전이 다르면 412(currentVersion 포함), 형식 오류·`*`·여러 태그는 400.
+         */
+        'If-Match'?: string | null;
+    };
+    path: {
+        /**
+         * Role Id
+         */
+        role_id: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/roles/{role_id}/actions/deactivate';
+};
+
+export type DeactivateRoleApiV1AdminRolesRoleIdActionsDeactivatePostErrors = {
+    /**
+     * 형식 오류·허용되지 않은 필터/정렬·페이지 크기 초과 (INVALID_FILTER, INVALID_SORT, PAGE_SIZE_EXCEEDED, …)
+     */
+    400: Problem;
+    /**
+     * 인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)
+     */
+    401: Problem;
+    /**
+     * 권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)
+     */
+    403: Problem;
+    /**
+     * 없음 또는 범위 밖
+     */
+    404: Problem;
+    /**
+     * 업무 규칙 거부: ROLE_IN_USE(assignedCount 포함), SYSTEM_ROLE_PROTECTED, SELF_CHANGE_FORBIDDEN, INVALID_STATE_TRANSITION, IDEMPOTENCY_IN_PROGRESS, …
+     */
+    409: RoleInUseProblem;
+    /**
+     * If-Match 버전 불일치 (VERSION_CONFLICT, currentVersion 포함)
+     */
+    412: VersionConflictProblem;
+    /**
+     * 입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)
+     */
+    422: Problem;
+    /**
+     * If-Match 없음 (PRECONDITION_REQUIRED)
+     */
+    428: Problem;
+};
+
+export type DeactivateRoleApiV1AdminRolesRoleIdActionsDeactivatePostError = DeactivateRoleApiV1AdminRolesRoleIdActionsDeactivatePostErrors[keyof DeactivateRoleApiV1AdminRolesRoleIdActionsDeactivatePostErrors];
+
+export type DeactivateRoleApiV1AdminRolesRoleIdActionsDeactivatePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: AdminRoleDetailOut;
+};
+
+export type DeactivateRoleApiV1AdminRolesRoleIdActionsDeactivatePostResponse = DeactivateRoleApiV1AdminRolesRoleIdActionsDeactivatePostResponses[keyof DeactivateRoleApiV1AdminRolesRoleIdActionsDeactivatePostResponses];
+
+export type ReactivateRoleApiV1AdminRolesRoleIdActionsReactivatePostData = {
+    body?: never;
+    headers?: {
+        /**
+         * Idempotency-Key
+         *
+         * 전송 멱등 키(출력 가능한 ASCII 1~200자, 보통 UUID). 보내기마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송. 같은 키·같은 요청이면 첫 성공 응답을 재생, 같은 키·다른 요청이면 422 IDEMPOTENCY_KEY_REUSED, 앞 요청이 처리 중이면 409 IDEMPOTENCY_IN_PROGRESS.
+         */
+        'Idempotency-Key'?: string | null;
+        /**
+         * If-Match
+         *
+         * 낙관적 잠금 버전. 응답의 ETag 또는 본문 version을 `"3"` 형식으로 보낸다(`W/"3"`도 같은 버전으로 본다). 없으면 428, 버전이 다르면 412(currentVersion 포함), 형식 오류·`*`·여러 태그는 400.
+         */
+        'If-Match'?: string | null;
+    };
+    path: {
+        /**
+         * Role Id
+         */
+        role_id: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/roles/{role_id}/actions/reactivate';
+};
+
+export type ReactivateRoleApiV1AdminRolesRoleIdActionsReactivatePostErrors = {
+    /**
+     * 형식 오류·허용되지 않은 필터/정렬·페이지 크기 초과 (INVALID_FILTER, INVALID_SORT, PAGE_SIZE_EXCEEDED, …)
+     */
+    400: Problem;
+    /**
+     * 인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)
+     */
+    401: Problem;
+    /**
+     * 권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)
+     */
+    403: Problem;
+    /**
+     * 없음 또는 범위 밖
+     */
+    404: Problem;
+    /**
+     * 업무 규칙 거부·멱등 처리 중 (IDEMPOTENCY_IN_PROGRESS, …)
+     */
+    409: Problem;
+    /**
+     * If-Match 버전 불일치 (VERSION_CONFLICT, currentVersion 포함)
+     */
+    412: VersionConflictProblem;
+    /**
+     * 입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)
+     */
+    422: Problem;
+    /**
+     * If-Match 없음 (PRECONDITION_REQUIRED)
+     */
+    428: Problem;
+};
+
+export type ReactivateRoleApiV1AdminRolesRoleIdActionsReactivatePostError = ReactivateRoleApiV1AdminRolesRoleIdActionsReactivatePostErrors[keyof ReactivateRoleApiV1AdminRolesRoleIdActionsReactivatePostErrors];
+
+export type ReactivateRoleApiV1AdminRolesRoleIdActionsReactivatePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: AdminRoleDetailOut;
+};
+
+export type ReactivateRoleApiV1AdminRolesRoleIdActionsReactivatePostResponse = ReactivateRoleApiV1AdminRolesRoleIdActionsReactivatePostResponses[keyof ReactivateRoleApiV1AdminRolesRoleIdActionsReactivatePostResponses];
+
+export type RestoreRoleDefaultsApiV1AdminRolesRoleIdActionsRestoreDefaultsPostData = {
+    body?: never;
+    headers?: {
+        /**
+         * Idempotency-Key
+         *
+         * 전송 멱등 키(출력 가능한 ASCII 1~200자, 보통 UUID). 보내기마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송. 같은 키·같은 요청이면 첫 성공 응답을 재생, 같은 키·다른 요청이면 422 IDEMPOTENCY_KEY_REUSED, 앞 요청이 처리 중이면 409 IDEMPOTENCY_IN_PROGRESS.
+         */
+        'Idempotency-Key'?: string | null;
+        /**
+         * If-Match
+         *
+         * 낙관적 잠금 버전. 응답의 ETag 또는 본문 version을 `"3"` 형식으로 보낸다(`W/"3"`도 같은 버전으로 본다). 없으면 428, 버전이 다르면 412(currentVersion 포함), 형식 오류·`*`·여러 태그는 400.
+         */
+        'If-Match'?: string | null;
+    };
+    path: {
+        /**
+         * Role Id
+         */
+        role_id: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/roles/{role_id}/actions/restore-defaults';
+};
+
+export type RestoreRoleDefaultsApiV1AdminRolesRoleIdActionsRestoreDefaultsPostErrors = {
+    /**
+     * 형식 오류·허용되지 않은 필터/정렬·페이지 크기 초과 (INVALID_FILTER, INVALID_SORT, PAGE_SIZE_EXCEEDED, …)
+     */
+    400: Problem;
+    /**
+     * 인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)
+     */
+    401: Problem;
+    /**
+     * 권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)
+     */
+    403: Problem;
+    /**
+     * 없음 또는 범위 밖
+     */
+    404: Problem;
+    /**
+     * 업무 규칙 거부·멱등 처리 중 (IDEMPOTENCY_IN_PROGRESS, …)
+     */
+    409: Problem;
+    /**
+     * If-Match 버전 불일치 (VERSION_CONFLICT, currentVersion 포함)
+     */
+    412: VersionConflictProblem;
+    /**
+     * 입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)
+     */
+    422: Problem;
+    /**
+     * If-Match 없음 (PRECONDITION_REQUIRED)
+     */
+    428: Problem;
+};
+
+export type RestoreRoleDefaultsApiV1AdminRolesRoleIdActionsRestoreDefaultsPostError = RestoreRoleDefaultsApiV1AdminRolesRoleIdActionsRestoreDefaultsPostErrors[keyof RestoreRoleDefaultsApiV1AdminRolesRoleIdActionsRestoreDefaultsPostErrors];
+
+export type RestoreRoleDefaultsApiV1AdminRolesRoleIdActionsRestoreDefaultsPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: AdminRoleDetailOut;
+};
+
+export type RestoreRoleDefaultsApiV1AdminRolesRoleIdActionsRestoreDefaultsPostResponse = RestoreRoleDefaultsApiV1AdminRolesRoleIdActionsRestoreDefaultsPostResponses[keyof RestoreRoleDefaultsApiV1AdminRolesRoleIdActionsRestoreDefaultsPostResponses];
+
+export type ReplaceRolePermissionsApiV1AdminRolesRoleIdPermissionsPutData = {
+    body: RolePermissionsIn;
+    headers?: {
+        /**
+         * Idempotency-Key
+         *
+         * 전송 멱등 키(출력 가능한 ASCII 1~200자, 보통 UUID). 보내기마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송. 같은 키·같은 요청이면 첫 성공 응답을 재생, 같은 키·다른 요청이면 422 IDEMPOTENCY_KEY_REUSED, 앞 요청이 처리 중이면 409 IDEMPOTENCY_IN_PROGRESS.
+         */
+        'Idempotency-Key'?: string | null;
+        /**
+         * If-Match
+         *
+         * 낙관적 잠금 버전. 응답의 ETag 또는 본문 version을 `"3"` 형식으로 보낸다(`W/"3"`도 같은 버전으로 본다). 없으면 428, 버전이 다르면 412(currentVersion 포함), 형식 오류·`*`·여러 태그는 400.
+         */
+        'If-Match'?: string | null;
+    };
+    path: {
+        /**
+         * Role Id
+         */
+        role_id: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/roles/{role_id}/permissions';
+};
+
+export type ReplaceRolePermissionsApiV1AdminRolesRoleIdPermissionsPutErrors = {
+    /**
+     * 형식 오류·허용되지 않은 필터/정렬·페이지 크기 초과 (INVALID_FILTER, INVALID_SORT, PAGE_SIZE_EXCEEDED, …)
+     */
+    400: Problem;
+    /**
+     * 인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)
+     */
+    401: Problem;
+    /**
+     * 권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)
+     */
+    403: Problem;
+    /**
+     * 없음 또는 범위 밖
+     */
+    404: Problem;
+    /**
+     * 업무 규칙 거부·멱등 처리 중 (IDEMPOTENCY_IN_PROGRESS, …)
+     */
+    409: Problem;
+    /**
+     * If-Match 버전 불일치 (VERSION_CONFLICT, currentVersion 포함)
+     */
+    412: VersionConflictProblem;
+    /**
+     * 입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)
+     */
+    422: Problem;
+    /**
+     * If-Match 없음 (PRECONDITION_REQUIRED)
+     */
+    428: Problem;
+};
+
+export type ReplaceRolePermissionsApiV1AdminRolesRoleIdPermissionsPutError = ReplaceRolePermissionsApiV1AdminRolesRoleIdPermissionsPutErrors[keyof ReplaceRolePermissionsApiV1AdminRolesRoleIdPermissionsPutErrors];
+
+export type ReplaceRolePermissionsApiV1AdminRolesRoleIdPermissionsPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: AdminRoleDetailOut;
+};
+
+export type ReplaceRolePermissionsApiV1AdminRolesRoleIdPermissionsPutResponse = ReplaceRolePermissionsApiV1AdminRolesRoleIdPermissionsPutResponses[keyof ReplaceRolePermissionsApiV1AdminRolesRoleIdPermissionsPutResponses];
+
 export type ListUsersApiV1AdminUsersGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: {
         /**
@@ -6557,8 +8110,10 @@ export type ListUsersApiV1AdminUsersGetData = {
         status?: 'ACTIVE' | 'INACTIVE' | null;
         /**
          * Role
+         *
+         * 역할 코드
          */
-        role?: RoleCode | null;
+        role?: string | null;
         /**
          * Sort
          *
@@ -6650,6 +8205,12 @@ export type CreateUserApiV1AdminUsersPostResponse = CreateUserApiV1AdminUsersPos
 
 export type GetUserApiV1AdminUsersUserIdGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path: {
         /**
          * User Id
@@ -6963,6 +8524,12 @@ export type AssignRolesApiV1AdminUsersUserIdRolesPutResponse = AssignRolesApiV1A
 
 export type ListAuditLogsApiV1AuditLogsGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: {
         /**
@@ -7159,6 +8726,12 @@ export type LogoutApiV1AuthLogoutPostResponse = LogoutApiV1AuthLogoutPostRespons
 
 export type MeApiV1AuthMeGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: never;
     url: '/api/v1/auth/me';
@@ -7221,6 +8794,12 @@ export type ChangePasswordApiV1AuthPasswordPostResponse = ChangePasswordApiV1Aut
 
 export type ListContactsApiV1ContactsGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: {
         /**
@@ -7388,6 +8967,12 @@ export type CreateContactApiV1ContactsPostResponse = CreateContactApiV1ContactsP
 
 export type ContactDuplicateCandidatesApiV1ContactsDuplicateCandidatesGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query: {
         /**
@@ -7438,6 +9023,12 @@ export type ContactDuplicateCandidatesApiV1ContactsDuplicateCandidatesGetRespons
 
 export type GetContactApiV1ContactsContactIdGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path: {
         /**
          * Contact Id
@@ -7770,6 +9361,12 @@ export type TransferContactApiV1ContactsContactIdActionsTransferPostResponse = T
 
 export type HealthApiV1HealthGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: never;
     url: '/api/v1/health';
@@ -7793,8 +9390,204 @@ export type HealthApiV1HealthGetResponses = {
 
 export type HealthApiV1HealthGetResponse = HealthApiV1HealthGetResponses[keyof HealthApiV1HealthGetResponses];
 
+export type HomeSummaryApiV1HomeSummaryGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
+    path?: never;
+    query?: {
+        /**
+         * Limit
+         *
+         * 영역마다 돌려줄 최대 항목 수(기본 5, 최대 20)
+         */
+        limit?: number;
+    };
+    url: '/api/v1/home/summary';
+};
+
+export type HomeSummaryApiV1HomeSummaryGetErrors = {
+    /**
+     * 인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)
+     */
+    401: Problem;
+    /**
+     * 입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)
+     */
+    422: Problem;
+};
+
+export type HomeSummaryApiV1HomeSummaryGetError = HomeSummaryApiV1HomeSummaryGetErrors[keyof HomeSummaryApiV1HomeSummaryGetErrors];
+
+export type HomeSummaryApiV1HomeSummaryGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: HomeSummary;
+};
+
+export type HomeSummaryApiV1HomeSummaryGetResponse = HomeSummaryApiV1HomeSummaryGetResponses[keyof HomeSummaryApiV1HomeSummaryGetResponses];
+
+export type ListMappingsApiV1IntegrationMappingsGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
+    path?: never;
+    query: {
+        /**
+         * 대상 종류
+         */
+        targetType: 'CUSTOMER' | 'PRODUCT';
+        /**
+         * 페이지 번호(1부터).
+         */
+        page?: number;
+        /**
+         * 페이지 크기(최대 200). 초과하면 400 PAGE_SIZE_EXCEEDED(잘라내지 않음).
+         */
+        pageSize?: number;
+        /**
+         * 정렬 `-a,b`(앞의 `-`는 내림차순). 허용: erpId, mappingUpdatedAt, name, number. 마지막 기준은 항상 id(없으면 id 오름차순을 붙인다). 허용 밖은 400 INVALID_SORT.
+         */
+        sort?: string;
+        /**
+         * 검색어.
+         */
+        q?: string;
+        /**
+         * 매핑 상태 `MAPPED|UNMAPPED`. 없으면 전체.
+         */
+        mappingStatus?: 'MAPPED' | 'UNMAPPED';
+        /**
+         * status 일치. 같은 키를 반복하면 IN.
+         */
+        status?: Array<string>;
+        /**
+         * status ne.
+         */
+        'status[ne]'?: 'ACTIVE' | 'ARCHIVED';
+        /**
+         * status IN — 쉼표 구분 값(반복 가능), 최대 100개.
+         */
+        'status[in]'?: string;
+    };
+    url: '/api/v1/integration/mappings';
+};
+
+export type ListMappingsApiV1IntegrationMappingsGetErrors = {
+    /**
+     * 형식 오류·허용되지 않은 필터/정렬·페이지 크기 초과 (INVALID_FILTER, INVALID_SORT, PAGE_SIZE_EXCEEDED, …)
+     */
+    400: Problem;
+    /**
+     * 인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)
+     */
+    401: Problem;
+    /**
+     * 권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)
+     */
+    403: Problem;
+};
+
+export type ListMappingsApiV1IntegrationMappingsGetError = ListMappingsApiV1IntegrationMappingsGetErrors[keyof ListMappingsApiV1IntegrationMappingsGetErrors];
+
+export type ListMappingsApiV1IntegrationMappingsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: PageMappingItem;
+};
+
+export type ListMappingsApiV1IntegrationMappingsGetResponse = ListMappingsApiV1IntegrationMappingsGetResponses[keyof ListMappingsApiV1IntegrationMappingsGetResponses];
+
+export type UpdateMasterMappingApiV1IntegrationMappingsTargetTypeTargetIdPutData = {
+    body: MappingUpdateIn;
+    headers?: {
+        /**
+         * Idempotency-Key
+         *
+         * 전송 멱등 키(출력 가능한 ASCII 1~200자, 보통 UUID). 보내기마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송. 같은 키·같은 요청이면 첫 성공 응답을 재생, 같은 키·다른 요청이면 422 IDEMPOTENCY_KEY_REUSED, 앞 요청이 처리 중이면 409 IDEMPOTENCY_IN_PROGRESS.
+         */
+        'Idempotency-Key'?: string | null;
+        /**
+         * If-Match
+         *
+         * 낙관적 잠금 버전. 응답의 ETag 또는 본문 version을 `"3"` 형식으로 보낸다(`W/"3"`도 같은 버전으로 본다). 없으면 428, 버전이 다르면 412(currentVersion 포함), 형식 오류·`*`·여러 태그는 400.
+         */
+        'If-Match'?: string | null;
+    };
+    path: {
+        /**
+         * Target Type
+         */
+        target_type: 'CUSTOMER' | 'PRODUCT';
+        /**
+         * Target Id
+         */
+        target_id: string;
+    };
+    query?: never;
+    url: '/api/v1/integration/mappings/{target_type}/{target_id}';
+};
+
+export type UpdateMasterMappingApiV1IntegrationMappingsTargetTypeTargetIdPutErrors = {
+    /**
+     * 형식 오류·허용되지 않은 필터/정렬·페이지 크기 초과 (INVALID_FILTER, INVALID_SORT, PAGE_SIZE_EXCEEDED, …)
+     */
+    400: Problem;
+    /**
+     * 인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)
+     */
+    401: Problem;
+    /**
+     * 권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)
+     */
+    403: Problem;
+    /**
+     * 없음 또는 범위 밖
+     */
+    404: Problem;
+    /**
+     * If-Match 버전 불일치 (VERSION_CONFLICT, currentVersion 포함)
+     */
+    412: VersionConflictProblem;
+    /**
+     * 입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)
+     */
+    422: Problem;
+    /**
+     * If-Match 없음 (PRECONDITION_REQUIRED)
+     */
+    428: Problem;
+};
+
+export type UpdateMasterMappingApiV1IntegrationMappingsTargetTypeTargetIdPutError = UpdateMasterMappingApiV1IntegrationMappingsTargetTypeTargetIdPutErrors[keyof UpdateMasterMappingApiV1IntegrationMappingsTargetTypeTargetIdPutErrors];
+
+export type UpdateMasterMappingApiV1IntegrationMappingsTargetTypeTargetIdPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: MappingDetail;
+};
+
+export type UpdateMasterMappingApiV1IntegrationMappingsTargetTypeTargetIdPutResponse = UpdateMasterMappingApiV1IntegrationMappingsTargetTypeTargetIdPutResponses[keyof UpdateMasterMappingApiV1IntegrationMappingsTargetTypeTargetIdPutResponses];
+
 export type ListRequestsApiV1IntegrationRequestsGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: {
         /**
@@ -7913,6 +9706,12 @@ export type ListRequestsApiV1IntegrationRequestsGetResponse = ListRequestsApiV1I
 
 export type RequestSummaryApiV1IntegrationRequestsSummaryGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: {
         /**
@@ -8007,6 +9806,12 @@ export type RequestSummaryApiV1IntegrationRequestsSummaryGetResponse = RequestSu
 
 export type GetRequestApiV1IntegrationRequestsRequestIdGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path: {
         /**
          * Request Id
@@ -8191,6 +9996,12 @@ export type UpdateMappingsApiV1IntegrationRequestsRequestIdMappingsPutResponse =
 
 export type ListLeadsApiV1LeadsGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: {
         /**
@@ -8386,6 +10197,12 @@ export type CreateLeadApiV1LeadsPostResponse = CreateLeadApiV1LeadsPostResponses
 
 export type GetLeadApiV1LeadsLeadIdGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path: {
         /**
          * Lead Id
@@ -8930,6 +10747,12 @@ export type TransferApiV1LeadsLeadIdActionsTransferPostResponse = TransferApiV1L
 
 export type ListAssignableMembersApiV1LookupsAssignableMembersGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: never;
     url: '/api/v1/lookups/assignable-members';
@@ -8955,6 +10778,12 @@ export type ListAssignableMembersApiV1LookupsAssignableMembersGetResponse = List
 
 export type ListCodeValuesApiV1LookupsCodeSetsCodeSetValuesGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path: {
         /**
          * Code Set
@@ -8993,6 +10822,12 @@ export type ListCodeValuesApiV1LookupsCodeSetsCodeSetValuesGetResponse = ListCod
 
 export type ListTaxRatesApiV1LookupsTaxRatesGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: never;
     url: '/api/v1/lookups/tax-rates';
@@ -9018,6 +10853,12 @@ export type ListTaxRatesApiV1LookupsTaxRatesGetResponse = ListTaxRatesApiV1Looku
 
 export type ListUnitsOfMeasureApiV1LookupsUnitsOfMeasureGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: never;
     url: '/api/v1/lookups/units-of-measure';
@@ -9043,6 +10884,12 @@ export type ListUnitsOfMeasureApiV1LookupsUnitsOfMeasureGetResponse = ListUnitsO
 
 export type ListOpportunitiesApiV1OpportunitiesGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: {
         /**
@@ -9346,6 +11193,12 @@ export type CreateOpportunityApiV1OpportunitiesPostResponse = CreateOpportunityA
 
 export type OpportunityStageSummaryApiV1OpportunitiesStageSummaryGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: {
         /**
@@ -9596,6 +11449,12 @@ export type OpportunityStageSummaryApiV1OpportunitiesStageSummaryGetResponse = O
 
 export type GetOpportunityApiV1OpportunitiesOpportunityIdGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path: {
         /**
          * Opportunity Id
@@ -9998,6 +11857,12 @@ export type TransferApiV1OpportunitiesOpportunityIdActionsTransferPostResponse =
 
 export type GetStageHistoryApiV1OpportunitiesOpportunityIdStageHistoryGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path: {
         /**
          * Opportunity Id
@@ -10040,6 +11905,12 @@ export type GetStageHistoryApiV1OpportunitiesOpportunityIdStageHistoryGetRespons
 
 export type ListPipelineStagesApiV1PipelineStagesGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: never;
     url: '/api/v1/pipeline-stages';
@@ -10065,6 +11936,12 @@ export type ListPipelineStagesApiV1PipelineStagesGetResponse = ListPipelineStage
 
 export type ListProductsApiV1ProductsGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: {
         /**
@@ -10224,6 +12101,12 @@ export type CreateProductApiV1ProductsPostResponse = CreateProductApiV1ProductsP
 
 export type GetProductApiV1ProductsProductIdGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path: {
         /**
          * Product Id
@@ -10442,6 +12325,12 @@ export type DeactivateProductApiV1ProductsProductIdActionsDeactivatePostResponse
 
 export type ListQuotationsApiV1QuotationsGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: {
         /**
@@ -10742,6 +12631,12 @@ export type CalculateApiV1QuotationsCalculatePostResponse = CalculateApiV1Quotat
 
 export type GetQuotationApiV1QuotationsQuotationIdGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path: {
         /**
          * Quotation Id
@@ -10856,6 +12751,12 @@ export type ReviseApiV1QuotationsQuotationIdActionsRevisePostResponse = ReviseAp
 
 export type ListRevisionsApiV1QuotationsQuotationIdRevisionsGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path: {
         /**
          * Quotation Id
@@ -10898,6 +12799,12 @@ export type ListRevisionsApiV1QuotationsQuotationIdRevisionsGetResponse = ListRe
 
 export type GetRevisionApiV1QuotationsQuotationIdRevisionsRevisionNoGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path: {
         /**
          * Quotation Id
@@ -11626,6 +13533,12 @@ export type ReplaceLinesApiV1QuotationsQuotationIdRevisionsRevisionNoLinesPutRes
 
 export type ClosePerformanceApiV1ReportsClosePerformanceGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: {
         /**
@@ -11672,6 +13585,12 @@ export type ClosePerformanceApiV1ReportsClosePerformanceGetResponse = ClosePerfo
 
 export type OwnerPerformanceApiV1ReportsOwnerPerformanceGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: {
         /**
@@ -11718,6 +13637,12 @@ export type OwnerPerformanceApiV1ReportsOwnerPerformanceGetResponse = OwnerPerfo
 
 export type PipelineSummaryApiV1ReportsPipelineSummaryGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: {
         /**
@@ -11764,6 +13689,12 @@ export type PipelineSummaryApiV1ReportsPipelineSummaryGetResponse = PipelineSumm
 
 export type QuotationSummaryApiV1ReportsQuotationSummaryGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: never;
     url: '/api/v1/reports/quotation-summary';
@@ -11797,6 +13728,12 @@ export type QuotationSummaryApiV1ReportsQuotationSummaryGetResponse = QuotationS
 
 export type ListTasksApiV1TasksGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path?: never;
     query?: {
         /**
@@ -12020,6 +13957,12 @@ export type CreateTaskApiV1TasksPostResponse = CreateTaskApiV1TasksPostResponses
 
 export type GetTaskApiV1TasksTaskIdGetData = {
     body?: never;
+    headers?: {
+        /**
+         * 자동 조회 표시. 값이 정확히 `1`인 GET은 세션을 검증하되 유휴 만료를 연장하지 않는다(GET이 아니거나 다른 값이면 무시 — 항상 연장). 사용자 조작 없는 주기적 조회에 붙인다.
+         */
+        'X-Background-Request'?: '1';
+    };
     path: {
         /**
          * Task Id

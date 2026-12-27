@@ -42,7 +42,11 @@ from chz_crm.shared.hooks import HookRegistry
 
 def stage_ref(stage: PipelineStage) -> StageRef:
     return StageRef(
-        id=stage.id, stage_key=stage.stage_key, label=stage.label, category=stage.category
+        id=stage.id,
+        stage_key=stage.stage_key,
+        label=stage.label,
+        category=stage.category,
+        is_active=stage.is_active,
     )
 
 

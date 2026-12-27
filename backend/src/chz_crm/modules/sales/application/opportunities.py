@@ -1,11 +1,14 @@
 """영업기회 서비스: 목록·단건·생성·수정·단계 이동·Lost·재개·이관·Won(견적 수락용)·단계 요약·이력 (V3 C-04).
 
-잠금 (rules §3.1 순서 `company_membership → lead → account → opportunity → … → number_sequence`, §3.2):
+잠금 (rules §3.1 `company_membership → lead → account → opportunity → pipeline → … → number_sequence`, §3.2):
 - 생성: 소유자 `company_membership FOR SHARE` → 고객 `account FOR SHARE`(보관과 경합 — 보관은 `account FOR UPDATE`)
-  → 삽입. 번호는 보조 풀 독립 트랜잭션에서 사전 할당(결번 허용, rules §8).
+  → `pipeline FOR SHARE` → 시작 단계를 새로 읽고 → 삽입. 번호는 보조 풀 독립 트랜잭션에서 사전 할당(결번 허용).
 - 행위·수정: 대상 `opportunity FOR UPDATE`(잠근 뒤 범위 재확인). 이관은 새 소유자 membership을 먼저.
   재개(LOST → OPEN)와 고객 담당자 지정은 `account FOR SHARE`를 먼저 잡는다 — 열린 기회가 다시 생기거나 담당자가
   연결되는 일이 보관·담당자 비활성화(`account FOR UPDATE`)와 직렬화된다.
+- 진행 단계에 놓는 명령(생성·Lead 전환·단계 이동·재개, P6 B-7): `pipeline FOR SHARE`를 잡고 단계를 **새로 읽은 뒤**
+  활성 여부를 판정한다 — 단계 비활성화(`pipeline FOR UPDATE` → 열린 기회 건수)와 직렬화되어, 어느 쪽이 먼저 커밋하든
+  비활성 단계에 열린 기회가 새로 들어가지 않는다. Lost·Won은 고정 단계라 잠그지 않는다.
 - 모든 전이: 조건부 갱신(`version` — `UPDATE … WHERE id = ? AND version = ?`, ADR-009) + 잠금 +
   `opportunity_stage_history` + 감사(rules §3, ADR-007).
 """
@@ -364,8 +367,9 @@ def insert_opportunity(
         customer.check_linkable_contact(
             session, account_id=data.account_id, contact_id=data.primary_contact_id
         )
-    pipeline = stage_repo.default_pipeline(session)
-    start = stage_repo.first_open_stage(session, pipeline.id)
+    # P6 B-7: pipeline FOR SHARE → 시작 단계를 새로 읽는다(단계 비활성화와 직렬화)
+    pipeline = stage_repo.lock_pipeline_for_placement(session)
+    start = stage_repo.first_open_stage(session, pipeline.id, fresh=True)
     opportunity = Opportunity(
         opportunity_number=allocate_number(),
         name=name,
@@ -484,8 +488,11 @@ def _stage_or_invalid(
 
 
 def change_stage(session: Session, opportunity: Opportunity, body: ChangeStageIn) -> Opportunity:
-    """OPEN 단계 간 이동(전후). 역행은 사유 필수. `opportunity FOR UPDATE`를 잡은 뒤 부른다."""
-    stages = stage_repo.stages_by_id(session, [opportunity.stage_id, body.stage_id])
+    """OPEN 단계 간 이동(전후). 역행은 사유 필수. `opportunity FOR UPDATE`를 잡은 뒤 부른다.
+
+    P6 B-7: `pipeline FOR SHARE` → 단계를 새로 읽어 활성 여부를 판정한다(꺼진 단계면 422 `stageId`·`INVALID_CHOICE`)."""
+    stage_repo.lock_pipeline_for_placement(session)
+    stages = stage_repo.stages_by_id(session, [opportunity.stage_id, body.stage_id], fresh=True)
     current = stages[opportunity.stage_id]
     target = _stage_or_invalid(stages, body.stage_id, opportunity.pipeline_id, "stageId")
     try:
@@ -595,9 +602,13 @@ def reopen(session: Session, opportunity: Opportunity, body: ReopenIn) -> Opport
     """LOST → 직전 진행 단계(영업 관리자 + 사유). 종료 실적(`closed_at`·`closed_owner_user_id`)을 되돌린다.
 
     `account FOR SHARE`(보관 고객이면 409) → `opportunity FOR UPDATE`를 잡은 뒤 부른다.
+    P6 B-7: 상태 확인 전에 `pipeline FOR SHARE` → 단계를 새로 읽는다(직전 단계가 막 꺼졌으면 `targetStageId` 필수).
     """
+    stage_repo.lock_pipeline_for_placement(session)
     stages = stage_repo.stages_by_id(
-        session, [opportunity.stage_id, opportunity.last_open_stage_id, body.target_stage_id]
+        session,
+        [opportunity.stage_id, opportunity.last_open_stage_id, body.target_stage_id],
+        fresh=True,
     )
     target = None
     if body.target_stage_id is not None:

@@ -13,6 +13,7 @@ const FULL = {
 };
 // 고객사·담당자 확인(customer-check)의 가짜 구성원 목록과 같은 id — 소유자 기본값이 선택지와 겹치게
 const ID = { SALES_REP: 'u-eunsol', SALES_MANAGER: 'u-manager', ADMIN: 'u-admin' };
+const ROLE_NAME = { SALES_REP: '영업 담당자', SALES_MANAGER: '영업 관리자', ADMIN: '운영 관리자', INTEGRATION_OPERATOR: '연동 운영자' };
 const NAME = { SALES_REP: '지은솔', SALES_MANAGER: '한도윤', ADMIN: '서하린', INTEGRATION_OPERATOR: '문재희' };
 
 export function meFor(role = 'SALES_REP', csrfToken = 'check-csrf-1', mustChangePassword = false) {
@@ -20,6 +21,7 @@ export function meFor(role = 'SALES_REP', csrfToken = 'check-csrf-1', mustChange
     user: { id: ID[role] ?? `check-${role}`, email: `${role.toLowerCase()}@example.invalid`, displayName: NAME[role] },
     company: COMPANY,
     roles: [role],
+    roleRefs: [{ code: role, name: ROLE_NAME[role] }],
     permissions: FULL[role].map((permission) => ({ permission, scope: 'COMPANY', accessLevel: 'FULL' })),
     companySettings: { baseCurrency: 'KRW', currencyMinorUnit: 0, timezone: 'Asia/Seoul', locale: 'ko-KR' },
     stages: [
@@ -71,6 +73,13 @@ export async function mockAuth(ctx, { role = 'SALES_REP' } = {}) {
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ total: 0, byStatus: ['PENDING', 'PROCESSING', 'SUCCEEDED', 'RETRYABLE_FAILURE', 'ACTION_REQUIRED'].map((status) => ({ status, count: 0 })) }) }),
   );
   await ctx.route(/\/api\/v1\/integration\/requests(\?|$)/, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], nextCursor: null }) }));
+
+  // 홈(P6-FE-b)도 — 셸·로그인 확인이 `/`를 열면 요약을 조회한다. 영역이 모두 빈 응답(화면 확인은 scripts/home-mapping-check.mjs가 이 응답을 덮어쓴다).
+  await ctx.route(/\/api\/v1\/home\/summary(\?|$)/, (route) => {
+    const area = { available: true, count: 0, items: [] };
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ asOf: '2026-12-25T03:00:00.000Z', asOfDate: '2026-12-25', timezone: 'Asia/Seoul', limit: 5, today: area, overdue: area, pendingApproval: area, actionRequired: area }) });
+  });
+  await ctx.route(/\/api\/v1\/integration\/mappings(\?|$)/, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], page: 1, pageSize: 50, total: 0 }) }));
 
   // 시스템 관리(V9-FE)도 — 셸 확인이 메뉴 경로를 모두 열 때 관리 조회를 부른다. 빈 응답(기업 설정만 가상 한 건)으로 답한다(화면 확인은 scripts/admin-check.mjs가 이 응답을 덮어쓴다).
   await ctx.route(/\/api\/v1\/(admin\/(users|roles|company|code-sets)|audit-logs)(\?|$)/, (route) => {

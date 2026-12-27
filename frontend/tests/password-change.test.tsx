@@ -28,6 +28,7 @@ function meOf(mustChangePassword: boolean): MeOut {
     user: { id: 'user-1', email: 'new.user@example.invalid', displayName: '새 사용자' },
     company: { id: '0192a8f0-0000-7000-8000-000000000001', name: '테스트 기업' },
     roles: ['SALES_REP'],
+    roleRefs: [{ code: 'SALES_REP', name: '영업 담당자' }],
     permissions: grantsFor('SALES_REP'),
     companySettings: { baseCurrency: 'KRW', currencyMinorUnit: 0, timezone: 'Asia/Seoul', locale: 'ko-KR' },
     stages: [{ stageKey: 'PROSPECT', label: '발굴', category: 'OPEN', allowsQuoteSend: false, sortOrder: 10 }],
@@ -57,6 +58,10 @@ function fakeServer(opts: { mustChange: boolean; authenticated?: boolean }) {
       return new Response(null, { status: 204 });
     }
     if (s.mustChange) return problem(403, 'PASSWORD_CHANGE_REQUIRED', { detail: '비밀번호를 먼저 바꿔야 합니다.' });
+    if (p.endsWith('/home/summary')) {
+      const area = { available: true, count: 0, items: [] };
+      return json({ asOf: '2026-12-25T03:00:00Z', asOfDate: '2026-12-25', timezone: 'Asia/Seoul', limit: 5, today: area, overdue: area, pendingApproval: area, actionRequired: area });
+    }
     return json({ items: [], page: 1, pageSize: 50, total: 0 });
   };
   return { s, handler };

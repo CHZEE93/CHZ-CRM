@@ -4,13 +4,19 @@
  *  - 앱 시작: `GET /auth/me` → 사용자·기업·권한·기업 설정·단계 목록·CSRF 토큰. 401이면 미인증(→ /login), 그 밖의 실패는 오류 상태(다시 시도).
  *  - 세션 만료: 인증된 상태에서 API 클라이언트가 401 신호(api/session.ts)를 내면 `expired`가 켜지고 현재 화면 위에 로그인 모달
  *    (SessionExpiredModal)이 뜬다. 화면·입력은 그대로 둔다. 실패한 원 요청은 자동 재전송하지 않는다(변경 요청 자동 재시도 금지).
- *  - 다시 로그인해 **같은 사용자**면 화면을 그대로 이어 간다. **다른 사용자**면 이전 사용자의 캐시를 비우고 홈으로 보낸다(호출부가 `userChanged`로).
- *  - 로그아웃: 서버 세션 종료 요청(실패해도 계속) → CSRF 토큰·TanStack Query 캐시·사용자 상태 정리 → 미인증(→ /login).
+ *  - 다시 로그인해 **같은 사용자**면 화면을 그대로 이어 간다. **다른 사용자**면 이전 사용자의 화면·입력값·보던 위치·검색어를 이어 주지 않는다.
+ *    세션을 받아들이는 곳은 `accept` 하나(부트스트랩·로그인·재조회)이며, 사용자 id가 바뀌었으면 캐시와 목록 복귀 위치를 지우고
+ *    `handover`를 켠다. RequireAuth가 옛 화면 전체를 내리고 `/`로 옮긴다. 화면마다 따로 처리하지 않는다.
+ *  - 403 `FORBIDDEN` 뒤의 재조회(P6 A-6)도 `accept`를 지난다. 401이면 미인증(→ /login), 그 밖의 실패는 화면·권한을 그대로 두고 알린다.
+ *  - 로그아웃: 서버 세션 종료 요청(실패해도 계속) → CSRF 토큰·TanStack Query 캐시·목록 복귀 위치·사용자 상태 정리 → 미인증(→ /login).
  */
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { isApiError, onPasswordChangeRequired, onSessionExpired, setCsrfToken } from '../api';
+import { notifyPermissionRefreshFailed, onForbidden } from '../api/session';
+import { clearListPositions } from '../list/listContext';
 import { fetchMe, postLogin, postLogout, type AuthSession } from './me';
+import { readOwner, setHistoryUser, writeOwner } from './owner';
 
 /**
  * 개발 전용: `VITE_CRM_FAKE_AUTH=1 npm run dev`이면 `/auth/me` 대신 가짜 사용자로 시작한다(백엔드 없이 /dev 예시 열기).
@@ -27,6 +33,9 @@ export interface AuthContextValue {
   expired: boolean;
   /** 부트스트랩 실패 원인(status === 'error') */
   error: unknown;
+  /** 사용자가 바뀌었다 — 옛 화면을 내리고 `/`로 옮긴 뒤 `finishHandover`를 부른다(RequireAuth) */
+  handover: boolean;
+  finishHandover: () => void;
   /** 사용자가 직접 로그아웃했다 — 다음 로그인에서 이전 화면으로 돌려보내지 않는다(다른 사람이 로그인할 수 있다) */
   loggedOut: boolean;
   /** 실패하면 ApiError를 던진다(401 자격 증명 오류·429·네트워크 …). 비밀번호는 보관하지 않는다 */
@@ -41,6 +50,14 @@ export interface AuthContextValue {
   refresh: () => Promise<void>;
 }
 
+/** 403 `FORBIDDEN` 뒤 `/auth/me`를 다시 읽는 최소 간격(P6 A-6) — 다시 읽은 권한으로도 403이면 화면의 안내만 남는다 */
+export const FORBIDDEN_REFRESH_INTERVAL_MS = 10_000;
+
+/** 권한 행 비교용 키. 하나라도 사라졌으면 "권한이 줄었다" */
+function grantKeys(s: AuthSession): string[] {
+  return s.user.grants ? s.user.grants.map((g) => `${g.permission}:${g.scope}:${g.accessLevel}`) : [...s.user.permissions];
+}
+
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -50,13 +67,47 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [expired, setExpired] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [loggedOut, setLoggedOut] = useState(false);
+  const [handover, setHandover] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const statusRef = useRef(status);
-  const sessionRef = useRef(session);
   useEffect(() => {
     statusRef.current = status;
-    sessionRef.current = session;
   });
+  // 마지막으로 이 탭을 쓴 사용자. 세션이 끝나도 지우지 않는다(저장소를 못 쓸 때의 대비이기도 하다)
+  const lastUserId = useRef<string | null>(null);
+
+  /** 서버가 준 세션을 받아들인다. 반환값은 사용자가 바뀌었는지. 상태 갱신은 호출부의 것과 한 번에 그려진다 */
+  const accept = useCallback(
+    (s: AuthSession) => {
+      const owner = readOwner();
+      const prev = lastUserId.current ?? owner?.id ?? null;
+      const changed = prev !== null && prev !== s.user.id;
+      const pending = changed || owner?.pending === true;
+      lastUserId.current = s.user.id;
+      setHistoryUser(s.user.id);
+      if (changed) {
+        void qc.cancelQueries();
+        qc.clear(); // 다른 사용자의 데이터가 남지 않게
+        clearListPositions();
+        document.title = 'CHZ CRM'; // 이전 화면의 레코드 이름이 제목에 남지 않게
+      }
+      writeOwner({ id: s.user.id, pending });
+      if (pending) setHandover(true);
+      setSession(s);
+      setStatus('authenticated');
+      return changed;
+    },
+    [qc],
+  );
+
+  const finishHandover = useCallback(() => {
+    const id = lastUserId.current;
+    if (id !== null) writeOwner({ id });
+    setHandover(false);
+  }, []);
+
+  // 이 앱이 내려가면 방문 기록에 더 적지 않는다
+  useEffect(() => () => setHistoryUser(null), []);
 
   // 부트스트랩
   useEffect(() => {
@@ -65,8 +116,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         const s = OFFLINE_DEV ? (await import('./devOffline')).offlineSession() : await fetchMe(ctl.signal);
         if (ctl.signal.aborted) return;
-        setSession(s);
-        setStatus('authenticated');
+        accept(s);
       } catch (e) {
         if (ctl.signal.aborted) return;
         if (isApiError(e) && e.kind === 'unauthenticated') {
@@ -78,7 +128,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     })();
     return () => ctl.abort();
-  }, [attempt]);
+  }, [attempt, accept]);
 
   // 세션 만료 신호: 인증됐던 화면에서만 모달을 띄운다(부트스트랩·로그인 화면의 401은 해당 화면이 처리)
   useEffect(
@@ -95,11 +145,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const p = (async () => {
       try {
         const s = OFFLINE_DEV ? (await import('./devOffline')).offlineSession() : await fetchMe();
-        setSession(s);
-        setStatus('authenticated');
+        accept(s);
         setError(null);
       } catch (e) {
         if (isApiError(e) && e.kind === 'unauthenticated') {
+          setHistoryUser(null);
           setSession(null);
           setStatus('unauthenticated');
           return;
@@ -111,7 +161,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })();
     refreshing.current = p;
     return p;
-  }, []);
+  }, [accept]);
 
   // 안전망: 일반 화면의 403 PASSWORD_CHANGE_REQUIRED(다른 탭·CLI 재설정) → 인증 상태를 다시 읽는다. 플래그가 켜져 있으면 RequireAuth가 변경 화면으로 보낸다
   useEffect(
@@ -122,21 +172,45 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [refresh],
   );
 
+  // 로그인 뒤 권한이 바뀐 경우(P6 A-6): 403 FORBIDDEN이면 다시 읽어 메뉴·버튼을 맞춘다
+  const forbiddenAt = useRef(-Infinity);
+  useEffect(
+    () =>
+      onForbidden(() => {
+        if (statusRef.current !== 'authenticated') return;
+        const now = Date.now();
+        if (now - forbiddenAt.current < FORBIDDEN_REFRESH_INTERVAL_MS) return;
+        forbiddenAt.current = now;
+        // 401은 refresh가 처리한다. 그 밖의 실패는 지금 화면·권한을 그대로 두고 알린다 — 다음 403 때 다시 읽는다
+        void refresh().catch(() => notifyPermissionRefreshFailed());
+      }),
+    [refresh],
+  );
+
+  // 같은 사용자의 권한이 줄면 이미 받은 조회 결과를 버린다. 커밋 뒤(effect)라 닫힌 화면의 조회는 비활성 상태다
+  const granted = useRef<{ userId: string; keys: string[] } | null>(null);
+  useEffect(() => {
+    if (!session) return;
+    const prev = granted.current;
+    const next = { userId: session.user.id, keys: grantKeys(session) };
+    granted.current = next;
+    if (!prev || prev.userId !== next.userId) return;
+    const now = new Set(next.keys);
+    if (prev.keys.every((k) => now.has(k))) return;
+    qc.removeQueries({ type: 'inactive' });
+    void qc.resetQueries({ type: 'active' });
+  }, [session, qc]);
+
   const login = useCallback(
     async (email: string, password: string) => {
       const s = await postLogin(email, password);
-      const prev = sessionRef.current;
-      const userChanged = !!prev && prev.user.id !== s.user.id;
-      if (userChanged) await qc.cancelQueries();
-      if (userChanged) qc.clear(); // 다른 사용자의 데이터가 남지 않게
-      setSession(s);
-      setStatus('authenticated');
+      const userChanged = accept(s);
       setExpired(false);
       setError(null);
       setLoggedOut(false);
       return { userChanged, session: s };
     },
-    [qc],
+    [accept],
   );
 
   const logout = useCallback(async () => {
@@ -148,6 +222,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setCsrfToken(null);
     await qc.cancelQueries();
     qc.clear();
+    clearListPositions();
+    setHistoryUser(null);
     setSession(null);
     setExpired(false);
     setLoggedOut(true);
@@ -161,8 +237,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ status, session, expired, error, loggedOut, login, logout, retry, refresh }),
-    [status, session, expired, error, loggedOut, login, logout, retry, refresh],
+    () => ({ status, session, expired, error, loggedOut, handover, finishHandover, login, logout, retry, refresh }),
+    [status, session, expired, error, loggedOut, handover, finishHandover, login, logout, retry, refresh],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
