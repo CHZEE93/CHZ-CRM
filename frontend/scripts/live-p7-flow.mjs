@@ -277,7 +277,7 @@ async function sectionA() {
   // 3) 같은 사용자로 로그인하면 입력이 남는다
   const form = page.locator('[data-slot="session-expired-form"]');
   await form.getByLabel('비밀번호').fill(PW);
-  await form.getByRole('button', { name: '로그인' }).click();
+  await form.getByRole('button', { name: '로그인', exact: true }).click();
   await form.waitFor({ state: 'detached' });
   const value = await box.inputValue();
   check(value === `만료 뒤에도 남아야 하는 글${typed}`, `같은 사용자 로그인 뒤 입력 그대로(${value.length}자)`);
