@@ -7,7 +7,7 @@
  * 네트워크는 fetch 대역(백엔드 없음).
  */
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createBrowserRouter, createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
@@ -17,6 +17,7 @@ import { api, createQueryClient, setCsrfToken } from '../src/api';
 import type { MeOut } from '../src/api/generated';
 import { buildRoutes } from '../src/app/routes';
 import { AuthProvider } from '../src/auth/AuthProvider';
+import * as entries from '../src/auth/owner';
 import { ROLE_LABEL, type RoleKey } from '../src/auth/user';
 import { createFakeCustomerServer } from '../src/dev/customer/fakeCustomerServer';
 import { createFakeTaskServer } from '../src/dev/task/fakeTaskServer';
@@ -647,5 +648,226 @@ describe('사용자 전환 뒤 주소 직접 열기·새로 고침·링크·뒤�
     expect(w.exposed).toEqual([]);
     expect(router.state.location.search).toBe('');
     expect(carriesA(srv.afterLogin.slice(before))).toEqual([]);
+  });
+});
+
+/**
+ * QA2-P6-04: 화면이 그려지기 전에 다음 메뉴로 가도 방문 기록에 사용자 표시가 남고, 표시 없는 항목에 뒤로 가기로 닿으면
+ * 첫 화면 주소로 바꾼다. 검색어 `ZZA`는 이전 사용자(A)가 친 값이다.
+ */
+describe('방문 기록의 사용자 표시: 빠른 이동·표시 없는 항목', () => {
+  const Q = '/accounts?q=ZZA';
+  /** 라우터·앱을 거치지 않고 브라우저 기록을 직접 바꾼다(표시 없이) */
+  const rawReplace = (state: object, url: string) => History.prototype.replaceState.call(window.history, state, '', url);
+  const unmark = () => {
+    const state = { ...(window.history.state as Record<string, unknown>) };
+    delete state.crmOwner;
+    delete state.crmOpenedBy;
+    rawReplace(state, window.location.pathname + window.location.search);
+  };
+  const address = () => decodeURIComponent(window.location.pathname + window.location.search);
+  async function back(delta: number) {
+    const popped = new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }));
+    window.history.go(-delta);
+    await popped;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  async function openAsA(srv: ReturnType<typeof server>) {
+    window.history.pushState(null, '', '/'); // 앞선 시험이 남긴 앞쪽 기록을 자른다
+    const router = open('/accounts', srv, true);
+    await waitFor(() => expect(rows()).toBeGreaterThan(0));
+    return { router, first: window.history.length };
+  }
+  async function logoutAndSignIn(srv: ReturnType<typeof server>, router: ReturnType<typeof open>, next: 'A' | 'B') {
+    const user = userEvent.setup();
+    await waitFor(() => expect(screen.queryByRole('navigation', { name: '주 메뉴' })).toBeTruthy());
+    await user.click(within(screen.getByRole('navigation', { name: '주 메뉴' })).getByRole('button', { name: '로그아웃' }));
+    await screen.findByRole('heading', { name: '로그인' });
+    srv.state.next = next;
+    await signIn(user, loginForm()!);
+    await landed(router);
+  }
+  /** 검색 확정 직후(화면이 그려지기 전) 다른 메뉴 두 곳으로 */
+  function quickly(router: ReturnType<typeof open>) {
+    void router.navigate(Q);
+    void router.navigate('/contacts');
+    void router.navigate('/');
+  }
+
+  it('검색 직후 바로 옮겨도, 다른 사용자가 뒤로 가기로 닿는 어떤 항목에서도 검색어가 보이거나 조회되지 않는다', async () => {
+    const srv = server();
+    const { router, first } = await openAsA(srv);
+    quickly(router);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    await logoutAndSignIn(srv, router, 'B');
+    const before = srv.afterLogin.length;
+    const w = watch();
+    for (let delta = 1; delta <= window.history.length - first; delta += 1) {
+      const top = window.history.state.idx as number;
+      await back(delta);
+      await waitFor(() => expect(screen.queryByRole('navigation', { name: '주 메뉴' })).toBeTruthy());
+      expect(address()).not.toContain('ZZA');
+      const moved = top - (window.history.state.idx as number);
+      if (moved) await back(-moved);
+      await landed(router);
+    }
+    w.stop();
+    expect(w.exposed).toEqual([]);
+    expect(carriesA(srv.afterLogin.slice(before))).toEqual([]);
+  });
+
+  it('표시가 없는 항목에 뒤로 가기로 닿으면 첫 화면으로 바꾸고 그 주소로 조회하지 않는다', async () => {
+    const srv = server();
+    const { router } = await openAsA(srv);
+    await router.navigate(Q);
+    await waitFor(() => expect(rows()).toBeGreaterThan(0));
+    unmark();
+    await router.navigate('/contacts');
+    await logoutAndSignIn(srv, router, 'B');
+    const length = window.history.length;
+    const before = srv.afterLogin.length;
+    const w = watch();
+    // 지금 ← 로그인 ← 담당자 ← 표시 뺀 검색 목록. 사이 항목은 지금 사용자의 것이 아니어서 앞으로 되돌아올 수 있으므로 한 번에 간다
+    let delta = 1;
+    for (; delta < length; delta += 1) {
+      await back(delta);
+      const at = address();
+      expect(at).not.toContain('ZZA');
+      await waitFor(() => expect(screen.queryByRole('navigation', { name: '주 메뉴' })).toBeTruthy());
+      if (delta === 3) break;
+      await landed(router);
+    }
+    await landed(router);
+    w.stop();
+    expect(w.exposed).toEqual([]);
+    expect(router.state.location.search).toBe('');
+    expect(carriesA(srv.afterLogin.slice(before))).toEqual([]);
+  });
+
+  it('해시 링크(본문 바로가기)로 생긴 항목도 다른 사용자에게 검색어를 보이지 않는다', async () => {
+    const srv = server();
+    const { router, first } = await openAsA(srv);
+    await router.navigate(Q);
+    await waitFor(() => expect(rows()).toBeGreaterThan(0));
+    const popped = new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }));
+    window.location.hash = 'main';
+    await popped;
+    await router.navigate('/contacts');
+    await logoutAndSignIn(srv, router, 'B');
+    const before = srv.afterLogin.length;
+    const w = watch();
+    for (let delta = 1; delta <= window.history.length - first; delta += 1) {
+      const top = window.history.state.idx as number;
+      await back(delta);
+      await waitFor(() => expect(screen.queryByRole('navigation', { name: '주 메뉴' })).toBeTruthy());
+      expect(address()).not.toContain('ZZA');
+      const moved = top - (window.history.state.idx as number);
+      if (moved) await back(-moved);
+      await landed(router);
+    }
+    w.stop();
+    expect(w.exposed).toEqual([]);
+    expect(carriesA(srv.afterLogin.slice(before))).toEqual([]);
+  });
+
+  /** 주소가 `match`인 항목이 만들어진 그 순간(React가 다시 그리기 전) 다른 메뉴로 간다 */
+  afterEach(() => vi.restoreAllMocks());
+  function leaveAsSoonAs(router: ReturnType<typeof open>, match: RegExp) {
+    let left = false;
+    /** 그 항목이 만들어진 순간의 사용자 표시 */
+    const marks: unknown[] = [];
+    for (const name of ['pushState', 'replaceState'] as const) {
+      const original = window.history[name];
+      vi.spyOn(window.history, name).mockImplementation((data, unused, url) => {
+        original.call(window.history, data, unused, url);
+        if (!match.test(String(url))) return;
+        marks.push((window.history.state as { crmOwner?: unknown }).crmOwner);
+        if (left) return;
+        left = true;
+        queueMicrotask(() => void router.navigate('/contacts'));
+      });
+    }
+    return marks;
+  }
+
+  it.each([
+    {
+      name: '자동 검색 확정(입력 멈춤)과 겹친 이동',
+      match: /q=ZZA/,
+      act: () => void fireEvent.change(screen.getByLabelText('고객사 검색'), { target: { value: 'ZZA' } }),
+    },
+    { name: '행 클릭 직후 이동', match: /\/accounts\/a-/, act: () => void fireEvent.click(document.querySelector('tr[data-row-id] a')!) },
+  ])('$name: 다른 사용자가 뒤로 가기로 닿아도 이전 사용자의 검색어·id가 없다', async ({ match, act }) => {
+    const srv = server();
+    const { router, first } = await openAsA(srv);
+    const marks = leaveAsSoonAs(router, match);
+    act();
+    await waitFor(() => expect(router.state.location.pathname).toBe('/contacts'));
+    vi.restoreAllMocks();
+    // 화면이 그려지기를 기다리지 않고, 이동하는 순간에 표시가 있다. jsdom은 그려지기 전의 틈을 만들지 못해 이 값을 직접 본다(틈 자체의 재현은 login-check)
+    expect(marks[0]).toBe('u-eunsol');
+    // 그 항목이 실제로 만들어졌는지
+    await back(1);
+    await waitFor(() => expect(address()).toMatch(match));
+    await back(-1);
+    await router.navigate('/');
+    await logoutAndSignIn(srv, router, 'B');
+    const before = srv.afterLogin.length;
+    const w = watch();
+    for (let delta = 1; delta <= window.history.length - first; delta += 1) {
+      const top = window.history.state.idx as number;
+      await back(delta);
+      await waitFor(() => expect(screen.queryByRole('navigation', { name: '주 메뉴' })).toBeTruthy());
+      expect(address()).not.toMatch(match);
+      const moved = top - (window.history.state.idx as number);
+      if (moved) await back(-moved);
+      await landed(router);
+    }
+    w.stop();
+    expect(w.exposed).toEqual([]);
+    expect(srv.afterLogin.slice(before).filter((r) => /ZZA|a-\d|q=/.test(r))).toEqual([]);
+  });
+
+  it.each([
+    { name: '전환 없는 탭', relogin: false },
+    { name: '같은 사용자 재로그인 뒤', relogin: true },
+  ])('$name: 빠르게 옮긴 항목으로 뒤로 가면 첫 화면이 아니라 보던 검색 목록이 열린다', async ({ relogin }) => {
+    const srv = server();
+    const { router } = await openAsA(srv);
+    quickly(router);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    let extra = 0;
+    if (relogin) {
+      const length = window.history.length;
+      await logoutAndSignIn(srv, router, 'A');
+      extra = window.history.length - length;
+    }
+    // 홈 ← 담당자 ← 검색 목록. 재로그인이 쌓은 항목만큼 더 뒤로
+    await back(2 + extra);
+    await waitFor(() => expect(address()).toBe(Q));
+    await waitFor(() => expect(screen.queryByRole('navigation', { name: '주 메뉴' })).toBeTruthy());
+  });
+
+  describe('새 문서가 뒤로·앞으로 가기로 열린 경우', () => {
+    function arrive(type: 'back_forward' | 'reload' | 'navigate', state: object) {
+      sessionStorage.setItem('chz-crm-owner', JSON.stringify({ id: 'user-b' }));
+      rawReplace({ usr: null, key: 'k', idx: 0, ...state }, Q);
+      vi.spyOn(performance, 'getEntriesByType').mockReturnValue([{ type } as never]);
+      (entries as { checkLoadedEntry?: () => void }).checkLoadedEntry?.();
+      vi.restoreAllMocks();
+      return address();
+    }
+
+    it('표시 없는 항목은 첫 화면 주소로 바꾼다', () => {
+      expect(arrive('back_forward', {})).toBe('/');
+    });
+
+    it.each(['reload', 'navigate'] as const)('새로 고침·주소 열기(%s)는 그대로 둔다', (type) => {
+      expect(arrive(type, {})).toBe(Q);
+    });
+
+    it('로그인 확인 전에 그 사용자가 열어 둔 항목은 그대로 둔다', () => {
+      expect(arrive('back_forward', { crmOpenedBy: 'user-b' })).toBe(Q);
+    });
   });
 });

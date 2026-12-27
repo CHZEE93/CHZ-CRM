@@ -16,7 +16,7 @@ import { isApiError, onPasswordChangeRequired, onSessionExpired, setCsrfToken } 
 import { notifyPermissionRefreshFailed, onForbidden } from '../api/session';
 import { clearListPositions } from '../list/listContext';
 import { fetchMe, postLogin, postLogout, type AuthSession } from './me';
-import { readOwner, writeOwner } from './owner';
+import { readOwner, setHistoryUser, writeOwner } from './owner';
 
 /**
  * 개발 전용: `VITE_CRM_FAKE_AUTH=1 npm run dev`이면 `/auth/me` 대신 가짜 사용자로 시작한다(백엔드 없이 /dev 예시 열기).
@@ -84,6 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const changed = prev !== null && prev !== s.user.id;
       const pending = changed || owner?.pending === true;
       lastUserId.current = s.user.id;
+      setHistoryUser(s.user.id);
       if (changed) {
         void qc.cancelQueries();
         qc.clear(); // 다른 사용자의 데이터가 남지 않게
@@ -104,6 +105,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (id !== null) writeOwner({ id });
     setHandover(false);
   }, []);
+
+  // 이 앱이 내려가면 방문 기록에 더 적지 않는다
+  useEffect(() => () => setHistoryUser(null), []);
 
   // 부트스트랩
   useEffect(() => {
@@ -145,6 +149,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setError(null);
       } catch (e) {
         if (isApiError(e) && e.kind === 'unauthenticated') {
+          setHistoryUser(null);
           setSession(null);
           setStatus('unauthenticated');
           return;
@@ -218,6 +223,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await qc.cancelQueries();
     qc.clear();
     clearListPositions();
+    setHistoryUser(null);
     setSession(null);
     setExpired(false);
     setLoggedOut(true);
