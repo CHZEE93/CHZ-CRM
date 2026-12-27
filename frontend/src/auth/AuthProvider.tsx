@@ -67,6 +67,13 @@ function grantKeys(s: AuthSession): string[] {
   return s.user.grants ? s.user.grants.map((g) => `${g.permission}:${g.scope}:${g.accessLevel}`) : [...s.user.permissions];
 }
 
+/**
+ * 볼 수 있는 범위를 바꾸지 않는 행위 권한(`<리소스>.<행위>`). 여기 없는 것(`read`·`manage`·`approve`와 새로 생기는 권한)은 조회에
+ * 영향이 있는 것으로 본다.
+ */
+const WRITE_ACTIONS = new Set(['create', 'update', 'transfer', 'archive', 'reactivate', 'deactivate', 'convert', 'reopen', 'transition', 'change_stage', 'lose', 'accept', 'send', 'submit', 'withdraw', 'retry', 'complete', 'cancel', 'change_due', 'reassign']);
+const writeOnly = (key: string) => WRITE_ACTIONS.has(key.split(':')[0]!.split('.').at(-1)!);
+
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -212,7 +219,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [refresh],
   );
 
-  // 같은 사용자의 권한이 줄면 이미 받은 조회 결과를 버린다. 커밋 뒤(effect)라 닫힌 화면의 조회는 비활성 상태다
+  // 같은 사용자의 권한이 줄면 이미 받은 조회 결과를 버린다. 커밋 뒤(effect)라 닫힌 화면의 조회는 비활성 상태다.
+  // 줄어든 것이 행위 권한뿐이면 보이던 값은 그대로 읽을 수 있으므로 열린 화면은 비우지 않고 다시 읽기만 한다 — 비우면 상세가
+  // '불러오는 중'이 되어 그 위의 창과 입력이 사라진다(P7 §7 실서버 확인).
   const granted = useRef<{ userId: string; keys: string[] } | null>(null);
   useEffect(() => {
     if (!session) return;
@@ -221,9 +230,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     granted.current = next;
     if (!prev || prev.userId !== next.userId) return;
     const now = new Set(next.keys);
-    if (prev.keys.every((k) => now.has(k))) return;
+    const lost = prev.keys.filter((k) => !now.has(k));
+    if (lost.length === 0) return;
     qc.removeQueries({ type: 'inactive' });
-    void qc.resetQueries({ type: 'active' });
+    if (lost.every(writeOnly)) void qc.invalidateQueries({ type: 'active' });
+    else void qc.resetQueries({ type: 'active' });
   }, [session, qc]);
 
   const login = useCallback(
