@@ -181,6 +181,28 @@ async function openMemo(page, accountId, text) {
 // ================================================================ A 자동 만료 (P7 §2)
 async function sectionA() {
   const user = await makeUser('a', ['SALES_REP']);
+  // 비밀번호를 바꿔야 하는 사용자: 칸을 채워 둔 채 둔다(아래 본 흐름이 도는 동안 유휴 만료) — 끝에서 확인한다
+  const a = await adminPage();
+  const pwEmail = `p7-a-pw-${tag}@example.invalid`;
+  await ok(a, 'POST', '/admin/users', { email: pwEmail, displayName: `P7 a-pw ${tag}`, password: `${PW}-first`, roles: ['SALES_REP'] });
+  const pw = await (await newContext()).newPage();
+  const pwCalls = [];
+  let pwLeftAt = 0;
+  pw.on('request', (r) => {
+    const p = new URL(r.url()).pathname;
+    if (p.startsWith('/api/')) pwCalls.push({ at: Date.now(), method: r.method(), path: p, background: r.headers()['x-background-request'] === '1' });
+  });
+  await pw.goto(`${base}/login`, { waitUntil: 'networkidle' });
+  await pw.getByLabel('이메일').fill(pwEmail);
+  await pw.getByLabel('비밀번호').fill(`${PW}-first`);
+  await pw.getByRole('button', { name: '로그인' }).click();
+  await pw.waitForURL((u) => u.pathname === '/password-change');
+  await pw.getByLabel('현재 비밀번호').fill(`${PW}-first`);
+  await pw.getByLabel('새 비밀번호', { exact: true }).fill(`${PW}-typed`);
+  const pwTypedAt = Date.now();
+  pw.on('framenavigated', (fr) => {
+    if (fr === pw.mainFrame() && new URL(fr.url()).pathname === '/login') pwLeftAt ||= Date.now();
+  });
   const ctx = await newContext();
   const page = await ctx.newPage();
   const calls = [];
@@ -262,6 +284,20 @@ async function sectionA() {
   await dlg.getByRole('button', { name: '기록' }).click();
   await dlg.waitFor({ state: 'detached' });
   check(true, '남은 입력을 새 세션으로 저장 성공');
+
+  // 비밀번호 변경 화면의 만료
+  const until = Date.now() + 9 * 60_000;
+  while (Date.now() < until && new URL(pw.url()).pathname !== '/login') await sleep(2000);
+  await sleep(1000);
+  const sent = pwCalls.filter((c) => c.method === 'POST' && c.path.endsWith('/auth/password')).length;
+  const values = () => pw.evaluate(() => [...document.querySelectorAll('input[type="password"]')].map((i) => i.value).filter(Boolean).length);
+  check(new URL(pw.url()).pathname === '/login' && sent === 0, `비밀번호 변경 화면: 제출 없이(${sent}건) 만료되어 /login (입력한 지 ${pwLeftAt ? Math.round((pwLeftAt - pwTypedAt) / 1000) : '-'}초 뒤)`);
+  const lastNormalPw = pwCalls.filter((c) => !c.background && (!pwLeftAt || c.at < pwLeftAt)).at(-1);
+  note(`비밀번호 화면의 마지막 일반 요청 ${lastNormalPw?.path} → /login ${lastNormalPw && pwLeftAt ? ((pwLeftAt - lastNormalPw.at) / 1000).toFixed(1) : '-'}초`);
+  check((await pw.locator('[data-slot="session-expired-form"]').count()) === 0 && (await values()) === 0, '로그인 창으로 가리지 않고, 남은 비밀번호 값 0');
+  await pw.goBack().catch(() => {});
+  await sleep(1500);
+  check((await pw.locator('[data-slot="password-change-form"]').count()) === 0 && (await values()) === 0, `뒤로 가기에도 비밀번호 변경 화면·값 없음(${new URL(pw.url()).pathname})`);
 }
 
 // ================================================================ B 다른 탭 전환 (P7 §1)
