@@ -18,11 +18,14 @@ HomeTargetType = Literal["OPPORTUNITY", "LEAD", "ACCOUNT"]
 
 
 class HomeTargetRef(ApiModel):
-    """Task의 대상 요약(영업기회 > Lead > 고객 중 하나)."""
+    """Task의 대상 요약(영업기회 > Lead > 고객 중 하나). 대상이 영업기회·Lead인데 요청자가 읽을 수 없으면(범위 밖·
+    없어짐) `label`은 null, `restricted: true`(v1.0.36, P7 §5). 고객(ACCOUNT)은 기존 조회 규칙 그대로라 늘 false."""
 
     type: HomeTargetType
     id: UUID
-    label: str
+    label: str | None
+    #: 요청자가 이 영업기회·Lead를 읽을 수 없어 이름을 가렸다
+    restricted: bool
 
 
 class HomeTaskItem(ApiModel):

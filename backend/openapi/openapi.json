@@ -1772,6 +1772,80 @@
         "title": "AdminPipelineStageOut",
         "type": "object"
       },
+      "AdminRoleChangeOut": {
+        "description": "역할 권한 교체(`PUT /admin/roles/{id}/permissions`)·기본값 복원 응답 = 역할 단건 + 담당자 경고(v1.0.36, P7\n§6-1). 경고 대상은 이 역할을 가진 활성 구성원이다. 바뀐 것이 없어도(version 그대로) 변경 뒤 상태로 계산한다.",
+        "properties": {
+          "assignedCount": {
+            "title": "Assignedcount",
+            "type": "integer"
+          },
+          "availableActions": {
+            "items": {
+              "$ref": "#/components/schemas/AvailableAction"
+            },
+            "title": "Availableactions",
+            "type": "array"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "isActive": {
+            "title": "Isactive",
+            "type": "boolean"
+          },
+          "isSystem": {
+            "title": "Issystem",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "ownershipWarnings": {
+            "items": {
+              "$ref": "#/components/schemas/OwnershipWarningOut"
+            },
+            "title": "Ownershipwarnings",
+            "type": "array"
+          },
+          "ownershipWarningsTotal": {
+            "title": "Ownershipwarningstotal",
+            "type": "integer"
+          },
+          "permissions": {
+            "items": {
+              "$ref": "#/components/schemas/RolePermissionRowOut"
+            },
+            "title": "Permissions",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "id",
+          "code",
+          "name",
+          "isSystem",
+          "isActive",
+          "assignedCount",
+          "permissions",
+          "availableActions",
+          "ownershipWarnings",
+          "ownershipWarningsTotal"
+        ],
+        "title": "AdminRoleChangeOut",
+        "type": "object"
+      },
       "AdminRoleDetailOut": {
         "description": "역할 단건(`GET /admin/roles/{id}`)·생성·이름 변경·권한 교체 응답 + `ETag`(= `version`).\n\n`availableActions`: `update`(이름 변경 — 사유 `SYSTEM_ROLE_PROTECTED`·`SELF_CHANGE_FORBIDDEN`),\n`update-permissions`(사유 `SYSTEM_ROLE_PROTECTED`·`SELF_CHANGE_FORBIDDEN`),\n`copy`(이 역할을 원본으로 새 역할 만들기 — 사유 `SYSTEM_ROLE_PROTECTED`·`INVALID_STATE_TRANSITION`).",
         "properties": {
@@ -2100,6 +2174,111 @@
         "title": "AdminUserPage",
         "type": "object"
       },
+      "AdminUserRolesOut": {
+        "description": "역할 배정(`PUT /admin/users/{id}/roles`) 응답 = 사용자 단건 + 담당자 경고(v1.0.36). 경고 대상은 그 사용자 한\n명뿐이다.",
+        "properties": {
+          "availableActions": {
+            "items": {
+              "$ref": "#/components/schemas/AvailableAction"
+            },
+            "title": "Availableactions",
+            "type": "array"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "deactivatedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deactivatedat"
+          },
+          "displayName": {
+            "title": "Displayname",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "lastLoginAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastloginat"
+          },
+          "mustChangePassword": {
+            "title": "Mustchangepassword",
+            "type": "boolean"
+          },
+          "ownershipWarnings": {
+            "items": {
+              "$ref": "#/components/schemas/OwnershipWarningOut"
+            },
+            "title": "Ownershipwarnings",
+            "type": "array"
+          },
+          "ownershipWarningsTotal": {
+            "title": "Ownershipwarningstotal",
+            "type": "integer"
+          },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Roles",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "ACTIVE",
+              "INACTIVE"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "id",
+          "email",
+          "displayName",
+          "status",
+          "roles",
+          "lastLoginAt",
+          "createdAt",
+          "deactivatedAt",
+          "mustChangePassword",
+          "availableActions",
+          "ownershipWarnings",
+          "ownershipWarningsTotal"
+        ],
+        "title": "AdminUserRolesOut",
+        "type": "object"
+      },
       "AssignableMemberList": {
         "properties": {
           "items": {
@@ -2122,6 +2301,14 @@
             "title": "Displayname",
             "type": "string"
           },
+          "leadTransferEligible": {
+            "title": "Leadtransfereligible",
+            "type": "boolean"
+          },
+          "opportunityTransferEligible": {
+            "title": "Opportunitytransfereligible",
+            "type": "boolean"
+          },
           "roles": {
             "items": {
               "$ref": "#/components/schemas/RoleRefOut"
@@ -2143,7 +2330,9 @@
           "userId",
           "displayName",
           "roles",
-          "transferEligible"
+          "transferEligible",
+          "leadTransferEligible",
+          "opportunityTransferEligible"
         ],
         "title": "AssignableMemberOut",
         "type": "object"
@@ -4174,7 +4363,7 @@
         "type": "object"
       },
       "HomeTargetRef": {
-        "description": "Task의 대상 요약(영업기회 > Lead > 고객 중 하나).",
+        "description": "Task의 대상 요약(영업기회 > Lead > 고객 중 하나). 대상이 영업기회·Lead인데 요청자가 읽을 수 없으면(범위 밖·\n없어짐) `label`은 null, `restricted: true`(v1.0.36, P7 §5). 고객(ACCOUNT)은 기존 조회 규칙 그대로라 늘 false.",
         "properties": {
           "id": {
             "format": "uuid",
@@ -4182,8 +4371,19 @@
             "type": "string"
           },
           "label": {
-            "title": "Label",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "restricted": {
+            "title": "Restricted",
+            "type": "boolean"
           },
           "type": {
             "enum": [
@@ -4198,7 +4398,8 @@
         "required": [
           "type",
           "id",
-          "label"
+          "label",
+          "restricted"
         ],
         "title": "HomeTargetRef",
         "type": "object"
@@ -5360,6 +5561,18 @@
       "LeadReopenIn": {
         "additionalProperties": false,
         "properties": {
+          "ownerUserId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owneruserid"
+          },
           "reason": {
             "maxLength": 500,
             "minLength": 1,
@@ -5461,27 +5674,39 @@
         "type": "object"
       },
       "LinkedLeadRef": {
-        "description": "Lead 참조 요약 `{ id, companyName }`.",
+        "description": "Lead 참조 요약 `{ id, companyName, restricted }`(v1.0.36, P7 §5). 요청자가 그 Lead를 읽을 수 없으면(범위 밖·\n없어짐 — 둘을 나누지 않는다) `companyName`은 null, `restricted: true`. `id`는 늘 남는다(그 id의 조회는 404).",
         "properties": {
           "companyName": {
-            "title": "Companyname",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Companyname"
           },
           "id": {
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "restricted": {
+            "title": "Restricted",
+            "type": "boolean"
           }
         },
         "required": [
           "id",
-          "companyName"
+          "companyName",
+          "restricted"
         ],
         "title": "LinkedLeadRef",
         "type": "object"
       },
       "LinkedOpportunityRef": {
-        "description": "영업기회 참조 요약 `{ id, name, opportunityNumber }` (api §5).",
+        "description": "영업기회 참조 요약 `{ id, name, opportunityNumber, restricted }` (api §5, v1.0.36 P7 §5). 요청자가 그 영업기회를\n읽을 수 없으면 `name`·`opportunityNumber`는 null, `restricted: true`. `id`는 늘 남는다.",
         "properties": {
           "id": {
             "format": "uuid",
@@ -5489,18 +5714,37 @@
             "type": "string"
           },
           "name": {
-            "title": "Name",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
           },
           "opportunityNumber": {
-            "title": "Opportunitynumber",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opportunitynumber"
+          },
+          "restricted": {
+            "title": "Restricted",
+            "type": "boolean"
           }
         },
         "required": [
           "id",
           "name",
-          "opportunityNumber"
+          "opportunityNumber",
+          "restricted"
         ],
         "title": "LinkedOpportunityRef",
         "type": "object"
@@ -5892,6 +6136,9 @@
             "title": "Roles",
             "type": "array"
           },
+          "session": {
+            "$ref": "#/components/schemas/MeSessionOut"
+          },
           "stages": {
             "items": {
               "$ref": "#/components/schemas/StageOut"
@@ -5912,9 +6159,34 @@
           "companySettings",
           "stages",
           "csrfToken",
-          "mustChangePassword"
+          "mustChangePassword",
+          "session"
         ],
         "title": "MeOut",
+        "type": "object"
+      },
+      "MeSessionOut": {
+        "description": "세션 남은 시간(P7 §2, v1.0.36). 시각이 아니라 **응답 시점 기준 남은 초**라 PC 시계 차이와 무관하다.\n이 응답 자체가 유휴 시간을 늘렸으면(일반 요청) 늘린 뒤의 값이다.",
+        "properties": {
+          "absoluteRemainingSeconds": {
+            "title": "Absoluteremainingseconds",
+            "type": "integer"
+          },
+          "idleRemainingSeconds": {
+            "title": "Idleremainingseconds",
+            "type": "integer"
+          },
+          "idleTimeoutSeconds": {
+            "title": "Idletimeoutseconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "idleRemainingSeconds",
+          "absoluteRemainingSeconds",
+          "idleTimeoutSeconds"
+        ],
+        "title": "MeSessionOut",
         "type": "object"
       },
       "MeUserOut": {
@@ -6661,6 +6933,36 @@
           "owners"
         ],
         "title": "OwnerSummary",
+        "type": "object"
+      },
+      "OwnershipWarningOut": {
+        "description": "이 변경 뒤 본인이 읽을 수 없는 종류의 열린 거래를 담당한 사람(v1.0.36, P7 §6-1, 오너 C-8 — 경고만).\n\n건수는 **변경 뒤 상태** 기준이다: 그 사람이 읽을 수 없는 종류(Lead = `lead.read` FULL 없음, 영업기회 =\n`opportunity.read` FULL 없음)의 열린 건수를 실제로 센다(앞선 변경에서 이미 못 보게 된 종류도 센다). 계속 읽을 수\n있는 종류는 0. 거래명은 싣지 않는다.",
+        "properties": {
+          "displayName": {
+            "title": "Displayname",
+            "type": "string"
+          },
+          "openLeads": {
+            "title": "Openleads",
+            "type": "integer"
+          },
+          "openOpportunities": {
+            "title": "Openopportunities",
+            "type": "integer"
+          },
+          "userId": {
+            "format": "uuid",
+            "title": "Userid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId",
+          "displayName",
+          "openLeads",
+          "openOpportunities"
+        ],
+        "title": "OwnershipWarningOut",
         "type": "object"
       },
       "Page_LeadItem_": {
@@ -9403,6 +9705,18 @@
       "ReopenIn": {
         "additionalProperties": false,
         "properties": {
+          "ownerUserId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owneruserid"
+          },
           "reason": {
             "maxLength": 1000,
             "title": "Reason",
@@ -15933,7 +16247,7 @@
     },
     "/api/v1/admin/roles/{role_id}/actions/restore-defaults": {
       "post": {
-        "description": "시스템 역할(운영 관리자 제외)의 권한을 시드 기본값으로 되돌리기(`If-Match` 필수). 운영 관리자 409\n`SYSTEM_ROLE_PROTECTED`, 자신에게 배정된 역할 409 `SELF_CHANGE_FORBIDDEN`, 새 역할 409\n`INVALID_STATE_TRANSITION`(기본값 없음). 이미 기본값이면 200, version·감사 그대로.",
+        "description": "시스템 역할(운영 관리자 제외)의 권한을 시드 기본값으로 되돌리기(`If-Match` 필수). 운영 관리자 409\n`SYSTEM_ROLE_PROTECTED`, 자신에게 배정된 역할 409 `SELF_CHANGE_FORBIDDEN`, 새 역할 409\n`INVALID_STATE_TRANSITION`(기본값 없음). 이미 기본값이면 200, version·감사 그대로.\n응답에 담당자 경고 `ownershipWarnings`·`ownershipWarningsTotal`(v1.0.36, 권한 교체와 같은 계산).",
         "operationId": "restore_role_defaults_api_v1_admin_roles__role_id__actions_restore_defaults_post",
         "parameters": [
           {
@@ -15988,7 +16302,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AdminRoleDetailOut"
+                  "$ref": "#/components/schemas/AdminRoleChangeOut"
                 }
               }
             },
@@ -16083,7 +16397,7 @@
     },
     "/api/v1/admin/roles/{role_id}/permissions": {
       "put": {
-        "description": "권한 전체 교체(`If-Match` 필수). 검사 순서: 운영 관리자 역할 409 `SYSTEM_ROLE_PROTECTED`\n→ 자신에게 배정된 역할 409 `SELF_CHANGE_FORBIDDEN` → 규칙 422 `permissions[n]`(모든 위반 한 번에).\n바뀐 것이 없으면 version·감사 그대로.\n바뀐 권한은 그 역할을 가진 사용자의 **다음 요청부터** 적용된다(세션은 유지).",
+        "description": "권한 전체 교체(`If-Match` 필수). 검사 순서: 운영 관리자 역할 409 `SYSTEM_ROLE_PROTECTED`\n→ 자신에게 배정된 역할 409 `SELF_CHANGE_FORBIDDEN` → 규칙 422 `permissions[n]`(모든 위반 한 번에).\n바뀐 것이 없으면 version·감사 그대로.\n바뀐 권한은 그 역할을 가진 사용자의 **다음 요청부터** 적용된다(세션은 유지).\n응답의 `ownershipWarnings`·`ownershipWarningsTotal`(v1.0.36): 이 역할을 가진 활성 구성원 중 변경 뒤 읽을 수 없는\n종류의 열린 Lead·영업기회를 담당한 사람(막지 않고 경고만, 오너 C-8).",
         "operationId": "replace_role_permissions_api_v1_admin_roles__role_id__permissions_put",
         "parameters": [
           {
@@ -16148,7 +16462,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AdminRoleDetailOut"
+                  "$ref": "#/components/schemas/AdminRoleChangeOut"
                 }
               }
             },
@@ -16410,7 +16724,7 @@
         ]
       },
       "post": {
-        "description": "사용자 생성: 관리자가 이메일·표시명·초기 비밀번호·역할을 정한다.\n\n이미 있는 이메일은 409 `EMAIL_ALREADY_REGISTERED`. 생성된 사용자는 첫 로그인에서 비밀번호를 바꿔야 한다.",
+        "description": "사용자 생성: 관리자가 이메일·표시명·초기 비밀번호·역할을 정한다.\n\n등록할 수 없는 이메일(같은 기업·다른 기업에서 이미 쓰임 — 응답으로 구분하지 않는다)은 409\n`EMAIL_ALREADY_REGISTERED`(\"이 이메일로는 등록할 수 없습니다. 이메일을 확인해 주세요.\"). 관리자 한 명당 1시간에\n거절 10건에 닿으면 그동안의 등록 요청은 조회 전에 429 `RATE_LIMITED`(+ `Retry-After`, v1.0.36 P7 §4).\n생성된 사용자는 첫 로그인에서 비밀번호를 바꿔야 한다.",
         "operationId": "create_user_api_v1_admin_users_post",
         "parameters": [
           {
@@ -16473,6 +16787,16 @@
             },
             "description": "권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)"
           },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "업무 규칙 거부·멱등 처리 중 (IDEMPOTENCY_IN_PROGRESS, …)"
+          },
           "422": {
             "content": {
               "application/problem+json": {
@@ -16482,6 +16806,16 @@
               }
             },
             "description": "입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "시도 제한 (RATE_LIMITED: IP 과다, ACCOUNT_LOCKED: 로그인 잠금·비밀번호 변경 오입력 한도, Retry-After)"
           }
         },
         "summary": "Create User",
@@ -17010,9 +17344,94 @@
         ]
       }
     },
+    "/api/v1/admin/users/{user_id}/actions/unlock-login": {
+      "post": {
+        "description": "로그인 잠금 해제(v1.0.36, P7 §3, 오너 C-5). 그 사용자의 로그인 실패 횟수와 잠금을 지운다. 잠겨 있지\n않아도 204(본문 없음). `If-Match` 없음(버전 있는 자원이 아니다). 검사 순서: 권한 → 같은 기업 구성원(아니면\n404) → 해제. 잠겨 있었으면 보안 이벤트 `ACCOUNT_UNLOCKED`(사유 `MANUAL`, 행위자)를 남긴다.\n비밀번호 변경 화면의 오입력 잠금은 풀지 않는다(로그인 잠금만).",
+        "operationId": "unlock_login_api_v1_admin_users__user_id__actions_unlock_login_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "전송 멱등 키(출력 가능한 ASCII 1~200자, 보통 UUID). 보내기마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송. 같은 키·같은 요청이면 첫 성공 응답을 재생, 같은 키·다른 요청이면 422 IDEMPOTENCY_KEY_REUSED, 앞 요청이 처리 중이면 409 IDEMPOTENCY_IN_PROGRESS.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "전송 멱등 키(출력 가능한 ASCII 1~200자, 보통 UUID). 보내기마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송. 같은 키·같은 요청이면 첫 성공 응답을 재생, 같은 키·다른 요청이면 422 IDEMPOTENCY_KEY_REUSED, 앞 요청이 처리 중이면 409 IDEMPOTENCY_IN_PROGRESS.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "없음 또는 범위 밖"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)"
+          }
+        },
+        "summary": "Unlock Login",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/admin/users/{user_id}/roles": {
       "put": {
-        "description": "역할 전체 교체(`iam.assign_roles`). 마지막 활성 관리자의 ADMIN 제거는 409 `LAST_ADMIN_REQUIRED`,\n자기 자신의 역할 변경은 409 `SELF_CHANGE_FORBIDDEN`. 바뀌면 그 사용자의 세션이 모두 무효화된다.",
+        "description": "역할 전체 교체(`iam.assign_roles`). 마지막 활성 관리자의 ADMIN 제거는 409 `LAST_ADMIN_REQUIRED`,\n자기 자신의 역할 변경은 409 `SELF_CHANGE_FORBIDDEN`. 바뀌면 그 사용자의 세션이 모두 무효화된다.\n응답에 담당자 경고 `ownershipWarnings`·`ownershipWarningsTotal`(v1.0.36): 변경 뒤 그 사용자가 읽을 수 없는\n종류의 열린 Lead·영업기회 건수(막지 않고 경고만).",
         "operationId": "assign_roles_api_v1_admin_users__user_id__roles_put",
         "parameters": [
           {
@@ -17077,7 +17496,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AdminUserOut"
+                  "$ref": "#/components/schemas/AdminUserRolesOut"
                 }
               }
             },
@@ -20740,7 +21159,7 @@
         "x-list-mode": "offset"
       },
       "post": {
-        "description": "Lead 생성(201 + `Location` + `ETag`, 상태 NEW). 소유자는 같은 기업의 활성 사용자.",
+        "description": "Lead 생성(201 + `Location` + `ETag`, 상태 NEW). 소유자는 같은 기업의 활성 사용자. 같은 `Idempotency-Key`의\n재요청은 만든 Lead가 지금 요청자의 조회 범위 밖이면 404 `NOT_FOUND`(v1.0.36, P7 §5-7).",
         "operationId": "create_lead_api_v1_leads_post",
         "parameters": [
           {
@@ -20812,6 +21231,16 @@
               }
             },
             "description": "권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "없음 또는 범위 밖"
           },
           "409": {
             "content": {
@@ -21549,7 +21978,7 @@
     },
     "/api/v1/leads/{lead_id}/actions/reopen": {
       "post": {
-        "description": "부적격 재개(DISQUALIFIED → CONTACTING, 영업 관리자). 사유 필수.",
+        "description": "부적격 재개(DISQUALIFIED → CONTACTING, 영업 관리자). 사유 필수.\n\n`ownerUserId`(선택, v1.0.36 P7 §7): 재개 뒤 담당자. 지금 담당자가 비활성이면 필수(없으면 409\n`INACTIVE_ASSIGNEE`, `nextAction: CHOOSE_ASSIGNEE`), 지금 담당자와 다르면 `lead.transfer`도 필요(403).\n새 담당자가 비활성·다른 기업이면 409 `INACTIVE_ASSIGNEE`, `lead.read` FULL이 없으면 422 `ownerUserId`·\n`INVALID_CHOICE`. 검사 순서: 권한 → 범위(404) → `If-Match` → 상태 → 담당자. 담당자 구성원을 먼저\n잠그고(`company_membership` FOR SHARE → `lead`) 잠근 뒤 담당자가 달라졌으면 412 `VERSION_CONFLICT`.",
         "operationId": "reopen_api_v1_leads__lead_id__actions_reopen_post",
         "parameters": [
           {
@@ -21859,7 +22288,7 @@
     },
     "/api/v1/leads/{lead_id}/actions/transfer": {
       "post": {
-        "description": "소유자 이관(영업 관리자, 열린 Lead만). 새 소유자는 같은 기업의 활성 사용자(409 `INACTIVE_ASSIGNEE`).",
+        "description": "소유자 이관(영업 관리자, 열린 Lead만). 새 소유자는 같은 기업의 활성 사용자(409 `INACTIVE_ASSIGNEE`)이고\n`lead.read`를 FULL로 가져야 한다(아니면 422 `ownerUserId`·`INVALID_CHOICE`, v1.0.36 P7 §6-2).",
         "operationId": "transfer_api_v1_leads__lead_id__actions_transfer_post",
         "parameters": [
           {
@@ -24210,7 +24639,7 @@
     },
     "/api/v1/opportunities/{opportunity_id}/actions/reopen": {
       "post": {
-        "description": "실패 기회 재개(영업 관리자, 사유 필수). 직전 진행 단계로 돌아가고 종료 기록을 되돌린다.\n\n직전 단계가 비활성이면 `targetStageId`(활성 진행 단계) 필수. 보관 고객의 기회는 409 `ACCOUNT_ARCHIVED`.",
+        "description": "실패 기회 재개(영업 관리자, 사유 필수). 직전 진행 단계로 돌아가고 종료 기록을 되돌린다.\n\n직전 단계가 비활성이면 `targetStageId`(활성 진행 단계) 필수. 보관 고객의 기회는 409 `ACCOUNT_ARCHIVED`.\n\n`ownerUserId`(선택, v1.0.36 P7 §7): 재개 뒤 담당자. 지금 담당자가 비활성이면 필수(없으면 409\n`INACTIVE_ASSIGNEE`, `nextAction: CHOOSE_ASSIGNEE`), 지금 담당자와 다르면 `opportunity.transfer`도\n필요(403). 새 담당자가 비활성·다른 기업이면 409 `INACTIVE_ASSIGNEE`, `opportunity.read` FULL이 없으면 422\n`ownerUserId`·`INVALID_CHOICE`. 재개를 먼저, 이관을 나중에 한 트랜잭션에서 하고 감사\n`opportunity.reopen`·`opportunity.transfer` 두 건. 잠근 뒤 담당자가 달라졌으면 412 `VERSION_CONFLICT`.",
         "operationId": "reopen_api_v1_opportunities__opportunity_id__actions_reopen_post",
         "parameters": [
           {
@@ -24370,7 +24799,7 @@
     },
     "/api/v1/opportunities/{opportunity_id}/actions/transfer": {
       "post": {
-        "description": "소유자 이관(영업 관리자). 종료 기회도 가능 — 종료 실적은 종료 시 담당자에 남는다.\n\n새 소유자는 같은 기업의 활성 사용자(아니면 409 `INACTIVE_ASSIGNEE`).\n견적 소유자도 같은 트랜잭션에서 따라간다.",
+        "description": "소유자 이관(영업 관리자). 종료 기회도 가능 — 종료 실적은 종료 시 담당자에 남는다.\n\n새 소유자는 같은 기업의 활성 사용자(아니면 409 `INACTIVE_ASSIGNEE`)이고 `opportunity.read`를 FULL로 가져야 한다\n(아니면 422 `ownerUserId`·`INVALID_CHOICE`, v1.0.36 P7 §6-2). 견적 소유자도 같은 트랜잭션에서 따라간다.",
         "operationId": "transfer_api_v1_opportunities__opportunity_id__actions_transfer_post",
         "parameters": [
           {

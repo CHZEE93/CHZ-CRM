@@ -1,6 +1,7 @@
 # CHZ CRM — API Conventions
 
 - **버전 1.0 · 2026-11-30 · 오너 결정 반영** (작성: Architect)
+- v1.0.36 · 2026-12-27 · P7 보안·사용성 계약(P7-BE-1 계약 커밋, 근거 docs/project/tasks/P7-security-usability.md §2~§7·owner-decisions §8 C-1~C-9) — §3(재개 `ownerUserId`, 구성원 조회 `leadTransferEligible`·`opportunityTransferEligible`), §3.3(단건 이관·재개 담당자 자격 = 종류별 조회 권한 FULL·422 `INVALID_CHOICE`, `POST /admin/users/{id}/actions/unlock-login` 204, 역할 권한 교체·기본값 복원·역할 배정 응답의 `ownershipWarnings`·`ownershipWarningsTotal`), §5(Task·활동 연결 참조 `restricted`·이름·번호 null 가능), §6.1(429 단계별 잠금·`POST /admin/users`의 `RATE_LIMITED`), §6.2(`INACTIVE_ASSIGNEE` 재개 사용처, `EMAIL_ALREADY_REGISTERED` 중립 문구·보안 이벤트 `USER_CREATE_REJECTED`), §8(멱등 재생의 주 리소스 범위 재확인 404·연결 참조 가림), §9(단계별 잠금·`login_lock_steps`, 로그인·`/auth/me`의 `session`), §10.1(홈 Task `target.restricted`·`label` null 가능). 새 오류 코드·권한·마이그레이션 없음. 재개 §7-5의 409는 412 `VERSION_CONFLICT`(PM 판정).
 - v1.0.35 · 2026-12-27 · P7-BE-1 권한 표시 이름 — §3.3(역할 편집표 행에 필수 필드 `label: string` 추가 — 권한의 사람이 읽는 이름, 모든 행에 값. 원천은 서버 한 곳 `iam.domain.rbac.PERMISSION_LABELS`, 값은 화면 표기와 같다). 역할 권한 규칙의 사람이 읽는 문구(422 `PERMISSION_NOT_ASSIGNABLE`의 `message`, 편집표 `notice`)에서 권한 코드를 표시 이름(`'Lead 조회', '영업기회 조회'` 모양)으로, 범위 표기를 "본인"·"기업 전체"로 바꿨다 — 코드·`field`(`permissions[n]`)·상태 그대로. `notice`(`integration.read`) = "기업 전체 연동 요청의 견적 내용(고객, 금액, 단가)이 보입니다.". 새 권한·오류 코드 없음. 근거: P6 BE-A3 검수, PM A안 결정.
 - v1.0.34 · 2026-12-27 · P6 문서 묶음 — §6.2(`SELF_CHANGE_FORBIDDEN` 설명에 자기에게 배정된 역할의 변경 거부 추가 — 구현된 내용 기재, 계약 변경 없음).
 - v1.0.33 · 2026-12-27 · P6 문서 묶음 — §3.2(표 = 시드 기본값, `admin.pipeline.manage` 설명, 홈 첫 화면 기준과 이관 대상 기준 = 권한), §3.3(일괄 이관 대상 = `lead.read`·`opportunity.read` FULL 보유자로 문구 통일, 역할 권한 묶음 규칙 보충), §9(`X-Background-Request`를 붙이는 범위), §10.2(첫 등록 `If-Match`). 계약·오류 코드·권한 변경 없음(구현된 내용 기재). 근거: docs/project/tasks/P6-roles-stages.md A-2·A-5·B-1, 구현 b7bcd38.
@@ -70,6 +71,7 @@
 - 행위 목록:
   - Lead: `start-contact`(NEW→CONTACTING), `qualify`(CONTACTING→QUALIFIED, **NEW에서 직접 불가**), `disqualify`(사유), `reopen`(영업 관리자, 사유), `convert`, `transfer`(영업 관리자)
   - Opportunity: `change-stage` `{ stageId, reason? }`(역행 시 reason 필수), `lose` `{ lossReasonCode, note?, withdrawQuotation?: { reason } }`(유효한 미결 견적이 있으면 같은 트랜잭션에서 철회 후 Lost — DE 규칙 2), `reopen` `{ reason, targetStageId? }`(영업 관리자), `transfer` `{ ownerUserId }`(영업 관리자). **`win`은 없다** — Won은 견적 `accept`의 결과.
+  - (v1.0.36, P7 §7·C-9) **재개 담당자**: Lead `reopen` `{ reason, ownerUserId? }`·Opportunity `reopen` `{ reason, targetStageId?, ownerUserId? }`. `ownerUserId`가 없거나 null이면 담당자 그대로. 지금 담당자가 비활성이면 필수(없으면 409 `INACTIVE_ASSIGNEE` + `nextAction: CHOOSE_ASSIGNEE`). 지금 담당자와 다른 사람이면 `lead.transfer`·`opportunity.transfer`도 필요(없으면 403). 새 담당자는 §3.3 종류별 이관 자격(비활성·다른 기업 409 `INACTIVE_ASSIGNEE`, 조회 권한 없음 422 `ownerUserId`·`INVALID_CHOICE`). 검사 순서: 권한 → 범위(404) → `If-Match` → 상태 → 담당자. 잠금 순서: 담당자 `company_membership` FOR SHARE → `lead` / (`account` → `opportunity`) FOR UPDATE → `pipeline` FOR SHARE, 잠근 뒤 담당자·활성 여부를 다시 읽고 달라졌으면 412 `VERSION_CONFLICT`(Lead 전환과 같은 처리). 담당자가 바뀌면 재개 감사 뒤 이관 감사(`lead.transfer`·`opportunity.transfer`)를 함께 남긴다. `availableActions.reopen`은 그대로(담당자 선택은 재개 창에서).
   - Quotation 버전: `POST /quotations/{id}/revisions/{revNo}/actions/{submit|approve|reject|send|accept|decline|withdraw}`. 새 개정: `POST /quotations/{id}/actions/revise` `{ fromRevisionNo, reason }`(SENT에서 호출하면 철회 + 새 DRAFT 일괄). `withdraw`(사유)는 **견적 소유자**가 한다 — 권한 `quotation.withdraw` + 행 범위(영업 담당자 OWN, 영업 관리자 COMPANY), 대상 DRAFT·PENDING_APPROVAL·APPROVED·SENT. 견적 소유자는 기회 소유자를 따르고 이관 시 새 소유자다(ADR-013). 고객 거절 `decline`(사유)은 권한 `quotation.accept`(v1.0.14, dm §3.3 전이표).
   - 견적 라인: `PUT /quotations/{id}/revisions/{revNo}/lines` — **개정 단위 일괄 교체**(DRAFT만, `If-Match`는 개정 version, 성공 시 개정 version +1). 행별 API는 두지 않는다(Frontend §4-3, V-05). 행 세율은 서버가 채우고 요청 값은 받지 않는다(DE 규칙 5).
   - 계산 미리보기: `POST /quotations/calculate` — 저장 없음. 라인 0건·빈 칸도 받는다. **항상 200**으로 응답하고(본문 자체가 JSON으로 해석되지 않을 때만 400), 다음 규칙을 따른다(Frontend 동의 조건, 확정):
@@ -83,7 +85,7 @@
   - 연동: `PUT /integration/requests/{id}/mappings`(권한 `integration.mapping.manage`), `POST /integration/requests/{id}/actions/retry`(권한 `integration.retry`). 재개 본문 `{ reason }`(필수, 422 `REASON_REQUIRED`). 단건 `availableActions`: `retry`·`update-mappings`(v1.0.18). **기본 역할 중 두 권한을 가진 역할은 연동 운영자(`INTEGRATION_OPERATOR`)뿐**이다. 영업 역할·운영 관리자는 기본으로 갖지 않는다 (integration-contract §5.3).
   - 시스템 관리 사용자(구성원): `POST /admin/users/{id}/actions/deactivate`·`reactivate`(권한 `admin.user.manage`, `If-Match` = membership `version`). 사용자 `PATCH`는 표시명만 받고 상태를 바꾸지 않는다(선언 밖 필드는 422 `UNKNOWN_FIELD`). 비활성화는 세션 폐기와 같은 서비스 함수(`auth_service.deactivate_membership`)를 쓴다. 상세는 §3.3(v1.0.21, V9-BE 구현 기준).
 - 물리 삭제 `DELETE`는 쓰지 않는다(라인은 일괄 교체로 처리).
-- 조회용 참조 값 경로(`GET /lookups/assignable-members`·`/lookups/code-sets/{code}/values`·`/lookups/units-of-measure`·`/lookups/tax-rates`)는 인증만 필요하다(권한 없음, 모든 역할이 읽는다). 같은 기업 값만 나가며 구성원 항목은 사용자 id·표시 이름·역할(코드·이름)·`transferEligible`뿐이다(v1.0.10, V1-BE-b). `transferEligible`(필수 boolean, v1.0.28) = 활성 역할로 `lead.read`·`opportunity.read`를 FULL로 가졌는가 — 비활성화 일괄 이관의 대상 검사와 같은 판정(꺼진 역할의 권한은 세지 않음). 화면이 이관 후보를 거르는 데 쓴다. 목록에서 사람을 빼지는 않는다(단건 이관·담당자 지정은 역할을 보지 않는다). 파이프라인 단계 조회 `GET /pipeline-stages`(기본 파이프라인 단계, 정렬 순·비활성 포함 — Kanban 열과 단계 이동·재개 대상 `stageId`)도 같이 인증만 필요하다(v1.0.14, V3-BE).
+- 조회용 참조 값 경로(`GET /lookups/assignable-members`·`/lookups/code-sets/{code}/values`·`/lookups/units-of-measure`·`/lookups/tax-rates`)는 인증만 필요하다(권한 없음, 모든 역할이 읽는다). 같은 기업 값만 나가며 구성원 항목은 사용자 id·표시 이름·역할(코드·이름)·`transferEligible`뿐이다(v1.0.10, V1-BE-b). `transferEligible`(필수 boolean, v1.0.28) = 활성 역할로 `lead.read`·`opportunity.read`를 FULL로 가졌는가 — 비활성화 일괄 이관의 대상 검사와 같은 판정(꺼진 역할의 권한은 세지 않음). 화면이 이관 후보를 거르는 데 쓴다. 목록에서 사람을 빼지는 않는다. (v1.0.36, P7 §6) 필수 boolean `leadTransferEligible`·`opportunityTransferEligible` = 단건 이관·재개 담당자 검사와 같은 종류별 판정(활성 역할로 `lead.read` 또는 `opportunity.read` FULL, §3.3) — 거짓인 사람을 고르면 422 `INVALID_CHOICE`. 파이프라인 단계 조회 `GET /pipeline-stages`(기본 파이프라인 단계, 정렬 순·비활성 포함 — Kanban 열과 단계 이동·재개 대상 `stageId`)도 같이 인증만 필요하다(v1.0.14, V3-BE).
 
 ### 3.1 `availableActions` (Frontend §3)
 
@@ -195,7 +197,11 @@
 - 열린 소유 레코드: Lead `NEW`·`CONTACTING`·`QUALIFIED`, 고객 `ACTIVE`, 담당자 `ACTIVE`(활성 고객 소속), 영업기회 `OPEN`, Task `OPEN`(담당), 견적 계보 `latest_status` ∈ DRAFT·PENDING_APPROVAL·APPROVED·SENT(유효일 무관). 견적은 **세기만** 하고 따로 옮기지 않는다 — 견적 소유자는 영업기회 소유자를 따르므로 영업기회 이관이 함께 옮긴다. 종결 레코드(전환·부적격 Lead, 성공·실패 영업기회, 완료·취소 Task, 보관 고객과 그 담당자, 비활성 담당자)와 활동은 대상이 아니다.
 - 409 `OPEN_RECORDS_OWNED` 본문의 확장 멤버 `openRecords` = `{ leads, accounts, contacts, opportunities, quotations, tasks }`(6개 키 항상, 0 포함). `related[]`는 쓰지 않는다. 한 번에 이관할 건수(견적 제외 합계)가 상한 **500**을 넘으면 같은 409에 `transferLimit`(상한 값)이 붙고 이관하지 않는다 — 단건 이관으로 먼저 줄인다.
 - **권한**: 이관은 `admin.user.manage`만으로 한다(`*.transfer` 권한·행 범위 검사 없음). 운영 관리자가 영업 레코드 소유자를 바꿀 수 있는 **유일한 경로**다. 레코드마다 기존 이관 감사(`lead.transfer`·`account.transfer`·`contact.transfer`·`opportunity.transfer`(+단계 이력 TRANSFER)·`quotation.owner_sync`·`task.reassign`, 행위자 = 운영 관리자)를 남기고, `membership.deactivate` 맥락 `extra`에 `transferToUserId`와 종류별 이관 건수 `transferred`를 남긴다.
-- 이관 대상 자격(`lead.read`·`opportunity.read` FULL) 요구는 이 일괄 이관에만 적용한다(단건 이관 경로의 정책은 그대로).
+- 이관 대상 자격(`lead.read`·`opportunity.read` FULL)은 이 일괄 이관의 판정이다. (v1.0.36, P7 §6·C-5) 단건 이관(`POST /leads/{id}/actions/transfer`·`/opportunities/{id}/actions/transfer`)과 재개의 새 담당자(`ownerUserId`)도 **종류별 같은 판정 함수**를 쓴다 — 활성 구성원이고 활성 역할로 그 리소스의 조회 권한(`lead.read` 또는 `opportunity.read`)을 FULL로 가져야 한다(범위는 묻지 않는다). 비활성·다른 기업·없는 사용자는 지금처럼 409 `INACTIVE_ASSIGNEE`, 활성이지만 조회 권한이 없으면 422 `ownerUserId`·`INVALID_CHOICE`.
+
+**로그인 잠금 해제** (v1.0.36, P7 §3·C-3): `POST /admin/users/{id}/actions/unlock-login` → 204, 본문 없음, `admin.user.manage`, `If-Match` 없음. 검사 순서: 권한 → 자기 기업 구성원(아니면 404) → 해제. 로그인 잠금이 걸려 있으면 풀고(횟수도 0) 보안 이벤트 `ACCOUNT_UNLOCKED`(사유 `MANUAL`, 행위자 = 관리자)를 남긴다. 잠기지 않았으면 아무것도 남기지 않고 204. 비밀번호 변경 잠금(§9)은 풀지 않는다. 새 감사 행위·권한 없음.
+
+**담당자 경고** (v1.0.36, P7 §6·C-8 — 막지 않고 경고만): 역할 권한 교체(`PUT /admin/roles/{id}/permissions`)·기본값 복원(`POST …/actions/restore-defaults`)·역할 배정(`PUT /admin/users/{id}/roles`) 응답에 필수 필드 `ownershipWarnings: [{ userId, displayName, openLeads, openOpportunities }]`·`ownershipWarningsTotal: int`. 대상 = 그 역할을 가진 구성원(배정은 그 사용자). 건수는 **변경 뒤 상태 기준**으로, 그 사람이 조회할 수 없게 된 종류(`lead.read`·`opportunity.read` FULL 없음)의 열린 소유 건수다(읽을 수 있는 종류는 0, 앞선 변경에서 이미 잃은 종류도 실제 건수로 다시 센다). 배열에는 한 건수라도 1 이상인 사람만, 표시 이름 오름차순 → `userId` 오름차순, 최대 50명(`ownershipWarningsTotal` = 상한 전 인원, 없으면 0). 다른 기업 사람은 없다. 역할 배정 응답은 사용자 단건 필드 + 이 두 필드, 역할 두 경로는 역할 단건 필드 + 이 두 필드.
 - 화면 흐름: 본문 없이 요청 → 409 `OPEN_RECORDS_OWNED`면 `openRecords` 표시 + `GET /lookups/assignable-members`에서 `transferEligible = true`인 사람 선택 → 같은 `If-Match`(거부는 버전을 올리지 않는다)·새 `Idempotency-Key`로 `{ transferToUserId }` 재요청.
 
 **역할 권한 묶음 규칙 보충** (v1.0.33, P6 — 구현 `iam/domain/role_rules.py`, 근거 docs/project/tasks/P6-roles-stages.md A-5):
@@ -267,6 +273,7 @@
   - Contact `openTasks`: `task`에 Contact 연결 컬럼이 없어(dm §3.2) 정의할 수 없다. Contact 연결 Task가 필요하면 데이터 모델 변경과 함께 추가한다.
 - **고객 주요 담당자 `primaryContact`** (v1.0.9, P3-0a): Account 응답(FULL)에 `primaryContact: { id, name } | null`. 같은 고객 소속 Contact만 지정할 수 있다(dm §3.2). 변경은 `PATCH /accounts/{id}`의 `primaryContactId`(권한 `account.update`) — 다른 고객의 담당자면 409 `CONTACT_NOT_IN_ACCOUNT`. 요약 형태(SUMMARY)에는 넣지 않는다(`null`).
 - **견적 요약 금액** (v1.0.9, P3-0a): 견적(계보) 단건·목록 항목에 최신 개정의 `latestSubtotal`·`latestGrandTotal`(Decimal 문자열, 위 자릿수 규칙)과 `currency`를 넣는다. 원천은 `quotation.latest_subtotal`·`latest_grand_total`(dm §3.3 목록용 파생 값).
+- **연결 참조 가림** (v1.0.36, P7 §5·C-7): Task·활동 응답의 `lead` = `{ id, companyName: string|null, restricted }`, `opportunity` = `{ id, name: string|null, opportunityNumber: string|null, restricted }`. 요청자가 그 Lead·영업기회를 읽을 수 없거나(조회 범위 밖·권한 없음) 원본이 없으면 이름·번호 null, `restricted: true`(`id`는 남긴다 — 그 id의 조회는 404), 읽을 수 있으면 `restricted: false`. 같은 일괄 조회에 범위 조건을 더해 판정한다. Task·활동 자체의 노출과 규칙은 그대로이고, 고객·연락처 참조에는 적용하지 않는다(기존 범위·접근 수준). 홈 Task `target`(§10.1), 멱등 재생(§8)도 같은 판정.
 
 ## 6. 오류 형식 — RFC 9457 Problem Details
 
@@ -320,7 +327,7 @@ F-01에서 확인됨 [사실]: RFC 9457(RFC 7807 대체)의 표준 멤버는 `ty
 | 415 | `UNSUPPORTED_MEDIA_TYPE` | 지원하지 않는 `Content-Type` (v1.0.2) |
 | 422 | `VALIDATION_ERROR` + `errors[].code`, `IDEMPOTENCY_KEY_REUSED` | 입력을 고치면 해결 — **필드 검증**(JSON으로는 해석된 본문의 값 오류). 깨진 JSON은 400 |
 | 428 | `PRECONDITION_REQUIRED` | `If-Match` 없음 |
-| 429 | `ACCOUNT_LOCKED`, `RATE_LIMITED` | 로그인 시도 제한, 둘 다 `Retry-After` 포함, `nextAction` `RETRY_LATER`(v1.0.9, P3-0a — PM 결정, Architect 동의). **`ACCOUNT_LOCKED`** = 계정 잠금(24시간 창 안 연속 20회 실패 → 1분 잠금). 없는 계정도 같은 기준으로 잠기고 **같은 `ACCOUNT_LOCKED` 본문**(계정 존재 비노출, F-04 결정). **`RATE_LIMITED`** = IP 과다 시도(IP당 분당 20회 초과). (v1.0.8까지는 둘 다 `RATE_LIMITED`, §9) **`POST /auth/password`도 같은 `ACCOUNT_LOCKED`를 쓴다**(v1.0.24): 본인 현재 비밀번호를 24시간 창 안 연속 20회 틀리면 1분 동안 이 API만 429(로그인과는 별개 카운터, §9). 본문 `detail`만 로그인 잠금과 다르다. |
+| 429 | `ACCOUNT_LOCKED`, `RATE_LIMITED` | 로그인 시도 제한, 둘 다 `Retry-After` 포함, `nextAction` `RETRY_LATER`(v1.0.9, P3-0a — PM 결정, Architect 동의). **`ACCOUNT_LOCKED`** = 계정 잠금(24시간 창 안 연속 20회 실패 → 1분 잠금). 없는 계정도 같은 기준으로 잠기고 **같은 `ACCOUNT_LOCKED` 본문**(계정 존재 비노출, F-04 결정). **`RATE_LIMITED`** = IP 과다 시도(IP당 분당 20회 초과). (v1.0.8까지는 둘 다 `RATE_LIMITED`, §9) **`POST /auth/password`도 같은 `ACCOUNT_LOCKED`를 쓴다**(v1.0.24): 본인 현재 비밀번호를 24시간 창 안 연속 20회 틀리면 1분 동안 이 API만 429(로그인과는 별개 카운터, §9). 본문 `detail`만 로그인 잠금과 다르다. (v1.0.36, P7 §3·C-2) 두 `ACCOUNT_LOCKED`의 잠금이 **단계별**로 바뀐다(§9) — `Retry-After` 최댓값 60 → 900. (v1.0.36, P7 §4·C-6) **`RATE_LIMITED`를 `POST /admin/users`에도 쓴다**: 관리자 한 명이 1시간에 이메일 거절(409 `EMAIL_ALREADY_REGISTERED`) 10건에 닿으면 그 동안 등록 요청을 이메일 조회 전에 429 + `Retry-After`. 정상 등록은 세지 않는다. |
 | 500 | `INTERNAL_ERROR` | 상세 노출 금지, `traceId`만. (v1.0.14, V6-BE) 견적 제출 시 저장 금액과 서버 재계산 금액이 다르면 사용자가 고칠 수 없는 내부 불일치로 500 + 전체 롤백 — `traceId`와 내부 사유를 ERROR 로그에 남기고 운영 경보 대상이다(응답에는 내부 정보 없음, `availableActions` 사유도 아님) |
 | 503 | `SERVICE_UNAVAILABLE` | 헬스 검사에서 DB 연결 불가 등 일시적 서비스 불가 (v1.0.2) |
 
@@ -350,7 +357,7 @@ F-01에서 확인됨 [사실]: RFC 9457(RFC 7807 대체)의 표준 멤버는 `ty
 | `LEAD_STEP_SKIPPED` | Lead NEW → QUALIFIED 직접 이동 | `START_CONTACT` |
 | `TASK_CLOSED` | 완료·취소된 Task 조작 | `CREATE_FOLLOW_UP` |
 | `TASK_TARGET_CLOSED` | 종결된 Lead(전환 완료·부적격)·영업기회(성공·실패)에 **새 Task**를 연결하려 함(연결 대상 중 하나라도 종결이면 거부). 활동은 해당 없음(사후 기록 허용). 이미 있던 Task의 완료·취소·기한 변경·재배정은 막지 않는다. 전환된 Lead면 `related`에 연결된 진행 중 영업기회(조회 범위 안) | `CHOOSE_OPEN_TARGET` |
-| `INACTIVE_ASSIGNEE` | 비활성 사용자 배정. (v1.0.8, F-05) **다른 기업 사용자·없는 사용자를 소유자·담당자로 지정해도 같은 코드** — 존재를 드러내지 않는다. (v1.0.22) 구성원 비활성화의 이관 대상(`transferToUserId`)에도 같다 | `CHOOSE_ASSIGNEE` |
+| `INACTIVE_ASSIGNEE` | 비활성 사용자 배정. (v1.0.8, F-05) **다른 기업 사용자·없는 사용자를 소유자·담당자로 지정해도 같은 코드** — 존재를 드러내지 않는다. (v1.0.22) 구성원 비활성화의 이관 대상(`transferToUserId`)에도 같다. (v1.0.36, P7 §7) Lead·영업기회 재개에서 지금 담당자가 비활성인데 `ownerUserId`가 없을 때, 재개의 새 담당자가 비활성·다른 기업·없음일 때도 같은 코드 | `CHOOSE_ASSIGNEE` |
 | `OPEN_RECORDS_OWNED` | (v1.0.22, P4) 열린 소유 레코드가 있는 구성원을 이관 대상(`transferToUserId`) 없이 비활성화하려 함, 또는 이관 건수가 상한을 넘음. 확장 멤버 `openRecords`(종류별 건수 6키), 상한 초과면 `transferLimit`(§3.3). 문구 "열린 소유 레코드가 있습니다. 이관받을 사용자를 선택해 주세요." | `CHOOSE_ASSIGNEE` |
 | `INTEGRATION_NOT_RETRYABLE` | SUCCEEDED·PROCESSING(·PENDING) 요청 재시도, PROCESSING·SUCCEEDED 요청 매핑 정정(v1.0.18) | `RELOAD` |
 | `LAST_ADMIN_REQUIRED` | 마지막 활성 운영 관리자(ADMIN)의 비활성화·ADMIN 역할 제거(v1.0.16, V9-BE). 판정은 대상과 기업의 활성 ADMIN membership 전체를 잠근 뒤 최신 값으로 한다. 문구 "마지막 운영 관리자는 비활성화할 수 없습니다."·"마지막 운영 관리자의 관리자 역할은 제거할 수 없습니다."(v1.0.21). `availableActions` 사유로도 쓴다 | — |
@@ -358,7 +365,7 @@ F-01에서 확인됨 [사실]: RFC 9457(RFC 7807 대체)의 표준 멤버는 `ty
 | `SYSTEM_CODE_PROTECTED` | 시스템 코드 그룹 값의 삭제, `code`·`requiresNote` 변경(v1.0.16, V9-BE). 표시명·정렬 순서·사용 여부는 바꿀 수 있다. 문구 "시스템 코드값은 코드·메모 필수 여부를 바꾸거나 삭제할 수 없습니다."(v1.0.21) | — |
 | `CODE_IN_USE` | 사용 중인 코드값 삭제(비활성화만 가능, v1.0.16, V9-BE). 사용 판정 = 코드 사용 가드 훅의 거부 또는 삭제 시 참조 무결성 위반. 문구 "사용 중인 코드는 삭제할 수 없습니다. 비활성화해 주세요."(v1.0.21) | — |
 | `BASE_CURRENCY_LOCKED` | 금액 데이터(영업기회·견적)가 있어 기준 통화 변경 불가(v1.0.16, V9-BE). 판정 = 기준 통화 변경 가드 훅. 같은 통화로 보내면 변경이 아니라 통과. 문구 "견적·영업기회 등 금액 데이터가 있어 기준 통화를 바꿀 수 없습니다."(v1.0.21) | — |
-| `EMAIL_ALREADY_REGISTERED` | 사용자 생성 시 정규화한 이메일이 이미 `app_user`에 있음(동시 생성의 유일 제약 위반 포함, v1.0.16, V9-BE). 문구 "이미 등록된 이메일입니다. 다른 이메일을 입력해 주세요."(v1.0.21) | — |
+| `EMAIL_ALREADY_REGISTERED` | 사용자 생성 시 정규화한 이메일이 이미 `app_user`에 있음(동시 생성의 유일 제약 위반 포함, v1.0.16, V9-BE). 문구 "이 이메일로는 등록할 수 없습니다. 이메일을 확인해 주세요."(v1.0.36, P7 §4 — 같은 기업·다른 기업 등록을 본문·머리글로 구분할 수 없게. 이전 "이미 등록된 이메일입니다…"). 거절마다 보안 이벤트 `USER_CREATE_REJECTED`(원문 이메일 없이 HMAC·가린 이메일만), 429로 끝난 요청도 사유를 나눠 남긴다 | — |
 | `STAGE_PROTECTED` | (v1.0.30, P6) 성공·실패 단계의 견적 발송 변경·비활성화·재활성화(표시명만 바꿀 수 있다). `availableActions` 사유로도 쓴다 | — |
 | `STAGE_IN_USE` | (v1.0.30, P6) 열린 영업기회가 있는 진행 단계의 비활성화. 확장 멤버 `openOpportunityCount`(기업 전체 건수, 기회 이름·담당자 없음). 먼저 기회를 다른 단계로 옮긴다. 판정은 `pipeline FOR UPDATE` 뒤 최신 값 | — |
 | `OPEN_STAGE_REQUIRED` | (v1.0.30, P6) 사용 중인 진행 단계가 하나도 남지 않게 하는 비활성화 | — |
@@ -367,7 +374,7 @@ F-01에서 확인됨 [사실]: RFC 9457(RFC 7807 대체)의 표준 멤버는 `ty
 | `ROLE_IN_USE` | (v1.0.32, P6) 활성 구성원에게 배정된 역할의 비활성화. 확장 멤버 `assignedCount`(활성 구성원 수, 이름·이메일 없음). 먼저 그 사용자들의 역할을 바꾼다. 판정은 `role FOR UPDATE` 뒤 최신 값. `availableActions` 사유로도 쓴다 | — |
 
 - (v1.0.21) 위 V9 코드는 업무 거부라 화면이 정할 다음 행동이 없어 `nextAction`이 없다(`null`).
-- (v1.0.21) **`EMAIL_ALREADY_REGISTERED` 주의 — P1 백로그**: `app_user.email`은 기업과 무관한 전역 유일 값이라, 지금 응답은 **다른 기업에 등록된 이메일인지도 드러낸다**. MVP는 기업 하나로 운영해 문제가 없지만, **다기업 운영 전에** 기업 간 존재 노출 대책(초대 흐름으로 전환하거나 존재 여부를 드러내지 않는 일반 문구)이 필요하다.
+- (v1.0.21) **`EMAIL_ALREADY_REGISTERED` 주의 — P1 백로그**: `app_user.email`은 기업과 무관한 전역 유일 값이라, 지금 응답은 **다른 기업에 등록된 이메일인지도 드러낸다**. MVP는 기업 하나로 운영해 문제가 없지만, **다기업 운영 전에** 기업 간 존재 노출 대책(초대 흐름으로 전환하거나 존재 여부를 드러내지 않는 일반 문구)이 필요하다. (v1.0.36, P7 §4·C-6) 중립 문구와 거절 횟수 제한(관리자당 1시간 10건 → 429 `RATE_LIMITED`)으로 처리했다 — 초대 흐름 전환은 하지 않는다.
 
 **422 업무 세부 코드(예)**: `AMOUNT_LIMIT_EXCEEDED`(라인·문서 금액 한도), `LINE_COUNT_EXCEEDED`(200행 초과), `QUANTITY_LIMIT_EXCEEDED`, `PRICE_LIMIT_EXCEEDED`, `INACTIVE_PRODUCT`, `VALID_UNTIL_PASSED`(유효일이 지난 DRAFT 제출), `TAX_RATE_READ_ONLY`, `REASON_REQUIRED`, `NOTE_REQUIRED`(`requires_note` 코드), `REGISTRATION_NO_INVALID_CHAR`, `ACCEPTED_AT_OUT_OF_RANGE`, `EVIDENCE_REF_REQUIRED`, `EXTERNAL_ID_ALREADY_LINKED`(연동 매핑 정정: ERP ID가 같은 대상 ERP의 다른 고객·품목에 이미 연결됐거나 한 본문 안에서 두 대상에 겹침, v1.0.19. 필드 오류라 입력한 ERP ID를 고치면 해결 — v1.0.21), `PERMISSION_NOT_ASSIGNABLE`(역할 권한 교체: 다른 역할에 줄 수 없는 권한·범위·접근 수준 조합, 필드 `permissions[n]` — 위반 종류는 §3.3, v1.0.31). 공통 입력 검증 코드(`REQUIRED`, `DECIMAL_SCALE_EXCEEDED` 등)는 §6.3 표 하나로 관리한다(v1.0.6).
 
@@ -437,6 +444,7 @@ F-07 공통 모듈(`shared/error_codes.py`·`decimals.py`·`listing.py`·`concur
 - 재생 응답은 저장된 상태 코드·본문과 **허용 목록 헤더 `ETag`·`Location`만** 복원한다(`idempotency_record.response_headers`, v1.0.6). `Set-Cookie` 등 다른 헤더는 저장하지 않는다.
 - **성공한 응답만 키에 묶인다.** 검증 오류(422)·업무 거부(409)·버전 충돌(412)은 트랜잭션이 롤백되면서 멱등 기록도 사라진다. 그래서 입력을 고쳐 같은 키로 다시 보내도 처음 요청처럼 처리된다. 예외: 만료 기록을 커밋하는 409(`QUOTATION_EXPIRED`)도 키에 응답을 묶지 않는다.
 - 같은 키 + 같은 본문(성공 후) → 저장된 응답 재생(권한 재검사). 같은 키 + 다른 본문(성공 후) → 422 `IDEMPOTENCY_KEY_REUSED`.
+  - (v1.0.36, P7 §5-7) 재생 순서: 키·요청 해시 → 행위 권한(403) → **주 리소스의 지금 조회 범위**(견적 명령은 견적, Lead·영업기회 명령은 그 레코드, 활동·Task 명령은 그 활동·Task, 생성은 멱등 기록의 `resource_ref`) — 범위 밖이면 없는 레코드와 같은 404 `NOT_FOUND` → 본문의 연결 참조 가림(§5 연결 참조, Lead 전환은 기존 `conversion` 가림을 재생 시점에 다시 적용). 저장된 기록은 고치지 않고 복사본에 적용하며 상태 코드·`ETag`·`Location`은 그대로다.
 - 화면 규칙(Frontend §2.3 제안에 동의): "보내기" 한 번마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송, 본문이 바뀌면 새 키. 이미 처리된 대상은 업무 멱등이 판정한다(같은 입력 200, 다른 입력 409).
   - (v1.0.8, FE-03b) **게이트웨이 502·503·504**는 요청이 서버에 닿았는지 알 수 없는 경우라 "응답을 못 받음"과 같이 보고 **같은 키로 재전송을 허용**한다.
 - (v1.0.8, FE-03b) 키를 받는 엔드포인트와 필수 여부는 OpenAPI에 엔드포인트별로 선언한다(§1, PHASE 3 인수 조건).
@@ -453,6 +461,7 @@ F-07 공통 모듈(`shared/error_codes.py`·`decimals.py`·`listing.py`·`concur
   - **현재 비밀번호 오입력 제한**(v1.0.24): 로그인 실패 제한과 **같은 한도·창·잠금 시간**(설정 `login_max_failures`·`login_lock_seconds`·`login_throttle_stale_hours`)을 쓰되 **사용자 기준 별도 키**(`login_throttle` 테이블의 다른 이름공간 — 로그인 잠금과 서로 영향 없음)로 센다. 현재 비밀번호가 틀린 시도만 센다(스키마 오류·새 비밀번호가 현재와 같음은 세지 않음). 24시간 창 안 연속 20회 실패 → 1분 잠금: 20번째까지 422, 그다음 요청은 **429 `ACCOUNT_LOCKED` + `Retry-After`(남은 초) + `nextAction` `RETRY_LATER`**. 잠긴 동안에는 올바른 현재 비밀번호도 429. 성공하면 카운터 초기화. 한도에 닿아도 다른 세션은 폐기하지 않는다. 검사 순서: 인증(변경 강제 가드 허용 경로) → CSRF → 제한 확인 → 스키마 검증 → 현재 비밀번호 확인. 보안 이벤트: 오입력 `PASSWORD_CHANGE_FAILED`(`WRONG_PASSWORD`), 한도 도달 `ACCOUNT_LOCKED`(`TOO_MANY_FAILURES`, `detail.scope = PASSWORD_CHANGE`), 잠금 중 거부 `PASSWORD_CHANGE_FAILED`(`ACCOUNT_LOCKED`).
   - 사용자 생성 감사(`membership.create`)의 `changes`에 `mustChange: [null, true]`가 남는다.
 - `/auth/me` 응답 (Frontend §2.4-3): 사용자, 현재 기업, 권한(행위·범위), **기업 설정 요약 `{ baseCurrency, currencyMinorUnit, timezone, locale }`**, 단계 목록(`stageKey, label, category, allowsQuoteSend, sortOrder`), CSRF 토큰. 메뉴·버튼 노출용이며 최종 판단은 서버.
+  - (v1.0.36, P7 §2·C-1) **`session`(필수)**: `POST /auth/login`·`GET /auth/me` 응답에 `session: { idleRemainingSeconds, absoluteRemainingSeconds, idleTimeoutSeconds }`(모두 int, 초). 시각이 아니라 남은 초로 준다(PC 시계 차이 회피). 값은 인증 때 읽은 세션 행 기준이며 `/auth/me` 자체는 유휴 시간을 늘린다. 화면은 요청 시작 시각 + `idleTimeoutSeconds`로 타이머를 미루고 절대 만료를 넘기지 않는다.
   - **`roleRefs`(필수 배열, v1.0.29)**: `POST /auth/login`·`GET /auth/me` 응답에 `roles`(코드 배열, 그대로)와 함께 `roleRefs: [{ code, name }]`. **사용 중(`isActive`)인 역할만**, `roles`와 같은 집합·순서, 이름은 그 기업의 DB 값(새 역할 포함, 다른 기업 역할은 섞이지 않는다). 화면의 역할 이름 표시용.
 - 응답 헤더 `X-Trace-Id`(오류 본문 `traceId`와 같은 값, 32자리 16진). 요청 헤더 `X-Trace-Id`는 무시하고 서버가 새로 만든다(§6, v1.0.2).
 - **자동 조회 헤더 `X-Background-Request: 1`** (v1.0.26): 사용자 조작이 아닌 자동 조회(폴링 등)의 **GET**에 붙이면 세션은 그대로 검증하되(만료 시 401 `SESSION_EXPIRED`) `user_session.last_seen_at`·`idle_expires_at`을 **갱신하지 않는다**(UPDATE도 내지 않음). 값은 정확히 `1`만 인정하고(그 밖·빈 값은 헤더 없음), GET 외 메서드는 헤더가 있어도 항상 갱신한다. 절대 만료(12시간)·비밀번호 변경 강제·CSRF·권한 검사는 그대로다. 인증 직후 한 곳(`iam.api.guards`)에서만 판정하며 엔드포인트별 분기는 없다. OpenAPI에는 모든 GET 작업의 선택 헤더 매개변수로 선언한다. 같은 출처 요청이라 CORS 허용 헤더 변경은 없다. 새 오류 코드도 없다. Frontend는 **자동 조회에만** 이 헤더를 붙이고, 사용자가 누른 새로 고침 등에는 붙이지 않는다(v1.0.33).
@@ -460,6 +469,7 @@ F-07 공통 모듈(`shared/error_codes.py`·`decimals.py`·`listing.py`·`concur
 - **v1.0.8 (F-04·F-05 검수 판단)**:
   - CSRF 토큰은 **세션 토큰에서 단방향으로 유도**한다(dm §3.1). `POST /auth/login`은 세션이 없으므로 **CSRF 검사에서 제외**하고, 대신 **`Origin`(없으면 `Referer`)이 자기 출처인지 확인**한다(권고, F-04 구현 반영).
   - 로그인 실패 제한: **정규화 입력 이메일 기준**(`login_throttle`, dm §3.1)으로 **24시간 창 안 연속 20회 실패 → 1분 잠금**. 없는 계정도 같은 기준으로 잠기고 같은 429 + `Retry-After`, 없는 계정에도 더미 Argon2 검증으로 응답 시간을 맞춘다. **IP당 분당 20회 초과 429는 프로세스 메모리**로 센다(MVP 인스턴스 1개 전제, 재시작 시 초기화, 다중 인스턴스가 되면 공유 저장소로 이전).
+  - (v1.0.36, P7 §3·C-2) **단계별 잠금**이 위 "24시간 창 안 연속 20회 → 1분"을 대체한다: 연속 실패 5회 → 1분, 10회 → 5분, 15회와 그 뒤 5회마다 → 15분(상한, 영구 잠금 없음). 설정 `login_lock_steps`(기본 `[[5,60],[10,300],[15,900]]`, 마지막 단계는 5회마다 반복)가 `login_max_failures`·`login_lock_seconds`를 대신한다. 잠금이 끝나도 횟수는 남고(성공하면 지운다) 잠긴 동안의 시도는 세지 않으며, 잠긴 동안은 맞는 비밀번호·없는 계정·비활성 계정 모두 같은 429 `ACCOUNT_LOCKED` + `Retry-After`. `POST /auth/password`의 현재 비밀번호 오입력도 같은 단계를 쓰되 비밀번호 변경만 막고 세션은 끊지 않는다. 관리자 해제 `POST /admin/users/{id}/actions/unlock-login`(§3.3).
   - (v1.0.9, P3-0a — PM 결정, Architect 동의) 두 429의 코드를 나눈다: 계정 잠금 = **`ACCOUNT_LOCKED`**(없는 계정도 같은 코드·본문), IP 과다 = **`RATE_LIMITED`**. 둘 다 `Retry-After`, `nextAction` `RETRY_LATER`(§6.1).
   - **요청마다 사용자·membership 활성을 다시 확인**한다(ADR-012 즉시 폐기 원칙). 비활성이면 세션이 살아 있어도 인증 실패다.
   - `/auth/me` 권한 항목은 행위·범위와 함께 **`accessLevel`(`FULL|SUMMARY`)**을 준다(§3.2, dm §3.1).
@@ -489,7 +499,7 @@ F-07 공통 모듈(`shared/error_codes.py`·`decimals.py`·`listing.py`·`concur
 | `pendingApproval` 승인 대기 | 견적의 `effectiveStatus = PENDING_APPROVAL`(만료 반영, 견적 목록·승인함과 같은 식). **제출자 본인 것도 포함**(승인함과 같다 — 승인하면 409 `SELF_DECISION_FORBIDDEN`) | `quotation.approve` + `quotation.read` | 견적 목록과 같은 스코프 함수 | 최신 개정 제출 시각 `submittedAt` 오름차순(오래 기다린 순) |
 | `actionRequired` 조치 필요 | 연동 요청 중 `status = ACTION_REQUIRED` | `integration.read` | 연동 요청 목록과 같은 스코프(COMPANY) | 요청 행 `updatedAt` 오름차순 |
 
-- 항목(링크에 필요한 최소 필드, `availableActions` 없음): Task `{ id, title, dueAt, dueDateOnly, dueDate, target? }`(`target` = `{ type: OPPORTUNITY|LEAD|ACCOUNT, id, label }`, 영업기회 > Lead > 고객 중 하나), 승인 `{ id, quoteNumber, accountId, accountName, submittedAt, expiresAt }`, 조치 `{ id, quoteNumber, customerName, actionCode, updatedAt }`. 링크는 화면이 `id`로 만든다(`/tasks/{id}` 서랍, `/quotations/{id}`, `/integration/requests/{id}`).
+- 항목(링크에 필요한 최소 필드, `availableActions` 없음): Task `{ id, title, dueAt, dueDateOnly, dueDate, target? }`(`target` = `{ type: OPPORTUNITY|LEAD|ACCOUNT, id, label }`, 영업기회 > Lead > 고객 중 하나) — (v1.0.36, P7 §5·C-7) `target`에 필수 `restricted: boolean`, `label`은 null 가능: 요청자가 읽을 수 없는(또는 없어진) Lead·영업기회면 `label: null`·`restricted: true`(`id`는 남긴다), 고객은 항상 `restricted: false`, 승인 `{ id, quoteNumber, accountId, accountName, submittedAt, expiresAt }`, 조치 `{ id, quoteNumber, customerName, actionCode, updatedAt }`. 링크는 화면이 `id`로 만든다(`/tasks/{id}` 서랍, `/quotations/{id}`, `/integration/requests/{id}`).
 - 영업 담당자에게 "내 견적의 ERP 조치 필요"는 **보여 주지 않는다**(명세에 없음 — 필요하면 별도 결정).
 - 요청당 쿼리 수는 행 수와 무관하게 고정이다(영역당 목록 쿼리 1개 — 건수는 윈도 집계 — + 참조 이름 일괄 조회).
 

@@ -88,6 +88,18 @@ class StageOut(ApiModel):
     sort_order: int
 
 
+class MeSessionOut(ApiModel):
+    """세션 남은 시간(P7 §2, v1.0.36). 시각이 아니라 **응답 시점 기준 남은 초**라 PC 시계 차이와 무관하다.
+    이 응답 자체가 유휴 시간을 늘렸으면(일반 요청) 늘린 뒤의 값이다."""
+
+    #: 유휴 만료까지 남은 초(0 이상). 화면 타이머는 이 값과 `absoluteRemainingSeconds` 중 작은 쪽에 가린다
+    idle_remaining_seconds: int
+    #: 절대 만료(로그인 후 12시간)까지 남은 초(0 이상). 요청으로 늘어나지 않는다
+    absolute_remaining_seconds: int
+    #: 유휴 만료 길이(초, 설정값). 사용 중인 요청이 성공할 때마다 화면 타이머를 이 길이로 다시 잡는다
+    idle_timeout_seconds: int
+
+
 class MeOut(ApiModel):
     user: MeUserOut
     company: MeCompanyOut
@@ -105,9 +117,13 @@ class MeOut(ApiModel):
     #: 비밀번호 변경 필요(관리자 생성·재설정 직후). true면 `POST /auth/password`·로그아웃·`/auth/me` 외 요청은 403
     #: `PASSWORD_CHANGE_REQUIRED` - 화면은 비밀번호 변경 화면으로 보낸다
     must_change_password: bool
+    #: 세션 남은 시간(v1.0.36, P7 §2)
+    session: MeSessionOut
 
     @classmethod
-    def of(cls, view: auth_service.MeView, csrf_token: str) -> MeOut:
+    def of(
+        cls, view: auth_service.MeView, csrf_token: str, session: MeSessionOut | None = None
+    ) -> MeOut:
         return cls(
             user=MeUserOut(id=view.user_id, email=view.email, display_name=view.display_name),
             company=MeCompanyOut(id=view.company_id, name=view.company_name),
@@ -130,6 +146,10 @@ class MeOut(ApiModel):
             stages=[_stage(s) for s in view.stages],
             csrf_token=csrf_token,
             must_change_password=view.must_change_password,
+            session=session
+            or MeSessionOut(  # 계약 커밋 자리값 — BE-2에서 세션 행의 값으로 채운다
+                idle_remaining_seconds=0, absolute_remaining_seconds=0, idle_timeout_seconds=0
+            ),
         )
 
 

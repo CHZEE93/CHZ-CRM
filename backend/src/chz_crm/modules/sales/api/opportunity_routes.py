@@ -328,7 +328,13 @@ def build_router() -> APIRouter:
     def reopen(opportunity_id: UUID, body: ReopenIn, runner: VersionedCommandRunnerDep) -> Response:
         """실패 기회 재개(영업 관리자, 사유 필수). 직전 진행 단계로 돌아가고 종료 기록을 되돌린다.
 
-        직전 단계가 비활성이면 `targetStageId`(활성 진행 단계) 필수. 보관 고객의 기회는 409 `ACCOUNT_ARCHIVED`."""
+        직전 단계가 비활성이면 `targetStageId`(활성 진행 단계) 필수. 보관 고객의 기회는 409 `ACCOUNT_ARCHIVED`.
+
+        `ownerUserId`(선택, v1.0.36 P7 §7): 재개 뒤 담당자. 지금 담당자가 비활성이면 필수(없으면 409
+        `INACTIVE_ASSIGNEE`, `nextAction: CHOOSE_ASSIGNEE`), 지금 담당자와 다르면 `opportunity.transfer`도
+        필요(403). 새 담당자가 비활성·다른 기업이면 409 `INACTIVE_ASSIGNEE`, `opportunity.read` FULL이 없으면 422
+        `ownerUserId`·`INVALID_CHOICE`. 재개를 먼저, 이관을 나중에 한 트랜잭션에서 하고 감사
+        `opportunity.reopen`·`opportunity.transfer` 두 건. 잠근 뒤 담당자가 달라졌으면 412 `VERSION_CONFLICT`."""
 
         def scope(ctx: CommandContext) -> None:
             ctx.target = service.load_for_command(
@@ -358,8 +364,8 @@ def build_router() -> APIRouter:
     ) -> Response:
         """소유자 이관(영업 관리자). 종료 기회도 가능 — 종료 실적은 종료 시 담당자에 남는다.
 
-        새 소유자는 같은 기업의 활성 사용자(아니면 409 `INACTIVE_ASSIGNEE`).
-        견적 소유자도 같은 트랜잭션에서 따라간다."""
+        새 소유자는 같은 기업의 활성 사용자(아니면 409 `INACTIVE_ASSIGNEE`)이고 `opportunity.read`를 FULL로 가져야 한다
+        (아니면 422 `ownerUserId`·`INVALID_CHOICE`, v1.0.36 P7 §6-2). 견적 소유자도 같은 트랜잭션에서 따라간다."""
 
         def scope(ctx: CommandContext) -> None:
             ctx.target = service.load_for_command(

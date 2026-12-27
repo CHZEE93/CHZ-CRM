@@ -147,10 +147,11 @@ def build_router() -> APIRouter:
         status_code=201,
         response_model=LeadDetail,
         dependencies=[Depends(LEAD_CREATE.declared)],
-        responses=problem_responses(400, 401, 403, 409, 422),
+        responses=problem_responses(400, 401, 403, 404, 409, 422),
     )
     def create_lead(body: LeadCreateIn, runner: CommandRunnerDep) -> Response:
-        """Lead 생성(201 + `Location` + `ETag`, 상태 NEW). 소유자는 같은 기업의 활성 사용자."""
+        """Lead 생성(201 + `Location` + `ETag`, 상태 NEW). 소유자는 같은 기업의 활성 사용자. 같은 `Idempotency-Key`의
+        재요청은 만든 Lead가 지금 요청자의 조회 범위 밖이면 404 `NOT_FOUND`(v1.0.36, P7 §5-7)."""
 
         def execute(ctx: CommandContext) -> CommandResult:
             return _result(ctx, leads.create_lead(ctx.session, _auth(ctx), body), status=201)
@@ -238,7 +239,13 @@ def build_router() -> APIRouter:
         responses=problem_responses(400, 401, 403, 404, 409, 412, 422, 428),
     )
     def reopen(lead_id: UUID, body: LeadReopenIn, runner: VersionedCommandRunnerDep) -> Response:
-        """부적격 재개(DISQUALIFIED → CONTACTING, 영업 관리자). 사유 필수."""
+        """부적격 재개(DISQUALIFIED → CONTACTING, 영업 관리자). 사유 필수.
+
+        `ownerUserId`(선택, v1.0.36 P7 §7): 재개 뒤 담당자. 지금 담당자가 비활성이면 필수(없으면 409
+        `INACTIVE_ASSIGNEE`, `nextAction: CHOOSE_ASSIGNEE`), 지금 담당자와 다르면 `lead.transfer`도 필요(403).
+        새 담당자가 비활성·다른 기업이면 409 `INACTIVE_ASSIGNEE`, `lead.read` FULL이 없으면 422 `ownerUserId`·
+        `INVALID_CHOICE`. 검사 순서: 권한 → 범위(404) → `If-Match` → 상태 → 담당자. 담당자 구성원을 먼저
+        잠그고(`company_membership` FOR SHARE → `lead`) 잠근 뒤 담당자가 달라졌으면 412 `VERSION_CONFLICT`."""
         return runner.run(
             Command(
                 authorize=LEAD_REOPEN.authorize,
@@ -257,7 +264,8 @@ def build_router() -> APIRouter:
     def transfer(
         lead_id: UUID, body: LeadTransferIn, runner: VersionedCommandRunnerDep
     ) -> Response:
-        """소유자 이관(영업 관리자, 열린 Lead만). 새 소유자는 같은 기업의 활성 사용자(409 `INACTIVE_ASSIGNEE`)."""
+        """소유자 이관(영업 관리자, 열린 Lead만). 새 소유자는 같은 기업의 활성 사용자(409 `INACTIVE_ASSIGNEE`)이고
+        `lead.read`를 FULL로 가져야 한다(아니면 422 `ownerUserId`·`INVALID_CHOICE`, v1.0.36 P7 §6-2)."""
 
         def scope(ctx: CommandContext) -> None:
             ctx.target = leads.load_for_transfer(

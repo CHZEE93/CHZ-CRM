@@ -873,6 +873,59 @@ export type AdminPipelineStageOut = {
 };
 
 /**
+ * AdminRoleChangeOut
+ *
+ * 역할 권한 교체(`PUT /admin/roles/{id}/permissions`)·기본값 복원 응답 = 역할 단건 + 담당자 경고(v1.0.36, P7
+ * §6-1). 경고 대상은 이 역할을 가진 활성 구성원이다. 바뀐 것이 없어도(version 그대로) 변경 뒤 상태로 계산한다.
+ */
+export type AdminRoleChangeOut = {
+    /**
+     * Assignedcount
+     */
+    assignedCount: number;
+    /**
+     * Availableactions
+     */
+    availableActions: Array<AvailableAction>;
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Isactive
+     */
+    isActive: boolean;
+    /**
+     * Issystem
+     */
+    isSystem: boolean;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Ownershipwarnings
+     */
+    ownershipWarnings: Array<OwnershipWarningOut>;
+    /**
+     * Ownershipwarningstotal
+     */
+    ownershipWarningsTotal: number;
+    /**
+     * Permissions
+     */
+    permissions: Array<RolePermissionRowOut>;
+    /**
+     * Version
+     */
+    version: number;
+};
+
+/**
  * AdminRoleDetailOut
  *
  * 역할 단건(`GET /admin/roles/{id}`)·생성·이름 변경·권한 교체 응답 + `ETag`(= `version`).
@@ -1088,6 +1141,67 @@ export type AdminUserPage = {
 };
 
 /**
+ * AdminUserRolesOut
+ *
+ * 역할 배정(`PUT /admin/users/{id}/roles`) 응답 = 사용자 단건 + 담당자 경고(v1.0.36). 경고 대상은 그 사용자 한
+ * 명뿐이다.
+ */
+export type AdminUserRolesOut = {
+    /**
+     * Availableactions
+     */
+    availableActions: Array<AvailableAction>;
+    /**
+     * Createdat
+     */
+    createdAt: string;
+    /**
+     * Deactivatedat
+     */
+    deactivatedAt: string | null;
+    /**
+     * Displayname
+     */
+    displayName: string;
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Lastloginat
+     */
+    lastLoginAt: string | null;
+    /**
+     * Mustchangepassword
+     */
+    mustChangePassword: boolean;
+    /**
+     * Ownershipwarnings
+     */
+    ownershipWarnings: Array<OwnershipWarningOut>;
+    /**
+     * Ownershipwarningstotal
+     */
+    ownershipWarningsTotal: number;
+    /**
+     * Roles
+     */
+    roles: Array<string>;
+    /**
+     * Status
+     */
+    status: 'ACTIVE' | 'INACTIVE';
+    /**
+     * Version
+     */
+    version: number;
+};
+
+/**
  * AssignableMemberList
  */
 export type AssignableMemberList = {
@@ -1105,6 +1219,14 @@ export type AssignableMemberOut = {
      * Displayname
      */
     displayName: string;
+    /**
+     * Leadtransfereligible
+     */
+    leadTransferEligible: boolean;
+    /**
+     * Opportunitytransfereligible
+     */
+    opportunityTransferEligible: boolean;
     /**
      * Roles
      */
@@ -2113,7 +2235,8 @@ export type HomeSummary = {
 /**
  * HomeTargetRef
  *
- * Task의 대상 요약(영업기회 > Lead > 고객 중 하나).
+ * Task의 대상 요약(영업기회 > Lead > 고객 중 하나). 대상이 영업기회·Lead인데 요청자가 읽을 수 없으면(범위 밖·
+ * 없어짐) `label`은 null, `restricted: true`(v1.0.36, P7 §5). 고객(ACCOUNT)은 기존 조회 규칙 그대로라 늘 false.
  */
 export type HomeTargetRef = {
     /**
@@ -2123,7 +2246,11 @@ export type HomeTargetRef = {
     /**
      * Label
      */
-    label: string;
+    label: string | null;
+    /**
+     * Restricted
+     */
+    restricted: boolean;
     /**
      * Type
      */
@@ -2672,6 +2799,10 @@ export type LeadRelatedCounts = {
  */
 export type LeadReopenIn = {
     /**
+     * Owneruserid
+     */
+    ownerUserId?: string | null;
+    /**
      * Reason
      */
     reason: string;
@@ -2726,23 +2857,29 @@ export type LineMappingOut = {
 /**
  * LinkedLeadRef
  *
- * Lead 참조 요약 `{ id, companyName }`.
+ * Lead 참조 요약 `{ id, companyName, restricted }`(v1.0.36, P7 §5). 요청자가 그 Lead를 읽을 수 없으면(범위 밖·
+ * 없어짐 — 둘을 나누지 않는다) `companyName`은 null, `restricted: true`. `id`는 늘 남는다(그 id의 조회는 404).
  */
 export type LinkedLeadRef = {
     /**
      * Companyname
      */
-    companyName: string;
+    companyName: string | null;
     /**
      * Id
      */
     id: string;
+    /**
+     * Restricted
+     */
+    restricted: boolean;
 };
 
 /**
  * LinkedOpportunityRef
  *
- * 영업기회 참조 요약 `{ id, name, opportunityNumber }` (api §5).
+ * 영업기회 참조 요약 `{ id, name, opportunityNumber, restricted }` (api §5, v1.0.36 P7 §5). 요청자가 그 영업기회를
+ * 읽을 수 없으면 `name`·`opportunityNumber`는 null, `restricted: true`. `id`는 늘 남는다.
  */
 export type LinkedOpportunityRef = {
     /**
@@ -2752,11 +2889,15 @@ export type LinkedOpportunityRef = {
     /**
      * Name
      */
-    name: string;
+    name: string | null;
     /**
      * Opportunitynumber
      */
-    opportunityNumber: string;
+    opportunityNumber: string | null;
+    /**
+     * Restricted
+     */
+    restricted: boolean;
 };
 
 /**
@@ -2967,11 +3108,33 @@ export type MeOut = {
      * Roles
      */
     roles: Array<string>;
+    session: MeSessionOut;
     /**
      * Stages
      */
     stages: Array<StageOut>;
     user: MeUserOut;
+};
+
+/**
+ * MeSessionOut
+ *
+ * 세션 남은 시간(P7 §2, v1.0.36). 시각이 아니라 **응답 시점 기준 남은 초**라 PC 시계 차이와 무관하다.
+ * 이 응답 자체가 유휴 시간을 늘렸으면(일반 요청) 늘린 뒤의 값이다.
+ */
+export type MeSessionOut = {
+    /**
+     * Absoluteremainingseconds
+     */
+    absoluteRemainingSeconds: number;
+    /**
+     * Idleremainingseconds
+     */
+    idleRemainingSeconds: number;
+    /**
+     * Idletimeoutseconds
+     */
+    idleTimeoutSeconds: number;
 };
 
 /**
@@ -3298,6 +3461,34 @@ export type OwnerSummary = {
      * Periodto
      */
     periodTo: string | null;
+};
+
+/**
+ * OwnershipWarningOut
+ *
+ * 이 변경 뒤 본인이 읽을 수 없는 종류의 열린 거래를 담당한 사람(v1.0.36, P7 §6-1, 오너 C-8 — 경고만).
+ *
+ * 건수는 **변경 뒤 상태** 기준이다: 그 사람이 읽을 수 없는 종류(Lead = `lead.read` FULL 없음, 영업기회 =
+ * `opportunity.read` FULL 없음)의 열린 건수를 실제로 센다(앞선 변경에서 이미 못 보게 된 종류도 센다). 계속 읽을 수
+ * 있는 종류는 0. 거래명은 싣지 않는다.
+ */
+export type OwnershipWarningOut = {
+    /**
+     * Displayname
+     */
+    displayName: string;
+    /**
+     * Openleads
+     */
+    openLeads: number;
+    /**
+     * Openopportunities
+     */
+    openOpportunities: number;
+    /**
+     * Userid
+     */
+    userId: string;
 };
 
 /**
@@ -4742,6 +4933,10 @@ export type RelatedRef = {
  * ReopenIn
  */
 export type ReopenIn = {
+    /**
+     * Owneruserid
+     */
+    ownerUserId?: string | null;
     /**
      * Reason
      */
@@ -8015,7 +8210,7 @@ export type RestoreRoleDefaultsApiV1AdminRolesRoleIdActionsRestoreDefaultsPostRe
     /**
      * Successful Response
      */
-    200: AdminRoleDetailOut;
+    200: AdminRoleChangeOut;
 };
 
 export type RestoreRoleDefaultsApiV1AdminRolesRoleIdActionsRestoreDefaultsPostResponse = RestoreRoleDefaultsApiV1AdminRolesRoleIdActionsRestoreDefaultsPostResponses[keyof RestoreRoleDefaultsApiV1AdminRolesRoleIdActionsRestoreDefaultsPostResponses];
@@ -8087,7 +8282,7 @@ export type ReplaceRolePermissionsApiV1AdminRolesRoleIdPermissionsPutResponses =
     /**
      * Successful Response
      */
-    200: AdminRoleDetailOut;
+    200: AdminRoleChangeOut;
 };
 
 export type ReplaceRolePermissionsApiV1AdminRolesRoleIdPermissionsPutResponse = ReplaceRolePermissionsApiV1AdminRolesRoleIdPermissionsPutResponses[keyof ReplaceRolePermissionsApiV1AdminRolesRoleIdPermissionsPutResponses];
@@ -8191,9 +8386,17 @@ export type CreateUserApiV1AdminUsersPostErrors = {
      */
     403: Problem;
     /**
+     * 업무 규칙 거부·멱등 처리 중 (IDEMPOTENCY_IN_PROGRESS, …)
+     */
+    409: Problem;
+    /**
      * 입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)
      */
     422: Problem;
+    /**
+     * 시도 제한 (RATE_LIMITED: IP 과다, ACCOUNT_LOCKED: 로그인 잠금·비밀번호 변경 오입력 한도, Retry-After)
+     */
+    429: Problem;
 };
 
 export type CreateUserApiV1AdminUsersPostError = CreateUserApiV1AdminUsersPostErrors[keyof CreateUserApiV1AdminUsersPostErrors];
@@ -8458,6 +8661,56 @@ export type ReactivateUserApiV1AdminUsersUserIdActionsReactivatePostResponses = 
 
 export type ReactivateUserApiV1AdminUsersUserIdActionsReactivatePostResponse = ReactivateUserApiV1AdminUsersUserIdActionsReactivatePostResponses[keyof ReactivateUserApiV1AdminUsersUserIdActionsReactivatePostResponses];
 
+export type UnlockLoginApiV1AdminUsersUserIdActionsUnlockLoginPostData = {
+    body?: never;
+    headers?: {
+        /**
+         * Idempotency-Key
+         *
+         * 전송 멱등 키(출력 가능한 ASCII 1~200자, 보통 UUID). 보내기마다 새 키, 응답을 못 받은 같은 본문만 같은 키로 재전송. 같은 키·같은 요청이면 첫 성공 응답을 재생, 같은 키·다른 요청이면 422 IDEMPOTENCY_KEY_REUSED, 앞 요청이 처리 중이면 409 IDEMPOTENCY_IN_PROGRESS.
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path: {
+        /**
+         * User Id
+         */
+        user_id: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/users/{user_id}/actions/unlock-login';
+};
+
+export type UnlockLoginApiV1AdminUsersUserIdActionsUnlockLoginPostErrors = {
+    /**
+     * 인증 필요·세션 만료 (UNAUTHENTICATED, SESSION_EXPIRED)
+     */
+    401: Problem;
+    /**
+     * 권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)
+     */
+    403: Problem;
+    /**
+     * 없음 또는 범위 밖
+     */
+    404: Problem;
+    /**
+     * 입력 검증 실패 (VALIDATION_ERROR + errors[].code, IDEMPOTENCY_KEY_REUSED)
+     */
+    422: Problem;
+};
+
+export type UnlockLoginApiV1AdminUsersUserIdActionsUnlockLoginPostError = UnlockLoginApiV1AdminUsersUserIdActionsUnlockLoginPostErrors[keyof UnlockLoginApiV1AdminUsersUserIdActionsUnlockLoginPostErrors];
+
+export type UnlockLoginApiV1AdminUsersUserIdActionsUnlockLoginPostResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type UnlockLoginApiV1AdminUsersUserIdActionsUnlockLoginPostResponse = UnlockLoginApiV1AdminUsersUserIdActionsUnlockLoginPostResponses[keyof UnlockLoginApiV1AdminUsersUserIdActionsUnlockLoginPostResponses];
+
 export type AssignRolesApiV1AdminUsersUserIdRolesPutData = {
     body: UserRolesIn;
     headers?: {
@@ -8521,7 +8774,7 @@ export type AssignRolesApiV1AdminUsersUserIdRolesPutResponses = {
     /**
      * Successful Response
      */
-    200: AdminUserOut;
+    200: AdminUserRolesOut;
 };
 
 export type AssignRolesApiV1AdminUsersUserIdRolesPutResponse = AssignRolesApiV1AdminUsersUserIdRolesPutResponses[keyof AssignRolesApiV1AdminUsersUserIdRolesPutResponses];
@@ -10178,6 +10431,10 @@ export type CreateLeadApiV1LeadsPostErrors = {
      * 권한 없음·CSRF 토큰 없음·불일치 (FORBIDDEN, CSRF_FAILED)
      */
     403: Problem;
+    /**
+     * 없음 또는 범위 밖
+     */
+    404: Problem;
     /**
      * 업무 규칙 거부·멱등 처리 중 (IDEMPOTENCY_IN_PROGRESS, …)
      */
