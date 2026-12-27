@@ -421,12 +421,20 @@ def unlock_account(
     now: datetime,
     actor_user_id: UUID,
     settings: Settings,
+    company_id: UUID | None = None,
 ) -> bool:
-    """운영 관리자의 수동 잠금 해제(owner-decisions §6). 잠겨 있지 않으면 False."""
+    """운영 관리자의 수동 잠금 해제(owner-decisions §6). 잠겨 있지 않으면 False. `company_id`는 해제한 관리 행위의
+    기업(보안 이벤트에 남긴다)."""
     from chz_crm.modules.iam.application import auth_service
 
     return auth_service.unlock_account(
-        session, hooks, user_id=user_id, now=now, actor_user_id=actor_user_id, settings=settings
+        session,
+        hooks,
+        user_id=user_id,
+        now=now,
+        actor_user_id=actor_user_id,
+        settings=settings,
+        company_id=company_id,
     )
 
 

@@ -423,3 +423,38 @@ def test_manual_unlock_racing_a_failure(
         outcomes.add((code, row["failed_count"], len(manual)))
     allowed = {(401, 1, 1), (429, 0, 1)} if seeded == 5 else {(401, 1, 0), (401, 0, 1)}
     assert outcomes <= allowed, outcomes
+
+
+def test_expired_unlock_event_pairs_with_the_lock_and_names_the_login_company(
+    auth: AuthApp, account: Account
+) -> None:
+    """만료 해제(LOCK_EXPIRED)는 잠금 이벤트와 같은 이메일 키로 짝지어지고, 계정이 있으면 로그인 성공 이벤트와 같은
+    기본 기업(`company_id`)을 남긴다. 없는 계정은 기업이 없다(잠금·해제 모두 이메일 키로만)."""
+    auth.recorder.events.clear()
+    for i in range(5):
+        login(auth.client, account, f"bad-{i}")
+    (locked,) = [e for e in auth.recorder.events if e.event_type is E.ACCOUNT_LOCKED]
+    auth.clock.advance(timedelta(minutes=1))
+    auth.recorder.events.clear()
+    assert login(auth.client, account, "again").status_code == 401
+    (unlocked,) = [e for e in auth.recorder.events if e.event_type is E.ACCOUNT_UNLOCKED]
+    assert unlocked.reason is SecurityEventReason.LOCK_EXPIRED
+    assert locked.email_hmac and unlocked.email_hmac == locked.email_hmac
+    assert unlocked.email_masked == locked.email_masked
+    assert unlocked.user_id == account.user_id
+    assert unlocked.company_id == account.company_id
+
+    ghost = Account(
+        user_id=account.user_id,
+        company_id=account.company_id,
+        email=f"ghost-{new_id().hex[-10:]}@f04.test",
+        password="",
+    )
+    auth.recorder.events.clear()
+    for i in range(5):
+        login(auth.client, ghost, f"bad-{i}")
+    auth.clock.advance(timedelta(minutes=1))
+    auth.recorder.events.clear()
+    login(auth.client, ghost, "again")
+    (gone,) = [e for e in auth.recorder.events if e.event_type is E.ACCOUNT_UNLOCKED]
+    assert gone.company_id is None and gone.user_id is None and gone.email_hmac

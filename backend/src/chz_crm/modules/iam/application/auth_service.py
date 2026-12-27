@@ -230,7 +230,12 @@ def _apply_attempt(
         return _Verdict(ok=False, reason=Reason.ACCOUNT_LOCKED, retry_after=max(1, wait))
     state, expired = _settle(throttle, policy, now)
     if expired:
-        event(EventType.ACCOUNT_UNLOCKED, Reason.LOCK_EXPIRED)
+        # 잠금 이벤트와 같은 이메일 키 + 계정이 있으면 로그인 성공 이벤트와 같은 기본 기업(기업별 조회에서 보이게)
+        event(
+            EventType.ACCOUNT_UNLOCKED,
+            Reason.LOCK_EXPIRED,
+            company_id=candidate.company_id if candidate is not None else None,
+        )
 
     reason: Reason | None = None
     user: AppUser | None = None
@@ -538,11 +543,15 @@ def unlock_account(
     now: datetime,
     actor_user_id: UUID,
     settings: Settings,
+    company_id: UUID | None = None,
 ) -> bool:
     """운영 관리자의 수동 잠금 해제(owner-decisions §6·§8 C-5, P7 §3). 그 사용자 이메일 키의 로그인 실패 횟수·잠금을
     지운다(잠겨 있지 않아도 횟수는 0 — P7 §3-5 "초기화: 수동 해제"). 잠겨 있었을 때만 True와 보안 이벤트
     `ACCOUNT_UNLOCKED`(사유 `MANUAL`, 행위자)를 남긴다. 비밀번호 변경 오입력 잠금(다른 키)은 건드리지 않는다.
     `settings`는 실패 제한 키(HMAC 비밀 키)를 얻는 데 쓴다.
+
+    이벤트는 잠금 이벤트(`ACCOUNT_LOCKED`)와 같은 이메일 키(`email_hmac`·`email_masked`)로 짝지어지고, `company_id`는
+    해제한 관리 행위의 기업이다(대상은 그 기업의 구성원 — 기업별 감사 조회에서 보이게, P7 검수 보완).
 
     호출하는 쪽 트랜잭션(관리 행위 `POST /admin/users/{id}/actions/unlock-login`)에서 부르고, 보안 이벤트도 같은
     세션에 기록한다(행위가 롤백되면 함께 롤백). 키 행을 잠근 뒤 판단하므로 같은 키의 로그인 시도와는 행 잠금 순서로
@@ -551,9 +560,8 @@ def unlock_account(
     user = repo.get_user(session, user_id)
     if user is None:
         return False
-    key = tokens.login_key(
-        policy_from_settings(settings).throttle_secret, normalize_email(user.email)
-    )
+    normalized = normalize_email(user.email)
+    key = tokens.login_key(policy_from_settings(settings).throttle_secret, normalized)
     throttle = repo.lock_throttle(session, key, now)
     was_locked = LockoutState(throttle.failed_count, throttle.locked_until).is_locked(now)
     session.delete(throttle)  # 횟수·잠금 초기화 = 행 삭제(방금 만든 빈 행도 남기지 않는다)
@@ -566,6 +574,9 @@ def unlock_account(
             event_type=EventType.ACCOUNT_UNLOCKED,
             occurred_at=now,
             user_id=user_id,
+            company_id=company_id,
+            email_hmac=key,
+            email_masked=mask_email(normalized),
             reason=Reason.MANUAL,
             actor_user_id=actor_user_id,
         ),

@@ -899,6 +899,7 @@ def build_router() -> APIRouter:
                 now=ctx.now,
                 actor_user_id=ctx.tenant.user_id,
                 settings=request.app.state.settings,
+                company_id=row.membership.company_id,
             )
             return CommandResult(None, status=204)
 
