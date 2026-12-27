@@ -48,12 +48,12 @@ chapters:
           - "「이메일」 칸에 회사 이메일을 입력합니다."
           - "「비밀번호」 칸에 비밀번호를 입력합니다."
           - "「로그인」 버튼을 누릅니다."
+          # 출처: docs/ux/screen-spec-draft.md §2(홈), 캡처 menus.json(운영 관리자에게는 「홈」 메뉴가 없다)
+          - "로그인하면 「홈」이 열립니다. 홈에 표시할 업무가 없는 사용자(예: 운영 관리자)는 첫 번째 메뉴 화면이 열립니다."
         textFrom: [0-home]
         notes:
           # 출처: docs/ux/screen-spec-draft.md §14.1(오너 결정 — 같은 계정 연속 20회 실패 시 1분 잠금), docs/architecture/api-conventions.md §6
           - "같은 계정으로 연속 20번 실패하면 1분 동안 로그인할 수 없습니다."
-          # 출처: docs/ux/screen-spec-draft.md §2(홈), 캡처 menus.json(운영 관리자에게는 「홈」 메뉴가 없다)
-          - "로그인하면 「홈」이 열립니다. 홈에 표시할 업무가 없는 사용자(예: 운영 관리자)는 첫 번째 메뉴 화면이 열립니다."
         tips:
           # 출처: docs/ux/screen-spec-draft.md §10(유휴 30분 — 오너 결정 DE-1, 절대 만료 12시간)
           - "30분 동안 조작이 없으면 로그인 창이 다시 뜨고, 로그인한 지 12시간이 지나면 다시 로그인해야 합니다."
@@ -62,7 +62,7 @@ chapters:
         title: 첫 로그인에서 비밀번호 바꾸기
         roles: [모든 사용자]
         screenshot: 0-password-change
-        crop: { x: 380, y: 240, w: 680, h: 448 }
+        crop: { x: 265, y: 150, w: 910, h: 600 }
         marks:
           - { key: current, step: 1 }
           - { key: next, step: 2 }
@@ -144,10 +144,12 @@ chapters:
           - "「비밀번호」를 입력합니다."
           - "「로그인」을 누르고, 실패한 작업은 직접 다시 실행합니다. 자동으로 다시 보내지 않습니다."
           - "작업을 그만두려면 「로그인 화면으로」를 누릅니다."
-        notes:
           # 다른 사용자 동작의 출처: docs/ux/screen-spec-draft.md §10(세션 만료), fix/qa2-p6 @ 968e8c7(frontend/src/auth/RequireAuth.tsx — 병합 전)
           - "같은 사용자로 로그인하면 작업하던 화면을 이어서 씁니다."
           - "다른 사용자로 로그인하면 이전 사용자의 화면과 입력은 사라지고 「홈」(홈에 표시할 업무가 없으면 첫 번째 메뉴)으로 갑니다. 뒤로 가기로도 이전 사용자의 화면은 다시 열리지 않습니다."
+        tips:
+          # 출처: docs/ux/screen-spec-draft.md §10 뒤로 가기 복원(fix/qa2-p6 @ 4b6a76e — 병합 전)
+          - "다른 사이트에 갔다가 뒤로 돌아오면 화면을 새로 읽습니다. 저장하지 않은 입력은 사라지니 먼저 저장합니다."
         textFrom: [0-home]
 
       - id: role-menus
@@ -158,8 +160,8 @@ chapters:
           # 출처: docs/architecture/api-conventions.md §3.2(권한 표). 아래 표는 캡처 때 각 역할로 로그인해 읽은 실제 메뉴다
           - "권한이 없는 메뉴는 보이지 않습니다. ● 표시가 그 역할에게 보이는 메뉴입니다."
         tips:
-          - "다른 역할의 화면을 보려면 로그아웃한 뒤 그 역할의 계정으로 다시 로그인합니다."
-          - "표는 기본 역할 4종 기준입니다. 운영 관리자가 권한을 바꾸면 보이는 메뉴가 달라질 수 있습니다."
+          - "다른 역할의 화면은 그 역할의 계정으로 다시 로그인해 봅니다."
+          - "표는 기본 역할 4종 기준이며, 권한을 바꾸면 달라질 수 있습니다."
 
   # ============================================================ 1 고객사·담당자
   - no: 1
@@ -208,7 +210,7 @@ chapters:
         title: 같은 등록번호 중복 확인
         roles: [영업 담당자, 영업 관리자]
         screenshot: 1-account-dup
-        crop: { x: 380, y: 270, w: 680, h: 448 }
+        crop: { x: 105, y: 40, w: 1230, h: 815 }
         textFrom: [1-account-dup-leave]
         marks:
           - { key: regno, step: 1 }
@@ -240,7 +242,7 @@ chapters:
         title: 고객사 수정하기
         roles: [영업 담당자, 영업 관리자]
         screenshot: 1-account-edit
-        crop: { x: 380, y: 452, w: 680, h: 448 }
+        crop: { x: 190, y: 100, w: 1062, h: 700 }
         marks:
           - { key: phone, step: 2 }
           - { key: save, step: 3 }
@@ -253,7 +255,7 @@ chapters:
         title: 담당자 추가하기
         roles: [영업 담당자, 영업 관리자]
         screenshot: 1-contact-new
-        crop: { x: 322, y: 267, w: 796, h: 525 }
+        crop: { x: 265, y: 152, w: 910, h: 600 }
         textFrom: [1-account-more-menu]
         marks:
           - { key: name, step: 3 }
@@ -550,7 +552,7 @@ chapters:
         title: 활동 기록하기
         roles: [영업 담당자, 영업 관리자]
         screenshot: 4-activity-new
-        crop: { x: 277, y: 227, w: 886, h: 584 }
+        crop: { x: 242, y: 135, w: 955, h: 630 }
         marks:
           - { key: subject, step: 3 }
           - { key: submit, step: 5 }
@@ -824,7 +826,7 @@ chapters:
         title: 발송 기록 남기기
         roles: [영업 담당자]
         screenshot: 6-quote-send
-        crop: { x: 380, y: 320, w: 680, h: 448 }
+        crop: { x: 380, y: 226, w: 680, h: 448 }
         textFrom: [6-quote-accept]
         marks:
           - { key: memo, step: 2 }
@@ -842,7 +844,7 @@ chapters:
         title: 고객 수락 기록하기
         roles: [영업 담당자]
         screenshot: 6-quote-accept
-        crop: { x: 279, y: 253, w: 881, h: 581 }
+        crop: { x: 203, y: 112, w: 1034, h: 682 }
         marks:
           - { key: contact, step: 2 }
           - { key: channel, step: 3 }
@@ -957,7 +959,7 @@ chapters:
         title: 품목 매핑 등록하기
         roles: [연동 운영자]
         screenshot: 7-mapping-item
-        crop: { x: 380, y: 307, w: 680, h: 448 }
+        crop: { x: 380, y: 240, w: 680, h: 448 }
         marks:
           - { key: item, step: 2 }
           - { key: uom, step: 3 }
@@ -1236,11 +1238,12 @@ chapters:
           - "조회 권한을 빼거나 좁히면, 거기에 묶인 권한도 「함께 빠짐」 등으로 표시되고 함께 바뀝니다."
           - "아래 「변경 요약」을 확인합니다."
           - "「권한 저장」을 누릅니다. 저장하지 않으려면 「되돌리기」를 누릅니다."
+          - "범위를 기업 전체로 넓히면 다른 담당자의 기록까지 볼 수 있게 되므로, 저장 전에 확인 창이 뜹니다."
+          - "권한을 늘려 준 사용자에게는 새로 고침하거나 다시 로그인하라고 알려 줍니다."
         notes:
           # 출처: docs/architecture/api-conventions.md(역할 권한 — 다음 요청부터 적용), frontend/src/admin/roleText.ts(자기 역할 잠금)
-          - "바꾼 권한은 그 역할 사용자의 다음 요청부터 적용됩니다. 「권한을 늘리면 해당 사용자는 새로 고침하거나 다시 로그인한 뒤에 메뉴가 보입니다.」"
+          - "바꾼 권한은 그 역할 사용자의 다음 요청부터 적용됩니다."
           - "자신에게 배정된 역할과 운영 관리자 역할의 권한은 바꿀 수 없습니다. 자기 역할은 다른 관리자에게 요청합니다."
-          - "범위를 기업 전체로 넓히면 다른 담당자의 기록까지 볼 수 있게 되므로, 저장 전에 확인 창이 뜹니다."
 
       - id: roles-state
         title: 역할 이름 변경·비활성화·기본값 복원
@@ -1299,7 +1302,7 @@ chapters:
         title: 기업 설정
         roles: [운영 관리자]
         screenshot: 9-company
-        crop: { x: 313, y: 0, w: 680, h: 448 }
+        crop: { x: 113, y: 40, w: 728, h: 480 }
         marks:
           - { key: save, step: 3 }
         steps:
@@ -1319,6 +1322,8 @@ chapters:
           - "왼쪽 메뉴에서 「관리」를 열고 「Audit Log」를 누릅니다."
           - "「시작일」·「종료일」·「행위자」·「대상 종류」로 기록을 좁힙니다."
           - "표에서 「시각」·「대상」·「변경 요약」·「사유」·「요청 참조」를 확인합니다."
+          # 출처: frontend/src/styles/crm-ext.css(.c-gridbody overflow: auto) — 폭 1440 캡처에서는 오른쪽 두 열이 화면 밖이다
+          - "오른쪽 열이 보이지 않으면 표를 옆으로 밀어 봅니다."
         notes:
           - "행위 이름과 변경 내용은 시스템 표기 그대로 보입니다. 문의할 때는 「요청 참조」를 함께 알려 줍니다."
 
