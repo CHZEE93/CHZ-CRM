@@ -67,6 +67,7 @@ function fakeServer() {
     onlyAdmin: boolean;
     createConflict: boolean;
     createLimited: boolean;
+    warnings?: { userId: string; displayName: string; openLeads: number; openOpportunities: number }[];
     unlockFail?: 403 | 404 | 'network';
     unlockHold?: Promise<void>;
     listFail: boolean;
@@ -175,6 +176,8 @@ function fakeServer() {
       } else if (one[2] === '/roles') {
         if (mode.rejectRole) return rejected();
         u.roles = (body as { roles: string[] }).roles;
+        u.version += 1;
+        return json({ ...out(u), ownershipWarnings: mode.warnings ?? [], ownershipWarningsTotal: mode.warnings?.length ?? 0 }, 200, { ETag: `"${u.version}"` });
       } else {
         Object.assign(u, body);
       }
@@ -796,5 +799,24 @@ describe('로그인 잠금 해제 (P7 §3, C-5)', () => {
     expect(await within(drawer()).findByRole('alert')).toBeTruthy();
     expect(screen.queryByText(DONE)).toBeNull();
     expect(button().getAttribute('aria-disabled')).toBeNull();
+  });
+});
+
+describe('역할 배정 뒤 담당자 경고 (P7 §6)', () => {
+  it('서랍에 경고가 남고 닫을 수 있다', async () => {
+    server.mode.warnings = [{ userId: ID(3), displayName: '사용자 3', openLeads: 3, openOpportunities: 0 }];
+    const { user } = await openDrawer(3);
+    await user.click(within(drawer()).getByRole('button', { name: '역할 변경' }));
+    const d = await screen.findByRole('dialog', { name: /역할/ });
+    await user.click(await within(d).findByRole('checkbox', { name: '영업 관리자' }));
+    await user.click(within(d).getByRole('button', { name: /저장|변경/ }));
+    const w = await waitFor(() => {
+      const el = drawer().querySelector<HTMLElement>('[data-slot="ownership-warnings"]');
+      expect(el).toBeTruthy();
+      return el!;
+    });
+    expect(w.textContent).toContain('저장했습니다. 사용자 3 님이 담당한 Lead 3건을 본인이 볼 수 없습니다.');
+    await user.click(within(w).getByRole('button', { name: '닫기' }));
+    expect(drawer().querySelector('[data-slot="ownership-warnings"]')).toBeNull();
   });
 });

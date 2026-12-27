@@ -1122,3 +1122,60 @@ describe('권한 없음', () => {
     expect(paths.filter((p) => p.startsWith('PUT'))).toHaveLength(1);
   });
 });
+
+describe('저장 뒤 담당자 경고 (P7 §6, C-8 — 막지 않고 경고만)', () => {
+  const who = (displayName: string, openLeads: number, openOpportunities: number) => ({ userId: `u-${displayName}`, displayName, openLeads, openOpportunities });
+  const GUIDE = '영업 관리자에게 알려 Lead·영업기회 화면에서 다른 담당자에게 넘기게 해 주세요.';
+  const warning = () => document.querySelector<HTMLElement>('[data-slot="ownership-warnings"]');
+  const answer = (srv: Server, list: ReturnType<typeof who>[], total = list.length) => {
+    const r = srv.role('r-custom');
+    srv.mode.next = () => srv.reply(json({ ...r, version: r.version + 1, ownershipWarnings: list, ownershipWarningsTotal: total }, 200, { ETag: `"${r.version + 1}"` }));
+  };
+  async function save(list: ReturnType<typeof who>[], total?: number) {
+    const srv = fakeServer();
+    const { user } = await openRole(srv);
+    await user.selectOptions(select('lead.read'), '');
+    answer(srv, list, total);
+    await user.click(saveButton());
+    await screen.findByText("'지원 담당' 역할의 권한을 저장했습니다.");
+    return { srv, user };
+  }
+
+  it('한 명: 설계의 문장 그대로, 닫으면 사라진다', async () => {
+    const { user } = await save([who('김담당', 3, 5)]);
+    expect(warning()!.getAttribute('role')).toBe('alert');
+    expect(warning()!.textContent).toContain(`저장했습니다. 김담당 님이 담당한 Lead 3건, 영업기회 5건을 본인이 볼 수 없습니다. ${GUIDE}`);
+    await user.click(within(warning()!).getByRole('button', { name: '닫기' }));
+    expect(warning()).toBeNull();
+  });
+
+  it('0건인 종류는 적지 않고, 여러 명은 목록과 나머지 인원 — 거래명은 없다', async () => {
+    await save([who('김담당', 2, 0), who('이담당', 0, 1)], 53);
+    const items = [...warning()!.querySelectorAll('li')].map((li) => li.textContent);
+    expect(items).toEqual(['김담당 님: Lead 2건', '이담당 님: 영업기회 1건', '외 51명']);
+    expect(warning()!.textContent).toContain('저장했습니다. 다음 담당자는 담당한 거래를 본인이 볼 수 없습니다.');
+    expect(warning()!.textContent).toContain(GUIDE);
+  });
+
+  it('경고가 없으면 아무것도 없다', async () => {
+    await save([]);
+    expect(warning()).toBeNull();
+  });
+
+  it('다른 역할로 옮기면 사라진다', async () => {
+    const { user } = await save([who('김담당', 1, 0)]);
+    await user.click(document.querySelector<HTMLElement>('[data-role-id="r-rep"]')!);
+    await waitFor(() => expect(warning()).toBeNull());
+  });
+
+  it('기본값 복원 응답의 경고도 보인다', async () => {
+    const srv = fakeServer();
+    srv.role('r-custom').availableActions = [...actions(), { action: 'restore-defaults', enabled: true, reasonCode: null }];
+    const { user } = await openRole(srv);
+    await user.click(document.querySelector<HTMLElement>('[data-action="restore-defaults"]')!);
+    const d = await screen.findByRole('dialog');
+    answer(srv, [who('김담당', 0, 4)]);
+    await user.click(within(d).getByRole('button', { name: '기본값 복원' }));
+    await waitFor(() => expect(warning()?.textContent).toContain('김담당 님이 담당한 영업기회 4건을 본인이 볼 수 없습니다.'));
+  });
+});

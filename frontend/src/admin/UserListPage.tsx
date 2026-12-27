@@ -5,6 +5,7 @@
  * `enabled:false`(자기 자신·마지막 관리자)는 버튼 단계에서 비활성 + 사유. 삭제는 없다 — 비활성만.
  * 주 버튼 `＋ 사용자 등록`은 `admin.user.manage`가 있을 때만(화면 권한과 같다).
  */
+import { OwnershipWarningBanner, warningsOf, type Warnings } from './OwnershipWarnings';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
@@ -203,6 +204,7 @@ function Loaded({ u, roles, timezone, onClose }: { u: AdminUserDetail; roles?: r
   const flow = useModalFlow<Flow>();
   const settle = useSettleFocus({ open: flow.key !== null, version: u.version, find: drawerNextTarget });
   const [busy, setBusy] = useState(false);
+  const [warnings, setWarnings] = useState<Warnings | null>(null);
   const [toggleError, setToggleError] = useState<unknown>(null);
   const [headerError, setHeaderError] = useState<unknown>(null);
   /** 비활성화가 409 OPEN_RECORDS_OWNED로 거부됐을 때 받은 건수·상한(이관 단계) */
@@ -293,11 +295,13 @@ function Loaded({ u, roles, timezone, onClose }: { u: AdminUserDetail; roles?: r
             onAction={(a) => {
               setHeaderError(null);
               if (a.action === 'unlock-login') return void unlock();
+              setWarnings(null);
               flow.open(a.action === 'update' ? 'rename' : a.action === 'assign-roles' ? 'roles' : 'toggle');
             }}
           />
         }
       >
+        {warnings && <OwnershipWarningBanner warnings={warnings} onClose={() => setWarnings(null)} />}
         {headerError !== null && <HeaderError error={headerError} region="user-detail" onAction={() => { setHeaderError(null); void refresh(); }} onDismiss={() => setHeaderError(null)} />}
         <dl className="c-kv c-narrow">
           <dt>이메일</dt>
@@ -347,7 +351,10 @@ function Loaded({ u, roles, timezone, onClose }: { u: AdminUserDetail; roles?: r
           }}
           onClose={flow.close}
           returnFocus={flow.returnFocus}
-          onSaved={(s) => saved(`'${s.displayName}' 사용자의 역할을 바꿨습니다. 해당 사용자는 다시 로그인해야 합니다.`)}
+          onSaved={(s) => {
+            setWarnings(warningsOf(s));
+            saved(`'${s.displayName}' 사용자의 역할을 바꿨습니다. 해당 사용자는 다시 로그인해야 합니다.`);
+          }}
         />
       )}
       {flow.key === 'transfer' && owned && (

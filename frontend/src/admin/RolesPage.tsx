@@ -8,6 +8,7 @@
  *   저장        `update-permissions`가 허용할 때 전체 교체(If-Match). 저장 전 변경 요약, 넓히는 변경이 있으면 확인 창
  *   상태·복원    `deactivate`·`reactivate`·`restore-defaults` — `RoleActionDialog`
  */
+import { OwnershipWarningBanner, warningsOf, type Warnings } from './OwnershipWarnings';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
@@ -209,6 +210,8 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
   const [rowErrors, setRowErrors] = useState<Readonly<Record<string, string>>>({});
   const [reloaded, setReloaded] = useState(false);
   const [failures, setFailures] = useState(0);
+  /** 저장·복원 응답의 담당자 경고(P7 §6). 역할을 옮기면 이 패널이 새로 만들어져 사라진다 */
+  const [warnings, setWarnings] = useState<Warnings | null>(null);
   // 보이는 변경이 있는 동안에만 고치기 시작한 때의 값을 붙든다
   const held = !!draft && changedRows(draft.base.permissions, effectiveOf(draft.base.permissions, draft.picked).changes).length > 0;
   const view = held ? draft!.base : role;
@@ -294,10 +297,12 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
     setBusy(true);
     clearErrors();
     setReloaded(false);
+    setWarnings(null);
     const body = replacementOf(rows, changes);
     try {
       const res = await putPermissions(api, view, body);
       qc.setQueryData(queryKeys.detail(ROLES_RESOURCE, view.id), res);
+      setWarnings(warningsOf(res.data));
       setDraft(null);
       resetAnnouncement();
       refreshRoleData(qc);
@@ -360,6 +365,7 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
             {a.reason}
           </p>
         ))}
+      {warnings && <OwnershipWarningBanner warnings={warnings} onClose={() => setWarnings(null)} />}
       {/* 낭독용(늘 있는 영역) — 눈으로 보는 목록은 아래 */}
       <p className="c-sr" role="status" data-slot="cascade-announce">
         {announcement}
@@ -521,6 +527,7 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
             clearErrors();
             refreshRoleData(qc);
             void auth?.refresh().catch(() => undefined);
+            setWarnings(warningsOf(res.data));
             // 이미 기본값이면 version이 그대로다 — 연 버튼이 남아 있으므로 거기로 돌아간다
             if (res.data.version === before) flow.close();
             else {

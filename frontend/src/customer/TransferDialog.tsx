@@ -1,7 +1,7 @@
 /**
  * 소유자 이관 모달 (screen-spec §6, V1-FE-b) — 고객사·담당자 상세 `⋯` → `소유자 이관`(`availableActions`의 `transfer`가 있을 때만).
  *
- *   새 소유자*  구성원 조회(`assignable-members`)로 고른다. 현재 소유자는 선택지에서 뺀다. 이름 · 역할을 함께 보인다.
+ *   새 소유자*  구성원 조회(`assignable-members`)로 고른다(Lead·영업기회는 종류별 이관 자격이 있는 사람만). 현재 소유자는 선택지에서 뺀다. 이름 · 역할을 함께 보인다.
  *   요청        `POST …/actions/transfer` `{ ownerUserId }` + If-Match(지금 보는 상세의 version) + 새 멱등 키. 계약에 사유 필드는 없다(`TransferIn`).
  *   오류        412 `최신 내용 불러오기`(상세를 다시 읽고 다음 제출부터 새 버전) · 409 `INACTIVE_ASSIGNEE`(비활성 사용자 — 필드 아래) · 403 등은 모달 배너(FE-03e 공통).
  *   성공        토스트 + 조회 캐시 무효화 → 호출부가 모달을 내리고 초점을 돌린다. 이관 뒤 내 접근 수준이 SUMMARY가 되면 상세가 요약 보기로 바뀐다(호출부).
@@ -84,7 +84,9 @@ export function TransferDialog({ target, onClose, returnFocus, onDone }: Props) 
       if (latest) setVersion(latest.version);
     },
   });
-  const others = members.data?.filter((m) => m.userId !== detail.owner.id) ?? [];
+  // Lead·영업기회는 조회 권한이 있는 사람만 받을 수 있다(P7 §6-2) — 판정은 조회의 종류별 값. 고객사·담당자는 그대로
+  const candidates = members.data?.filter((m) => (kind === 'lead' ? m.leadTransferEligible : kind === 'opportunity' ? m.opportunityTransferEligible : true));
+  const others = candidates?.filter((m) => m.userId !== detail.owner.id) ?? [];
   const blockedReason = members.isPending || members.isError ? TRANSFER_TEXT.loading : others.length === 0 ? TRANSFER_TEXT.none : null;
 
   return (
@@ -108,7 +110,7 @@ export function TransferDialog({ target, onClose, returnFocus, onDone }: Props) 
         region="owner-select"
         noun="소유자 목록"
         required
-        query={members}
+        query={{ ...members, data: candidates } as typeof members}
         toOption={(m) => ({ value: m.userId, label: memberLabel(m) })}
         exclude={detail.owner.id}
         placeholder="구성원 선택"
