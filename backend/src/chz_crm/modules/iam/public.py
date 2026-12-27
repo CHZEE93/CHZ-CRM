@@ -317,6 +317,19 @@ def lock_assignable_members(
     rbac_admin.lock_assignable_members(session, company_id=company_id, user_ids=user_ids)
 
 
+def can_own_kind(
+    session: Session, *, company_id: UUID, user_id: UUID, read_permission: str
+) -> bool:
+    """Lead·영업기회를 받을 수 있는가(P7 §6-2, 단건 이관·재개 담당자): 활성 구성원 + 활성 역할로 `read_permission`
+    (`lead.read`·`opportunity.read`) FULL. 거짓이면 호출자가 422 `ownerUserId`·`INVALID_CHOICE`를 낸다.
+    `lock_assignable_member`로 받는 사람을 잠근 뒤에 부른다. 판정 원천은 `transferEligible`과 같은 함수다."""
+    from chz_crm.modules.iam.application import rbac_admin
+
+    return rbac_admin.can_own_kind(
+        session, company_id=company_id, user_id=user_id, read_permission=read_permission
+    )
+
+
 # ---------------------------------------------------------------- 기준 정보 (F-08)
 
 
@@ -822,6 +835,7 @@ __all__ = [
     "allocate_gapless_number",
     "assign_roles",
     "business_year",
+    "can_own_kind",
     "check_route_access",
     "code_values",
     "company_base_currency",

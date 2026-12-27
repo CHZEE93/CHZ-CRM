@@ -246,12 +246,19 @@ def build_router() -> APIRouter:
         새 담당자가 비활성·다른 기업이면 409 `INACTIVE_ASSIGNEE`, `lead.read` FULL이 없으면 422 `ownerUserId`·
         `INVALID_CHOICE`. 검사 순서: 권한 → 범위(404) → `If-Match` → 상태 → 담당자. 담당자 구성원을 먼저
         잠그고(`company_membership` FOR SHARE → `lead`) 잠근 뒤 담당자가 달라졌으면 412 `VERSION_CONFLICT`."""
+
+        def scope(ctx: CommandContext) -> None:
+            ctx.target = leads.load_for_reopen(ctx.session, _auth(ctx), lead_id, body)
+
+        def execute(ctx: CommandContext) -> CommandResult:
+            return _result(ctx, leads.reopen(ctx.session, _auth(ctx), ctx.target, body))
+
         return runner.run(
             Command(
                 authorize=LEAD_REOPEN.authorize,
-                scope=_scope(lead_id, "lead.reopen"),
-                current_version=lambda ctx: ctx.target.version,
-                execute=lambda ctx: _result(ctx, leads.reopen(ctx.session, ctx.target, body)),
+                scope=scope,
+                current_version=lambda ctx: ctx.target.lead.version,
+                execute=execute,
             )
         )
 

@@ -337,18 +337,19 @@ def build_router() -> APIRouter:
         `opportunity.reopen`·`opportunity.transfer` 두 건. 잠근 뒤 담당자가 달라졌으면 412 `VERSION_CONFLICT`."""
 
         def scope(ctx: CommandContext) -> None:
-            ctx.target = service.load_for_command(
-                ctx.session, _auth(ctx), opportunity_id, "opportunity.reopen", lock_account=True
-            )
+            ctx.target = service.load_for_reopen(ctx.session, _auth(ctx), opportunity_id, body)
 
         def execute(ctx: CommandContext) -> CommandResult:
-            return _result(ctx, service.reopen(ctx.session, ctx.target, body))
+            return _result(
+                ctx,
+                service.reopen(ctx.session, _auth(ctx), ctx.target, body, hooks=ctx.hooks),
+            )
 
         return runner.run(
             Command(
                 authorize=OPPORTUNITY_REOPEN.authorize,
                 scope=scope,
-                current_version=lambda ctx: ctx.target.version,
+                current_version=lambda ctx: ctx.target.opportunity.version,
                 execute=execute,
             )
         )

@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
@@ -17,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from chz_crm.modules.iam import public as iam
 from chz_crm.modules.sales.application import lead_errors as err
+from chz_crm.modules.sales.application import reopen_owner
 from chz_crm.modules.sales.application.lead_access import LEAD_SCOPE, row_level
 from chz_crm.modules.sales.application.lead_checks import (
     check_email,
@@ -260,18 +262,57 @@ def disqualify(session: Session, lead: Lead, body: LeadDisqualifyIn) -> Lead:
     return lead
 
 
-def reopen(session: Session, lead: Lead, body: LeadReopenIn) -> Lead:
-    """DISQUALIFIED → CONTACTING(영업 관리자, 사유 필수). 부적격 사유·메모는 지우고 감사에 남긴다."""
+@dataclass(frozen=True)
+class ReopenTarget:
+    lead: Lead
+    owner: reopen_owner.OwnerChoice
+
+
+REOPEN_OWNER = reopen_owner.OwnerRule("lead.transfer", "lead.read", "Lead", row_level)
+
+
+def load_for_reopen(
+    session: Session, authorization: iam.Authorization, lead_id: UUID, body: LeadReopenIn
+) -> ReopenTarget:
+    """재개 대상(P7 §7): 범위 확인(404) → 최종 담당자 `company_membership FOR SHARE`(실패는 미룬다) →
+    `lead FOR UPDATE` → 잠근 뒤 범위 재확인."""
+    owner_read: UUID = find_lead(session, lead_id, authorization, "lead.reopen").owner_user_id
+    owner = reopen_owner.lock_owner(
+        session, authorization, requested=body.owner_user_id, owner_read=owner_read
+    )
+    return ReopenTarget(load_for_command(session, authorization, lead_id, "lead.reopen"), owner)
+
+
+def reopen(
+    session: Session, authorization: iam.Authorization, target: ReopenTarget, body: LeadReopenIn
+) -> Lead:
+    """DISQUALIFIED → CONTACTING(영업 관리자, 사유 필수). 부적격 사유·메모는 지우고 감사에 남긴다.
+
+    확인 순서(P7 §7): 상태 → 담당자(412·403·409) → 입력(사유·`ownerUserId` 422를 함께). 담당자가 바뀌면 재개 뒤
+    이관하고 감사 `lead.reopen`·`lead.transfer` 두 건을 같은 추적 id로 남긴다."""
+    lead = target.lead
     _check(lead, LeadAction.REOPEN)
+    errors = _Errors()
+    errors.items.extend(
+        reopen_owner.check_owner(
+            session,
+            authorization,
+            target.owner,
+            REOPEN_OWNER,
+            current_owner=lead.owner_user_id,
+            current_version=lead.version,
+        )
+    )
     reason = clean(body.reason)
     if reason is None:
-        raise err.validation_error("reason", "REASON_REQUIRED", "재개 사유를 입력해 주세요.")
+        errors.add("reason", "REASON_REQUIRED", "재개 사유를 입력해 주세요.")
+    errors.raise_if_any()
     lead.status = LeadStatus.CONTACTING.value
     lead.disqualify_reason_code = None
     lead.disqualify_note = None
     session.flush()
     record_audit(session, "lead.reopen", lead, context=AuditContext(reason=reason))
-    return lead
+    return transfer(session, lead, target.owner.owner)
 
 
 # ---------------------------------------------------------------- 이관

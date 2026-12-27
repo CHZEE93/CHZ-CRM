@@ -28,6 +28,7 @@ from sqlalchemy.orm import Session
 from chz_crm.modules.customer import public as customer
 from chz_crm.modules.iam import public as iam
 from chz_crm.modules.sales.application import opportunity_errors as err
+from chz_crm.modules.sales.application import reopen_owner
 from chz_crm.modules.sales.application import stages as stage_repo
 from chz_crm.modules.sales.application.opportunity_access import OPPORTUNITY_SCOPE, row_level
 from chz_crm.modules.sales.application.opportunity_dto import (
@@ -598,12 +599,50 @@ def lose(
     return opportunity
 
 
-def reopen(session: Session, opportunity: Opportunity, body: ReopenIn) -> Opportunity:
+@dataclass(frozen=True)
+class ReopenTarget:
+    opportunity: Opportunity
+    owner: reopen_owner.OwnerChoice
+
+
+REOPEN_OWNER = reopen_owner.OwnerRule(
+    "opportunity.transfer", "opportunity.read", "영업기회", row_level
+)
+
+
+def load_for_reopen(
+    session: Session, authorization: iam.Authorization, opportunity_id: UUID, body: ReopenIn
+) -> ReopenTarget:
+    """재개 대상(P7 §7): 범위 확인(404) → 최종 담당자 `company_membership FOR SHARE`(실패는 미룬다) →
+    `account FOR SHARE`(보관이면 409) → `opportunity FOR UPDATE` → 잠근 뒤 범위 재확인."""
+    found, _ = OPPORTUNITY_SCOPE.get(session, opportunity_id, authorization, "opportunity.reopen")
+    owner_read: UUID = found.owner_user_id
+    owner = reopen_owner.lock_owner(
+        session, authorization, requested=body.owner_user_id, owner_read=owner_read
+    )
+    locked = load_for_command(
+        session, authorization, opportunity_id, "opportunity.reopen", lock_account=True
+    )
+    return ReopenTarget(locked, owner)
+
+
+def reopen(
+    session: Session,
+    authorization: iam.Authorization,
+    prepared: ReopenTarget,
+    body: ReopenIn,
+    *,
+    hooks: HookRegistry,
+) -> Opportunity:
     """LOST → 직전 진행 단계(영업 관리자 + 사유). 종료 실적(`closed_at`·`closed_owner_user_id`)을 되돌린다.
 
-    `account FOR SHARE`(보관 고객이면 409) → `opportunity FOR UPDATE`를 잡은 뒤 부른다.
+    `load_for_reopen`(담당자 membership → account → opportunity)을 잡은 뒤 부른다.
     P6 B-7: 상태 확인 전에 `pipeline FOR SHARE` → 단계를 새로 읽는다(직전 단계가 막 꺼졌으면 `targetStageId` 필수).
+    P7 §7: 상태 → 담당자(412·403·409) → 입력(사유·단계·`ownerUserId` 422를 함께). 담당자가 바뀌면 **재개 뒤 이관**
+    (이관의 견적 동기화가 `quotation`을 잠그므로 `pipeline`보다 뒤, rules §3.1), 이력 REOPEN·TRANSFER와 감사
+    `opportunity.reopen`·`opportunity.transfer` 두 건.
     """
+    opportunity = prepared.opportunity
     stage_repo.lock_pipeline_for_placement(session)
     stages = stage_repo.stages_by_id(
         session,
@@ -618,6 +657,8 @@ def reopen(session: Session, opportunity: Opportunity, body: ReopenIn) -> Opport
     last_open = (
         stages.get(opportunity.last_open_stage_id) if opportunity.last_open_stage_id else None
     )
+    errors: Errors = []
+    chosen = None
     try:
         chosen = rules.plan_reopen(
             opportunity.status,
@@ -626,7 +667,21 @@ def reopen(session: Session, opportunity: Opportunity, body: ReopenIn) -> Opport
             reason=body.reason,
         )
     except rules.RuleViolation as exc:
-        raise err.from_rule(exc) from None
+        if exc.field is None:  # 상태 — 담당자보다 먼저
+            raise err.from_rule(exc) from None
+        errors.append((exc.field, exc.code, exc.message))
+    owner_errors = reopen_owner.check_owner(
+        session,
+        authorization,
+        prepared.owner,
+        REOPEN_OWNER,
+        current_owner=opportunity.owner_user_id,
+        current_version=opportunity.version,
+    )
+    if (
+        chosen is None or errors or owner_errors
+    ):  # 입력 오류는 모두 한 번에(chosen이 없으면 errors가 있다)
+        raise err.validation_errors(errors + owner_errors)
     reason = _text(body.reason)
     from_stage = opportunity.stage_id
     opportunity.stage_id = chosen.id
@@ -645,7 +700,7 @@ def reopen(session: Session, opportunity: Opportunity, body: ReopenIn) -> Opport
         reason=reason,
     )
     record_audit(session, "opportunity.reopen", opportunity, context=AuditContext(reason=reason))
-    return opportunity
+    return transfer(session, opportunity, prepared.owner.owner, hooks=hooks)
 
 
 def transfer(
