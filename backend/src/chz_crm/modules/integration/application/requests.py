@@ -8,7 +8,8 @@
   않는다. 요청 행은 `version`만 올린다(If-Match 대상, 다른 운영자의 동시 정정을 412로). PROCESSING(Worker가 처리 중 —
   점유 토큰이 `version`)·SUCCEEDED(종결)는 409 `INTEGRATION_NOT_RETRYABLE`.
 
-잠금: 대상 `integration_request FOR UPDATE`(rules §3.1 순서상 업무 행 중 마지막) — 매핑 행은 그 뒤에 쓴다.
+잠금: 대상 `integration_request FOR UPDATE`(rules §3.1 순서상 업무 행 중 마지막) → 대상 매핑(`mappings.lock_changes` —
+마스터 단위 정정과 같은 행·어드바이저리 잠금, P7-BE-1 M2). 기다리는 동안 매핑이 바뀌었으면 412 `VERSION_CONFLICT`.
 """
 
 from __future__ import annotations
@@ -64,6 +65,7 @@ from chz_crm.shared.api_model import AvailableAction
 from chz_crm.shared.audit import AuditContext, record_audit
 from chz_crm.shared.errors import ApiError, FieldError
 from chz_crm.shared.listing import FieldType, FilterField, ListQuery, ListSpec, PageMode, SortField
+from chz_crm.shared.uow import VersionConflict
 
 RETRY = "retry"
 UPDATE_MAPPINGS = "update-mappings"
@@ -280,6 +282,14 @@ def update_mappings(
             )
         )
 
+    # 대상 매핑을 마스터 단위 정정과 같은 잠금으로 잡고 다시 읽는다(P7-BE-1 M2). 기다리는 동안 다른 쪽이 같은 대상을
+    # 등록·정정해 커밋했으면 본 적 없는 값을 덮어쓰지 않고 412(If-Match 단계 — 규칙 422보다 먼저)
+    if not mappings.lock_changes(session, changes):
+        raise VersionConflict(
+            "매핑 정정 중 같은 대상의 매핑이 먼저 바뀌었다",
+            entity="external_ref",
+            entity_id=request.id,
+        )
     # 같은 ERP ID가 다른 CRM 엔터티에 이미 연결됐거나 이번 본문 안에서 겹치면 거부(UNIQUE external_id)
     errors.extend(mappings.duplicate_errors(session, changes))
     if errors:

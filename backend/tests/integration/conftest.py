@@ -104,11 +104,11 @@ class Rig:
 
     # ------------------------------------------------------------ 준비
 
-    def accepted(self, company: str = "A") -> UUID:
-        """견적을 발송 상태로 만들고 실제 수락 API로 수락 → 생긴 수주 요청 id."""
+    def accepted(self, company: str = "A", *, quote: dict[str, Any] | None = None) -> UUID:
+        """견적(없으면 새 견적)을 발송 상태로 만들고 실제 수락 API로 수락 → 생긴 수주 요청 id."""
         env = self.env
         rep = env.user(company, "rep")
-        quote = new_quote(env, company)
+        quote = quote or new_quote(env, company)
         prepare(env, quote, "SENT", company=company)
         contact = create_contact(rep, quote["account"]["id"])
         rev = rep.get(f"/api/v1/quotations/{quote['id']}/revisions/1").json()
