@@ -191,6 +191,78 @@ ROLE_GRANTS: Mapping[RoleCode, tuple[Grant, ...]]
 PERMISSIONS, ROLE_GRANTS = _build()
 
 
+#: 권한의 사람이 읽는 이름(P7-BE-1, PM A안) — 편집표 `label`과 역할 규칙 422·안내 문구가 쓴다. 표시용이며 권한
+#: 판단에 쓰지 않는다. 값은 화면 표기(`frontend/src/admin/permissionLabels.ts`)와 글자 그대로 같다. 권한표(`_TABLE`)에
+#: 권한을 더하면 여기에도 더한다(빠지면 `tests/admin/test_permission_labels.py`가 실패한다).
+PERMISSION_LABELS: Mapping[str, str] = {
+    "account.read": "고객 조회·검색",
+    "account.create": "고객 생성",
+    "account.update": "고객 수정",
+    "account.archive": "고객 보관",
+    "account.reactivate": "보관 고객 재활성화",
+    "account.transfer": "고객 소유자 이관",
+    "contact.read": "담당자 조회",
+    "contact.create": "담당자 생성",
+    "contact.update": "담당자 수정",
+    "contact.transfer": "담당자 소유자 이관",
+    "contact.deactivate": "담당자 비활성화",
+    "contact.reactivate": "담당자 재활성화",
+    "lead.read": "Lead 조회",
+    "lead.create": "Lead 생성",
+    "lead.update": "Lead 수정",
+    "lead.transition": "Lead 접촉 시작·적격·부적격 처리",
+    "lead.reopen": "부적격 Lead 재개",
+    "lead.convert": "Lead 전환",
+    "lead.transfer": "Lead 이관",
+    "opportunity.read": "영업기회 조회",
+    "opportunity.create": "영업기회 생성",
+    "opportunity.update": "영업기회 수정",
+    "opportunity.change_stage": "진행 단계 이동",
+    "opportunity.lose": "실패 처리",
+    "opportunity.reopen": "실패한 영업기회 재개",
+    "opportunity.transfer": "영업기회 이관",
+    "activity.read": "활동 조회",
+    "activity.create": "활동 기록",
+    "activity.update": "활동 수정",
+    "task.read": "Task 조회",
+    "task.create": "Task 생성",
+    "task.update": "Task 제목·설명 수정",
+    "task.complete": "Task 완료",
+    "task.cancel": "Task 취소",
+    "task.change_due": "Task 기한 변경",
+    "task.reassign": "Task 재배정",
+    "quotation.read": "견적 조회",
+    "quotation.create": "견적 작성·개정",
+    "quotation.submit": "견적 승인 요청",
+    "quotation.withdraw": "견적 철회",
+    "quotation.approve": "견적 승인·반려",
+    "quotation.send": "견적 발송 기록",
+    "quotation.accept": "고객 수락·거절 기록",
+    "quotation.evidence.read": "수락 증빙 참조 조회",
+    "catalog.read": "상품 조회",
+    "catalog.manage": "상품 생성·수정·활성 전환",
+    "report.read": "대시보드 보기",
+    "integration.read": "연동 요청 조회",
+    "integration.retry": "연동 재시도",
+    "integration.mapping.manage": "ERP 매핑 등록·정정",
+    "audit.read": "감사 기록 조회",
+    "admin.user.manage": "사용자 관리",
+    "admin.role.manage": "역할·권한 관리",
+    "admin.company.manage": "기업 설정",
+    "admin.code.manage": "공통 코드 관리",
+    "admin.pipeline.manage": "파이프라인 단계 관리",
+}
+
+#: 범위의 사람이 읽는 표기(P7-BE-1) — 사람이 읽는 문구는 모두 이 값을 쓴다(화면 `roles.ts` `SCOPE_LABEL`과 같다).
+#: TEAM은 P1이라 표기가 없다.
+SCOPE_LABELS: Mapping[Scope, str] = {Scope.OWN: "본인", Scope.COMPANY: "기업 전체"}
+
+
+def permission_label(permission: str) -> str:
+    """권한 표시 이름. 권한 목록에 있는 권한은 모두 이름이 있다(시험으로 보장 — 없으면 KeyError)."""
+    return PERMISSION_LABELS[permission]
+
+
 def check_permission(permission: str) -> str:
     if permission not in PERMISSIONS:
         raise UnknownPermission(f"권한 목록에 없는 권한: {permission!r} (iam.domain.rbac._TABLE)")

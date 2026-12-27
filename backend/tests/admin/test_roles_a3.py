@@ -138,19 +138,19 @@ def test_quotation_reads_are_bound_to_opportunity_read_chained() -> None:
         [],
     )
     assert [(v.field, v.message) for v in violations] == [
-        ("permissions[1]", "opportunity.read 권한의 범위(본인(OWN))보다 넓게 줄 수 없습니다."),
-        ("permissions[2]", "quotation.read 권한의 범위(본인(OWN))보다 넓게 줄 수 없습니다."),
+        ("permissions[1]", "'영업기회 조회' 권한의 범위(본인)보다 넓게 줄 수 없습니다."),
+        ("permissions[2]", "'견적 조회' 권한의 범위(본인)보다 넓게 줄 수 없습니다."),
         (
             "permissions[3]",
-            "opportunity.read·quotation.read 권한의 범위 중 좁은 쪽(본인(OWN))보다 넓게 줄 수 없습니다.",
+            "'영업기회 조회', '견적 조회' 권한의 범위 중 좁은 쪽(본인)보다 넓게 줄 수 없습니다.",
         ),
     ]
     _, violations = role_rules.check_replacement(
         [("quotation.read", "OWN"), ("quotation.create", "OWN")], []
     )
     assert [(v.field, v.message) for v in violations] == [
-        ("permissions[0]", "opportunity.read 권한(전체 보기)이 없어 이 권한을 줄 수 없습니다."),
-        ("permissions[1]", "quotation.read 권한(전체 보기)이 없어 이 권한을 줄 수 없습니다."),
+        ("permissions[0]", "'영업기회 조회' 권한(전체 보기)이 없어 이 권한을 줄 수 없습니다."),
+        ("permissions[1]", "'견적 조회' 권한(전체 보기)이 없어 이 권한을 줄 수 없습니다."),
     ]
     ok, violations = role_rules.check_replacement(
         [
@@ -197,7 +197,7 @@ def test_notice_is_only_on_the_integration_read_row(env: Env) -> None:
         notices = {r["permission"]: r["notice"] for r in role["permissions"] if r["notice"]}
         assert notices == {"integration.read": role_rules.INTEGRATION_READ_NOTICE}, code
     assert role_rules.INTEGRATION_READ_NOTICE == (
-        "회사 전체 연동 요청의 견적 내용(고객, 금액, 단가)이 보입니다."
+        "기업 전체 연동 요청의 견적 내용(고객, 금액, 단가)이 보입니다."
     )
     custom = new_role(admin, "INTEGRATION_OPERATOR")
     assert {r["permission"] for r in custom["permissions"] if r["notice"]} == {"integration.read"}

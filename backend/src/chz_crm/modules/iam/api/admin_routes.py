@@ -55,7 +55,12 @@ from chz_crm.modules.iam.application import (
 from chz_crm.modules.iam.application.permissions import Permission, context_authorization
 from chz_crm.modules.iam.domain import role_rules
 from chz_crm.modules.iam.domain.owned_records import OwnedRecordKind
-from chz_crm.modules.iam.domain.rbac import PERMISSION_ORDER, Authorization, Grant
+from chz_crm.modules.iam.domain.rbac import (
+    PERMISSION_ORDER,
+    Authorization,
+    Grant,
+    permission_label,
+)
 from chz_crm.shared.api_model import AvailableAction
 from chz_crm.shared.command import (
     Command,
@@ -229,6 +234,7 @@ def role_out(view: role_admin.RoleView) -> AdminRoleDetailOut:
         rows.append(
             RolePermissionRowOut(
                 permission=permission,
+                label=permission_label(permission),
                 grants=_grants_out(view.grants, permission),
                 default_grants=(
                     _grants_out(defaults, permission) if defaults is not None else None

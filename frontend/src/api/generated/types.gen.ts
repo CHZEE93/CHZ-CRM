@@ -4930,6 +4930,10 @@ export type RolePermissionRowOut = {
      */
     grants: Array<RoleGrantOut>;
     /**
+     * Label
+     */
+    label: string;
+    /**
      * Lockedmessage
      */
     lockedMessage: string | null;
