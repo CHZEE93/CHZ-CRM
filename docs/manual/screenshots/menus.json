@@ -204,6 +204,11 @@
   ],
   "operator": [
     {
+      "label": "홈",
+      "group": false,
+      "child": false
+    },
+    {
       "label": "상품",
       "group": false,
       "child": false

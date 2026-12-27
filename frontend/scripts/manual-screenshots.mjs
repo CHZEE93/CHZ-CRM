@@ -287,6 +287,37 @@ async function main() {
     await must('적격', call(R, 'POST', `/leads/${leads[2].id}/actions/qualify`, undefined, `/leads/${leads[2].id}`));
     menus.rep = await readMenu(R);
 
+    // ============================================================ 0장 홈: 승인 요청이 남아 있고 Task가 열려 있는 지금 찍는다
+    // 오늘 할 일 영역이 비지 않게 오늘(기업 시간대) 기한 Task를 하나 둔다
+    const todayKst = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date());
+    await must('Task', call(R, 'POST', '/tasks', { title: '한빛정밀 방문 일정 확정', dueDate: todayKst, accountId: hanbit.acc.id }));
+    const snapHome = async (page, name, area) => {
+      await page.goto(`${base}/`, { waitUntil: 'networkidle' });
+      await page.locator(`[data-screen="home"] [data-area="${area}"] tbody tr`).first().waitFor();
+      await snap(page, name, { areas: page.locator(`[data-area="${area}"]`), refresh: page.getByRole('button', { name: '새로고침' }), nav: page.getByRole('navigation', { name: '주 메뉴' }).getByRole('link', { name: '홈' }) });
+    };
+    await step('0-home', () => snapHome(R, '0-home', 'today'));
+    await step('0-home-manager', async () => {
+      const m = await newContext(browser, base, MGR);
+      ctxs.push(m.ctx);
+      await snapHome(m.page, '0-home-manager', 'pendingApproval');
+      await m.ctx.close();
+    });
+    // 세션 만료 창: 입력 중에 쿠키를 지우고 저장하면 401 → 입력하던 화면 위에 로그인 창
+    await step('0-session-expired', async () => {
+      const s = await newContext(browser, base, REP);
+      ctxs.push(s.ctx);
+      await s.page.goto(`${base}/accounts`, { waitUntil: 'networkidle' });
+      await s.page.getByRole('button', { name: '＋ 신규 고객사' }).click();
+      await s.page.getByRole('dialog', { name: '고객사를 등록합니다.' }).getByLabel('표시명').fill('해오름 테크');
+      await s.ctx.clearCookies();
+      await s.page.getByRole('dialog', { name: '고객사를 등록합니다.' }).getByRole('button', { name: '등록완료' }).click();
+      const form = s.page.locator('[data-slot="session-expired-form"]');
+      await form.waitFor();
+      await snap(s.page, '0-session-expired', { password: form.getByLabel('비밀번호'), login: form.locator('[data-action="submit"]'), leave: form.locator('[data-action="to-login"]') });
+      await s.ctx.close();
+    });
+
     // ============================================================ 1장 고객사·담당자
     await step('1-accounts-list', async () => {
       await R.goto(`${base}/accounts`, { waitUntil: 'networkidle' });
@@ -684,6 +715,19 @@ async function main() {
       }
       throw new Error(`시간 초과: ${what}`);
     };
+    // 매핑을 등록하기 전에 찍어야 「미매핑」이 보인다. 창은 저장하지 않고 닫는다
+    await step('7-erp-mapping', async () => {
+      await O.goto(`${base}/admin/erp-mapping`, { waitUntil: 'networkidle' });
+      await O.locator('tr[data-row-id]').first().waitFor();
+      const row = O.locator('tr[data-row-id] [data-row-link]').first();
+      await snap(O, '7-erp-mapping', { target: O.getByRole('radiogroup', { name: '대상' }), search: O.getByRole('textbox', { name: '매핑 검색' }), mapping: O.getByRole('radiogroup', { name: '매핑 여부' }), row });
+      await row.click();
+      const d = dialog(O);
+      await d.getByLabel(/대상 Item/).waitFor();
+      await snap(O, '7-erp-mapping-form', { item: d.getByLabel(/대상 Item/), uom: d.getByLabel(/동등 단위/), submit: d.getByRole('button', { name: '매핑 등록' }) });
+      await d.getByRole('button', { name: '취소' }).click();
+      await d.waitFor({ state: 'hidden', timeout: 10000 });
+    });
     await step('7-integrations-list', async () => {
       await until(async () => ((await detailOf()).status === 'ACTION_REQUIRED' ? true : null), '조치 필요');
       await O.goto(`${base}/admin/integrations`, { waitUntil: 'networkidle' });
@@ -752,10 +796,6 @@ async function main() {
       await R.locator('tr[data-row-id]').first().waitFor();
       await snap(R, '0-layout', { nav: R.getByRole('navigation', { name: '주 메뉴' }), search: R.locator('[data-slot="global-search"]'), settings: R.getByRole('link', { name: '환경설정' }), logout: R.locator('[data-action="logout"]') });
     });
-    await step('10-home-placeholder', async () => {
-      await R.goto(`${base}/`, { waitUntil: 'networkidle' });
-      await snap(R, '10-home-placeholder', {});
-    });
     await step('0-settings', async () => {
       await R.goto(`${base}/settings`, { waitUntil: 'networkidle' });
       await snap(R, '0-settings', { theme: R.getByRole('radiogroup').first() });
@@ -780,6 +820,14 @@ async function main() {
       await A.goto(`${base}/admin/codes`, { waitUntil: 'networkidle' });
       await snap(A, '9-codes', { add: A.getByRole('button', { name: /코드 추가/ }), groups: A.getByText('코드 그룹', { exact: true }), edit: A.getByRole('button', { name: /코드 편집/ }).first() });
     });
+    await step('9-code-edit', async () => {
+      await A.getByRole('button', { name: /코드 편집/ }).first().click();
+      const d = dialog(A);
+      await d.locator('[data-slot="code-actions"]').waitFor();
+      await snap(A, '9-code-edit', { actions: d.locator('[data-slot="code-actions"]'), save: d.getByRole('button', { name: '저장' }) });
+      await d.getByRole('button', { name: '취소' }).click();
+      await d.waitFor({ state: 'hidden', timeout: 10000 });
+    });
     await step('9-company', async () => {
       await A.goto(`${base}/admin/company`, { waitUntil: 'networkidle' });
       await snap(A, '9-company', { save: A.getByRole('button', { name: '변경사항 저장' }) });
@@ -788,9 +836,59 @@ async function main() {
       await A.goto(`${base}/admin/audit-log`, { waitUntil: 'networkidle' });
       await snap(A, '9-audit', { table: A.locator('table').first() });
     });
-    await step('10-placeholder', async () => {
+    // 역할·권한: 기본 역할은 바꾸지 않고, 복사해 만든 새 역할에서만 고친다(저장하지 않는다)
+    const rolePanel = A.locator('[data-record="role"]');
+    await step('9-roles', async () => {
       await A.goto(`${base}/admin/roles`, { waitUntil: 'networkidle' });
-      await snap(A, '10-placeholder', {});
+      await A.locator('[data-role-id]', { hasText: '영업 담당자' }).click();
+      await rolePanel.locator('#role-name', { hasText: '영업 담당자' }).waitFor();
+      await rolePanel.locator('[data-slot="role-permissions"] select').first().waitFor();
+      await snap(A, '9-roles', { list: A.locator('nav[aria-labelledby="role-list-title"]'), table: rolePanel.locator('[data-slot="role-permissions"]'), copy: rolePanel.getByRole('button', { name: '이 역할 복사' }) });
+    });
+    await step('9-roles-copy', async () => {
+      await rolePanel.getByRole('button', { name: '이 역할 복사' }).click();
+      const d = dialog(A);
+      await d.getByLabel(/새 역할 이름/).fill('내근 영업');
+      await snap(A, '9-roles-copy', { name: d.getByLabel(/새 역할 이름/), submit: d.getByRole('button', { name: '만들기' }) });
+      await d.getByRole('button', { name: '만들기' }).click();
+      await rolePanel.locator('#role-name', { hasText: '내근 영업' }).waitFor({ timeout: 10000 });
+    });
+    await step('9-roles-edit', async () => {
+      await A.goto(A.url(), { waitUntil: 'networkidle' }); // 복사 안내(토스트)가 화면을 가리지 않게 다시 연다
+      const scope = rolePanel.getByRole('combobox', { name: '활동 조회 범위' }); // 고객·담당자 조회는 잠겨 있어 활동 조회로 보인다
+      await scope.selectOption('');
+      const save = rolePanel.locator('[data-action="update-permissions"]');
+      await rolePanel.locator('[data-slot="change-summary"]').waitFor();
+      await scope.scrollIntoViewIfNeeded();
+      await save.scrollIntoViewIfNeeded();
+      await snap(A, '9-roles-edit', { scope, summary: rolePanel.locator('[data-slot="change-summary"]'), save });
+      await rolePanel.locator('[data-action="discard"]').click();
+      await rolePanel.locator('[data-slot="change-summary"]').waitFor({ state: 'hidden' });
+    });
+    await step('9-roles-deactivate', async () => {
+      await A.goto(A.url(), { waitUntil: 'networkidle' });
+      await rolePanel.locator('#role-name', { hasText: '내근 영업' }).waitFor();
+      const off = rolePanel.getByRole('button', { name: '비활성화' });
+      await snap(A, '9-roles-state', { rename: rolePanel.getByRole('button', { name: '이름 변경' }), off });
+      await off.click();
+      const d = dialog(A);
+      await snap(A, '9-roles-deactivate', { confirm: d.getByRole('button', { name: '비활성화' }) });
+      await d.locator('[data-action="role-action-cancel"]').click();
+      await d.waitFor({ state: 'hidden', timeout: 10000 });
+    });
+    // 파이프라인 단계: 저장하지 않는다(3장의 칸반·단계 바가 달라지지 않게)
+    await step('9-pipeline', async () => {
+      await A.goto(`${base}/admin/pipeline`, { waitUntil: 'networkidle' });
+      await A.locator('tr[data-row-id]').first().waitFor();
+      await snap(A, '9-pipeline', { add: A.locator('[data-action="new-stage"]'), edit: A.locator('tr[data-row-id] [data-action="update"]').first(), order: A.getByRole('button', { name: /순서 바꾸기/ }).first() });
+    });
+    await step('9-pipeline-edit', async () => {
+      await A.locator('[data-action="new-stage"]').click();
+      const d = dialog(A);
+      await d.getByLabel(/표시명/).fill('현장 실사');
+      await snap(A, '9-pipeline-edit', { label: d.getByLabel(/표시명/), send: d.getByLabel('이 단계에서 견적 발송 가능'), submit: d.getByRole('button', { name: '저장' }) });
+      await d.getByRole('button', { name: '취소' }).click();
+      await A.getByRole('button', { name: '버리고 닫기' }).click();
     });
     writeFileSync(path.join(SHOTS, 'menus.json'), JSON.stringify(menus, null, 2) + '\n');
   } finally {
