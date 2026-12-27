@@ -115,6 +115,9 @@ class SecurityEventType(enum.StrEnum):
     PASSWORD_CHANGED = "PASSWORD_CHANGED"  # noqa: S105 - 이벤트 유형(비밀값 아님)
     #: 현재 비밀번호가 틀려 거부된 변경 시도
     PASSWORD_CHANGE_FAILED = "PASSWORD_CHANGE_FAILED"  # noqa: S105 - 이벤트 유형(비밀값 아님)
+    #: 관리자의 사용자 등록 거절(P7 §4·C-6, PM 판정): 이메일 거절(409)과 거절 한도 초과(429)를 사유로 나눈다.
+    #: 이메일 원문은 남기지 않는다(HMAC·가린 이메일). 다른 기업 사용자를 가리킬 수 있어 `user_id`도 비운다
+    USER_CREATE_REJECTED = "USER_CREATE_REJECTED"
 
 
 class SecurityEventReason(enum.StrEnum):
@@ -131,6 +134,9 @@ class SecurityEventReason(enum.StrEnum):
     # ACCOUNT_UNLOCKED
     LOCK_EXPIRED = "LOCK_EXPIRED"
     MANUAL = "MANUAL"
+    # USER_CREATE_REJECTED — 응답 코드와 같은 이름
+    EMAIL_ALREADY_REGISTERED = "EMAIL_ALREADY_REGISTERED"
+    RATE_LIMITED = "RATE_LIMITED"
 
 
 @dataclass(frozen=True)

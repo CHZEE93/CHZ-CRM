@@ -109,6 +109,10 @@ class Settings(BaseSettings):
     #: 같은 IP의 로그인 시도 허용 횟수(창마다). 넘으면 429 RATE_LIMITED (분당 20회)
     login_ip_max_attempts: int = Field(default=20, ge=1)
     login_ip_window_seconds: int = Field(default=60, ge=1)
+    #: 관리자 한 명의 사용자 등록 거절(409 `EMAIL_ALREADY_REGISTERED`) 허용 건수(창마다). 닿으면 등록 요청을 이메일 조회
+    #: 전에 429 RATE_LIMITED (P7 §4·C-6: 1시간 10건). 정상 등록은 세지 않는다. 프로세스 메모리(재시작하면 0)
+    user_create_reject_max: int = Field(default=10, ge=1)
+    user_create_reject_window_seconds: int = Field(default=3600, ge=1)
     #: 리버스 프록시가 넣는 클라이언트 IP 헤더(예: X-Real-IP). 비우면 TCP 연결 주소를 쓴다.
     #: 프록시가 이 헤더를 항상 덮어쓰는 배치에서만 설정한다(클라이언트가 위조할 수 있으므로).
     auth_client_ip_header: str | None = None

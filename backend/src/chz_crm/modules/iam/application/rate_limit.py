@@ -1,4 +1,5 @@
-"""같은 IP의 로그인 시도 제한 (owner-decisions §6: 분당 20회 초과 → 429 `RATE_LIMITED`).
+"""같은 IP의 로그인 시도 제한(owner-decisions §6: 분당 20회 초과 → 429 `RATE_LIMITED`)과 관리자별 사용자 등록 거절 제한
+(P7 §4·C-6: 1시간 거절 10건 → 429 `RATE_LIMITED`, 거절만 센다 — `retry_after` + `add`).
 
 프로세스 메모리의 고정 길이 슬라이딩 창이다. 시각은 요청의 업무 시각(Clock)을 받아 테스트에서 옮길 수 있다.
 판단(F-04): API 프로세스가 여러 개면 프로세스마다 따로 센다(MVP는 단일 API 프로세스 가정, architecture §1).
@@ -25,17 +26,37 @@ class LoginRateLimiter:
     def hit(self, key: str, now: datetime) -> int | None:
         """시도 1회를 센다. 허용이면 None, 초과면 다시 시도할 수 있을 때까지의 초(`Retry-After`)."""
         with self._lock:
-            hits = self._hits.setdefault(key, deque())
-            cutoff = now - self.window
-            while hits and hits[0] <= cutoff:
-                hits.popleft()
-            if len(hits) >= self.max_attempts:
-                wait = (hits[0] + self.window - now).total_seconds()
-                return max(1, math.ceil(wait))
-            hits.append(now)
-            if len(self._hits) > _MAX_TRACKED_KEYS:
-                self._prune(cutoff)
+            wait = self._wait(key, now)
+            if wait is None:
+                self._add(key, now)
+            return wait
+
+    def retry_after(self, key: str, now: datetime) -> int | None:
+        """세지 않고 판단만 한다(한도에 닿았으면 남은 초). 거절만 세는 제한(사용자 등록 P7 §4)이 `add`와 함께 쓴다."""
+        with self._lock:
+            return self._wait(key, now)
+
+    def add(self, key: str, now: datetime) -> None:
+        """판단 없이 1회를 센다(거절이 난 뒤)."""
+        with self._lock:
+            self._add(key, now)
+
+    def _wait(self, key: str, now: datetime) -> int | None:
+        hits = self._hits.get(key)
+        if not hits:
             return None
+        cutoff = now - self.window
+        while hits and hits[0] <= cutoff:
+            hits.popleft()
+        if len(hits) >= self.max_attempts:
+            wait = (hits[0] + self.window - now).total_seconds()
+            return max(1, math.ceil(wait))
+        return None
+
+    def _add(self, key: str, now: datetime) -> None:
+        self._hits.setdefault(key, deque()).append(now)
+        if len(self._hits) > _MAX_TRACKED_KEYS:
+            self._prune(now - self.window)
 
     def _prune(self, cutoff: datetime) -> None:
         for key in [k for k, v in self._hits.items() if not v or v[-1] <= cutoff]:

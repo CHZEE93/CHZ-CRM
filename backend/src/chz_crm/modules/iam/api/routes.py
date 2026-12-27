@@ -386,4 +386,9 @@ def install_auth(app: FastAPI, *, prefix: str) -> None:
         max_attempts=settings.login_ip_max_attempts,
         window=timedelta(seconds=settings.login_ip_window_seconds),
     )
+    # 관리자별 사용자 등록 거절 제한(P7 §4·C-6) — 거절만 센다(`retry_after` + `add`, admin_routes.create_user)
+    app.state.user_create_reject_limiter = LoginRateLimiter(
+        max_attempts=settings.user_create_reject_max,
+        window=timedelta(seconds=settings.user_create_reject_window_seconds),
+    )
     app.include_router(router, prefix=prefix)

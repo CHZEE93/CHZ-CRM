@@ -88,12 +88,16 @@ def invalid_many(errors: Sequence[tuple[str, str, str]]) -> ApiError:
     )
 
 
+#: 등록할 수 없는 이메일의 중립 문구(P7 §4·C-6): 같은 기업·다른 기업·비활성·시스템 사용자를 구분하지 않는다
+EMAIL_REJECTED_DETAIL = "이 이메일로는 등록할 수 없습니다. 이메일을 확인해 주세요."
+
+
 def _email_taken() -> ApiError:
     return ApiError(
         409,
         "EMAIL_ALREADY_REGISTERED",
         "Conflict",
-        detail="이미 등록된 이메일입니다. 다른 이메일을 입력해 주세요.",
+        detail=EMAIL_REJECTED_DETAIL,
     )
 
 
