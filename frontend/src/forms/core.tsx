@@ -103,6 +103,8 @@ export interface AppFormOptions<V extends FieldValues, T> {
   nextActionLabels?: Record<string, string>;
   /** 필드 칸 아래에 보일 409 응답 코드 → 폼 필드 이름(예: `EMAIL_ALREADY_REGISTERED` → `email`). 입력은 그대로 두고 배너는 없다 */
   fieldForCode?: Record<string, string>;
+  /** 오류를 보일 문구를 이 화면 기준으로 고를 때(기본 `describeError`) */
+  describe?: typeof describeError;
 }
 
 export interface AppForm<V extends FieldValues> {
@@ -191,7 +193,7 @@ export function useAppForm<V extends FieldValues, T = unknown>(options: AppFormO
 
   const fail = useCallback(
     (e: unknown, sub: Submission<T> | null) => {
-      const d = describeError(e);
+      const d = (optsRef.current.describe ?? describeError)(e);
       const codeField = d.code ? optsRef.current.fieldForCode?.[d.code] : undefined;
       if (codeField && infoRef.current.has(codeField)) {
         methods.setError(codeField as Path<V>, { type: 'server', message: d.message });

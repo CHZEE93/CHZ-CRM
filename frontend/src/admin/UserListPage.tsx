@@ -6,11 +6,12 @@
  * 주 버튼 `＋ 사용자 등록`은 `admin.user.manage`가 있을 때만(화면 권한과 같다).
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { isApiErrorOf } from '../api/problem';
 import { detailQuery, refetchAfterVersionConflict } from '../api/query';
-import { useCompanySettings } from '../auth/UserContext';
+import { PERM } from '../auth/user';
+import { useCompanySettings, useCurrentUser } from '../auth/UserContext';
 import { useApi } from '../customer/api';
 import { GoneDrawer, useGoneError } from '../customer/detailParts';
 import { HeaderActions, resolveActions, type ActionSpec } from '../detail/actions';
@@ -28,7 +29,7 @@ import { formatInstant } from './format';
 import { RoleNames } from './RoleNames';
 import { UserDeactivateTransferModal, DEACTIVATE_TRANSFER_TEXT } from './UserDeactivateTransfer';
 import { UserCreateModal, UserRenameModal, UserRolesModal, useRoleChoices } from './UserForm';
-import { MUST_CHANGE_PASSWORD_LABEL, STATUS_LABEL, STATUS_OPTIONS, USER_LIST_PATH, USER_RESOURCE, ownedRecordsOf, prepareSetUserActive, roleFilterOptions, userList, type AdminUser, type AdminUserDetail, type OwnedRecords, type RoleChoice } from './users';
+import { MUST_CHANGE_PASSWORD_LABEL, STATUS_LABEL, STATUS_OPTIONS, USER_LIST_PATH, USER_RESOURCE, ownedRecordsOf, prepareSetUserActive, roleFilterOptions, userList, type AdminUser, type AdminUserDetail, type OwnedRecords, type RoleChoice, unlockLogin } from './users';
 
 const TEXTS = { loadingText: '사용자를 불러오는 중입니다.', emptyTitle: '등록된 사용자가 없습니다.', noResultsTitle: '조건에 맞는 사용자가 없습니다.' };
 
@@ -161,6 +162,7 @@ export function UserListPage() {
 
 const SPECS: readonly ActionSpec[] = [
   { action: 'update', label: '이름 수정', placement: 'secondary' },
+  { action: 'unlock-login', label: '로그인 잠금 해제', placement: 'secondary' },
   { action: 'assign-roles', label: '역할 변경', placement: 'secondary' },
   { action: 'deactivate', label: '비활성', placement: 'secondary', danger: true },
   { action: 'reactivate', label: '재활성', placement: 'primary' },
@@ -206,13 +208,37 @@ function Loaded({ u, roles, timezone, onClose }: { u: AdminUserDetail; roles?: r
   /** 비활성화가 409 OPEN_RECORDS_OWNED로 거부됐을 때 받은 건수·상한(이관 단계) */
   const [owned, setOwned] = useState<OwnedRecords | null>(null);
 
+  const canManage = useCurrentUser().permissions.includes(PERM.adminUserManage);
+  const [unlocking, setUnlocking] = useState(false);
+  const unlockSent = useRef(false);
+
   // 이미 그 상태라 의미 없는 전환(활성 사용자의 재활성 등)은 서버가 INVALID_STATE_TRANSITION으로 비활성 표기한다 — 버튼으로 그리지 않는다
-  const actions = resolveActions(
-    SPECS,
-    u.availableActions.filter((a) => !(a.enabled === false && a.reasonCode === 'INVALID_STATE_TRANSITION')),
-  );
+  const listed = u.availableActions.filter((a) => !(a.enabled === false && a.reasonCode === 'INVALID_STATE_TRANSITION'));
+  // 잠금 해제는 서버가 `availableActions`에 주지 않는다 — 등록 버튼과 같이 내 권한으로 보인다. 서버가 주면 그 값을 따른다. 잠김 여부는 응답에 없어 늘 보인다
+  if (canManage && !listed.some((a) => a.action === 'unlock-login')) listed.push({ action: 'unlock-login', enabled: true, reasonCode: null });
+  const resolved = resolveActions(SPECS, listed);
+  const actions = {
+    ...resolved,
+    secondary: resolved.secondary.map((a) => (a.action === 'unlock-login' && unlocking ? { ...a, label: '해제 중…', enabled: false, reason: '처리 중입니다.' } : a)),
+  };
   const refresh = () => qc.invalidateQueries({ queryKey: [USER_RESOURCE] });
   const refetchDetail = async () => (await qc.fetchQuery({ ...detailQuery<AdminUserDetail>(api, USER_RESOURCE, u.id), staleTime: 0 })).data;
+
+  const unlock = async () => {
+    if (unlockSent.current) return;
+    unlockSent.current = true;
+    setUnlocking(true);
+    try {
+      await unlockLogin(api, u.id);
+      toast(`'${u.displayName}' 사용자의 로그인 잠금을 해제 처리했습니다. 비밀번호 변경 화면의 잠금은 풀리지 않습니다.`);
+    } catch (e) {
+      setHeaderError(e);
+      void refresh();
+    } finally {
+      unlockSent.current = false;
+      setUnlocking(false);
+    }
+  };
 
   const toggle = async () => {
     const next = u.status !== 'ACTIVE';
@@ -266,6 +292,7 @@ function Loaded({ u, roles, timezone, onClose }: { u: AdminUserDetail; roles?: r
             actions={actions}
             onAction={(a) => {
               setHeaderError(null);
+              if (a.action === 'unlock-login') return void unlock();
               flow.open(a.action === 'update' ? 'rename' : a.action === 'assign-roles' ? 'roles' : 'toggle');
             }}
           />

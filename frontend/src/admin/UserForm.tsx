@@ -8,6 +8,7 @@
  *
  * 비밀번호: `type=password` · `autocomplete=new-password`, 콘솔·URL·저장소에 남기지 않는다.
  */
+import { describeError } from '../api/errorCatalog';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { ApiClient } from '../api/client';
@@ -82,6 +83,12 @@ interface CreateValues {
   roles: string[];
 }
 
+/** 거절 한도(429 `RATE_LIMITED`)는 이 화면의 문구로(P7 §4) */
+function describeCreateError(e: unknown) {
+  const d = describeError(e);
+  return d.code === 'RATE_LIMITED' ? { ...d, message: '잠시 후 다시 시도해 주세요.' } : d;
+}
+
 export function UserCreateModal({ api, onClose, returnFocus, onSaved }: CommonProps) {
   const choices = useRoleChoices(api, { fresh: true });
   const clearPassword = useRef<() => void>(() => {});
@@ -95,6 +102,7 @@ export function UserCreateModal({ api, onClose, returnFocus, onSaved }: CommonPr
     },
     onSuccess: (res) => onSaved(res.data),
     fieldForCode: { EMAIL_ALREADY_REGISTERED: 'email' },
+    describe: describeCreateError,
   });
   useLayoutEffect(() => {
     clearPassword.current = () => form.methods.setValue('password', '', { shouldDirty: false });

@@ -66,6 +66,9 @@ function fakeServer() {
   const mode: {
     onlyAdmin: boolean;
     createConflict: boolean;
+    createLimited: boolean;
+    unlockFail?: 403 | 404 | 'network';
+    unlockHold?: Promise<void>;
     listFail: boolean;
     /** `GET /admin/roles`가 돌려줄 역할(includeInactive=true면 꺼진 것까지) */
     roles: ReturnType<typeof role>[];
@@ -75,7 +78,7 @@ function fakeServer() {
     /** 대상이 열린 소유 레코드를 가진 것으로 답한다(이관 대상 없이 비활성화하면 409 OPEN_RECORDS_OWNED) */
     open: { counts: Record<string, number>; transferLimit?: number } | null;
     transferError: null | 'inactive' | 'invalid';
-  } = { onlyAdmin: false, createConflict: false, listFail: false, open: null, transferError: null, roles: [...ROLES], rolesFail: false, rejectRole: null };
+  } = { onlyAdmin: false, createConflict: false, createLimited: false, listFail: false, open: null, transferError: null, roles: [...ROLES], rolesFail: false, rejectRole: null };
   const rejected = () => {
     const code = mode.rejectRole!;
     mode.rejectRole = null;
@@ -135,12 +138,20 @@ function fakeServer() {
       return json({ items: list, page: 1, pageSize: 50, total: list.length });
     }
     if (path === '/admin/users' && method === 'POST') {
+      if (mode.createLimited) return problem(429, 'RATE_LIMITED', { detail: '서버 문구: 거절이 많음' });
       if (mode.createConflict) return problem(409, 'EMAIL_ALREADY_REGISTERED', { detail: '서버 문구: 이미 등록된 이메일' });
       const b = body as { email: string; displayName: string; roles: string[] };
       if (mode.rejectRole) return rejected();
       const created = mk(9, { email: b.email, displayName: b.displayName, roles: b.roles });
       rows.push(created);
       return json(out(created), 201, { ETag: '"1"' });
+    }
+    const unlock = /^\/admin\/users\/([^/]+)\/actions\/unlock-login$/.exec(path);
+    if (unlock && method === 'POST') {
+      await mode.unlockHold;
+      if (mode.unlockFail === 'network') throw new TypeError('Failed to fetch');
+      if (mode.unlockFail) return problem(mode.unlockFail, mode.unlockFail === 403 ? 'FORBIDDEN' : 'NOT_FOUND');
+      return new Response(null, { status: 204 });
     }
     const one = /^\/admin\/users\/([^/]+)(\/roles|\/actions\/(deactivate|reactivate))?$/.exec(path);
     if (one) {
@@ -331,6 +342,21 @@ describe('사용자 등록', () => {
     expect(JSON.stringify({ ...localStorage })).not.toContain(PW_OK);
     expect(JSON.stringify({ ...sessionStorage })).not.toContain(PW_OK);
     for (const s of spies) expect(JSON.stringify(s.mock.calls)).not.toContain(PW_OK);
+  });
+
+  it('거절 한도(429 RATE_LIMITED): `잠시 후 다시 시도해 주세요.`, 모달·입력 유지, 비밀번호는 비워진다 (P7 §4)', async () => {
+    server.mode.createLimited = true;
+    const { user, dlg } = await openCreate();
+    await user.type(within(dlg).getByLabelText(/이메일/), 'dup@example.test');
+    await user.type(within(dlg).getByLabelText(/표시명/), '새 사용자');
+    await user.type(within(dlg).getByLabelText(/초기 비밀번호/), PW_OK);
+    await user.click(within(dlg).getByRole('checkbox', { name: '영업 담당자' }));
+    await user.click(within(dlg).getByRole('button', { name: '등록' }));
+    const banner = await within(dlg).findByRole('alert');
+    expect(banner.textContent).toContain('잠시 후 다시 시도해 주세요.');
+    expect(banner.textContent).not.toContain('요청이 많습니다');
+    expect((within(dlg).getByLabelText(/이메일/) as HTMLInputElement).value).toBe('dup@example.test');
+    expect((within(dlg).getByLabelText(/초기 비밀번호/) as HTMLInputElement).value).toBe('');
   });
 
   it('중복 이메일(409 EMAIL_ALREADY_REGISTERED): 이메일 칸 아래 안내, 모달·입력 유지, 비밀번호는 비워진다', async () => {
@@ -724,5 +750,50 @@ describe('서버 역할 목록 (P6 FE-A1)', () => {
     await user.click(within(dlg).getByRole('button', { name: '등록' }));
     await waitFor(() => expect(calls('POST', /^\/admin\/users$/)).toHaveLength(2));
     expect((calls('POST', /^\/admin\/users$/)[1]!.body as { roles: string[] }).roles).toEqual(['SALES_REP']);
+  });
+});
+
+describe('로그인 잠금 해제 (P7 §3, C-5)', () => {
+  const unlocks = () => calls('POST', /\/actions\/unlock-login$/);
+  const button = () => within(drawer()).getByRole('button', { name: /로그인 잠금 해제|해제 중/ });
+  const DONE = "'사용자 3' 사용자의 로그인 잠금을 해제 처리했습니다. 비밀번호 변경 화면의 잠금은 풀리지 않습니다.";
+
+  it('누르면 확인 창 없이 한 번 보낸다(본문·If-Match 없음) — 204면 안내', async () => {
+    const { user } = await openDrawer(3);
+    expect(button().className).not.toMatch(/primary|danger/);
+    await user.click(button());
+    expect(await screen.findByText(DONE)).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: /해제/ })).toBeNull();
+    expect(unlocks()).toHaveLength(1);
+    expect(unlocks()[0]!.path).toBe(`/admin/users/${ID(3)}/actions/unlock-login`);
+    expect(unlocks()[0]!.raw).toBeUndefined();
+    expect(unlocks()[0]!.headers.get('If-Match')).toBeNull();
+  });
+
+  it('자기 자신에게도 보인다', async () => {
+    await openDrawer(1);
+    expect(button()).toBeTruthy();
+  });
+
+  it('보내는 동안 다시 눌러도 요청은 하나', async () => {
+    let release!: () => void;
+    server.mode.unlockHold = new Promise<void>((r) => (release = r));
+    const { user } = await openDrawer(3);
+    await user.click(button());
+    await user.click(button());
+    expect(button().getAttribute('aria-disabled')).toBe('true');
+    release();
+    await screen.findByText(DONE);
+    expect(unlocks()).toHaveLength(1);
+    expect(button().getAttribute('aria-disabled')).toBeNull();
+  });
+
+  it.each([403, 404, 'network'] as const)('실패(%s)는 서랍의 오류 안내, 성공 안내 없음, 다시 누를 수 있다', async (fail) => {
+    server.mode.unlockFail = fail;
+    const { user } = await openDrawer(3);
+    await user.click(button());
+    expect(await within(drawer()).findByRole('alert')).toBeTruthy();
+    expect(screen.queryByText(DONE)).toBeNull();
+    expect(button().getAttribute('aria-disabled')).toBeNull();
   });
 });
