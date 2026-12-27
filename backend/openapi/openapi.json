@@ -9692,6 +9692,10 @@
             "title": "Grants",
             "type": "array"
           },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
           "lockedMessage": {
             "anyOf": [
               {
@@ -9755,6 +9759,7 @@
         },
         "required": [
           "permission",
+          "label",
           "grants",
           "allowedScopes",
           "editable",

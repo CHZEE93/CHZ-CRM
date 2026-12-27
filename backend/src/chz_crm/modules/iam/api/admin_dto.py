@@ -77,6 +77,8 @@ class RolePermissionRowOut(ApiModel):
 
     #: `<resource>.<action>`(api §3.2). 열거형이 아니라 문자열
     permission: str
+    #: 권한의 사람이 읽는 이름(v1.0.33). 모든 행에 값이 있다 — 표시용이며 판단은 `permission`으로 한다
+    label: str
     #: 이 역할의 현재 값. 비어 있으면 권한 없음. `account.read`·`contact.read`만 범위가 둘일 수 있다(O + S)
     grants: list[RoleGrantOut]
     #: 권한 교체 요청에 쓸 수 있는 범위. `catalog.*`·`integration.*`는 COMPANY만. 편집할 수 없는 권한은 빈 배열
