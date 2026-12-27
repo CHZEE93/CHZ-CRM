@@ -2,6 +2,7 @@
 
 - 작성: 2026-12-25 · 기준 커밋 develop 50b86b3 · **설계만**(구현 착수 금지, 코드·마이그레이션·다른 문서는 바꾸지 않았다)
 - 2026-12-27 · P6 문서 묶음 — A-5(조회끼리 묶는 규칙·판정 방법·복사 전제 보강), B-1(새 단계의 견적 발송 기본값을 B-8·구현과 맞춤), E(PHASE 7 backlog) 추가. 기준 구현 b7bcd38.
+- 2026-12-28 · P7 문서 묶음 — A-6(조회 결과를 버리는 규칙의 예외), E(P7에서 처리한 항목 표시). 기준 구현 eba55f2.
 - 근거 결정: 오너 2026-12-25(PM item 175) — 역할 화면은 "권한 수정까지", 파이프라인 단계 관리 화면 추가. Domain Expert(DE) 답변 2026-12-25(§D).
 - 표기: **[사실]** 코드·문서로 확인 · **[제안]** 이 설계의 제안 · **[DE 확정]** DE 답변으로 확정.
 - 오류 코드 중 "설계안"은 새 코드 초안이다. 등록부(`shared/error_codes.py`, api §6.2)는 구현 Task에서 바꾼다.
@@ -104,6 +105,11 @@
 - **추천**: 서버는 추가 작업이 없다. 다음 요청부터 새 권한이 적용된다(§0.1). 세션은 끊지 않는다.
 - 화면은 `/auth/me`를 앱 시작·로그인 때만 읽으므로 [사실: `frontend/src/auth/AuthProvider.tsx`] 메뉴가 옛 상태로 남는다. **403 `FORBIDDEN`을 받으면 기존 `refresh()`로 `/auth/me`를 다시 읽는다** [제안]. `onPasswordChangeRequired`와 같은 방식의 신호를 하나 더 두고, 반복 호출을 막기 위해 최소 간격(예: 10초)을 둔다.
 - 권한이 줄면 이미 받은 조회 캐시도 비운다(`/auth/me`의 권한이 달라졌을 때만). 권한이 늘어난 경우는 403이 나지 않으므로 새로 고침이나 재로그인 때 메뉴가 나타난다. 역할 화면 저장 안내에 이 점을 적는다.
+- **예외 — 줄어든 권한이 행위 권한뿐일 때 [Architect 결정, P7]**: 열린 화면을 비우면 상세가 "불러오는 중"이 되어 그 위의 창과 입력이 사라지므로, 조회에 영향이 없으면 비우지 않는다.
+  - **이름 규칙**: 조회 범위나 보이는 값을 좌우하는 권한은 키의 끝 낱말이 `read` 또는 `manage`다. 행위 동사로 끝나는 권한은 GET이나 가림 판단에 쓰지 않는다. 새 권한도 이 규칙으로 이름을 짓는다.
+  - **판정**: 줄어든 권한이 모두 행위 동사 목록(`frontend/src/auth/writeActions.ts` `WRITE_ACTIONS`)에 있으면 열린 화면은 비우지 않고 다시 읽기만 한다(열려 있지 않은 화면의 캐시는 지금처럼 버린다). 목록에 없는 낱말(`read`·`manage`·`approve`·새 권한)이 하나라도 있으면 조회에 영향이 있는 것으로 보고 비운다.
+  - 이 목록은 "화면 로직에 권한 이름을 적지 않는다" 원칙의 **문서화된 예외**다. `frontend/tests/write-actions.test.ts`가 서버 권한 목록과 맞대어, 모르는 끝 낱말이 생기면 실패한다.
+  - **미저장 안내**: 조회 범위가 줄어 창이 내려가면 입력이 저장되지 않았다는 안내만 띄운다. 가려진 값은 문구에 넣지 않고 입력도 되살리지 않는다. 창이 내려가지 않고 입력이 화면에 남으면 이 안내는 없고, 오류(404·403)는 창 안에 보인다.
 - **버린 안**: 그 역할의 모든 세션 강제 종료(역할 *배정* 변경은 지금 이렇게 한다) — 역할 하나에 전원이 걸려 있어 작성 중인 내용을 잃는다.
 
 ### A-7. 감사
@@ -322,13 +328,15 @@
 
 ## E. PHASE 7 backlog (P6에서 하지 않은 것)
 
+**1·5·6번은 P7에서 처리했다**(2026-12-28, 표의 "처리" 열). 2·3·4번은 남아 있다.
+
 근거: P6-BE-A3-leak-survey.md의 판정 결과와 BE-A3 검수(M2·M3). 코드 경로는 `backend/src/chz_crm/modules/` 기준.
 
-| # | 항목 | 지금 동작 | 할 일 |
-|---|---|---|---|
-| 1 | Task 배정 시 연결 레코드 참조 공유 | Task를 배정받은 사람은 자기 조회 범위 밖인 Lead·영업기회의 이름·번호를 Task 응답과 홈 요약에서 본다(`activity/application/present.py`, `home.py`). 기본 역할에도 있다 | **현행 유지.** 바꾸려면 계약 변경이라 Domain Expert 확인이 먼저 필요하다 |
-| 2 | 보관 고객·비활성 담당자의 참조 이름 | 연결된 레코드의 응답에 이름이 그대로 나온다(`customer/application/linking.py`) | 노출 여부 검토 |
-| 3 | 견적 행의 품목 기준가 | `catalog.read` 없이 견적 조회만으로 `lines[].product.basePrice`가 보인다(`quotation/application/present.py`) | 노출 여부 검토 |
-| 4 | `GET /lookups/assignable-members`의 역할 이름 | 로그인한 모든 사용자가 구성원의 역할 이름을 본다 | 노출 여부 검토 |
-| 5 | M2: 요청 단위 매핑 정정의 잠금 | `PUT /integration/requests/{id}/mappings`가 부르는 `mappings.apply_changes`에는 마스터 경로(`master_mappings.load_for_update`)와 같은 어드바이저리 잠금이 없다. 그래서 같은 대상의 첫 등록이 두 경로에서 겹치면 서로 직렬화되지 않는다 | 두 경로가 같은 잠금을 쓰게 한다 |
-| 6 | M3: 값이 같은 매핑 PUT | `version`과 감사는 그대로지만 `updated_at`·`updated_by`(와 `linked_at`·`linked_by`)는 바뀐다(`mappings.upsert`). 목록의 마지막 변경 시각·변경자가 달라 보인다 | 값이 같으면 행을 갱신하지 않게 한다 |
+| # | 항목 | 지금 동작(P6 당시) | 할 일 | 처리 |
+|---|---|---|---|---|
+| 1 | Task 배정 시 연결 레코드 참조 공유 | Task를 배정받은 사람은 자기 조회 범위 밖인 Lead·영업기회의 이름·번호를 Task 응답과 홈 요약에서 본다(`activity/application/present.py`, `home.py`). 기본 역할에도 있다 | **현행 유지.** 바꾸려면 계약 변경이라 Domain Expert 확인이 먼저 필요하다 | **완료** — P7-security-usability.md §5(볼 수 없는 거래 이름을 숨김) |
+| 2 | 보관 고객·비활성 담당자의 참조 이름 | 연결된 레코드의 응답에 이름이 그대로 나온다(`customer/application/linking.py`) | 노출 여부 검토 | 남음 |
+| 3 | 견적 행의 품목 기준가 | `catalog.read` 없이 견적 조회만으로 `lines[].product.basePrice`가 보인다(`quotation/application/present.py`) | 노출 여부 검토 | 남음 |
+| 4 | `GET /lookups/assignable-members`의 역할 이름 | 로그인한 모든 사용자가 구성원의 역할 이름을 본다 | 노출 여부 검토 | 남음 |
+| 5 | M2: 요청 단위 매핑 정정의 잠금 | `PUT /integration/requests/{id}/mappings`가 부르는 `mappings.apply_changes`에는 마스터 경로(`master_mappings.load_for_update`)와 같은 어드바이저리 잠금이 없다. 그래서 같은 대상의 첫 등록이 두 경로에서 겹치면 서로 직렬화되지 않는다 | 두 경로가 같은 잠금을 쓰게 한다 | **완료** — rules §3.2 |
+| 6 | M3: 값이 같은 매핑 PUT | `version`과 감사는 그대로지만 `updated_at`·`updated_by`(와 `linked_at`·`linked_by`)는 바뀐다(`mappings.upsert`). 목록의 마지막 변경 시각·변경자가 달라 보인다 | 값이 같으면 행을 갱신하지 않게 한다 | **완료** — `mappings.upsert` |

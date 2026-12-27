@@ -1,6 +1,7 @@
 # CHZ CRM — 트랜잭션·정합성·격리 공통 규칙
 
 - **버전 1.0 · 2026-11-30 · 오너 결정 반영** (작성: Architect, v0.3 2026-11-29 신규)
+- v1.0.37 · 2026-12-28 · P7 문서 묶음 — §3.1(ERP 매핑 잠금의 위치), §3.2(재개를 비활성 담당자 규칙에 추가, 요청 단위·마스터 단위 ERP 매핑 정정의 같은 잠금과 쓰기 순서, 알려진 한계). 근거: docs/project/tasks/P7-security-usability.md §6·§7, 구현 eba55f2(매핑 쓰기 순서 45b3b3d) — 구현된 내용 기재.
 - v1.0.33 · 2026-12-27 · P6 문서 묶음 — §3.1(전역 잠금 순서에 `role`·`pipeline` 추가), §3.2(단계 배치·단계 관리·역할 변경·역할 배정·ERP 매핑 첫 등록 행 추가, Won·Lost는 `pipeline`을 잠그지 않음). 근거: docs/project/tasks/P6-roles-stages.md A-11·B-7, 구현 b7bcd38 — 구현된 내용 기재.
 - v1.0.23 · 2026-12-13 · §7(검사 순서의 인증 단계에 비밀번호 변경 강제 확인 포함 — 첫 로그인 비밀번호 변경 강제, 오너 결정 ②). 근거: P4 오너 결정 ②.
 - v1.0.23 · 2026-12-25 · P6-BE — §4(동기 훅 `reporting.public.HomeActionRequiredProvider` 추가: 홈 요약 조치 필요 영역을 연동이 구현, 읽기 전용).
@@ -113,6 +114,7 @@ company_membership → role → lead → account → opportunity → pipeline �
 
 - 한 트랜잭션은 이 순서대로만 잠근다. 역순으로 잠가야 하면 설계를 다시 본다.
 - 구현의 원본은 `shared/locking.py` `GLOBAL_LOCK_ORDER`다. 목록에 없는 테이블을 공통 헬퍼로 잠그면 `UnregisteredLockTarget`이 난다. (v1.0.33, P6: `role`·`pipeline` 추가)
+- (v1.0.37, P7) ERP 매핑 잠금(`external_ref` 행 잠금과 어드바이저리 잠금, §3.2)은 이 목록과 추적기 밖이지만 위치는 정해져 있다: `integration_request` 뒤, `number_sequence` 앞이다.
 - 같은 종류의 행 여러 개는 `id` 오름차순으로 잠근다.
 - 채번(`number_sequence`)은 항상 마지막이다. 한 트랜잭션에서 여러 번호를 받으면 문서 유형 순서(고객 → 기회 → 견적)를 지킨다(V-21).
 
@@ -124,14 +126,14 @@ company_membership → role → lead → account → opportunity → pipeline �
 | 발송은 `allows_quote_send` 단계에서만 `[DE B3]` | 발송: `opportunity FOR SHARE` → `quotation_revision FOR UPDATE` | 단계 변경: `opportunity FOR UPDATE` |
 | 열린 기회·미결 견적이 있으면 보관 거부 `[DE A1]` | 보관: `account FOR UPDATE` | 기회 생성·Lead 전환·견적 생성: `account FOR SHARE` |
 | 보관 고객에는 새 연결 금지 | (위와 같음) | 활동·담당자 연결: `account FOR SHARE` |
-| 비활성 membership에 배정 금지 `[DE C2]` | 비활성화: `company_membership FOR UPDATE`(대상·기업 활성 ADMIN·이관 대상을 한 번에 id 오름차순, v1.0.22) → 열린 소유 레코드 건수(잠근 뒤 새 문장) → (이관) `lead FOR UPDATE` → 소유 `account FOR UPDATE`·소유 담당자의 소속 `account FOR SHARE`(합쳐 id 오름차순) → `opportunity FOR UPDATE` 전체 → `quotation FOR UPDATE`(묶음 동기화) → 말단 `contact`·`task FOR UPDATE` | 소유자 지정·이관·Task 배정: `company_membership FOR SHARE` |
+| 비활성 membership에 배정 금지 `[DE C2]` | 비활성화: `company_membership FOR UPDATE`(대상·기업 활성 ADMIN·이관 대상을 한 번에 id 오름차순, v1.0.22) → 열린 소유 레코드 건수(잠근 뒤 새 문장) → (이관) `lead FOR UPDATE` → 소유 `account FOR UPDATE`·소유 담당자의 소속 `account FOR SHARE`(합쳐 id 오름차순) → `opportunity FOR UPDATE` 전체 → `quotation FOR UPDATE`(묶음 동기화) → 말단 `contact`·`task FOR UPDATE` | 소유자 지정·이관·Task 배정: `company_membership FOR SHARE`. (v1.0.37, P7 §7) Lead·영업기회 재개도 같다: 최종 담당자(요청의 `ownerUserId`, 없으면 지금 담당자)의 `company_membership FOR SHARE` → Lead는 `lead FOR UPDATE`, 영업기회는 `account FOR SHARE` → `opportunity FOR UPDATE` → `pipeline FOR SHARE` → (담당자가 바뀌면 재개 뒤 이관) `quotation FOR UPDATE` |
 | Lead 전환은 한 번 `[DE B2]` | 전환: `lead FOR UPDATE` → (기존 고객이면) `account FOR SHARE` | — |
 | 견적 계보 파생 값(`latest_status`·`latest_revision_no`·`latest_expires_at`·`latest_subtotal`·`latest_grand_total`)은 최신 개정과 같다 (v1.0.9, P3-0a, dm §3.3) | 파생 값을 바꾸는 명령(제출·승인·반려·발송·수락·거절·철회·개정·라인 저장): `quotation FOR UPDATE` → `quotation_revision FOR UPDATE`(잠금 순서 §3.1) | 같은 계보의 다른 변경 명령: `quotation FOR UPDATE` |
 | 비활성 단계에 열린 기회 없음 (v1.0.33, P6 B-7) | 단계 비활성화: `pipeline FOR UPDATE` → 열린 기회 건수(잠근 뒤 새 문장, `opportunity`는 잠그지 않는다) | 단계 배치 — 생성·Lead 전환: `account FOR SHARE`(기존 고객) → `pipeline FOR SHARE`, 단계 이동·재개: `opportunity FOR UPDATE` → `pipeline FOR SHARE`. 모두 잠근 뒤 **단계를 새로 읽어** 활성 여부를 판정한다 |
 | 활성 진행 단계·견적 발송 가능 단계 각 1개 이상 (v1.0.33, P6 B-4·B-7) | 단계 관리(추가·수정·순서·비활성화·재활성화): `pipeline FOR UPDATE` → 단계 전체를 새로 읽는다 | 같은 종류의 변경: `pipeline FOR UPDATE` |
 | 활성 구성원에게 배정된 역할은 끌 수 없다, 꺼진 역할은 배정할 수 없다 (v1.0.33, P6 A-11) | 역할 비활성화: `role FOR UPDATE` → 활성 배정 수(잠근 뒤 새 문장) | 역할 배정·사용자 생성: `company_membership FOR UPDATE` → `role FOR SHARE`(id 오름차순) → `is_active` 재확인 |
 | 자기 역할 수정 금지, 역할 권한 집합의 일관성 (v1.0.33, P6 A-4·A-11) | 역할 권한 교체·이름 변경·비활성화·재활성화·기본값 복원: `role FOR UPDATE` → 요청자 배정·권한 행을 새로 읽는다 | 역할 복사: 원본 `role FOR SHARE` → 원본 권한 행을 새로 읽고 새 역할 삽입 |
-| 같은 대상의 ERP 매핑 정정은 `external_ref.version`으로 하나만 성공 (v1.0.33, P6, api §10.2) | 마스터 단위 정정(`master_mappings.load_for_update`): 매핑 행이 있으면 `external_ref FOR UPDATE`, 없으면(첫 등록) 기업 + 대상(`erp-mapping:<종류>:<id>`) 트랜잭션 어드바이저리 잠금 `pg_advisory_xact_lock` → 현재 값을 다시 읽어 `If-Match` 비교 | 같은 마스터 경로의 정정: 같은 잠금. 요청 단위 정정에는 어드바이저리 잠금이 없다(PHASE 7 backlog M2, docs/project/tasks/P6-roles-stages.md §E) |
+| 같은 대상의 ERP 매핑 정정은 `external_ref.version`으로 하나만 성공 (v1.0.33, P6, api §10.2) | 마스터 단위 정정(`master_mappings.load_for_update`): `mappings.lock_mapping` — 매핑 행이 있으면 `external_ref FOR UPDATE`, 없으면(첫 등록) 기업 + 대상(`erp-mapping:<종류>:<id>`) 트랜잭션 어드바이저리 잠금 `pg_advisory_xact_lock` 뒤 행을 `FOR UPDATE`로 다시 찾는다 → 현재 값을 다시 읽어 `If-Match` 비교 | (v1.0.37, P7) 요청 단위 정정(`requests.update_mappings`): `integration_request FOR UPDATE` → 대상마다 같은 `mappings.lock_mapping`(같은 키) → 잠그기 전·뒤 값이 다르면 412 |
 
 - `FOR SHARE` 끼리는 서로 막지 않으므로 같은 고객 아래 기회를 동시에 여러 개 만드는 일반 작업은 경합하지 않는다. F-01에서 확인됨 [사실]: `FOR SHARE` 보유 중 다른 트랜잭션의 `FOR SHARE`·`FOR KEY SHARE`는 즉시 성공하고 `FOR UPDATE`·`FOR NO KEY UPDATE`·UPDATE는 막힌다(근거: tech-facts-verification.md §3.5 (8362723), PG-5, PostgreSQL 18 Table 13.3).
 - **T-1: 한 트랜잭션에서 `FOR SHARE`로 잠근 행은 그 트랜잭션에서 갱신하지 않는다.** 두 트랜잭션이 같은 행을 공유 잠금한 뒤 둘 다 갱신하려 하면 교착이 난다. 갱신이 필요한 행은 처음부터 `FOR UPDATE`로 잠근다. 예: 기회 생성 시 `account`는 공유 잠금만 하고, `account`의 파생 값(예: 열린 기회 수)을 갱신하는 설계는 하지 않는다. 리뷰 체크리스트 항목으로 둔다. [사실] 같은 행을 `FOR SHARE`로 잡은 두 트랜잭션이 둘 다 UPDATE하면 하나가 `40P01 deadlock detected`로 실패함을 재현했다(근거: tech-facts-verification.md §3.5 (8362723), PG-5b).
@@ -139,7 +141,9 @@ company_membership → role → lead → account → opportunity → pipeline �
 - (v1.0.33, P6 B-7) **Won·Lost 처리는 `pipeline`을 잠그지 않는다.** 끌 수 없는 고정 단계로만 가기 때문이다. 기회 명령은 `pipeline`을 갱신하지 않고(T-1), 단계 관리는 `opportunity`를 잠그지 않고 세기만 하므로 서로 교착이 생기지 않는다.
 - (v1.0.33, P6 A-11) 역할 명령은 `company_membership`을 잠그지 않는다(역순 잠금 없음).
 - (v1.0.33) 잠금 뒤 "새 문장으로 센다·새로 읽는다"는 판정은 READ COMMITTED(PostgreSQL 기본값)를 전제로 한다.
-- (v1.0.33) ERP 매핑의 `external_ref` 행 잠금과 어드바이저리 잠금은 §3.1 목록과 공통 헬퍼 밖이다. 마스터 단위 정정은 §3.1의 다른 행을 잠그지 않는다.
+- (v1.0.33, v1.0.37 갱신) ERP 매핑의 `external_ref` 행 잠금과 어드바이저리 잠금은 §3.1 목록과 공통 헬퍼 밖이다. 마스터 단위 정정은 §3.1의 다른 행을 잠그지 않고, 요청 단위 정정은 `integration_request` 뒤에만 잡으므로 거꾸로 잡는 경로가 없다.
+- (v1.0.37, P7) **여러 대상의 ERP 매핑 정정 순서**: 대상 잠금은 (종류, 대상 id) 순으로 **모두 쓰기 전에** 잡고(`mappings.lock_changes`), 쓰기는 본문 순서가 아니라 (종류, `external_id`) 순으로 한다(`mappings.apply_changes`). 요청 두 개가 서로 다른 대상에 같은 ERP ID들을 엇갈려 동시에 등록해도 고유 색인 대기로 교착(`40P01`)이 나지 않고, 뒤쪽은 기다렸다가 422 `EXTERNAL_ID_ALREADY_LINKED`가 된다. 해결됨(45b3b3d).
+- (v1.0.37, P7) **알려진 한계 — 담당자 자격과 역할 권한 변경의 경합**: 재개·단건 이관의 담당자 자격 판정(`iam.can_own_kind`)은 `role_permission`을 잠그지 않는다. 판정과 동시에 역할에서 조회 권한이 빠지면 조회 권한이 없는 담당자가 생길 수 있고, 그 순간의 `ownershipWarnings`에도 잡히지 않을 수 있다. P7 §6의 "막지 않고 경고만" 범위 안으로 받아들인다.
 
 ### 3.3 잠금 규칙 위반 검출 (v1.0.3, F-02 (a23e9e6))
 
