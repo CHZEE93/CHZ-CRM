@@ -1178,4 +1178,17 @@ describe('저장 뒤 담당자 경고 (P7 §6, C-8 — 막지 않고 경고만)'
     await user.click(within(d).getByRole('button', { name: '기본값 복원' }));
     await waitFor(() => expect(warning()?.textContent).toContain('김담당 님이 담당한 영업기회 4건을 본인이 볼 수 없습니다.'));
   });
+
+  it('바뀐 것이 없는 기본값 복원(version 그대로)에도 서버가 준 경고가 보인다', async () => {
+    const srv = fakeServer();
+    const r = srv.role('r-custom');
+    r.availableActions = [...actions(), { action: 'restore-defaults', enabled: true, reasonCode: null }];
+    const { user } = await openRole(srv);
+    await user.click(document.querySelector<HTMLElement>('[data-action="restore-defaults"]')!);
+    const d = await screen.findByRole('dialog');
+    srv.mode.next = () => srv.reply(json({ ...r, ownershipWarnings: [who('김담당', 2, 0)], ownershipWarningsTotal: 1 }, 200, { ETag: `"${r.version}"` }));
+    await user.click(within(d).getByRole('button', { name: '기본값 복원' }));
+    await waitFor(() => expect(warning()?.textContent).toContain('김담당 님이 담당한 Lead 2건을 본인이 볼 수 없습니다.'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
 });
