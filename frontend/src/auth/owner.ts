@@ -3,6 +3,7 @@
  *
  * 새로 고침·주소 다시 열기 뒤에도 "다른 사용자"를 알아보도록 sessionStorage에 **서버가 준 사용자 id만** 남긴다(이름·이메일·권한은 두지 않는다).
  *  - pending: 사용자가 바뀌었는데 아직 옛 화면에서 벗어나지 않았다(비밀번호 변경 화면에 있는 동안 등).
+ *  - signedOut: 그 사용자의 로그인이 끝난 것을 이 탭이 확인했다. 뒤로 가기 캐시에서 되살아난 문서가 메모리와 비교한다.
  *
  * 방문 기록 항목에는 사용자 id를 `history.state`에 표시한다. **이동하는 순간**(`pushState`·`replaceState`)에 적는다 —
  * 화면이 그려진 뒤에 적으면 그 전에 다음 메뉴로 간 항목에 표시가 빠진다(QA2-P6-04).
@@ -23,12 +24,13 @@ const STALE = '';
 export interface TabOwner {
   id: string;
   pending?: boolean;
+  signedOut?: boolean;
 }
 
 export function readOwner(): TabOwner | null {
   try {
     const v = JSON.parse(sessionStorage.getItem(OWNER_KEY) ?? 'null') as Partial<TabOwner> | null;
-    return v && typeof v.id === 'string' ? { id: v.id, pending: v.pending === true } : null;
+    return v && typeof v.id === 'string' ? { id: v.id, pending: v.pending === true, ...(v.signedOut === true && { signedOut: true }) } : null;
   } catch {
     return null;
   }
@@ -40,6 +42,15 @@ export function writeOwner(owner: TabOwner): void {
   } catch {
     /* 저장소를 쓸 수 없으면 새로 고침 뒤의 판단만 못 한다 */
   }
+}
+
+/** 문서를 다시 읽는다 — 테스트가 바꿔 끼울 수 있게 객체에 둔다(jsdom의 `location.reload`는 바꿀 수 없다) */
+export const page = { reload: (): void => window.location.reload() };
+
+/** 로그인이 끝났다. 누가 마지막으로 썼는지는 남긴다(다음 로그인에서 사용자가 바뀌었는지 본다) */
+export function markSignedOut(): void {
+  const owner = readOwner();
+  if (owner) writeOwner({ ...owner, signedOut: true });
 }
 
 type State = Record<string, unknown>;
@@ -117,6 +128,18 @@ function watchHistory(): void {
   checkOnLoad();
 }
 
+/**
+ * 뒤로 가기 캐시(bfcache)는 화면을 메모리째 되살려 세션 확인을 다시 하지 않는다. 그 사이 이 탭의 로그인이 달라졌으면 문서를 다시 읽는다.
+ */
+function watchRestore(): void {
+  window.addEventListener('pageshow', (e) => {
+    if (!e.persisted) return;
+    const owner = readOwner();
+    const stored = owner && !owner.signedOut ? owner.id : null;
+    if (stored !== historyUser) page.reload();
+  });
+}
+
 /** `history.state`가 지금 라우터 위치의 것일 때만 돌려준다(메모리 라우터는 방문 기록을 쓰지 않는다) */
 function entryState(path: string): Record<string, unknown> | null {
   if (`${window.location.pathname}${window.location.search}` !== path) return null;
@@ -147,4 +170,7 @@ export function markEntryStale(path: string): void {
   if (state) window.history.replaceState({ ...state, [ENTRY_KEY]: STALE }, '');
 }
 
-if (typeof window !== 'undefined') watchHistory();
+if (typeof window !== 'undefined') {
+  watchHistory();
+  watchRestore();
+}

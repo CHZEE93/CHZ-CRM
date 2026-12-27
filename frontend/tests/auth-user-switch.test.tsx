@@ -6,6 +6,7 @@
  * 로그인 응답 뒤 **모든 DOM 변경**을 기록해, 로그인 창이 없는 화면에 `ZZA`(글자·입력값)가 한 번도 나타나지 않는지 본다.
  * 네트워크는 fetch 대역(백엔드 없음).
  */
+import { readFileSync } from 'node:fs';
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -869,5 +870,45 @@ describe('방문 기록의 사용자 표시: 빠른 이동·표시 없는 항목
     it('로그인 확인 전에 그 사용자가 열어 둔 항목은 그대로 둔다', () => {
       expect(arrive('back_forward', { crmOpenedBy: 'user-b' })).toBe(Q);
     });
+  });
+});
+
+describe('라우터보다 먼저 방문 기록을 받는다', () => {
+  it('main.tsx의 첫 import는 ./auth/owner다', () => {
+    const source = readFileSync('src/main.tsx', 'utf8');
+    expect(source.match(/^import\b.*$/m)?.[0]).toMatch(/^import '\.\/auth\/owner';/);
+  });
+});
+
+describe('뒤로 가기 캐시(bfcache)에서 되살아난 문서', () => {
+  const show = (persisted: boolean) => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted }));
+  const store = (owner: object) => sessionStorage.setItem('chz-crm-owner', JSON.stringify(owner));
+
+  it('저장된 사용자(또는 로그아웃 여부)가 메모리와 다를 때만 다시 읽는다', async () => {
+    const user = userEvent.setup();
+    const reload = vi.spyOn(entries.page, 'reload').mockImplementation(() => {});
+    open('/tasks', server());
+    await screen.findByRole('navigation', { name: '주 메뉴' });
+
+    show(true); // 같은 사용자
+    store({ id: 'user-b' });
+    show(false); // 새로 읽은 문서
+    expect(reload).not.toHaveBeenCalled();
+    show(true); // 그 사이 다른 사용자가 이 탭을 썼다
+    expect(reload).toHaveBeenCalledTimes(1);
+    store({ id: 'u-eunsol', signedOut: true }); // 그 사이 로그아웃했다
+    show(true);
+    expect(reload).toHaveBeenCalledTimes(2);
+
+    store({ id: 'u-eunsol' });
+    await user.click(screen.getByRole('button', { name: '로그아웃' }));
+    await screen.findByLabelText('비밀번호');
+    expect(JSON.parse(sessionStorage.getItem('chz-crm-owner')!)).toMatchObject({ id: 'u-eunsol', signedOut: true });
+    show(true); // 메모리도 로그아웃 상태 — 같다
+    expect(reload).toHaveBeenCalledTimes(2);
+    store({ id: 'u-eunsol' }); // 메모리는 로그아웃인데 저장은 로그인 — 다르다
+    show(true);
+    expect(reload).toHaveBeenCalledTimes(3);
+    reload.mockRestore();
   });
 });
