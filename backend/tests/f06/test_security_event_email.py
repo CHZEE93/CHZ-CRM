@@ -108,7 +108,7 @@ def _throttle_keys(admin_engine: Engine, key: str) -> int:
 def test_login_events_store_hmac_and_mask_not_raw_email(
     make_auth_app: AuthAppFactory, owner_engine: Engine, admin_engine: Engine
 ) -> None:
-    auth = make_auth_app(login_max_failures=2)
+    auth = make_auth_app(login_lock_steps=((2, 60),))
     account: Account = create_account(owner_engine)
     key = throttle_key(account.email)
 

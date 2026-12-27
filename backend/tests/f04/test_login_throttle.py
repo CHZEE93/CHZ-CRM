@@ -49,9 +49,10 @@ def _shape(res: Any) -> tuple[int, dict[str, Any], dict[str, str]]:
 def test_unknown_and_existing_accounts_get_identical_responses_at_every_step(
     auth: AuthApp, account: Account
 ) -> None:
-    """1~20번째 실패(401), 21번째(429·Retry-After), 1분 뒤 첫 실패(401)까지 단계마다 같은 응답."""
+    """1~5번째 실패(401), 6번째(429·Retry-After), 1분 뒤 첫 실패(401)까지 단계마다 같은 응답(P7 단계별 잠금 — 단계
+    전체는 test_login_lock_steps.py)."""
     UNKNOWN = _unknown()
-    for i in range(20):
+    for i in range(5):
         known = _attempt(auth.client, account.email, f"bad-{i}")
         unknown = _attempt(auth.client, UNKNOWN, f"bad-{i}")
         assert _shape(known) == _shape(unknown), i
@@ -68,14 +69,14 @@ def test_unknown_and_existing_accounts_get_identical_responses_at_every_step(
     assert _shape(known) == _shape(unknown) and known.status_code == 401
 
 
-def test_unknown_account_locks_after_20_and_unlocks_after_one_minute(
+def test_unknown_account_locks_after_5_and_unlocks_after_one_minute(
     auth: AuthApp, admin_engine: Engine
 ) -> None:
     UNKNOWN = _unknown()
-    for i in range(19):
+    for i in range(4):
         assert _attempt(auth.client, UNKNOWN, f"bad-{i}").status_code == 401
-    assert throttle_row(admin_engine, UNKNOWN)["failed_count"] == 19
-    assert _attempt(auth.client, UNKNOWN, "bad-19").status_code == 401  # 20번째 → 잠금
+    assert throttle_row(admin_engine, UNKNOWN)["failed_count"] == 4
+    assert _attempt(auth.client, UNKNOWN, "bad-4").status_code == 401  # 5번째 → 1분 잠금
     assert throttle_row(admin_engine, UNKNOWN)["locked_until"] is not None
     locked = _attempt(auth.client, UNKNOWN, "x")
     assert locked.status_code == 429 and locked.headers["retry-after"] == "60"
@@ -84,7 +85,7 @@ def test_unknown_account_locks_after_20_and_unlocks_after_one_minute(
     auth.clock.advance(timedelta(seconds=1))
     assert _attempt(auth.client, UNKNOWN, "x").status_code == 401  # 해제 뒤 첫 실패
     row = throttle_row(admin_engine, UNKNOWN)
-    assert row["failed_count"] == 1 and row["locked_until"] is None
+    assert row["failed_count"] == 6 and row["locked_until"] is None  # 횟수는 이어진다(P7 §3-3)
 
 
 def test_email_variants_share_one_key(
@@ -96,7 +97,7 @@ def test_email_variants_share_one_key(
         f"  {account.email}  ",
         f"\t{account.email.title()} ",
     ]
-    for i, email in enumerate(variants * 5):  # 20회
+    for i, email in enumerate([*variants, account.email]):  # 5회 → 첫 단계 잠금
         assert _attempt(auth.client, email, f"bad-{i}").status_code == 401
     assert throttle_row(admin_engine, account.email)["locked_until"] is not None
     assert _attempt(auth.client, f" {account.email.upper()}", PASSWORD).status_code == 429
@@ -171,21 +172,19 @@ def test_success_deletes_throttle_row_and_expired_locks_are_purged(
             ).scalar_one()
             == 0
         )
-    # 잠긴 뒤 다시 오지 않는 이메일의 행은 잠금이 끝난 뒤 다른 로그인 시도 때 지워진다
+    # P7 §3-4: 잠금이 끝난 행도 횟수를 이어 가므로 다른 키의 로그인이 바로 지우지 않는다
+    # 마지막 실패 뒤 24시간이면 지운다
     stale = _unknown()
-    for i in range(20):
+    for i in range(5):
         _attempt(auth.client, stale, f"bad-{i}")
     assert throttle_row(admin_engine, stale)["locked_until"] is not None
     auth.clock.advance(timedelta(minutes=1))
     _attempt(auth.client, UNKNOWN, "other")
-    with admin_engine.connect() as conn:
-        assert (
-            conn.execute(
-                text("SELECT count(*) FROM login_throttle WHERE key_hash = :k"),
-                {"k": throttle_key(stale)},
-            ).scalar_one()
-            == 0
-        )
+    assert _count_rows(admin_engine, stale) == 1
+    assert throttle_row(admin_engine, stale)["failed_count"] == 5
+    auth.clock.advance(timedelta(hours=24))
+    _attempt(auth.client, _unknown(), "other")
+    assert _count_rows(admin_engine, stale) == 0
 
 
 def test_api_refuses_to_start_without_throttle_key(make_auth_app: AuthAppFactory) -> None:
@@ -294,7 +293,7 @@ def test_stale_partial_failure_rows_are_purged_after_24h(
     _clear_throttle_rows(admin_engine)
     old, fresh, locked = _unknown(), _unknown(), _unknown()
     _attempt(auth.client, old, "bad")
-    for i in range(20):
+    for i in range(5):
         _attempt(auth.client, locked, f"bad-{i}")
     auth.clock.advance(timedelta(hours=23))
     _attempt(auth.client, fresh, "bad")
@@ -310,9 +309,9 @@ def test_stale_partial_failure_rows_are_purged_after_24h(
 def test_locked_rows_survive_while_locked_even_if_old(
     make_auth_app: AuthAppFactory, admin_engine: Engine
 ) -> None:
-    auth = make_auth_app(login_lock_seconds=3 * 24 * 3600)
+    auth = make_auth_app(login_lock_steps=((5, 3 * 24 * 3600),))
     locked = _unknown()
-    for i in range(20):
+    for i in range(5):
         _attempt(auth.client, locked, f"bad-{i}")
     auth.clock.advance(timedelta(hours=25))
     _attempt(auth.client, _unknown(), "other")

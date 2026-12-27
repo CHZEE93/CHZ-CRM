@@ -310,16 +310,16 @@ def test_login_uses_default_membership_company(
     assert auth.client.get(ME).json()["company"]["id"] == str(account.company_id)
 
 
-# ---------------------------------------------------------------- 6. 잠금 20회·1분, 성공 시 초기화, IP 429
+# ------------------------------------------------ 6. 잠금(P7 단계별: 5회 1분부터), 성공 시 초기화, IP 429
 
 
-def test_c6_twenty_failures_lock_for_one_minute(
+def test_c6_five_failures_lock_for_one_minute(
     auth: AuthApp, account: Account, admin_engine: Engine
 ) -> None:
-    for i in range(19):
+    for i in range(4):
         assert login(auth.client, account, f"bad-{i}").status_code == 401
-    assert throttle_row(admin_engine, account.email)["failed_count"] == 19
-    last = login(auth.client, account, "bad-19")  # 20번째 실패 → 잠금
+    assert throttle_row(admin_engine, account.email)["failed_count"] == 4
+    last = login(auth.client, account, "bad-4")  # 5번째 실패 → 1분 잠금
     assert last.status_code == 401
     assert throttle_row(admin_engine, account.email)["locked_until"] is not None
     assert E.ACCOUNT_LOCKED in auth.recorder.types()
@@ -330,7 +330,7 @@ def test_c6_twenty_failures_lock_for_one_minute(
     assert "set-cookie" not in locked.headers
     auth.clock.advance(timedelta(seconds=59))
     assert login(auth.client, account).status_code == 429
-    assert throttle_row(admin_engine, account.email)["failed_count"] == 20  # 잠금 중엔 늘지 않음
+    assert throttle_row(admin_engine, account.email)["failed_count"] == 5  # 잠금 중엔 늘지 않음
 
     auth.clock.advance(timedelta(seconds=1))  # 1분 경과 → 해제
     ok = login(auth.client, account)
@@ -343,31 +343,35 @@ def test_c6_twenty_failures_lock_for_one_minute(
     assert unlocked.reason is SecurityEventReason.LOCK_EXPIRED
 
 
-def test_c6_lock_expiry_without_success_restarts_count(
+def test_c6_lock_expiry_without_success_keeps_count(
     auth: AuthApp, account: Account, admin_engine: Engine
 ) -> None:
-    for i in range(20):
+    for i in range(5):
         login(auth.client, account, f"bad-{i}")
     auth.clock.advance(timedelta(minutes=1))
-    assert login(auth.client, account, "bad-again").status_code == 401  # 해제 뒤 첫 실패 = 1회
+    assert (
+        login(auth.client, account, "bad-again").status_code == 401
+    )  # 해제 뒤 첫 실패 = 6회째(P7 §3-3)
     row = throttle_row(admin_engine, account.email)
-    assert row["failed_count"] == 1 and row["locked_until"] is None
+    assert row["failed_count"] == 6 and row["locked_until"] is None
 
 
 def test_c6_success_resets_failure_count(
     auth: AuthApp, account: Account, admin_engine: Engine
 ) -> None:
-    for i in range(19):
+    for i in range(4):
         login(auth.client, account, f"bad-{i}")
     assert login(auth.client, account).status_code == 200
     assert throttle_row(admin_engine, account.email)["failed_count"] == 0
-    for i in range(19):
+    for i in range(4):
         assert login(auth.client, account, f"bad2-{i}").status_code == 401
-    assert login(auth.client, account).status_code == 200  # 연속 19회라 잠기지 않았다
+    assert (
+        login(auth.client, account).status_code == 200
+    )  # 성공으로 0이 되어 연속 4회라 잠기지 않았다
 
 
 def test_c6_lockout_numbers_are_settings(make_auth_app: AuthAppFactory, account: Account) -> None:
-    app = make_auth_app(login_max_failures=3, login_lock_seconds=10)
+    app = make_auth_app(login_lock_steps=((3, 10),))
     for i in range(3):
         login(app.client, account, f"bad-{i}")
     res = login(app.client, account)
@@ -433,7 +437,7 @@ def test_c6_ip_rate_limit_20_per_minute(
 
 
 def test_manual_unlock(auth: AuthApp, account: Account, admin_engine: Engine) -> None:
-    for i in range(20):
+    for i in range(5):
         login(auth.client, account, f"bad-{i}")
     assert login(auth.client, account).status_code == 429
     now = auth.clock.now()

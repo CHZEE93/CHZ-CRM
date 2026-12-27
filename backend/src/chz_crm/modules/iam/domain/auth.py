@@ -2,8 +2,9 @@
 
 - 세션: 유휴 만료(마지막 활동 + 유휴 시간)와 절대 만료(발급 + 절대 시간) 중 **먼저 닿는 쪽**.
   판정은 `now >= 만료 시각`(rules §6 경계 규칙과 같은 꼴).
-- 로그인 실패 제한: 같은 계정 연속 `max_failures`회 실패 → `lock_duration` 잠금. 잠금 중에는 맞는 비밀번호도
-  거부하고 횟수를 더하지 않는다. 잠금이 끝난 뒤 첫 시도에서 횟수를 0으로 되돌린다(해제). 성공하면 0.
+- 로그인 실패 제한(P7 §3 단계별): 같은 계정 연속 실패가 단계 횟수에 닿으면 그 단계 시간만큼 잠근다(`LockoutPolicy`).
+  잠금 중에는 맞는 비밀번호도 거부하고 횟수를 더하지 않는다. 잠금이 끝나면 `locked_until`만 비우고 횟수는 둔다.
+  성공·수동 해제·비밀번호 초기화·마지막 실패 뒤 24시간이면 0.
 """
 
 from __future__ import annotations
@@ -50,8 +51,36 @@ def session_state(
 
 @dataclass(frozen=True)
 class LockoutPolicy:
-    max_failures: int
-    lock_duration: timedelta
+    """단계별 잠금(P7 §3, owner-decisions §8 C-2): 연속 실패 횟수가 단계 횟수에 닿으면 그 시간만큼 잠근다.
+
+    `steps` = `(연속 실패 횟수, 잠금 시간)` 오름차순. 마지막 단계는 그 뒤 `repeat_every`회마다 다시 걸린다
+    (`repeat_every` = 마지막 두 단계의 횟수 차, 단계가 하나면 그 횟수). 기본 `[(5, 1분), (10, 5분), (15, 15분)]`
+    → 5회 1분, 10회 5분, 15·20·25…회 15분. 상한은 마지막 단계 시간이고 영구 잠금은 없다."""
+
+    steps: tuple[tuple[int, timedelta], ...]
+
+    def __post_init__(self) -> None:
+        counts = [n for n, _ in self.steps]
+        if not counts or counts[0] < 1 or counts != sorted(set(counts)):
+            raise ValueError("잠금 단계는 1 이상의 서로 다른 횟수를 오름차순으로 하나 이상 둔다")
+        if any(d <= timedelta(0) for _, d in self.steps):
+            raise ValueError("잠금 시간은 0보다 커야 한다")
+
+    @property
+    def repeat_every(self) -> int:
+        if len(self.steps) == 1:
+            return self.steps[0][0]
+        return self.steps[-1][0] - self.steps[-2][0]
+
+    def lock_for(self, failed_count: int) -> timedelta | None:
+        """이 횟수째 실패에서 걸 잠금 시간(없으면 None)."""
+        for count, duration in self.steps:
+            if failed_count == count:
+                return duration
+        last_count, last_duration = self.steps[-1]
+        if failed_count > last_count and (failed_count - last_count) % self.repeat_every == 0:
+            return last_duration
+        return None
 
 
 @dataclass(frozen=True)
@@ -68,11 +97,22 @@ class LockoutState:
 
 
 def after_failure(state: LockoutState, policy: LockoutPolicy, now: datetime) -> LockoutState:
-    """잠기지 않은 상태에서 비밀번호가 틀렸을 때의 다음 상태. 횟수가 상한에 닿으면 잠근다."""
+    """잠기지 않은 상태에서 비밀번호가 틀렸을 때의 다음 상태. 횟수가 단계에 닿으면 그 단계 시간만큼 잠근다."""
     count = state.failed_count + 1
-    if count >= policy.max_failures:
-        return LockoutState(failed_count=count, locked_until=now + policy.lock_duration)
-    return LockoutState(failed_count=count, locked_until=None)
+    duration = policy.lock_for(count)
+    return LockoutState(
+        failed_count=count, locked_until=now + duration if duration is not None else None
+    )
+
+
+def unlocked(state: LockoutState) -> LockoutState:
+    """끝난 잠금을 푼 상태: `locked_until`만 비우고 횟수는 둔다(P7 §3-3)."""
+    return LockoutState(failed_count=state.failed_count, locked_until=None)
+
+
+def is_stale(updated_at: datetime, now: datetime, stale_after: timedelta) -> bool:
+    """마지막 실패 뒤 `stale_after`(24시간)가 지났다 — 잠겨 있지 않으면 횟수 0에서 다시 센다(P7 §3-4)."""
+    return updated_at <= now - stale_after
 
 
 CLEARED = LockoutState(failed_count=0, locked_until=None)
