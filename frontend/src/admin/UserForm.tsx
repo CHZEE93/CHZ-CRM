@@ -8,6 +8,8 @@
  *
  * 비밀번호: `type=password` · `autocomplete=new-password`, 콘솔·URL·저장소에 남기지 않는다.
  */
+import { isApiError } from '../api/problem';
+import { Countdown, errorId } from '../auth/loginForm';
 import { describeError } from '../api/errorCatalog';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useLayoutEffect, useRef } from 'react';
@@ -83,10 +85,10 @@ interface CreateValues {
   roles: string[];
 }
 
-/** 거절 한도(429 `RATE_LIMITED`)는 이 화면의 문구로(P7 §4) */
+/** 거절 한도(429 `RATE_LIMITED`)는 서버 문구를 쓴다(P7 §4) — 횟수·시간은 화면에 적지 않고, 남은 시간은 `Retry-After`로 */
 function describeCreateError(e: unknown) {
   const d = describeError(e);
-  return d.code === 'RATE_LIMITED' ? { ...d, message: '잠시 후 다시 시도해 주세요.' } : d;
+  return isApiError(e) && d.code === 'RATE_LIMITED' ? { ...d, message: e.problem.detail || d.message } : d;
 }
 
 export function UserCreateModal({ api, onClose, returnFocus, onSaved }: CommonProps) {
@@ -109,6 +111,8 @@ export function UserCreateModal({ api, onClose, returnFocus, onSaved }: CommonPr
   });
   useRefetchRolesOnReject(form, choices.refetch);
   const picked = form.methods.watch('roles') ?? [];
+  const error = form.problem?.error;
+  const retryAfter = isApiError(error) && error.problem.kind === 'rateLimited' ? error.problem.retryAfterSeconds : null;
   return (
     <ModalForm
       form={form}
@@ -133,6 +137,11 @@ export function UserCreateModal({ api, onClose, returnFocus, onSaved }: CommonPr
         validate={(v) => (typeof v === 'string' && v.length < MIN_PASSWORD_LENGTH ? `비밀번호는 ${MIN_PASSWORD_LENGTH}자 이상이어야 합니다.` : null)}
       />
       <RolePicker api={api} name="roles" />
+      {retryAfter !== null && (
+        <p className="p-hint">
+          <Countdown key={errorId(error)} seconds={retryAfter} />
+        </p>
+      )}
     </ModalForm>
   );
 }

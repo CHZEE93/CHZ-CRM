@@ -138,7 +138,7 @@ function fakeServer() {
       return json({ items: list, page: 1, pageSize: 50, total: list.length });
     }
     if (path === '/admin/users' && method === 'POST') {
-      if (mode.createLimited) return problem(429, 'RATE_LIMITED', { detail: '서버 문구: 거절이 많음' });
+      if (mode.createLimited) return problem(429, 'RATE_LIMITED', { detail: '등록 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.' }, { 'Retry-After': '1800' });
       if (mode.createConflict) return problem(409, 'EMAIL_ALREADY_REGISTERED', { detail: '서버 문구: 이미 등록된 이메일' });
       const b = body as { email: string; displayName: string; roles: string[] };
       if (mode.rejectRole) return rejected();
@@ -344,7 +344,7 @@ describe('사용자 등록', () => {
     for (const s of spies) expect(JSON.stringify(s.mock.calls)).not.toContain(PW_OK);
   });
 
-  it('거절 한도(429 RATE_LIMITED): `잠시 후 다시 시도해 주세요.`, 모달·입력 유지, 비밀번호는 비워진다 (P7 §4)', async () => {
+  it('거절 한도(429 RATE_LIMITED): 서버 문구와 `Retry-After`의 남은 시간, 모달·입력 유지, 비밀번호는 비워진다 (P7 §4)', async () => {
     server.mode.createLimited = true;
     const { user, dlg } = await openCreate();
     await user.type(within(dlg).getByLabelText(/이메일/), 'dup@example.test');
@@ -353,8 +353,9 @@ describe('사용자 등록', () => {
     await user.click(within(dlg).getByRole('checkbox', { name: '영업 담당자' }));
     await user.click(within(dlg).getByRole('button', { name: '등록' }));
     const banner = await within(dlg).findByRole('alert');
-    expect(banner.textContent).toContain('잠시 후 다시 시도해 주세요.');
-    expect(banner.textContent).not.toContain('요청이 많습니다');
+    expect(banner.textContent).toContain('등록 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.');
+    expect(dlg.querySelector('[data-slot="login-retry"]')!.textContent).toMatch(/30분.*후 다시 시도할 수 있습니다\./);
+    expect(dlg.textContent).not.toMatch(/10(번|회|건)|1시간|다른 기업/);
     expect((within(dlg).getByLabelText(/이메일/) as HTMLInputElement).value).toBe('dup@example.test');
     expect((within(dlg).getByLabelText(/초기 비밀번호/) as HTMLInputElement).value).toBe('');
   });
