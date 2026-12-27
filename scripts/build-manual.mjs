@@ -355,7 +355,7 @@ for (const ch of chapters) {
       const colW = tables.length === 2 ? 6.1 : 12.35;
       card(s, 0.5, 1.2, 12.35, 4.7);
       tables.forEach((t, i) => {
-        s.addTable(t, { x: 0.65 + i * 6.2, y: 1.3, w: colW - 0.25, colW: tables.length === 2 ? [2.0, 1.0, 1.0, 1.0, 1.0] : [4.0, 2.0, 2.0, 2.0, 2.0], rowH, fontFace: FONT, fontSize: pt - 2 < 12 ? 12 : pt - 2, border: { type: 'solid', pt: 0.5, color: C.line }, margin: [0, 0.06, 0, 0.06], valign: 'middle' });
+        s.addTable(t, { x: 0.65 + i * 6.2, y: 1.3, w: colW - 0.25, colW: tables.length === 2 ? [1.5, 1.1, 1.1, 1.1, 1.1] : [4.0, 2.0, 2.0, 2.0, 2.0], rowH, fontFace: FONT, fontSize: pt - 2 < 12 ? 12 : pt - 2, border: { type: 'solid', pt: 0.5, color: C.line }, margin: [0, 0.06, 0, 0.06], valign: 'middle' });
       });
       if (perCol * 0.27 > 4.6) warns.push(`${label}: 메뉴 표가 길다`);
       noteBoxes(s, sl, 5.97, 1.07, label);
