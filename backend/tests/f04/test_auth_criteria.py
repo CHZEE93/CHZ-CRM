@@ -471,6 +471,7 @@ def test_c8_me_shape_with_default_providers(auth: AuthApp, account: Account) -> 
         "stages",
         "csrfToken",
         "mustChangePassword",
+        "session",  # v1.0.36 P7 §2
     }
     assert body["user"] == {
         "id": str(account.user_id),

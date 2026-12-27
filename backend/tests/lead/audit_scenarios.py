@@ -93,7 +93,10 @@ def disqualify(ctx: ScenarioContext, lead_id: UUID) -> None:
 
 def reopen(ctx: ScenarioContext, lead_id: UUID) -> None:
     body = LeadReopenIn.model_validate({"reason": "재검토"})
-    _command(ctx, lead_id, "lead.reopen", lambda s, lead: leads.reopen(s, lead, body))
+    auth = authorization(ctx)
+    ctx.uow().run(
+        lambda s: leads.reopen(s, auth, leads.load_for_reopen(s, auth, lead_id, body), body)
+    )
 
 
 def contacting(ctx: ScenarioContext) -> UUID:

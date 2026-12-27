@@ -357,6 +357,8 @@ def _create_session(
             session_id=row.id,
             csrf_token_hash=row.csrf_token_hash,
             must_change_password=user is not None and user.must_change_password,
+            idle_expires_at=row.idle_expires_at,
+            absolute_expires_at=row.absolute_expires_at,
         )
 
     principal: Principal = database.unit_of_work(now=now, tenant=tenant).run(create)
@@ -416,6 +418,8 @@ def authenticate(
             session_id=row.id,
             csrf_token_hash=row.csrf_token_hash,
             must_change_password=user is not None and user.must_change_password,
+            idle_expires_at=row.idle_expires_at,
+            absolute_expires_at=row.absolute_expires_at,
         )
 
     result: Principal | _Rejection = database.unit_of_work(now=now, tenant=None).run(check)
