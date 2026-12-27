@@ -818,13 +818,13 @@ async function sectionP6() {
 // ================================================================ G 입력 미저장 안내(조회 범위 축소)와 단건 이관 422
 const LOST = '입력하던 내용은 저장되지 않았습니다.';
 
-/** 리소스의 권한 범위를 본인으로 좁히고 `without`을 뺀다 */
-async function narrow(roleId, prefix, without) {
+/** 본인 범위를 줄 수 있는 권한을 모두 본인으로 좁히고(서버가 조회보다 넓은 행위 범위를 거부한다) `without`을 뺀다 */
+async function narrow(roleId, without) {
   const a = await adminPage();
   const d = await ok(a, 'GET', `/admin/roles/${roleId}`);
   const permissions = d.permissions
     .filter((r) => r.editable && !without.includes(r.permission))
-    .flatMap((r) => r.grants.map((g) => ({ permission: r.permission, scope: r.permission.startsWith(prefix) && r.allowedScopes.includes('OWN') ? 'OWN' : g.scope })));
+    .flatMap((r) => r.grants.map((g) => ({ permission: r.permission, scope: r.allowedScopes.includes('OWN') ? 'OWN' : g.scope })));
   return ok(a, 'PUT', `/admin/roles/${roleId}/permissions`, { permissions }, `/admin/roles/${roleId}`);
 }
 
@@ -859,14 +859,14 @@ async function sectionG() {
 
   // 2) 조회 범위 축소 + 늦은 응답. 창을 연 뒤 관리자가 범위를 좁히고 저장 → 403 → 권한 재조회 → 비우고 다시 읽기
   let n = 0;
-  const scene = async ({ title, prefix, without, own, delay, open }) => {
+  const scene = async ({ title, without, own, delay, open }) => {
     n += 1;
     const role = await customRole(`G범위${n}`, 'SALES_MANAGER');
     const user = await makeUser(`g-u${n}`, [role.code]);
     const p = await userPage(user.email);
     const ownerUserId = own ? user.id : mgr.id;
     const { dlg, submit, secret } = await open(p, ownerUserId);
-    await narrow(role.id, prefix, without);
+    await narrow(role.id, without);
     if (delay) await p.route('**/api/v1/**', async (route) => {
       await sleep(delay);
       await route.continue().catch(() => {});
@@ -904,9 +904,9 @@ async function sectionG() {
     await dlg.getByLabel('취소 사유').fill('G입력 사유');
     return { dlg, submit: dlg.locator('[data-action="cancel-confirm"]'), secret };
   };
-  for (const delay of [0, 1500]) await scene({ title: 'Lead 수정 창', prefix: 'lead.', without: ['lead.update'], own: true, delay, open: leadEdit });
-  await scene({ title: 'Lead 수정 창', prefix: 'lead.', without: ['lead.update'], own: false, delay: 1500, open: leadEdit });
-  await scene({ title: 'Task 취소 창(사유)', prefix: 'task.', without: ['task.cancel'], own: true, delay: 1500, open: taskCancel });
+  for (const delay of [0, 1500]) await scene({ title: 'Lead 수정 창', without: ['lead.update'], own: true, delay, open: leadEdit });
+  await scene({ title: 'Lead 수정 창', without: ['lead.update'], own: false, delay: 1500, open: leadEdit });
+  await scene({ title: 'Task 취소 창(사유)', without: ['task.cancel'], own: true, delay: 1500, open: taskCancel });
 }
 
 const SECTIONS = { g: sectionG, a: sectionA, b: sectionB, c: sectionC, d: sectionD, e: sectionE, f: sectionF, p6: sectionP6 };
