@@ -882,7 +882,57 @@ describe('라우터보다 먼저 방문 기록을 받는다', () => {
 
 describe('뒤로 가기 캐시(bfcache)에서 되살아난 문서', () => {
   const show = (persisted: boolean) => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted }));
-  const store = (owner: object) => sessionStorage.setItem('chz-crm-owner', JSON.stringify(owner));
+  const KEY = 'chz-crm-session-user';
+  /** 지금 이 브라우저의 로그인. 되살아난 문서의 sessionStorage는 옛 값이라(Chromium) 건드리지 않는다 */
+  const store = (owner: { id: string; signedOut?: boolean }) => (owner.signedOut ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, owner.id));
+  afterEach(() => {
+    document.documentElement.style.removeProperty('display');
+    window.history.replaceState(null, '', '/');
+  });
+
+  /** A의 문서를 띄우고, 새로 고침을 부르는 순간의 화면·제목·주소를 적는다 */
+  async function restored() {
+    const seen: { display: string; title: string; url: string }[] = [];
+    const reload = vi.spyOn(entries.page, 'reload').mockImplementation(() => {
+      seen.push({ display: document.documentElement.style.display, title: document.title, url: window.location.pathname + window.location.search });
+    });
+    open('/tasks', server());
+    await screen.findByRole('navigation', { name: '주 메뉴' });
+    window.history.replaceState({ idx: 1 }, '', '/accounts?q=ZZA');
+    document.title = 'ZZA거래 · CHZ CRM';
+    return { seen, reload };
+  }
+  const blank = { display: 'none', title: 'CHZ CRM', url: '/' };
+
+  it.each([
+    ['다른 사용자가 로그인했다', () => localStorage.setItem(KEY, 'user-b')],
+    ['로그아웃만 했다', () => localStorage.removeItem(KEY)],
+  ])('%s: 화면·제목·주소를 비운 다음에 다시 읽는다(sessionStorage는 옛 값)', async (_, change) => {
+    const { seen, reload } = await restored();
+    change();
+    show(true);
+    expect(seen).toEqual([blank]);
+    reload.mockRestore();
+  });
+
+  it('비우기는 reload 호출보다 먼저다(sessionStorage도 새 값인 경우)', async () => {
+    const { seen, reload } = await restored();
+    sessionStorage.setItem('chz-crm-owner', JSON.stringify({ id: 'user-b' }));
+    localStorage.setItem(KEY, 'user-b');
+    show(true);
+    expect(seen).toEqual([blank]);
+    reload.mockRestore();
+  });
+
+  it('같은 사용자면 화면·제목·주소를 건드리지 않는다', async () => {
+    const { seen, reload } = await restored();
+    show(true);
+    expect(seen).toEqual([]);
+    expect(document.documentElement.style.display).toBe('');
+    expect(document.title).toBe('ZZA거래 · CHZ CRM');
+    expect(window.location.search).toBe('?q=ZZA');
+    reload.mockRestore();
+  });
 
   it('저장된 사용자(또는 로그아웃 여부)가 메모리와 다를 때만 다시 읽는다', async () => {
     const user = userEvent.setup();
@@ -901,6 +951,7 @@ describe('뒤로 가기 캐시(bfcache)에서 되살아난 문서', () => {
     expect(reload).toHaveBeenCalledTimes(2);
 
     store({ id: 'u-eunsol' });
+    document.documentElement.style.removeProperty('display'); // reload를 대역으로 바꿔 숨긴 문서가 그대로 남는다
     await user.click(screen.getByRole('button', { name: '로그아웃' }));
     await screen.findByLabelText('비밀번호');
     expect(JSON.parse(sessionStorage.getItem('chz-crm-owner')!)).toMatchObject({ id: 'u-eunsol', signedOut: true });
