@@ -415,7 +415,7 @@ export function LineEditor({ api, quotationId, rev, onSaved, onReload, onNextAct
           }
         />
       </section>
-      <LeaveGuard when={changes > 0 && !form.busy} />
+      <LeaveGuard when={changes > 0 && !form.busy} logout />
       {flow.key === 'catalog' && <CatalogDrawer api={api} onAdd={addProduct} onClose={flow.close} returnFocus={flow.returnFocus} />}
       {descIndex !== null && rows[descIndex] && (
         <DescriptionDialog

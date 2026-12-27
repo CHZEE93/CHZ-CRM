@@ -16,6 +16,7 @@ import { message, type ErrorAction, type ErrorDisplay, type FieldMessage } from 
 import { describeError } from '../api/errorCatalog';
 import { captureFocus, releaseFocus, type FocusTarget } from '../ui/focus';
 import { Layer } from '../ui/Layer';
+import { registerLeaveAsk } from './leave';
 import { FormScope, validationSummary, type AppForm, type FormProblem } from './core';
 import type { FieldValues } from 'react-hook-form';
 
@@ -140,8 +141,15 @@ export const DISCARD_TEXT = {
   leave: '나가기',
 } as const;
 
-function LeaveGuardInner({ when }: { when: boolean }) {
-  const blocker = useBlocker(when);
+function LeaveGuardInner({ when, logout }: { when: boolean; logout: boolean }) {
+  // 로그아웃 확인에 답한 뒤의 이동(→ /login)은 다시 묻지 않는다
+  const answered = useRef(false);
+  const blocker = useBlocker(useCallback(() => when && !answered.current, [when]));
+  const [pending, setPending] = useState<(() => void) | null>(null);
+  useEffect(() => {
+    if (!when || !logout) return;
+    return registerLeaveAsk((proceed) => setPending(() => proceed));
+  }, [when, logout]);
   useEffect(() => {
     if (!when) return;
     const h = (e: BeforeUnloadEvent) => {
@@ -151,21 +159,26 @@ function LeaveGuardInner({ when }: { when: boolean }) {
     window.addEventListener('beforeunload', h);
     return () => window.removeEventListener('beforeunload', h);
   }, [when]);
-  if (blocker.state !== 'blocked') return null;
+  if (blocker.state !== 'blocked' && !pending) return null;
   return (
     <ConfirmDialog
       icon
       title={DISCARD_TEXT.leaveTitle}
       confirmLabel={DISCARD_TEXT.leave}
       cancelLabel={DISCARD_TEXT.keep}
-      onConfirm={() => blocker.proceed()}
-      onCancel={() => blocker.reset()}
+      onConfirm={() => {
+        if (!pending) return blocker.proceed?.();
+        answered.current = true;
+        setPending(null);
+        pending();
+      }}
+      onCancel={() => (pending ? setPending(null) : blocker.reset?.())}
     />
   );
 }
 
-/** 저장되지 않은 변경이 있으면 라우터 이동·새로고침·탭 닫기 전에 확인한다. 데이터 라우터 밖(일부 테스트)에서는 새로고침 확인만 건다 */
-export function LeaveGuard({ when }: { when: boolean }) {
+/** 저장되지 않은 변경이 있으면 라우터 이동·새로고침·탭 닫기 전에 확인한다. `logout`이면 셸의 로그아웃도 확인한다(forms/leave). 데이터 라우터 밖(일부 테스트)에서는 새로고침 확인만 건다 */
+export function LeaveGuard({ when, logout = false }: { when: boolean; logout?: boolean }) {
   const router = useContext(UNSAFE_DataRouterContext);
   useEffect(() => {
     if (router || !when) return;
@@ -176,7 +189,7 @@ export function LeaveGuard({ when }: { when: boolean }) {
     window.addEventListener('beforeunload', h);
     return () => window.removeEventListener('beforeunload', h);
   }, [router, when]);
-  return router ? <LeaveGuardInner when={when} /> : null;
+  return router ? <LeaveGuardInner when={when} logout={logout} /> : null;
 }
 
 // ---------------------------------------------------------------- 확인 다이얼로그
