@@ -19,6 +19,7 @@ import { contrastInPage } from './contrast-in-page.mjs';
 import { checkDisabled } from './disabled-in-page.mjs';
 import { mockAuth } from './mock-auth.mjs';
 import { hasOverflow } from './overflow-in-page.mjs';
+import { checkToastOnTop } from './toast-on-top.mjs';
 
 const FRONTEND_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SHOTS = path.join(FRONTEND_DIR, 'docs/screenshots');
@@ -354,6 +355,7 @@ async function main() {
         // 사용자 목록
         await page.goto(`${base}/admin/users`, { waitUntil: 'networkidle' });
         await step('users', () => page.waitForSelector('tr[data-row-id]'));
+        if (width === 390) await checkToastOnTop(page, `${theme} 사용자 목록`, fail, { sticky: true, height: 460 });
         // 역할 필터(새 역할·꺼진 역할 이름)
         await page.getByRole('button', { name: /^역할/ }).click();
         await step('users-role-filter', () => page.waitForSelector('[role="menuitemradio"]:has-text("(비활성)")'));

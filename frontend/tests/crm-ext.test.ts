@@ -209,3 +209,13 @@ describe('crm-ext.css — 역할 머리', () => {
     expect(block('.p-app [data-record="role"] > .p-card-h h2')).toContain('overflow-wrap: anywhere');
   });
 });
+
+describe('crm-ext.css — 알림(토스트) 쌓임', () => {
+  it('라이브 영역(fixed)이 벤더 토스트와 같은 z-index를 가진다 — 없으면 표의 고정 열·창 가림막 아래로 간다', () => {
+    const z = (css_: string) => Number(/z-index:\s*(\d+)/.exec(css_)?.[1]);
+    const toast = z(/\n\.p-toast \{([^}]*)\}/.exec(pallet)![1]!);
+    const overlay = z(/\n\.p-overlay \{([^}]*)\}/.exec(pallet)![1]!);
+    expect(z(block('.c-toast-live'))).toBe(toast);
+    expect(toast).toBeGreaterThan(overlay);
+  });
+});

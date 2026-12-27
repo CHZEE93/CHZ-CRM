@@ -21,6 +21,7 @@ import { contrastInPage } from './contrast-in-page.mjs';
 import { checkDisabled } from './disabled-in-page.mjs';
 import { mockAuth } from './mock-auth.mjs';
 import { hasOverflow } from './overflow-in-page.mjs';
+import { checkToastOnTop } from './toast-on-top.mjs';
 
 const FRONTEND_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SHOTS = path.join(FRONTEND_DIR, 'docs/screenshots');
@@ -151,6 +152,7 @@ async function main() {
           layout.push({ theme, width, screen: s.name, hScroll: hs });
           if (hs) fail(`${label} ${s.name}: 페이지 가로 스크롤`);
           await scan(page, theme, `${s.name} @${width}`, contrast);
+          if (width === 390 && s.id === 'accounts-list') await checkToastOnTop(page, `${theme} 고객사 목록`, fail, { sticky: true });
           if (width === 1440 || width === 390) await shot(page, `${s.id}-${theme}-${width}`);
         }
 
@@ -171,6 +173,8 @@ async function main() {
         layout.push({ theme, width, screen: '등록 모달(중복 경고)', hScroll: await hScroll(page) });
         if (await hScroll(page)) fail(`${label} 등록 모달: 페이지 가로 스크롤`);
         await scan(page, theme, `등록 모달(중복 경고) @${width}`, contrast);
+        // 알림은 열린 창의 가림막보다 위에 뜬다
+        if (width === 390) await checkToastOnTop(page, `${theme} 고객사 등록 창`, fail);
         if (width === 1440 || width === 390) await shot(page, `account-form-duplicates-${theme}-${width}`);
         await page.keyboard.press('Escape');
         await page.getByRole('button', { name: '버리고 닫기' }).click();
