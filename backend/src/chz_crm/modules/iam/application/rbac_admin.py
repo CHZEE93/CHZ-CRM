@@ -32,7 +32,7 @@ from chz_crm.modules.iam.domain.rbac import (
     validate_grant,
 )
 from chz_crm.modules.iam.infrastructure import identity_repository as repo
-from chz_crm.modules.iam.infrastructure.models import ACTIVE
+from chz_crm.modules.iam.infrastructure.models import ACTIVE, CompanyMembership
 from chz_crm.modules.iam.infrastructure.rbac_models import MembershipRole, Role, RolePermission
 from chz_crm.modules.iam.public import RevokeReason, revoke_membership_sessions
 from chz_crm.shared.errors import ApiError
@@ -170,13 +170,18 @@ def assign_roles(
 ) -> bool:
     """membership의 역할을 `roles`(역할 코드 문자열)로 바꾼다. 바뀌었으면 그 membership 세션을 모두 무효화하고 True.
 
-    `company_membership`을 `FOR UPDATE`로 잠근다(rules §3.1 잠금 순서 첫 자리, 비활성화와 같은 잠금).
+    `company_membership`을 `FOR UPDATE`로 잠근다(rules §3.1 잠금 순서 첫 자리, 비활성화와 같은 잠금). 잠금은
+    `lock_rows`로 잡아 잠금 순서 추적기에 남긴다 — 같은 트랜잭션에서 이미 같은 행을 잡았으면(`admin_users.lock_row`)
+    추적기는 새 잠금으로 세지 않는다.
     그 기업의 **활성 역할**만 배정할 수 있다(시스템 역할 4종·새 역할). 없는 코드·꺼진 역할은 `UnknownRoleCodes`.
     감사 컬럼은 Unit of Work가 채운다.
     """
     wanted = {str(r) for r in roles}
-    membership = repo.get_membership(
-        session, company_id=company_id, user_id=user_id, for_update=True
+    found = repo.get_membership(session, company_id=company_id, user_id=user_id)
+    membership = (
+        lock_row(session, CompanyMembership, found.id, LockMode.UPDATE)
+        if found is not None
+        else None
     )
     if membership is None:
         raise UnknownMembership(f"membership 없음: company={company_id} user={user_id}")

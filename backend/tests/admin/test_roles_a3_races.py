@@ -5,8 +5,9 @@ API(또는 다른 스레드의 실제 서비스)로 보낸다. 다른 쪽이 기
 확인한 뒤 잡은 쪽을 커밋한다. 잠금 순서는 `company_membership FOR UPDATE` → `role FOR SHARE`(배정) /
 `role FOR UPDATE`(역할 변경·상태).
 
-모든 경합 뒤에 "활성 구성원이 꺼진 역할을 가진 배정이 없다"를 DB에서 확인한다
-(`_assert_no_active_member_on_inactive_role`).
+모든 경합 뒤에 "경합으로는 사용 중 구성원에게 꺼진 역할이 새로 배정되지 않는다"를 DB에서 확인한다
+(`_assert_race_assigned_no_inactive_role_to_active_members`). 이 시험들은 구성원 재활성화를 하지 않는다 — 설계 A-2는
+비활성 구성원만 가진 역할을 끌 수 있게 하므로, 그 구성원을 다시 켜면 사용 중 구성원이 꺼진 역할을 가질 수 있다.
 """
 
 from __future__ import annotations
@@ -149,8 +150,14 @@ def _service(env: Env, actor: User, fn: Callable[[Any], Any]) -> Callable[[], An
     return run
 
 
-def _assert_no_active_member_on_inactive_role(admin_engine: Engine, company_id: UUID) -> None:
-    """A-2 불변식: 활성 구성원이 꺼진 역할을 가진 배정은 없다(경합 뒤 DB 직접 확인, 관찰 전용)."""
+def _assert_race_assigned_no_inactive_role_to_active_members(
+    admin_engine: Engine, company_id: UUID
+) -> None:
+    """경합으로는 사용 중 구성원에게 꺼진 역할이 새로 배정되지 않는다(경합 뒤 DB 직접 확인, 관찰 전용).
+
+    이 시험들에는 구성원 재활성화가 없으므로 "사용 중 구성원 × 꺼진 역할" 배정이 0이어야 한다. 일반 불변식은 아니다 —
+    A-2 예외: 비활성 구성원만 가진 역할을 끈 뒤 그 구성원을 재활성화하면 사용 중 구성원이 꺼진 역할을 가질 수 있다
+    (권한은 생기지 않는다, `load_authorization`의 `role.is_active` 조건)."""
     with admin_engine.connect() as conn:
         n = conn.execute(
             text(
@@ -190,7 +197,7 @@ def test_deactivation_first_then_role_assignment_waits_and_is_422(
     assert errors_of(res) == [("roles", "INVALID_CHOICE")]
     assert detail(admin1, role["id"])["isActive"] is False
     assert _user_roles(admin1, member["id"]) == {"SALES_REP"}
-    _assert_no_active_member_on_inactive_role(admin_engine, admin1.company_id)
+    _assert_race_assigned_no_inactive_role_to_active_members(admin_engine, admin1.company_id)
 
 
 def test_deactivation_first_then_user_creation_with_that_role_waits_and_is_422(
@@ -215,7 +222,7 @@ def test_deactivation_first_then_user_creation_with_that_role_waits_and_is_422(
     )
     assert errors_of(res) == [("roles", "INVALID_CHOICE")]
     assert admin1.get(USERS).json()["total"] == before  # 사용자도 만들어지지 않았다(한 트랜잭션)
-    _assert_no_active_member_on_inactive_role(admin_engine, admin1.company_id)
+    _assert_race_assigned_no_inactive_role_to_active_members(admin_engine, admin1.company_id)
 
 
 def test_assignment_first_then_deactivation_waits_and_is_409_role_in_use(
@@ -238,7 +245,7 @@ def test_assignment_first_then_deactivation_waits_and_is_409_role_in_use(
     after = detail(admin1, role["id"])
     assert after["isActive"] is True and after["version"] == role["version"]
     assert _user_roles(admin1, member["id"]) == {"SALES_REP", role["code"]}
-    _assert_no_active_member_on_inactive_role(admin_engine, admin1.company_id)
+    _assert_race_assigned_no_inactive_role_to_active_members(admin_engine, admin1.company_id)
 
 
 def test_assignments_of_the_same_role_do_not_wait_for_each_other(
@@ -262,7 +269,7 @@ def test_assignments_of_the_same_role_do_not_wait_for_each_other(
     assert conflict_code(role_action(admin1, detail(admin1, role["id"]), "deactivate")) == (
         "ROLE_IN_USE"
     )
-    _assert_no_active_member_on_inactive_role(admin_engine, admin1.company_id)
+    _assert_race_assigned_no_inactive_role_to_active_members(admin_engine, admin1.company_id)
 
 
 def test_self_role_check_sees_a_concurrent_assignment_to_the_actor(
@@ -285,7 +292,7 @@ def test_self_role_check_sees_a_concurrent_assignment_to_the_actor(
     assert (result.status, result.code) == (409, "SELF_CHANGE_FORBIDDEN")
     after = detail(admin2, role["id"])
     assert grants(after) == grants(role) and after["version"] == role["version"]
-    _assert_no_active_member_on_inactive_role(admin_engine, admin1.company_id)
+    _assert_race_assigned_no_inactive_role_to_active_members(admin_engine, admin1.company_id)
 
 
 def test_self_deactivation_check_sees_a_concurrent_assignment_to_the_actor(
@@ -304,7 +311,7 @@ def test_self_deactivation_check_sees_a_concurrent_assignment_to_the_actor(
     assert isinstance(result, ApiError), result
     assert (result.status, result.code) == (409, "SELF_CHANGE_FORBIDDEN")
     assert detail(admin2, role["id"])["isActive"] is True
-    _assert_no_active_member_on_inactive_role(admin_engine, admin1.company_id)
+    _assert_race_assigned_no_inactive_role_to_active_members(admin_engine, admin1.company_id)
 
 
 # ---------------------------------------------------------------- 역할 변경끼리 (role FOR UPDATE + If-Match)
@@ -328,7 +335,7 @@ def test_two_deactivations_of_the_same_role_one_succeeds_the_other_412(
     after = detail(admin1, role["id"])
     assert after["isActive"] is False and after["version"] == role["version"] + 1
     assert len(audit_rows(admin1, role["id"], "role.deactivate")) == 1
-    _assert_no_active_member_on_inactive_role(admin_engine, admin1.company_id)
+    _assert_race_assigned_no_inactive_role_to_active_members(admin_engine, admin1.company_id)
 
 
 def test_deactivation_and_permission_replacement_serialize_on_the_role(
@@ -362,7 +369,7 @@ def test_deactivation_and_permission_replacement_serialize_on_the_role(
     assert res.status_code == 412, res.text
     after = detail(admin1, other["id"])
     assert after["isActive"] is True and set(editable_grants(after)) == set(changed)
-    _assert_no_active_member_on_inactive_role(admin_engine, admin1.company_id)
+    _assert_race_assigned_no_inactive_role_to_active_members(admin_engine, admin1.company_id)
 
 
 def test_restore_defaults_and_permission_replacement_serialize_on_the_role(
@@ -398,7 +405,7 @@ def test_restore_defaults_and_permission_replacement_serialize_on_the_role(
     )
     assert res.status_code == 412, res.text
     assert set(editable_grants(detail(admin1, rid))) == set(edited)
-    _assert_no_active_member_on_inactive_role(admin_engine, admin1.company_id)
+    _assert_race_assigned_no_inactive_role_to_active_members(admin_engine, admin1.company_id)
 
 
 # ---------------------------------------------------------------- 이름 대소문자 무시 유일 (0025)
@@ -465,4 +472,4 @@ def test_reactivation_and_a_case_different_name_cannot_both_hold_the_name(
     assert after["isActive"] is True and after["name"] == "Beta Team"
     names = [i["name"].casefold() for i in roles(admin1).values()]
     assert names.count("beta team") == 1
-    _assert_no_active_member_on_inactive_role(admin_engine, admin1.company_id)
+    _assert_race_assigned_no_inactive_role_to_active_members(admin_engine, admin1.company_id)
