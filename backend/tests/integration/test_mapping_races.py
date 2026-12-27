@@ -293,3 +293,79 @@ def test_different_targets_do_not_wait(rig: Rig, holder_id: UUID) -> None:
 def _new_product(rig: Rig) -> str:
     product_id: str = create_product(rig.env, "A")["id"]
     return product_id
+
+
+# ---------------------------------------------------------------- 서로 다른 대상이 같은 ERP ID로 동시에 첫 등록
+
+
+def _duplicate(res: Any, field: str, noun: str) -> None:
+    """먼저 커밋된 쪽이 이기고 진 쪽은 기존 중복 응답과 같은 422(같은 코드·field·문구, 500 아님)."""
+    assert res.status_code == 422, res.text
+    assert res.json()["errors"] == [
+        {
+            "field": field,
+            "code": "EXTERNAL_ID_ALREADY_LINKED",
+            "message": f"이 ERP ID는 다른 {noun}에 이미 연결되어 있습니다.",
+        }
+    ]
+
+
+def test_same_erp_id_first_registered_for_two_customers_at_once(
+    rig: Rig, admin_engine: Engine, holder_id: UUID
+) -> None:
+    """두 고객의 첫 등록은 대상 잠금이 달라 서로 기다리지 않고 사전 확인을 함께 지난다 — 뒤쪽은
+    `UNIQUE(…, external_id)` 삽입 충돌에서 기다렸다가 422."""
+    rep = rig.env.user("A", "rep")
+    customer_a, customer_b = create_account(rep)["id"], create_account(rep)["id"]
+    erp = erp_customer_id()
+    res, waited = _race(
+        rig,
+        admin_engine,
+        holder_id,
+        _hold_master("CUSTOMER", customer_a, erp, holder_id),
+        lambda: _master_put(rig, "CUSTOMER", customer_b, erp, 0),
+    )
+    _duplicate(res, "erpId", "고객")
+    assert "INSERT INTO external_ref" in waited  # 사전 확인을 지나 삽입 충돌에서 기다렸다
+    _assert_one_row(rig, "CUSTOMER", customer_a, erp, 1, holder_id)
+    assert _mapping_row(rig, "CUSTOMER", customer_b) == []
+
+
+def test_same_erp_id_first_registered_for_two_products_at_once(
+    rig: Rig, admin_engine: Engine, holder_id: UUID
+) -> None:
+    product_a, product_b = _new_product(rig), _new_product(rig)
+    erp = erp_item_id()
+    res, waited = _race(
+        rig,
+        admin_engine,
+        holder_id,
+        _hold_master("PRODUCT", product_a, erp, holder_id),
+        lambda: _master_put(rig, "PRODUCT", product_b, erp, 0),
+    )
+    _duplicate(res, "erpId", "품목")
+    assert "INSERT INTO external_ref" in waited
+    _assert_one_row(rig, "PRODUCT", product_a, erp, 1, holder_id)
+    assert _mapping_row(rig, "PRODUCT", product_b) == []
+
+
+def test_request_correction_racing_a_master_registration_of_another_customer(
+    rig: Rig, admin_engine: Engine, holder_id: UUID
+) -> None:
+    """요청 단위 정정(고객 B)이 마스터 첫 등록(고객 A)과 같은 ERP ID로 겹치면 요청 쪽 field로 422, 요청은 그대로."""
+    [request_id], customer_b, _ = _requests_on_shared_masters(rig, 1)
+    customer_a = create_account(rig.env.user("A", "rep"))["id"]
+    before = rig.detail(request_id)["version"]
+    erp = erp_customer_id()
+    res, waited = _race(
+        rig,
+        admin_engine,
+        holder_id,
+        _hold_master("CUSTOMER", customer_a, erp, holder_id),
+        lambda: _request_put(rig, request_id, erp),
+    )
+    _duplicate(res, "customer.erpCustomerId", "고객")
+    assert "INSERT INTO external_ref" in waited
+    _assert_one_row(rig, "CUSTOMER", customer_a, erp, 1, holder_id)
+    assert _mapping_row(rig, "CUSTOMER", customer_b) == []
+    assert rig.detail(request_id)["version"] == before

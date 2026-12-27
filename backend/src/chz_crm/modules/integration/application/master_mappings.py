@@ -285,13 +285,18 @@ def update_mapping(
     errors = mappings.duplicate_errors(session, [change])
     if errors:
         raise validation_errors(errors)
-    mappings.apply_changes(
-        session,
-        [change],
-        now=now,
-        actor=actor,
-        request_ref=f"integration_mapping:{entity_type}:{entity_id}",
-    )
+    try:
+        mappings.apply_changes(
+            session,
+            [change],
+            now=now,
+            actor=actor,
+            request_ref=f"integration_mapping:{entity_type}:{entity_id}",
+        )
+    except (
+        mappings.ExternalIdTaken
+    ) as exc:  # 다른 대상의 동시 첫 등록이 먼저 커밋됨 — 기존 중복과 같은 422
+        raise validation_errors([exc.error]) from exc
     session.flush()
     return get_item(session, entity_type, entity_id)
 
