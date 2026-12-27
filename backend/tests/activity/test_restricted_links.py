@@ -15,11 +15,16 @@
 from __future__ import annotations
 
 import json
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from typing import Any
 
+import pytest
 from sqlalchemy import event, text
 
+from chz_crm.modules.activity.application import present
 from chz_crm.shared.model import new_id
 from chz_crm.shared.tenancy import set_db_company_context
 from tests.activity.conftest import (
@@ -139,6 +144,26 @@ def _grants(rig: Rig, code: str, permissions: tuple[str, ...], *, present: bool)
                     text("DELETE FROM role_permission WHERE role_id = :r AND permission = :p"),
                     {"r": role_id, "p": permission},
                 )
+
+
+def _stored(rig: Rig, user: User, key: dict[str, str]) -> list[tuple[Any, ...]]:
+    """그 사용자·키의 멱등 기록 전부(행 수와 저장 본문·상태·머리글)."""
+    with rig.env.owner_engine.begin() as conn:
+        set_db_company_context(conn, rig.env.companies["A"])
+        rows = conn.execute(
+            text(
+                "SELECT response_status, response_body, response_headers, resource_ref "
+                "FROM idempotency_record WHERE user_id = :u AND idem_key = :k"
+            ),
+            {"u": user.user_id, "k": key["Idempotency-Key"]},
+        ).all()
+    return [tuple(r) for r in rows]
+
+
+def _same_user(rig: Rig, user: User) -> User:
+    """같은 사용자의 다른 세션(동시 요청용 — 클라이언트를 스레드끼리 나누지 않는다)."""
+    client, csrf = login_client(rig.env.app, user.email)
+    return User(user.company, user.key, user.company_id, user.user_id, user.email, client, csrf)
 
 
 def _without_trace(res: Any) -> dict[str, Any]:
@@ -347,11 +372,13 @@ def test_replayed_task_response_is_masked_then_unmasked(rig: Rig) -> None:
     }
     first = rep2.post(TASKS, json=body, headers=key)
     assert first.status_code == 201, first.text
+    stored = _stored(rig, rep2, key)
 
     _transfer(manager, "lead", lead["id"], rep)
     _transfer(manager, "opportunity", opp["id"], rep)
     masked = rep2.post(TASKS, json=body, headers=key)
     assert masked.status_code == 201
+    assert _stored(rig, rep2, key) == stored  # 복사본에 적용 — 저장된 기록은 그대로, 새 행 없음
     assert masked.headers["ETag"] == first.headers["ETag"]
     assert masked.headers["Location"] == first.headers["Location"]
     _restricted(masked.json()["lead"], lead["id"], opportunity=False)
@@ -574,3 +601,94 @@ def test_activity_replay_is_masked(rig: Rig) -> None:
     _restricted(replay.json()["opportunity"], opp["id"], opportunity=True)
     _no_secret(replay.json(), _secrets(lead, opp))
     assert replay.json()["id"] == first.json()["id"]
+
+
+# ---------------------------------------------------------------- 경합
+
+
+def test_same_key_request_waiting_on_the_first_replays_with_current_access(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """같은 키의 뒤 요청이 앞 요청 커밋을 기다렸다가 재생(`_replay_committed`)할 때도 지금 권한으로 가린다."""
+    member, code = _custom_member(rig, "p7-wait")
+    _, _, opp = _deals(rig, member)
+    other = _same_user(rig, member)
+    key = _key()
+    body = {"title": "기다린 재응답", "dueDate": "2026-12-10", "opportunityId": opp["id"]}
+    computed, release = threading.Event(), threading.Event()
+    original = present.task_detail
+
+    def held(*args: Any, **kwargs: Any) -> Any:
+        out = original(*args, **kwargs)
+        if not computed.is_set():  # 앞 요청만: 본문을 만든 뒤 커밋 전에 멈춘다
+            computed.set()
+            assert release.wait(30)
+        return out
+
+    monkeypatch.setattr(present, "task_detail", held)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first_f = pool.submit(member.post, TASKS, body, key)
+        assert computed.wait(30)
+        second_f = pool.submit(other.post, TASKS, body, key)
+        time.sleep(0.5)  # 뒤 요청이 앞 요청의 멱등 기록을 기다리는 자리까지 간다
+        _grants(rig, code, ("opportunity.read",), present=False)
+        try:
+            release.set()
+            first, second = first_f.result(60), second_f.result(60)
+        finally:
+            _grants(rig, code, ("opportunity.read",), present=True)
+    assert first.status_code == second.status_code == 201, (first.text, second.text)
+    _visible(
+        first.json()["opportunity"], opp, opportunity=True
+    )  # 앞 요청은 권한을 빼기 전에 만든 본문
+    _restricted(second.json()["opportunity"], opp["id"], opportunity=True)
+    _no_secret(second.json(), [opp["name"], opp["opportunityNumber"]])
+    assert second.json()["id"] == first.json()["id"]
+    assert len(_stored(rig, member, key)) == 1
+
+
+def test_replay_racing_a_transfer_is_the_first_response_or_the_missing_404(rig: Rig) -> None:
+    rep2 = rig.user("A", "rep2")
+    rep = rig.user("A", "rep")
+    manager = rig.user("A", "manager")
+    missing = _without_trace(rep2.get(f"{LEADS}/{new_id()}"))
+    outcomes: list[int] = []
+    for _ in range(5):
+        key, body = _key(), {"companyName": f"경합 재응답 {new_id().hex[-6:]}"}
+        first = rep2.post(LEADS, json=body, headers=key)
+        assert first.status_code == 201, first.text
+        lead_id = first.json()["id"]
+        version = manager.get(f"{LEADS}/{lead_id}").json()["version"]
+        barrier = threading.Barrier(2)
+
+        def replay(
+            body: dict[str, Any] = body,
+            key: dict[str, str] = key,
+            barrier: threading.Barrier = barrier,
+        ) -> Any:
+            barrier.wait()
+            return rep2.post(LEADS, json=body, headers=key)
+
+        def transfer(
+            lead_id: str = lead_id, version: int = version, barrier: threading.Barrier = barrier
+        ) -> Any:
+            barrier.wait()
+            return manager.post(
+                f"{LEADS}/{lead_id}/actions/transfer",
+                json={"ownerUserId": str(rep.user_id)},
+                headers=if_match(version),
+            )
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            replayed_f, moved_f = pool.submit(replay), pool.submit(transfer)
+            replayed, moved = replayed_f.result(60), moved_f.result(60)
+        assert moved.status_code == 200, moved.text
+        if replayed.status_code == 201:  # 이관 커밋 전
+            assert replayed.json() == first.json()
+        else:  # 이관 커밋 뒤
+            assert replayed.status_code == 404 and _without_trace(replayed) == missing
+            assert body["companyName"] not in replayed.text
+        outcomes.append(replayed.status_code)
+        after = rep2.post(LEADS, json=body, headers=key)
+        assert after.status_code == 404 and _without_trace(after) == missing
+    assert set(outcomes) <= {201, 404}
