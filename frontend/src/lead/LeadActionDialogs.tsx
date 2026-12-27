@@ -11,6 +11,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useWatch } from 'react-hook-form';
 import { ModalForm, TextAreaField, useAppForm } from '../forms';
+import { useReopenOwner } from '../customer/ReopenOwner';
 import { LookupSelect, useCodeValues } from '../lookups';
 import type { FocusTarget } from '../ui/focus';
 import { useToast } from '../ui/toast';
@@ -110,19 +111,25 @@ export function ReopenDialog({ lead, onClose, returnFocus, onDone }: CommonProps
   const qc = useQueryClient();
   const toast = useToast();
   const { version, reload } = useLatestVersion(lead);
-  const form = useAppForm<{ reason: string }, LeadDetail>({
-    defaultValues: { reason: '' },
-    prepare: (v) => prepareReopen(api, { id: lead.id, version }, { reason: v.reason.trim() }),
+  const owner = useReopenOwner(api, 'lead', lead.owner.id);
+  const form = useAppForm<{ reason: string; ownerUserId: string }, LeadDetail>({
+    defaultValues: { reason: '', ownerUserId: '' },
+    prepare: (v) => prepareReopen(api, { id: lead.id, version }, { reason: v.reason.trim(), ...owner.body(v.ownerUserId) }),
     onSuccess: async (res) => {
       await qc.invalidateQueries({ queryKey: ['leads'] });
       toast(REOPEN_TEXT.done(lead.companyName));
       onDone?.(res.data);
     },
-    onReload: reload,
+    onReload: async () => {
+      await reload();
+      owner.refresh();
+    },
   });
+  owner.useRejection(form.problem?.error);
   return (
-    <ModalForm form={form} title={REOPEN_TEXT.title(lead.companyName)} submitLabel={REOPEN_TEXT.submit} pendingLabel={REOPEN_TEXT.pending} onClose={onClose} returnFocus={returnFocus}>
+    <ModalForm form={form} title={REOPEN_TEXT.title(lead.companyName)} submitLabel={REOPEN_TEXT.submit} pendingLabel={REOPEN_TEXT.pending} blockedReason={owner.blockedReason} onClose={onClose} returnFocus={returnFocus}>
       <TextAreaField name="reason" label={REOPEN_TEXT.label} required maxLength={1000} hint={REOPEN_TEXT.hint} autoFocus />
+      {owner.field}
     </ModalForm>
   );
 }
