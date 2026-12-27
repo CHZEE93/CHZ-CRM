@@ -3,6 +3,7 @@
  * V9-FE 사용자·역할 — 목록(조건 ↔ URL)·서랍·등록(필수·12자·409 중복 이메일·비밀번호 비움)·이름 수정·역할 변경(세션 폐기 안내)·
  * 비활성/재활성·availableActions 사유(자기 자신·마지막 관리자)·권한별 버튼. 데이터는 이 파일의 작은 가짜 서버(가상 값만).
  */
+import { run, type Surface, type Trigger } from './helpers/lostInput';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -818,5 +819,22 @@ describe('역할 배정 뒤 담당자 경고 (P7 §6)', () => {
     expect(w.textContent).toContain('저장했습니다. 사용자 3 님이 담당한 Lead 3건을 본인이 볼 수 없습니다.');
     await user.click(within(w).getByRole('button', { name: '닫기' }));
     expect(drawer().querySelector('[data-slot="ownership-warnings"]')).toBeNull();
+  });
+});
+
+// ------------------------------------------------------------------ 입력 미저장 안내(screen-spec §10, P7-QA-15)
+// 목록·배열 조회는 404가 없어 403만, 대상이 있는 서랍은 404도 본다. 관리 권한은 조회 범위가 없어 범위 축소는 해당 없다
+describe('입력이 열린 채 대상·권한이 없어져도 입력이 남거나 안내가 보인다(늦은 응답)', () => {
+  const surfaces: (Surface & { triggers: Trigger[] })[] = [
+    { name: '사용자 등록', path: '/admin/users', open: ['＋ 사용자 등록'], read: 'admin.user.manage', target: /\/admin\/users/, triggers: ['403' as const] },
+    { name: '사용자 이름 수정', path: `/admin/users?user=${ID(3)}`, open: ['이름 수정'], read: 'admin.user.manage', target: /\/admin\/users\/[^/]+$/, triggers: ['404' as const, '403' as const] },
+    { name: '사용자 역할 변경', path: `/admin/users?user=${ID(3)}`, open: ['역할 변경'], read: 'admin.user.manage', target: /\/admin\/users\/[^/]+$/, triggers: ['404' as const, '403' as const] },
+    { name: '사용자 비활성(이관 대상)', path: `/admin/users?user=${ID(3)}`, open: ['[role="dialog"] [data-action="deactivate"]', '[data-action="toggle-confirm"]'], server: () => { const f = fakeServer(); f.mode.open = { counts: { openLeads: 3 } }; return f.fetch; }, read: 'admin.user.manage', target: /\/admin\/users\/[^/]+$/, triggers: ['404' as const, '403' as const] },
+  ].map((s) => ({ server: () => fakeServer().fetch, role: 'ADMIN' as const, userId: ID(1), ...s }));
+  it.each(surfaces.flatMap((s) => s.triggers.map((t) => [s.name, t, s] as const)))('%s — %s', async (name, trigger, s) => {
+    const { kept, notice } = await run(s, trigger);
+    process.stdout.write(`MATRIX\t${name}\t${trigger}\t${kept ? '입력 남음' : notice ? '안내' : '말없이 사라짐'}\n`);
+    expect(kept || notice, '입력이 사라졌는데 안내가 없다').toBe(true);
+    expect(kept && notice, '입력이 남았는데 저장되지 않았다고 알린다').toBe(false);
   });
 });

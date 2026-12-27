@@ -7,6 +7,7 @@
  *
  *   CRM_LIVE_API=… CRM_LIVE_ADMIN_EMAIL=… CRM_LIVE_ADMIN_PASSWORD=… npx vitest run tests/live-roles.test.ts
  */
+import { READ_END_WORDS, WRITE_ACTIONS, endWord } from '../src/auth/writeActions';
 import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { prepareCopyRole, prepareRenameRole, prepareRoleAction, putPermissions, effectiveOf, replacementOf, type RoleDetail, type RoleSummary } from '../src/admin/roles';
@@ -68,6 +69,8 @@ describe.skipIf(!base || !adminEmail || !adminPassword)('실제 백엔드 — �
   it('편집표: 권한 목록 전체가 표 순서, 행의 필드, ETag = version', async () => {
     const res = await admin.api.get<RoleDetail>(`/admin/roles/${byCode('SALES_REP').id}`);
     expect(res.data.permissions.map((p) => p.permission)).toEqual([...PERMISSION_CATALOG]);
+    // 권한 키의 끝 낱말은 화면의 행위 동사 목록이나 read·manage·approve 중 하나다(tests/write-actions.test.ts와 같은 기준 — ci.sh의 frontend 이미지에는 backend/src가 없어 여기서 실서버로 본다)
+    expect(res.data.permissions.map((p) => p.permission).filter((k) => !WRITE_ACTIONS.has(endWord(k)) && !READ_END_WORDS.has(endWord(k)))).toEqual([]);
     for (const p of res.data.permissions) {
       expect(Object.keys(p).sort()).toEqual(['allowedScopes', 'defaultGrants', 'editable', 'grants', 'label', 'lockedMessage', 'lockedReason', 'notice', 'permission', 'scopeBoundBy', 'scopeBoundMode']);
       expect(Array.isArray(p.scopeBoundBy)).toBe(true);

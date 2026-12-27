@@ -7,7 +7,8 @@
 import { useState } from 'react';
 import { Link, useRevalidator } from 'react-router';
 import { describeError, FE_DEFAULT_MESSAGES_KO, MESSAGES_KO, type ApiError } from '../api';
-import { INPUT_LOST_TEXT, useInputLost } from '../forms/unsaved';
+import { InputLostLine } from '../forms/InputLostLine';
+import { useInputLost } from '../forms/unsaved';
 import { EmptyContent, StateRegion } from '../ui/states';
 
 export const MSG = {
@@ -67,7 +68,7 @@ export function ForbiddenState({ traceId, inputLost }: { traceId?: string; /** ì
     <StateRegion as="section" className="p-card c-page-state" kind="error" region="page" data-error="forbidden">
       <div className="p-empty">
         <b>{MSG.forbidden}</b>
-        {(inputLost || own) && <span data-slot="input-lost">{INPUT_LOST_TEXT}</span>}
+        {(inputLost || own) && <InputLostLine />}
         <TraceRef traceId={traceId} />
       </div>
     </StateRegion>

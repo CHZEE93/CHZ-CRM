@@ -252,6 +252,13 @@ export function ConfirmDialog({ title, icon, body, confirmLabel = '확인', canc
   const otherErrors = d ? d.fieldMessages.filter((m) => !(m.display === 'field' && m.field === reasonField)) : [];
   const reasonError = fieldErrors[0]?.message ?? null;
   const ok = !reason?.required || text.trim().length > 0;
+  // 적은 사유도 저장하지 않은 입력이다 — 대상이 없어지거나 권한이 줄어 창이 내려가면 알린다
+  const typed = text !== '';
+  useEffect(() => (typed ? holdUnsaved() : undefined), [typed]);
+  const cancel = () => {
+    if (reason) forgetInputLost(); // 사용자가 닫는 입력은 "사라진" 것이 아니다
+    onCancel();
+  };
   const showBanner = !!d && (d.fieldMessages.length === 0 || otherErrors.length > 0);
 
   useEffect(() => {
@@ -268,7 +275,7 @@ export function ConfirmDialog({ title, icon, body, confirmLabel = '확인', canc
   const hintId = `${fieldId}-hint`;
 
   return (
-    <Layer kind="confirm" labelledBy={titleId} onClose={onCancel} busy={busy} dismissOnBackdrop={reason ? false : undefined} returnFocus={returnFocus} outside={outside}>
+    <Layer kind="confirm" labelledBy={titleId} onClose={cancel} busy={busy} dismissOnBackdrop={reason ? false : undefined} returnFocus={returnFocus} outside={outside}>
       <form
         className="c-modal-form"
         noValidate
@@ -312,7 +319,7 @@ export function ConfirmDialog({ title, icon, body, confirmLabel = '확인', canc
           )}
           <div className="p-modal-f">
             <span className="p-spacer" />
-            <button className="p-btn ghost" type="button" onClick={onCancel} data-action={actions?.cancel}>
+            <button className="p-btn ghost" type="button" onClick={cancel} data-action={actions?.cancel}>
               {cancelLabel}
             </button>
             <button className="p-btn strong" type="submit" disabled={!ok || busy} data-action={actions?.confirm}>

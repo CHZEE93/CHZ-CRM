@@ -7,7 +7,7 @@ import { useEffect, useState, type MouseEvent } from 'react';
 import { Outlet, useLocation } from 'react-router';
 import { onPermissionRefreshFailed } from '../api/session';
 import { takeFlashToast } from '../auth/flash';
-import { forgetInputLost } from '../forms/unsaved';
+import { forgetInputLost, INPUT_LOST_TEXT, useDroppedNotice } from '../forms/unsaved';
 import { ToastProvider, useToast } from '../ui/toast';
 import { Nav } from './Nav';
 import { TopBar } from './TopBar';
@@ -29,6 +29,23 @@ function PermissionRefreshNotice() {
   const toast = useToast();
   useEffect(() => onPermissionRefreshFailed(() => toast(PERMISSION_REFRESH_FAILED, { tone: 'error' })), [toast]);
   return null;
+}
+
+/** 권한이 줄어 다시 읽으며 창이 내려갔지만 화면은 계속 보일 때의 안내(screen-spec §10의 한 줄). 서랍에 가리지 않게 토스트 층에 띄운다 */
+function DroppedInputNotice() {
+  const dropped = useDroppedNotice();
+  return (
+    <div className="c-input-lost-live" role="status">
+      {dropped && (
+        <div className="c-input-lost" data-slot="input-lost">
+          <span>{INPUT_LOST_TEXT}</span>
+          <button className="p-btn ghost icon" type="button" aria-label="안내 닫기" onClick={forgetInputLost}>
+            ✕
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }
 
 /** 본문 바로가기(WCAG 2.4.1, P5-06) — 첫 Tab에서 보이고, 누르면 본문(main)으로 초점을 옮긴다. 주소(hash)는 바꾸지 않는다 */
@@ -67,6 +84,7 @@ export function AppShell() {
             </main>
           </div>
         </ToastProvider>
+        <DroppedInputNotice />
       </div>
     </>
   );

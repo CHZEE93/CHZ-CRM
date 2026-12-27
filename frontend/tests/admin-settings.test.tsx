@@ -2,6 +2,7 @@
 /**
  * V9-FE 기업 설정 · 공통 코드 · 감사 기록 · 권한별 메뉴. 가짜 서버(fetch 대역)는 이 파일 안, 값은 모두 가상.
  */
+import { run, type Surface, type Trigger } from './helpers/lostInput';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -463,5 +464,21 @@ describe('권한별 관리 메뉴', () => {
   it('권한 하나만 있으면 그 메뉴만', () => {
     const only = { ...ADMIN, permissions: [PERM.auditRead] };
     expect(labels(only)).toEqual(['Audit Log']);
+  });
+});
+
+// ------------------------------------------------------------------ 입력 미저장 안내(screen-spec §10, P7-QA-15)
+// 단일 설정·코드 목록은 404가 없어 403만 본다. 관리 권한은 조회 범위가 없어 범위 축소는 해당 없다
+describe('입력이 열린 채 대상·권한이 없어져도 입력이 남거나 안내가 보인다(늦은 응답)', () => {
+  const surfaces: (Surface & { triggers: Trigger[] })[] = [
+    { name: '기업 설정', path: '/admin/company', open: [], read: 'admin.company.manage', target: /company/, triggers: ['403' as const] },
+    { name: '코드 추가', path: '/admin/codes', open: ['＋ 코드 추가'], read: 'admin.code.manage', target: /code/, triggers: ['403' as const] },
+    { name: '코드 편집', path: '/admin/codes', open: ['[data-action="edit-code"]'], read: 'admin.code.manage', target: /code/, triggers: ['404' as const, '403' as const] },
+  ].map((s) => ({ server: () => fakeServer().fetch, role: 'ADMIN' as const, ...s }));
+  it.each(surfaces.flatMap((s) => s.triggers.map((t) => [s.name, t, s] as const)))('%s — %s', async (name, trigger, s) => {
+    const { kept, notice } = await run(s, trigger);
+    process.stdout.write(`MATRIX\t${name}\t${trigger}\t${kept ? '입력 남음' : notice ? '안내' : '말없이 사라짐'}\n`);
+    expect(kept || notice, '입력이 사라졌는데 안내가 없다').toBe(true);
+    expect(kept && notice, '입력이 남았는데 저장되지 않았다고 알린다').toBe(false);
   });
 });

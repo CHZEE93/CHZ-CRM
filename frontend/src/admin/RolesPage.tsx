@@ -22,6 +22,8 @@ import { ActionButton, collapseBlockedPair, resolveActions, withoutRedundantTogg
 import { ConfirmDialog, DISCARD_TEXT, ErrorBanner, LeaveGuard, ModalForm, TextField, useAppForm, useModalFlow, validationSummary } from '../forms';
 import { lookupKeys } from '../lookups/queries';
 import { ForbiddenState } from '../pages/states';
+import { InputLostLine } from '../forms/InputLostLine';
+import { useInputLost } from '../forms/unsaved';
 import type { FocusTarget } from '../ui/focus';
 import { EmptyContent, ErrorContent, LoadingBox, stateAttrs } from '../ui/states';
 import { useToast } from '../ui/toast';
@@ -107,6 +109,7 @@ function Roles({ api, roles }: { api: ApiClient; roles: readonly RoleSummary[] }
   const id = sp.get('role') ?? roles[0]?.id ?? null;
   const detail = useQuery({ ...detailQuery<RoleDetail>(api, ROLES_RESOURCE, id ?? ''), enabled: !!id });
   const flow = useModalFlow<'copy'>();
+  const inputLost = useInputLost(); // 편집하던 역할이 없어지거나 볼 수 없게 됐을 때(screen-spec §10)
   const [source, setSource] = useState<RoleDetail | null>(null);
   // 복사 성공: 새 역할의 편집표가 그려지면 그 이름으로
   const settle = useSettleFocus({ open: flow.key !== null, version: detail.data?.data.id, find: () => document.getElementById('role-name') });
@@ -139,9 +142,16 @@ function Roles({ api, roles }: { api: ApiClient; roles: readonly RoleSummary[] }
         {!id ? null : !detail.data ? (
           <section className="p-card c-rec-main" aria-label="권한" {...stateAttrs(detail.isError ? 'error' : 'loading', 'role-detail')}>
             {isApiErrorOf(detail.error, 'forbidden') ? (
-              <ForbiddenState traceId={describeError(detail.error).traceId ?? undefined} />
+              <ForbiddenState traceId={describeError(detail.error).traceId ?? undefined} inputLost={inputLost} />
             ) : detail.isError ? (
-              <ErrorContent error={detail.error} title="역할을 불러오지 못했습니다." onRetry={() => void detail.refetch()} />
+              <>
+                <ErrorContent error={detail.error} title="역할을 불러오지 못했습니다." onRetry={() => void detail.refetch()} />
+                {inputLost && flow.key === null && (
+                  <p className="c-latest-note">
+                    <InputLostLine />
+                  </p>
+                )}
+              </>
             ) : (
               <LoadingBox text="역할을 불러오고 있습니다…" />
             )}

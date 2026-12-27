@@ -14,6 +14,7 @@ import { describeError } from '../api/errorCatalog';
 import { detailQuery } from '../api/query';
 import { useCompanySettings } from '../auth/UserContext';
 import { ConfirmDialog, ModalForm, useAppForm, useFormScope } from '../forms';
+import { forgetInputLost, holdUnsaved } from '../forms/unsaved';
 import { LookupSelect, memberLabel, useAssignableMembers } from '../lookups';
 import type { FocusTarget } from '../ui/focus';
 import { useToast } from '../ui/toast';
@@ -85,6 +86,10 @@ export function CompleteTaskDialog({ target, onClose, returnFocus, onDone, onTas
     }
   };
 
+  // 기본값에서 바꾼 선택도 저장하지 않은 입력이다
+  const changed = follow; // 기본값은 꺼짐
+  useEffect(() => (changed ? holdUnsaved() : undefined), [changed]);
+
   return (
     <ConfirmDialog
       title={COMPLETE_TEXT.title(target.title)}
@@ -104,7 +109,10 @@ export function CompleteTaskDialog({ target, onClose, returnFocus, onDone, onTas
       error={error}
       onReload={() => void reload().then(() => setError(null))}
       onConfirm={() => void confirm()}
-      onCancel={onClose}
+      onCancel={() => {
+        forgetInputLost();
+        onClose();
+      }}
       returnFocus={returnFocus}
       actions={{ confirm: 'complete-confirm', cancel: 'complete-cancel' }}
     />

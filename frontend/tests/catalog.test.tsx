@@ -3,6 +3,7 @@
  * V5-FE 상품 카탈로그 — 목록(조건 ↔ URL)·상세(행위 계산·활성/비활성)·수정·등록 폼(코드 중복 필드 오류·412)·권한별 버튼·상태 5종.
  * 데이터는 이 파일 안의 작은 가짜 서버(fetch 대역, 상품 4건). 실제 서버 대조는 live-backend.test.ts.
  */
+import { run, type Surface, type Trigger } from './helpers/lostInput';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -533,5 +534,20 @@ describe('목록 정의', () => {
     expect(productList.toParams({ ...base, filters: { active: 'active', type: '' } }).filters).toEqual({ isActive: true });
     expect(productList.toParams({ ...base, filters: { active: 'inactive', type: 'SERVICE' } }).filters).toEqual({ isActive: false, type: 'SERVICE' });
     expect(productList.toParams({ ...base, filters: { active: 'all', type: '' } }).filters).toEqual({});
+  });
+});
+
+// ------------------------------------------------------------------ 입력 미저장 안내(screen-spec §10, P7-QA-15)
+// 상품 조회 권한은 범위가 없어 범위 축소는 해당 없다
+describe('입력이 열린 채 대상·권한이 없어져도 입력이 남거나 안내가 보인다(늦은 응답)', () => {
+  const surfaces: (Surface & { triggers: Trigger[] })[] = [
+    { name: '상품 등록', path: '/products', open: ['＋ 신규 상품'], read: 'catalog.read', target: /\/products$/, triggers: ['403' as const] },
+    { name: '상품 수정', path: `/products/${product(1).id}`, open: ['수정'], read: 'catalog.read', target: /\/products\/[^/]+$/, triggers: ['404' as const, '403' as const] },
+  ].map((s) => ({ server: () => fakeServer().fetch, role: 'ADMIN' as const, ...s }));
+  it.each(surfaces.flatMap((s) => s.triggers.map((t) => [s.name, t, s] as const)))('%s — %s', async (name, trigger, s) => {
+    const { kept, notice } = await run(s, trigger);
+    process.stdout.write(`MATRIX\t${name}\t${trigger}\t${kept ? '입력 남음' : notice ? '안내' : '말없이 사라짐'}\n`);
+    expect(kept || notice, '입력이 사라졌는데 안내가 없다').toBe(true);
+    expect(kept && notice, '입력이 남았는데 저장되지 않았다고 알린다').toBe(false);
   });
 });

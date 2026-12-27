@@ -17,10 +17,12 @@ import { markReopened } from '../api/activity';
 import { notifyPermissionRefreshFailed, onForbidden } from '../api/session';
 import { checkTab, judge, removeMark, setTabHandlers, writeMark, SESSION_MARK_KEY } from '../api/tabSession';
 import { allowUnload } from '../forms/leave';
+import { beginDiscard } from '../forms/unsaved';
 import { clearListPositions } from '../list/listContext';
 import { UnsettledSession, postLogin, postLogout, readSession, type AuthSession } from './me';
 import { cover as coverNow, page, readOwner, setHistoryUser, writeOwner } from './owner';
 import { useExpiry, type Cover } from './useExpiry';
+import { WRITE_ACTIONS, endWord } from './writeActions';
 
 /**
  * 개발 전용: `VITE_CRM_FAKE_AUTH=1 npm run dev`이면 `/auth/me` 대신 가짜 사용자로 시작한다(백엔드 없이 /dev 예시 열기).
@@ -67,12 +69,7 @@ function grantKeys(s: AuthSession): string[] {
   return s.user.grants ? s.user.grants.map((g) => `${g.permission}:${g.scope}:${g.accessLevel}`) : [...s.user.permissions];
 }
 
-/**
- * 볼 수 있는 범위를 바꾸지 않는 행위 권한(`<리소스>.<행위>`). 여기 없는 것(`read`·`manage`·`approve`와 새로 생기는 권한)은 조회에
- * 영향이 있는 것으로 본다.
- */
-const WRITE_ACTIONS = new Set(['create', 'update', 'transfer', 'archive', 'reactivate', 'deactivate', 'convert', 'reopen', 'transition', 'change_stage', 'lose', 'accept', 'send', 'submit', 'withdraw', 'retry', 'complete', 'cancel', 'change_due', 'reassign']);
-const writeOnly = (key: string) => WRITE_ACTIONS.has(key.split(':')[0]!.split('.').at(-1)!);
+const writeOnly = (key: string) => WRITE_ACTIONS.has(endWord(key));
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
@@ -233,8 +230,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const lost = prev.keys.filter((k) => !now.has(k));
     if (lost.length === 0) return;
     qc.removeQueries({ type: 'inactive' });
-    if (lost.every(writeOnly)) void qc.invalidateQueries({ type: 'active' });
-    else void qc.resetQueries({ type: 'active' });
+    if (lost.every(writeOnly)) {
+      void qc.invalidateQueries({ type: 'active' });
+      return;
+    }
+    // 비우면 상세가 '불러오는 중'이 되어 창이 내려갈 수 있다 — 입력이 있었으면 알린다. 다시 읽은 화면이 그려진 뒤에 끝낸다
+    const end = beginDiscard();
+    void qc.resetQueries({ type: 'active' }).finally(() => setTimeout(end, 0));
   }, [session, qc]);
 
   const login = useCallback(

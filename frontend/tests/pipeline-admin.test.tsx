@@ -3,6 +3,7 @@
  * P6 FE-B1 파이프라인 단계 관리 화면. 가짜 서버(fetch 대역)는 이 파일 안(계약 v1.0.27 기준), 값은 모두 가상 — **실서버 대조는 live 단계**.
  * 가짜 서버의 `availableActions` 판정은 시험용이다(화면은 받은 목록만 그린다 — `override`로 임의 값을 주는 시험 참고).
  */
+import { run, type Surface, type Trigger } from './helpers/lostInput';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -608,5 +609,20 @@ describe('비활성화·재활성화', () => {
     server.mode.next = () => problem(422, 'VALIDATION_ERROR', { errors: [{ field: 'label', code: 'INVALID_VALUE', message: '같은 이름의 사용 중인 단계가 있습니다. 이 단계의 이름을 바꾼 뒤 다시 사용하세요.' }] });
     await user.click(within(dialog()).getByRole('button', { name: '재활성화' }));
     expect(await within(dialog()).findByText(/이 단계의 이름을 바꾼 뒤/)).toBeTruthy();
+  });
+});
+
+// ------------------------------------------------------------------ 입력 미저장 안내(screen-spec §10, P7-QA-15)
+// 단계 목록은 404가 없어 403만 본다. 관리 권한은 조회 범위가 없어 범위 축소는 해당 없다
+describe('입력이 열린 채 대상·권한이 없어져도 입력이 남거나 안내가 보인다(늦은 응답)', () => {
+  const surfaces: (Surface & { triggers: Trigger[] })[] = [
+    { name: '단계 추가', path: '/admin/pipeline', open: ['＋ 단계 추가'], read: 'admin.pipeline.manage', target: /pipeline/, triggers: ['403' as const] },
+    { name: '단계 이름 수정', path: '/admin/pipeline', open: ['tr[data-row-id="s1"] [data-action="update"]'], read: 'admin.pipeline.manage', target: /pipeline/, triggers: ['403' as const] },
+  ].map((s) => ({ server: () => fakeServer().fetch, role: 'ADMIN' as const, ...s }));
+  it.each(surfaces.flatMap((s) => s.triggers.map((t) => [s.name, t, s] as const)))('%s — %s', async (name, trigger, s) => {
+    const { kept, notice } = await run(s, trigger);
+    process.stdout.write(`MATRIX\t${name}\t${trigger}\t${kept ? '입력 남음' : notice ? '안내' : '말없이 사라짐'}\n`);
+    expect(kept || notice, '입력이 사라졌는데 안내가 없다').toBe(true);
+    expect(kept && notice, '입력이 남았는데 저장되지 않았다고 알린다').toBe(false);
   });
 });

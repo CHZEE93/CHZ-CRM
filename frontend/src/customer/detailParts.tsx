@@ -12,7 +12,8 @@ import { describeError } from '../api/errorCatalog';
 import { isApiErrorOf } from '../api/problem';
 import { isGone } from '../api/query';
 import { Drawer } from '../detail/Drawer';
-import { INPUT_LOST_TEXT, useInputLost } from '../forms/unsaved';
+import { InputLostLine } from '../forms/InputLostLine';
+import { useInputLost } from '../forms/unsaved';
 import { ForbiddenState } from '../pages/states';
 import { RecordHeader } from '../shell/RecordHeader';
 import { ErrorContent, LoadingBox, stateAttrs } from '../ui/states';
@@ -82,7 +83,7 @@ export function DetailLoadFrame({
           <div className="p-empty">
             <b>{noun}{eulReul(noun)} 찾을 수 없습니다.</b>
             <span>삭제되었거나 접근할 수 없습니다.{trace ? ` (요청 참조 ${trace})` : ''}</span>
-            {inputLost && <span data-slot="input-lost">{INPUT_LOST_TEXT}</span>}
+            {inputLost && <InputLostLine />}
             <Link className="p-link" to={listTo}>
               목록으로
             </Link>
@@ -121,7 +122,7 @@ export function GoneDrawer({ title, noun, region, error, onClose }: { title: str
         <div className="p-empty" data-state="error" role="alert">
           <b>{noun} 찾을 수 없습니다.</b>
           <span>삭제되었거나 접근할 수 없습니다.{trace ? ` (요청 참조 ${trace})` : ''}</span>
-          {inputLost && <span data-slot="input-lost">{INPUT_LOST_TEXT}</span>}
+          {inputLost && <InputLostLine />}
         </div>
       )}
     </Drawer>
