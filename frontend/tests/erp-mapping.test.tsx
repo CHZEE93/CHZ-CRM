@@ -236,3 +236,20 @@ describe('등록·정정', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
+
+describe('가짜 매핑 서버의 version은 계약대로', () => {
+  it('매핑 없음 0 → 등록 1 → 값이 바뀐 정정만 +1, 같은 값을 다시 보내면 그대로', () => {
+    const fake = createMappingFake();
+    const item = fake.items.find((m) => m.targetType === 'PRODUCT' && m.mappingStatus === 'UNMAPPED')!;
+    const put = (erpId: string, erpUom: string) => {
+      const res = fake.handle({ method: 'PUT', url: `/api/v1/integration/mappings/PRODUCT/${item.id}`, headers: { 'if-match': `"${item.version}"` }, body: JSON.stringify({ erpId, erpUom }) });
+      expect(res.status).toBe(200);
+      return (JSON.parse(res.body) as { version: number }).version;
+    };
+    expect(item.version).toBe(0);
+    expect(put('ERP-I-9', 'EA')).toBe(1);
+    expect(put('ERP-I-9', 'EA')).toBe(1);
+    expect(put('ERP-I-9', 'BOX')).toBe(2);
+    expect(put('ERP-I-10', 'BOX')).toBe(3);
+  });
+});
