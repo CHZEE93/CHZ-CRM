@@ -15,23 +15,25 @@
 meta:
   title: CHZ CRM 사용자 매뉴얼
   subtitle: 영업 담당자 · 영업 관리자 · 연동 운영자 · 운영 관리자를 위한 화면 사용 안내
-  version: v1.1
-  baselineLabel: PHASE 6 · develop 66444c3 + fix/qa2-p6 4b6a76e
-  date: 2026-12-27
+  version: v1.2
+  # 원고만 고친 상태다(캡처 전). 캡처하는 사람이 캡처한 코드의 커밋으로 baselineLabel·history의 baseline을 바꾼다.
+  baselineLabel: PHASE 7 · task/P7-FE-1 eba55f2 (원고, 캡처 전)
+  date: 2026-12-28
   history:
     - { version: v1.0, baseline: "MVP · main 09ef1d9 (화면 캡처: develop c4959ac)", date: "2026-12-20", note: "첫 판. 0~10장 (10장: 알려진 한계)" }
     - { version: v1.1, baseline: "PHASE 6 · develop 66444c3 + fix/qa2-p6 4b6a76e", date: "2026-12-27", note: "홈, 역할·권한, 파이프라인 단계, ERP 매핑 점검, ERP 상태 자동 확인, 다시 로그인 안내를 더함" }
+    - { version: v1.2, baseline: "PHASE 7 · task/P7-FE-1 eba55f2 (원고, 캡처 전)", date: "2026-12-28", note: "단계별 로그인 잠금과 잠금 해제, 화면 자동 가림, 다른 탭의 사용자 전환, 재개 담당자 선택, 접근 권한이 없는 거래, 담당자 경고를 더함" }
 
 nextVersion:
   - "Phase가 끝날 때마다 바뀐 화면을 다시 캡처해 이 매뉴얼을 갱신합니다(절차: docs/manual/README.md)."
   - "실제 ERP 연동은 구현된 뒤에 추가합니다."
-  - "이번 버전에서 화면별 설명을 넣지 않은 곳: 활동 기록 목록, 담당자 목록·상세, 영업기회 소유자 이관·재개, 견적 거절 기록·철회, 개인 환경설정 외 개인 설정."
+  - "이번 버전에서 화면별 설명을 넣지 않은 곳: 활동 기록 목록, 담당자 목록·상세, 영업기회 소유자 이관, 견적 거절 기록·철회, 개인 환경설정 외 개인 설정."
 
 chapters:
   # ============================================================ 0 시작하기
   - no: 0
     title: 시작하기
-    summary: 접속과 로그인, 첫 로그인 비밀번호 변경, 화면 구성, 홈, 다시 로그인, 역할별로 보이는 메뉴
+    summary: 접속과 로그인, 로그인 잠금, 비밀번호 변경, 화면 구성, 홈, 화면 가림과 다시 로그인, 역할별로 보이는 메뉴
     roles: [영업 담당자, 영업 관리자, 운영 관리자, 연동 운영자]
     slides:
       - id: login
@@ -52,11 +54,25 @@ chapters:
           - "로그인하면 「홈」이 열립니다. 홈에 표시할 업무가 없는 사용자(예: 운영 관리자)는 첫 번째 메뉴 화면이 열립니다."
         textFrom: [0-home]
         notes:
-          # 출처: docs/ux/screen-spec-draft.md §14.1(오너 결정 — 같은 계정 연속 20회 실패 시 1분 잠금), docs/architecture/api-conventions.md §6
-          - "같은 계정으로 연속 20번 실패하면 1분 동안 로그인할 수 없습니다."
+          # 출처: docs/architecture/owner-decisions.md §8 C-3, docs/architecture/api-conventions.md §9(v1.0.36 단계별 잠금)
+          - "5번 연속 틀리면 1분 잠기고, 계속 틀리면 5분, 15분으로 길어집니다."
         tips:
-          # 출처: docs/ux/screen-spec-draft.md §10(유휴 30분 — 오너 결정 DE-1, 절대 만료 12시간)
-          - "30분 동안 조작이 없으면 로그인 창이 다시 뜨고, 로그인한 지 12시간이 지나면 다시 로그인해야 합니다."
+          # 출처: docs/ux/screen-spec-draft.md §10(자동 만료), docs/project/tasks/P7-security-usability.md §2(유휴 30분, 절대 12시간)
+          - "30분 동안 쓰지 않거나 로그인한 지 12시간이 지나면 화면이 가려집니다."
+
+      - id: login-locked
+        title: 로그인이 잠겼을 때
+        roles: [모든 사용자]
+        # 새 캡처 필요: 0-login-locked (같은 계정으로 5번 틀린 직후의 로그인 화면)
+        screenshot: 0-login-locked
+        steps:
+          # 출처: frontend/src/auth/loginForm.tsx(locked 문구, Countdown), owner-decisions.md §8 C-3, P7-security-usability.md §3
+          - "「로그인 시도가 많아 잠시 잠겼습니다.」 안내가 나오면 남은 시간이 지날 때까지 기다립니다."
+          - "연속 5번 틀리면 1분, 10번이면 5분, 15번부터는 5번 더 틀릴 때마다 15분 잠깁니다."
+          - "잠긴 동안에는 맞는 비밀번호로도 로그인할 수 없습니다. 이때의 시도는 횟수에 넣지 않습니다."
+          - "급하면 운영 관리자에게 잠금 해제를 요청합니다(9장)."
+        notes:
+          - "로그인 성공, 비밀번호 재설정, 잠금 해제, 24시간 동안 실패 없음이면 횟수를 처음부터 셉니다."
 
       - id: password-change
         title: 첫 로그인에서 비밀번호 바꾸기
@@ -73,12 +89,13 @@ chapters:
           - "「새 비밀번호」 칸에 새 비밀번호를 입력합니다. 「12자 이상」이어야 합니다."
           - "「새 비밀번호 확인」 칸에 같은 비밀번호를 한 번 더 입력합니다."
           - "「비밀번호 변경」 버튼을 누릅니다."
+          - "오래 두어 로그인이 끝나면 이 화면은 로그인 화면으로 바뀝니다. 다시 로그인해 처음부터 입력합니다."
         notes:
           # 출처: frontend/src/auth/PasswordChangePage.tsx(NEW_PASSWORD_MIN_LENGTH = 12, 안내 문구), docs/project/mvp-acceptance.md §1-7
           - "처음 로그인했거나 관리자가 비밀번호를 다시 정해 준 계정은 이 화면이 먼저 열립니다. 바꾸기 전에는 다른 화면을 쓸 수 없습니다."
         tips:
-          # 출처: docs/project/mvp-acceptance.md §3(MVP 추가 ②a — 현재 비밀번호 20회 오입력 뒤 제한)
-          - "현재 비밀번호를 20번 연속 틀리면 한동안 변경할 수 없습니다."
+          # 출처: owner-decisions.md §8 C-3·C-4, api-conventions.md §9(비밀번호 변경도 같은 단계, 로그아웃하지 않음)
+          - "현재 비밀번호를 5번 이상 틀리면 로그인과 같은 시간 동안 변경만 잠깁니다."
 
       - id: layout
         title: 화면 구성
@@ -97,6 +114,22 @@ chapters:
           - "일을 마치면 왼쪽 아래 「로그아웃」을 누릅니다."
         tips:
           - "「메뉴 접기」를 누르면 왼쪽 메뉴를 좁혀 화면을 넓게 쓸 수 있습니다."
+
+      - id: logout-confirm
+        title: 저장하지 않고 로그아웃하거나 화면을 떠날 때
+        roles: [모든 사용자]
+        # 새 캡처 필요: 0-logout-confirm (견적 품목을 고친 상태에서 「로그아웃」을 누른 확인 창). marks 키: keep, leave
+        screenshot: 0-logout-confirm
+        marks:
+          - { key: keep, step: 2 }
+          - { key: leave, step: 3 }
+        steps:
+          # 출처: docs/ux/screen-spec-draft.md §10(저장되지 않은 변경), frontend/src/forms/modal.tsx(DISCARD_TEXT)
+          - "저장하지 않은 입력이 있는데 「로그아웃」을 누르거나 다른 화면으로 가면 확인 창이 뜹니다."
+          - "「계속 입력」을 누르면 로그인과 입력이 그대로입니다. 저장한 뒤 다시 로그아웃합니다."
+          - "「나가기」를 누르면 입력을 버리고 로그아웃하거나 이동합니다."
+        notes:
+          - "「이 화면을 떠나면 입력한 내용이 사라집니다.」 버린 내용은 되살릴 수 없습니다."
 
       - id: theme
         title: 화면 테마 바꾸기
@@ -131,8 +164,9 @@ chapters:
           - "표시할 영역이 하나도 없으면 홈에 표시할 업무가 없다는 안내가 나옵니다. 왼쪽 메뉴에서 업무 화면을 고릅니다."
 
       - id: session-expired
-        title: 작업 중에 다시 로그인하기
+        title: 화면이 가려지면 다시 로그인하기
         roles: [모든 사용자]
+        # 다시 캡처 필요: 0-session-expired (화면 가림과 새 안내 문구)
         screenshot: 0-session-expired
         crop: { x: 380, y: 270, w: 680, h: 448 }
         marks:
@@ -140,12 +174,15 @@ chapters:
           - { key: login, step: 3 }
           - { key: leave, step: 4 }
         steps:
-          - "작업 중에 「로그인이 필요합니다. 다시 로그인해주세요.」 창이 뜨면, 쓰던 화면과 입력은 뒤에 그대로 있습니다."
+          # 출처: docs/ux/screen-spec-draft.md §10(자동 만료·세션 만료), frontend/src/auth/CoverGate.tsx(COVER_TEXT)
+          - "로그인 시간이 끝나면 아무것도 누르지 않아도 화면이 가려지고 「로그인이 필요합니다. 다시 로그인해주세요.」 창이 뜹니다."
           - "「비밀번호」를 입력합니다."
-          - "「로그인」을 누르고, 실패한 작업은 직접 다시 실행합니다. 자동으로 다시 보내지 않습니다."
+          - "「로그인」을 누릅니다. 같은 사용자면 가려진 화면과 입력이 그대로 돌아옵니다."
           - "작업을 그만두려면 「로그인 화면으로」를 누릅니다."
-          # 다른 사용자 동작의 출처: docs/ux/screen-spec-draft.md §10(세션 만료), fix/qa2-p6 @ 4b6a76e(실제 화면에서 확인)
-          - "같은 사용자로 로그인하면 작업하던 화면을 이어서 씁니다."
+          - "실패한 작업은 직접 다시 실행합니다. 자동으로 다시 보내지 않습니다."
+        notes:
+          # 출처: P7-security-usability.md §2-8·9(입력은 사용으로 침, 창 전환은 치지 않음, 절대 12시간은 늘지 않음), owner-decisions.md §8 C-2
+          - "입력 중에는 사용 중으로 봅니다. 창만 오가면 늘지 않고, 12시간 제한은 그대로입니다."
         tips:
           # 출처: docs/ux/screen-spec-draft.md §10 뒤로 가기 복원(fix/qa2-p6 @ 4b6a76e, 실제 화면에서 확인)
           - "다른 사이트에 갔다가 뒤로 돌아오면 화면을 새로 읽습니다. 저장하지 않은 입력은 사라지니 먼저 저장합니다."
@@ -163,6 +200,30 @@ chapters:
           - "이전 사용자의 화면과 입력은 사라집니다. 저장하지 않은 내용은 되살릴 수 없습니다."
           - "새 사용자의 「홈」이 열립니다. 홈에 표시할 업무가 없는 사용자는 첫 번째 메뉴 화면이 열립니다."
           - "뒤로 가기를 눌러도 이전 사용자의 화면은 다시 열리지 않습니다."
+
+      - id: other-tab
+        type: text
+        title: 다른 탭에서 사용자가 바뀌면
+        roles: [모든 사용자]
+        bullets:
+          # 출처: docs/ux/screen-spec-draft.md §10(다른 탭의 사용자 전환), owner-decisions.md §8 C-1, frontend/src/auth/RequireAuth.tsx
+          - "같은 브라우저의 다른 탭에서 다른 사용자가 로그인하면, 열어 둔 탭은 바로 가려지고 새 사용자의 첫 화면으로 다시 열립니다."
+          - "다른 탭에서 로그아웃하면 열어 둔 탭도 로그인 화면으로 바뀝니다."
+          - "같은 사용자가 다른 탭에서 다시 로그인한 것이면 화면과 입력은 그대로입니다."
+          - "다른 창에서 로그인이 계속 바뀌고 있다는 안내가 나오면 새로 고침을 누릅니다."
+        notes:
+          - "탭이 바뀔 때는 묻지 않고 저장하지 않은 입력을 버립니다. 사람을 바꿔 쓰기 전에 먼저 저장합니다."
+
+      - id: input-lost
+        type: text
+        title: 입력한 내용이 저장되지 않았다는 안내
+        roles: [모든 사용자]
+        bullets:
+          # 출처: docs/ux/screen-spec-draft.md §10(수정 중 대상이 없어지거나 볼 수 없게 됨), frontend/src/forms/unsaved.ts(INPUT_LOST_TEXT) — QA 뒤 뜨는 위치를 다시 확인한다
+          - "내용을 고치는 중에 그 대상이 없어지거나 볼 권한이 없어지면, 화면과 수정 창이 닫힙니다."
+          - "저장하지 않은 입력이 있었으면 입력하던 내용은 저장되지 않았다고 알려 줍니다."
+          - "안내는 대상이 없거나 볼 권한이 없다는 화면에 함께 나옵니다. 그 화면을 계속 볼 수 있으면 아래 가운데에 따로 뜹니다."
+          - "권한이 바뀐 것 같으면 운영 관리자에게 확인합니다. 저장되지 않은 내용은 다시 입력해야 합니다."
 
       - id: role-menus
         type: menus
@@ -434,6 +495,26 @@ chapters:
           - "「이 사유는 비고를 함께 적어야 합니다.」라고 나오면 「비고」를 꼭 적습니다."
           - "부적격 처리한 Lead는 영업 관리자가 사유를 적고 다시 진행(재개)할 수 있습니다. 영업 담당자에게는 재개 버튼이 없습니다."
 
+      - id: lead-reopen
+        title: 부적격 Lead 재개하고 새 담당자 고르기
+        roles: [영업 관리자]
+        # 새 캡처 필요: 2-lead-reopen-owner (담당자가 비활성인 부적격 Lead의 재개 창). marks 키: reason, owner, submit
+        screenshot: 2-lead-reopen-owner
+        marks:
+          - { key: reason, step: 2 }
+          - { key: owner, step: 3 }
+          - { key: submit, step: 4 }
+        steps:
+          # 출처: docs/ux/screen-spec-draft.md §3(재개), frontend/src/customer/ReopenOwner.tsx, frontend/src/lead/LeadActionDialogs.tsx
+          - "부적격 처리한 Lead 상세에서 「재개」를 누릅니다."
+          - "「재개 사유」를 적습니다."
+          - "담당자가 비활성이면 「새 담당자」를 고릅니다. 활성이면 이 칸은 없고 담당자는 그대로입니다."
+          - "「재개」 버튼을 누릅니다."
+        notes:
+          - "「재개하면 접촉중 상태로 돌아갑니다.」 새 담당자는 Lead를 볼 수 있는 사람만 고를 수 있습니다."
+        tips:
+          - "이관 권한이 없으면 새 담당자를 고를 수 없어 재개할 수 없습니다."
+
   # ============================================================ 3 영업기회
   - no: 3
     title: 영업기회
@@ -554,6 +635,26 @@ chapters:
           # 출처: docs/ux/user-flows.md 문서 머리(v1.0 — 실패 처리 시 작성중 개정 자동 철회)
           - "실패 처리하면 작성 중이던 견적 개정은 자동으로 철회됩니다."
 
+      - id: opp-reopen
+        title: 실패한 영업기회 재개하기
+        roles: [영업 관리자]
+        # 새 캡처 필요: 3-opp-reopen-owner (담당자가 비활성인 실패 영업기회의 재개 창). marks 키: reason, owner, submit
+        screenshot: 3-opp-reopen-owner
+        marks:
+          - { key: reason, step: 2 }
+          - { key: owner, step: 3 }
+          - { key: submit, step: 4 }
+        steps:
+          # 출처: docs/ux/screen-spec-draft.md §5(재개), frontend/src/opportunity/ActionDialogs.tsx, frontend/src/customer/ReopenOwner.tsx
+          - "실패한 영업기회 상세에서 「재개」를 누릅니다."
+          - "「재개 사유」를 적습니다. 직전 단계를 쓸 수 없으면 돌아갈 단계도 고릅니다."
+          - "담당자가 비활성이면 「새 담당자」를 고릅니다. 활성이면 담당자는 그대로입니다."
+          - "「재개」 버튼을 누릅니다."
+        notes:
+          - "새 담당자는 영업기회를 볼 수 있는 사람만 고를 수 있습니다."
+        tips:
+          - "이관 권한이 없으면 새 담당자를 고를 수 없어 재개할 수 없습니다."
+
   # ============================================================ 4 활동·Task
   - no: 4
     title: 활동·Task
@@ -623,6 +724,23 @@ chapters:
           - "확인 창에서 「완료 처리」 버튼을 누릅니다."
         notes:
           - "「완료 후에는 다시 열 수 없습니다.」 이어서 할 일이 있으면 「후속 Task 만들기」를 체크하고 완료합니다."
+
+      - id: task-restricted
+        title: 접근 권한이 없는 거래
+        roles: [영업 담당자, 영업 관리자]
+        # 새 캡처 필요: 4-task-restricted (볼 수 없는 영업기회가 연결된 Task가 보이는 목록). marks 키: restricted
+        screenshot: 4-task-restricted
+        marks:
+          - { key: restricted, step: 1 }
+        steps:
+          # 출처: docs/ux/screen-spec-draft.md §10(읽을 수 없는 거래 연결), owner-decisions.md §8 C-7
+          - "볼 권한이 없는 Lead·영업기회는 이름 대신 「접근 권한이 없는 거래」라고 보이고 링크가 없습니다."
+          - "Task 목록·상세, 활동 기록, 홈의 할 일에서 똑같이 보입니다."
+          - "Task는 평소처럼 완료하거나 기한을 바꿀 수 있습니다. 거래 연결은 그대로 남습니다."
+        notes:
+          - "고객사·담당자 이름은 지금처럼 보입니다."
+        tips:
+          - "거래 내용이 필요하면 영업 관리자에게 문의합니다."
 
   # ============================================================ 5 상품 카탈로그
   - no: 5
@@ -1117,9 +1235,27 @@ chapters:
           - "「로그인에 쓰는 주소입니다. 등록 후에는 바꿀 수 없습니다.」"
           - "「12자 이상. 사용자에게 직접 전달해주세요. 화면과 기록에 남지 않습니다.」 사용자는 처음 로그인할 때 비밀번호를 바꿔야 합니다(0장)."
 
+      - id: user-new-rejected
+        title: 등록할 수 없는 이메일
+        roles: [운영 관리자]
+        # 새 캡처 필요: 9-user-new-rejected (이미 쓰는 이메일로 「등록」한 직후의 등록 창). marks 키: email
+        screenshot: 9-user-new-rejected
+        marks:
+          - { key: email, step: 1 }
+        steps:
+          # 출처: docs/ux/screen-spec-draft.md §9.6(사용자·역할), frontend/src/api/errorCatalog.ts(error.emailAlreadyRegistered), P7-security-usability.md §4
+          - "「이 이메일로는 등록할 수 없습니다. 이메일을 확인해 주세요.」가 나오면 이메일을 다시 확인합니다."
+          - "사용자 목록의 「비활성」 탭에도 같은 사람이 있는지 봅니다. 있으면 다시 활성화합니다."
+          - "맞는 이메일인데도 등록할 수 없으면 시스템 담당자에게 문의합니다."
+        notes:
+          # 출처: api-conventions.md §6.1(RATE_LIMITED — 관리자당 1시간 거절 10건), docs/p7-batch@27a4332의 P7 설계 §4
+          - "1시간에 10번 거절되면 한동안 등록할 수 없고 남은 시간이 안내됩니다. 정상 등록은 세지 않습니다."
+        textFrom: [9-users-list]
+
       - id: user-drawer
         title: 사용자 상세 창
         roles: [운영 관리자]
+        # 다시 캡처 필요: 9-user-drawer (「로그인 잠금 해제」 버튼이 생겼다 — crop도 다시 맞춘다)
         screenshot: 9-user-drawer
         crop: { x: 760, y: 452, w: 680, h: 448 }
         marks:
@@ -1133,6 +1269,24 @@ chapters:
           - "「비활성」으로 더 이상 쓰지 않는 사용자를 막습니다."
         tips:
           - "비활성한 사용자는 목록의 「비활성」 탭에서 찾아 다시 활성화할 수 있습니다."
+        textFrom: [9-users-list]
+
+      - id: user-unlock
+        title: 로그인 잠금 풀어 주기
+        roles: [운영 관리자]
+        # 새 캡처 필요: 9-user-unlock (「로그인 잠금 해제」를 누른 직후의 상세 창과 성공 안내). marks 키: unlock
+        screenshot: 9-user-unlock
+        marks:
+          - { key: unlock, step: 2 }
+        steps:
+          # 출처: docs/ux/screen-spec-draft.md §9.6, frontend/src/admin/UserListPage.tsx, api-conventions.md §3.3(unlock-login)
+          - "「사용자」 목록에서 잠긴 사람의 줄을 눌러 상세 창을 엽니다."
+          - "「로그인 잠금 해제」를 누릅니다. 확인 창 없이 바로 처리합니다."
+          - "해제했다는 안내가 나오면 그 사용자에게 다시 로그인하라고 알립니다."
+        notes:
+          - "「비밀번호 변경 화면의 잠금은 풀리지 않습니다.」 비밀번호를 새로 정해 주지도 않습니다."
+        tips:
+          - "잠겼는지는 화면에 표시되지 않습니다. 잠기지 않은 사람에게 눌러도 문제없습니다."
         textFrom: [9-users-list]
 
       - id: user-roles
@@ -1149,6 +1303,25 @@ chapters:
           - "「역할 변경」 버튼을 누릅니다."
         notes:
           - "「역할을 바꾸면 이 사용자의 로그인 세션이 모두 종료되어 다시 로그인해야 합니다.」"
+
+      - id: ownership-warning
+        title: 담당한 거래를 볼 수 없게 된다는 경고
+        roles: [운영 관리자]
+        # 새 캡처 필요: 9-role-warning (열린 Lead·영업기회를 가진 사용자에게서 조회 권한이 빠지게 저장한 직후). marks 키: warning, close
+        screenshot: 9-role-warning
+        marks:
+          - { key: warning, step: 2 }
+          - { key: close, step: 4 }
+        steps:
+          # 출처: docs/ux/screen-spec-draft.md §9.6, frontend/src/admin/OwnershipWarnings.tsx, owner-decisions.md §8 C-8
+          - "역할 변경, 권한 저장, 「기본값 복원」은 경고가 있어도 그대로 저장됩니다."
+          - "저장한 뒤 담당자가 볼 수 없는 Lead·영업기회 건수를 사람별로 확인합니다. 거래 이름은 나오지 않습니다."
+          - "「영업 관리자에게 알려 Lead·영업기회 화면에서 다른 담당자에게 넘기게 해 주세요.」"
+          - "내용을 적어 둔 뒤 「닫기」를 누릅니다."
+        notes:
+          - "경고는 저장한 직후에만 보이고, 닫거나 화면을 옮기면 다시 볼 수 없습니다."
+        tips:
+          - "Lead·영업기회는 그 조회 권한이 있는 사람에게만 넘길 수 있습니다."
 
       - id: user-transfer
         title: 사용자 비활성화와 소유 레코드 이관
@@ -1327,6 +1500,7 @@ chapters:
       - id: audit
         title: 감사 기록(Audit Log)
         roles: [운영 관리자]
+        # 다시 캡처 필요: 9-audit (행위·대상·항목이 한글 이름으로 바뀌었다)
         screenshot: 9-audit
         marks:
           - { key: table, step: 3 }
@@ -1337,7 +1511,8 @@ chapters:
           # 출처: frontend/src/styles/crm-ext.css(.c-gridbody overflow: auto) — 폭 1440 캡처에서는 오른쪽 두 열이 화면 밖이다
           - "오른쪽 열이 보이지 않으면 표를 옆으로 밀어 봅니다."
         notes:
-          - "행위 이름과 변경 내용은 시스템 표기 그대로 보입니다. 문의할 때는 「요청 참조」를 함께 알려 줍니다."
+          # 출처: docs/ux/screen-spec-draft.md §9.6(Audit Log 표시 이름), frontend/src/admin/auditTerms.ts
+          - "행위·대상·바뀐 항목은 한글로 보이며, 일부 값은 시스템 표기 그대로입니다. 문의할 때는 「요청 참조」를 알려 줍니다."
 
   # ============================================================ 10 자주 묻는 질문·알려진 한계
   - no: 10
@@ -1351,13 +1526,13 @@ chapters:
         roles: [모든 사용자]
         textFrom: [0-layout, 0-settings, 9-roles]
         bullets:
-          - "로그인이 안 돼요 → 같은 계정으로 연속 20번 틀리면 1분 동안 잠깁니다. 잠시 뒤 다시 시도하고, 비밀번호를 잊었으면 관리자에게 재설정을 요청합니다. 재설정한 뒤 첫 로그인에서 비밀번호를 바꿉니다."
+          - "로그인이 안 돼요 → 5번 연속 틀리면 1분, 10번이면 5분, 15번부터는 15분씩 잠깁니다. 남은 시간 뒤에 다시 시도하거나 운영 관리자에게 잠금 해제를 요청합니다(9장)."
           - "메뉴가 안 보여요 → 역할에 따라 보이는 메뉴가 다릅니다(0장 표). 필요한 메뉴가 없으면 관리자에게 요청합니다. 운영 관리자는 사용자의 역할을 바꾸거나 「역할·권한」에서 권한을 바꿀 수 있습니다."
-          - "작업 중에 로그인 창이 떴어요 → 30분 동안 조작이 없거나 로그인한 지 12시간이 지나면 뜹니다. 같은 사용자로 로그인하면 이어서 쓰고, 다른 사용자로 로그인하면 이전 화면은 사라집니다(0장)."
+          - "화면이 가려지고 로그인 창이 떴어요 → 30분 동안 쓰지 않았거나 로그인한 지 12시간이 지났습니다. 같은 사용자로 로그인하면 이어서 씁니다(0장)."
           - "화면이 눈부셔요 → 「환경설정」에서 화면 테마를 「다크」로 바꿉니다(0장)."
         notes:
-          # 출처: docs/ux/screen-spec-draft.md §10·§14.1, docs/project/mvp-acceptance.md §1-5
-          - "비밀번호를 다시 정하는 일은 관리자가 합니다. 재설정한 계정은 다음 로그인 때 비밀번호를 바꿔야 합니다."
+          # 출처: docs/ux/screen-spec-draft.md §10, owner-decisions.md §8 C-3, docs/project/mvp-acceptance.md §1-5
+          - "비밀번호를 잊었으면 관리자에게 재설정을 요청합니다. 재설정한 계정은 다음 로그인 때 바꿔야 합니다."
 
       - id: faq-2
         type: text
@@ -1384,6 +1559,8 @@ chapters:
           - "사용자를 비활성화할 때 한 번에 이관한 결과 요약은 감사 기록(Audit Log)에 나오지 않습니다."
           - "역할은 삭제할 수 없고, 새 역할만 비활성화할 수 있습니다."
           - "ERP 매핑을 해제하는 기능이 없습니다. 값을 정정할 수는 있습니다."
+          # 출처: docs/project/tasks/P7-security-usability.md §6 한계·§G
+          - "담당자 경고를 다시 보거나 담당 거래를 한 번에 넘기는 화면이 없습니다(사용자 비활성화 때는 제외)."
         textFrom: [7-integration-success, 9-audit]
         notes:
           # 출처: docs/project/mvp-acceptance.md §6(수용 예외 — 재활성화 소유자 재지정, OBS-2 일괄 이관 요약 감사 미노출, 실제 ERP·운영 한계), docs/ux/screen-spec-draft.md §9.4·§9.6(매핑 해제·역할 삭제 없음)

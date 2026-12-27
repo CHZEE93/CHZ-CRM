@@ -108,6 +108,7 @@ cd frontend && npm run manual:build        # 또는 저장소 루트에서: node
 |---|---|---|---|
 | v1.0 | MVP · `main` `09ef1d9` | 2026-12-20 | 첫 판. 0~10장(10장은 알려진 한계). **화면은 `main` 09ef1d9가 아니라 `develop` `c4959ac`에서 캡처했습니다.** 두 커밋의 화면 차이는 글자 크기 2곳(폼 소제목, 활동 날짜 머리 — `fix/p5-type-remainder`) 뿐입니다 |
 | v1.1 | PHASE 6 · `develop` `66444c3` + `fix/qa2-p6` `4b6a76e` | 2026-12-27 | 홈, 다시 로그인(사용자 전환), ERP 상태 자동 확인, ERP 매핑 점검, 코드 수정 창, 역할·권한, 파이프라인 단계를 더하고 "아직 화면이 없는 메뉴" 슬라이드를 뺐습니다. 다시 로그인·뒤로 가기 안내와 감사 기록 화면은 `fix/qa2-p6` 동작 기준입니다 |
+| v1.2 (원고) | PHASE 7 · `task/P7-FE-1` `eba55f2` — 캡처 전 | 2026-12-28 | 단계별 로그인 잠금과 잠금 해제, 화면 자동 가림, 다른 탭의 사용자 전환, 재개 담당자 선택, 접근 권한이 없는 거래, 담당자 경고, 등록할 수 없는 이메일. **pptx는 아직 만들지 않았습니다** |
 
 ## v1.1에서 넣지 않은 것
 
@@ -120,3 +121,20 @@ cd frontend && npm run manual:build        # 또는 저장소 루트에서: node
 - 대부분의 화면은 `develop` `66444c3`에서 찍었습니다. `0-relogin-home`·`9-audit` 두 화면은 여기에 `fix/qa2-p6` `4b6a76e`를 합친 코드에서 찍었습니다.
 - 캡처 스크립트는 시작할 때 `screenshots/`의 .png·.json을 모두 지우고 앞 장면이 만든 데이터에 기대므로 일부만 찍을 수 없습니다. 필요한 화면만 바꿀 때는 처음부터 한 번 돌린 뒤 나머지를 git에서 되돌립니다.
 
+
+## v1.2 캡처 대기
+
+아래 캡처가 없어 지금은 생성(`npm run manual:build`)이 실패합니다. QA 통과 뒤 `manual-screenshots.mjs`에 장면을 더하고 처음부터 한 번에 다시 찍습니다. `marks 키`는 원고가 기대하는 `snap()`의 이름입니다.
+
+| 새 캡처 | 장면 | marks 키 |
+|---|---|---|
+| `0-login-locked` | 같은 계정으로 5번 틀린 직후의 로그인 화면 | — |
+| `0-logout-confirm` | 견적 품목을 고친 상태에서 「로그아웃」을 누른 확인 창 | `keep`, `leave` |
+| `2-lead-reopen-owner` | 담당자가 비활성인 부적격 Lead의 재개 창(영업 관리자) | `reason`, `owner`, `submit` |
+| `3-opp-reopen-owner` | 담당자가 비활성인 실패 영업기회의 재개 창 | `reason`, `owner`, `submit` |
+| `4-task-restricted` | 볼 수 없는 영업기회가 연결된 Task가 보이는 목록 | `restricted` |
+| `9-user-new-rejected` | 이미 쓰는 이메일로 「등록」한 직후의 등록 창 | `email` |
+| `9-user-unlock` | 「로그인 잠금 해제」를 누른 직후의 상세 창과 성공 안내 | `unlock` |
+| `9-role-warning` | 열린 Lead·영업기회를 가진 사용자의 조회 권한이 빠지게 저장한 직후 | `warning`, `close` |
+
+내용이 바뀌어 다시 찍어야 하는 기존 캡처: `0-session-expired`(화면 가림·새 문구), `9-user-drawer`(「로그인 잠금 해제」 버튼, `crop`도 확인), `9-audit`(행위·대상·항목의 한글 표시). 새 슬라이드는 `crop`이 없으니 캡처를 보고 정합니다.
