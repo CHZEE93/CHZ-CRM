@@ -1,0 +1,223 @@
+// @vitest-environment jsdom
+/**
+ * 자동 만료 뒤 화면 가리기 (P7 §2, screen-spec §10). 서버의 session 남은 초로 화면이 스스로 가린다 — 요청이 없어도.
+ * 가짜 응답 기준(계약 v1.0.36)이며 실서버의 session 값은 아직 자리값이다.
+ */
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setCsrfToken } from '../src/api';
+import { COVER_TEXT, MIN, advance, coverDialog, covered, expiryServer, fakeClock, nameInput, openCompany, waitCovered } from './helpers/expiryEnv';
+
+beforeEach(() => {
+  sessionStorage.clear();
+  localStorage.clear();
+  fakeClock();
+});
+afterEach(() => {
+  cleanup();
+  setCsrfToken(null);
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+async function typed() {
+  const srv = expiryServer();
+  const utils = await openCompany(srv);
+  await utils.user.clear(nameInput());
+  await utils.user.type(nameInput(), '바꾼 이름');
+  return { srv, ...utils };
+}
+
+async function signInAgain(user: Awaited<ReturnType<typeof typed>>['user']) {
+  const dlg = coverDialog()!;
+  await user.type(within(dlg).getByLabelText(/비밀번호/), 'virtual-pw-0001');
+  await user.click(within(dlg).getByRole('button', { name: '로그인' }));
+  await waitFor(() => expect(covered()).toBe(false));
+}
+
+describe('만료 시점에 가린다', () => {
+  it('유휴 시간이 지나면 요청이 없어도 화면·제목을 가리고, 로그인 창은 가린 영역 밖에 뜬다. 입력은 메모리에 남는다', async () => {
+    const { srv, container } = await typed();
+    srv.state.expired = true;
+    document.title = '데모 기업 · CHZ CRM';
+    await advance(31 * MIN);
+    await waitFor(() => expect(coverDialog()?.textContent).toContain(COVER_TEXT));
+    expect(container.hasAttribute('data-covered')).toBe(true);
+    expect(container.hasAttribute('inert')).toBe(true);
+    expect(container.contains(coverDialog())).toBe(false);
+    expect(document.title).toBe('CHZ CRM');
+    expect(nameInput().value).toBe('바꾼 이름');
+  });
+
+  it('같은 사용자가 다시 로그인하면 가림이 풀리고 입력이 남아 새 CSRF 토큰으로 저장된다', async () => {
+    const { srv, user, container } = await typed();
+    srv.state.expired = true;
+    await advance(31 * MIN);
+    await waitFor(() => expect(coverDialog()?.querySelector('input[type="password"]')).toBeTruthy());
+    await signInAgain(user);
+    expect(container.hasAttribute('inert')).toBe(false);
+    expect(nameInput().value).toBe('바꾼 이름');
+    await user.click(screen.getByRole('button', { name: '변경사항 저장' }));
+    const confirm = screen.queryByRole('dialog');
+    if (confirm) await user.click(within(confirm).getAllByRole('button').at(-1)!);
+    await waitFor(() => expect(srv.state.calls.find((c) => c.method === 'PATCH')?.csrf).toBe('csrf-2'));
+  });
+
+  it('절대 만료는 입력·요청으로 늘지 않는다', async () => {
+    const srv = expiryServer();
+    srv.state.absolute = 600;
+    const { user } = await openCompany(srv);
+    srv.state.absolute = 0;
+    srv.state.idle = 0;
+    await advance(8 * MIN);
+    await user.type(nameInput(), '글');
+    srv.state.expired = true;
+    await advance(3 * MIN);
+    await waitCovered();
+  });
+
+  it('다른 탭이 세션을 늘렸으면 백그라운드 /auth/me로 확인하고 가림을 푼다', async () => {
+    const { srv } = await typed();
+    const before = srv.state.calls.filter((c) => c.path === '/auth/me').length;
+    srv.state.idle = 1200;
+    await advance(31 * MIN);
+    await waitFor(() => expect(srv.state.calls.filter((c) => c.path === '/auth/me').length).toBeGreaterThan(before));
+    expect(srv.state.calls.filter((c) => c.path === '/auth/me').at(-1)!.background).toBe(true);
+    await waitFor(() => expect(covered()).toBe(false));
+    expect(coverDialog()).toBeNull();
+    expect(nameInput().value).toBe('바꾼 이름');
+  });
+
+  it('확인할 수 없으면 가린 채 안내와 `다시 확인` — 연결이 돌아오면 푼다', async () => {
+    const { srv, user } = await typed();
+    srv.state.offline = true;
+    await advance(31 * MIN);
+    await waitFor(() => expect(coverDialog()?.textContent).toContain('로그인 상태를 확인하지 못했습니다'));
+    expect(covered()).toBe(true);
+    srv.state.offline = false;
+    await user.click(within(coverDialog()!).getByRole('button', { name: '다시 확인' }));
+    await waitFor(() => expect(covered()).toBe(false));
+  });
+
+  it('숨어 있던 탭은 다시 보이는 순간 먼저 만료를 검사한다(타이머가 늦어도)', async () => {
+    const { srv } = await typed();
+    srv.state.expired = true;
+    vi.setSystemTime(Date.now() + 31 * MIN); // 타이머는 돌지 않았다
+    document.dispatchEvent(new Event('visibilitychange'));
+    await waitCovered();
+  });
+
+  it('가려진 동안에는 창 복귀로 조회가 나가지 않는다', async () => {
+    const { srv, qc } = await typed();
+    srv.state.expired = true;
+    await advance(31 * MIN);
+    await waitFor(() => expect(coverDialog()).toBeTruthy());
+    const before = srv.state.calls.length;
+    window.dispatchEvent(new Event('focus'));
+    document.dispatchEvent(new Event('visibilitychange'));
+    void qc.invalidateQueries();
+    await advance(1000);
+    expect(srv.state.calls.length).toBe(before);
+  });
+});
+
+describe('글을 쓰는 중이면 사용 중이다(C-2)', () => {
+  it('만료 1분 전, 최근 5분 안의 입력이 있으면 일반 /auth/me를 한 번 보내 늘린다', async () => {
+    const { srv, user } = await typed();
+    await advance(27 * MIN);
+    await user.type(nameInput(), '!');
+    const before = srv.state.calls.length;
+    await advance(2.2 * MIN);
+    await waitFor(() => expect(srv.state.calls.slice(before).filter((c) => c.path === '/auth/me' && !c.background)).toHaveLength(1));
+    await advance(5 * MIN);
+    expect(covered()).toBe(false);
+  });
+
+  it('입력이 없으면 보내지 않고 만료 시점에 가린다', async () => {
+    const { srv } = await typed();
+    await advance(6 * MIN);
+    srv.state.expired = true;
+    const before = srv.state.calls.length;
+    await advance(25 * MIN);
+    await waitCovered();
+    expect(srv.state.calls.slice(before).filter((c) => !c.background)).toEqual([]);
+  });
+});
+
+describe('백그라운드 판정은 클라이언트 한 곳', () => {
+  it('최근 10초 안에 입력이 없는 GET은 X-Background-Request, 입력 뒤의 GET과 GET이 아닌 요청은 일반', async () => {
+    const { srv, user, qc } = await typed();
+    await advance(20_000);
+    await qc.invalidateQueries();
+    expect(srv.state.calls.filter((c) => c.method === 'GET').at(-1)!.background).toBe(true);
+    await user.click(nameInput());
+    await qc.invalidateQueries();
+    expect(srv.state.calls.filter((c) => c.method === 'GET').at(-1)!.background).toBe(false);
+  });
+});
+
+describe('어떤 401이든 같은 처리 (PM 결정 2026-12-27)', () => {
+  it('403 뒤 내 정보 재조회가 401이면 가리고 로그인 창 — 같은 사용자면 입력 유지', async () => {
+    const { srv, user, router } = await typed();
+    srv.state.forbidSave = true;
+    const original = srv.fetch;
+    vi.stubGlobal('fetch', (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const res = await original(input, init);
+      if (res.status === 403) srv.state.expired = true;
+      return res;
+    }) as typeof fetch);
+    await user.click(screen.getByRole('button', { name: '변경사항 저장' }));
+    const confirm = screen.queryByRole('dialog');
+    if (confirm) await user.click(within(confirm).getAllByRole('button').at(-1)!);
+    await waitFor(() => expect(coverDialog()?.querySelector('input[type="password"]')).toBeTruthy());
+    expect(router.state.location.pathname).toBe('/admin/company');
+    expect(nameInput().value).toBe('바꾼 이름');
+  });
+
+  it('`로그인 화면으로`: 입력이 있으면 이탈 확인이 가림 위에 뜨고 눌러 나갈 수 있다', async () => {
+    const { srv, user, router } = await typed();
+    srv.state.expired = true;
+    await advance(31 * MIN);
+    await waitFor(() => expect(coverDialog()).toBeTruthy());
+    await user.click(within(coverDialog()!).getByRole('button', { name: '로그인 화면으로' }));
+    const leave = await screen.findByRole('button', { name: '나가기' });
+    expect(leave.closest('[data-over-cover]')).toBeTruthy();
+    await user.click(leave);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
+    expect(covered()).toBe(false);
+  });
+});
+
+describe('서버의 남은 시간을 그대로 따른다(BE-2)', () => {
+  it('절대 남은 시간이 유휴보다 짧으면 작은 쪽에 가린다', async () => {
+    const srv = expiryServer();
+    srv.state.absolute = 120;
+    await openCompany(srv);
+    srv.state.expired = true;
+    await advance(1.5 * MIN);
+    expect(covered()).toBe(false);
+    await advance(MIN);
+    await waitCovered();
+  });
+
+  it('남은 시간 0이 오면 바로 확인한다', async () => {
+    const srv = expiryServer();
+    srv.state.absolute = 0; // 유휴는 화면의 일반 요청이 다시 늘리므로 절대 시간으로 본다
+    await openCompany(srv);
+    const before = srv.state.calls.filter((c) => c.path === '/auth/me').length;
+    srv.state.expired = true;
+    await advance(2000);
+    await waitCovered();
+    expect(srv.state.calls.filter((c) => c.path === '/auth/me').length).toBeGreaterThan(before);
+  });
+
+  it('백그라운드 확인이 줄어든 값을 주면 그 값으로 다시 잡는다(30분으로 되돌리지 않는다)', async () => {
+    const { srv } = await typed();
+    srv.state.idle = 120;
+    await advance(31 * MIN);
+    await waitFor(() => expect(covered()).toBe(false));
+    srv.state.expired = true;
+    await advance(3 * MIN);
+    await waitCovered();
+  });
+});

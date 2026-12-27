@@ -164,6 +164,8 @@ function LeaveGuardInner({ when }: { when: boolean }) {
   return (
     <ConfirmDialog
       icon
+      // 화면이 가려진 채 `로그인 화면으로`를 누른 경우 — 가림 위에 떠야 누를 수 있다
+      outside={document.querySelector('[data-covered]') !== null}
       title={DISCARD_TEXT.leaveTitle}
       confirmLabel={DISCARD_TEXT.leave}
       cancelLabel={DISCARD_TEXT.keep}
@@ -227,6 +229,8 @@ export interface ConfirmDialogProps {
   onConfirm: (input: { reason?: string }) => void;
   onCancel: () => void;
   returnFocus?: FocusTarget | null;
+  /** 화면 가림 위에 띄운다 */
+  outside?: boolean;
   /** 버튼 식별자(테스트·자동 확인용) */
   actions?: { confirm?: string; cancel?: string };
 }
@@ -235,7 +239,7 @@ export interface ConfirmDialogProps {
  * 확인 다이얼로그(폭 360). 입력 없음 → 딤 클릭·`Esc`·`취소`로 닫힌다. 사유 입력 있음 → 딤 클릭으로는 닫히지 않는다(`Esc`·`취소`는 닫는다 — 사유 한 줄은 변경 확인을 두지 않는다).
  * 첫 초점: 사유 칸이 있으면 그 칸, 없으면 `취소`(실수로 Enter가 실행하지 않게).
  */
-export function ConfirmDialog({ title, icon, body, confirmLabel = '확인', cancelLabel = '취소', pendingLabel, reason, busy, error, onReload, onConfirm, onCancel, returnFocus, actions, describe = describeError }: ConfirmDialogProps) {
+export function ConfirmDialog({ title, icon, body, confirmLabel = '확인', cancelLabel = '취소', pendingLabel, reason, busy, error, onReload, onConfirm, onCancel, returnFocus, outside, actions, describe = describeError }: ConfirmDialogProps) {
   const titleId = useId();
   const fieldId = useId();
   const [text, setText] = useState('');
@@ -262,7 +266,7 @@ export function ConfirmDialog({ title, icon, body, confirmLabel = '확인', canc
   const hintId = `${fieldId}-hint`;
 
   return (
-    <Layer kind="confirm" labelledBy={titleId} onClose={onCancel} busy={busy} dismissOnBackdrop={reason ? false : undefined} returnFocus={returnFocus}>
+    <Layer kind="confirm" labelledBy={titleId} onClose={onCancel} busy={busy} dismissOnBackdrop={reason ? false : undefined} returnFocus={returnFocus} outside={outside}>
       <form
         className="c-modal-form"
         noValidate

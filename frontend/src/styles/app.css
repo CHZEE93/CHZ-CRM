@@ -100,3 +100,12 @@
 
   --font-sans: var(--p-font);
 }
+
+/* 화면 가림(P7 §2, auth/CoverGate): 자식이 visibility를 따로 주어도 보이지 않게 */
+[data-covered],
+[data-covered] * {
+  visibility: hidden !important;
+}
+.c-cover-host {
+  display: contents;
+}

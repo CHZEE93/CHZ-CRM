@@ -5,6 +5,7 @@
  * `notifySessionExpired`를 부르고, FE-04는 `onSessionExpired`로 구독해 모달을 띄운다.
  * 401 요청 자체는 그대로 실패(ApiError kind 'unauthenticated')로 끝난다 — 재로그인 뒤 다시 보낼지는 호출부가 정한다.
  */
+import type { Moment } from './activity';
 import type { ApiError } from './problem';
 
 export type SessionExpiredListener = (error: ApiError) => void;
@@ -79,6 +80,20 @@ export function notifyForbidden(error: ApiError): void {
       console.error('[session] 권한 없음 구독자 오류', e);
     }
   }
+}
+
+/** 유휴 만료를 늘리는 요청이 성공했다(P7 §2-2). 인자는 그 요청을 보낸 시각 */
+const extendedListeners = new Set<(startedAt: Moment) => void>();
+
+export function onExtended(listener: (startedAt: Moment) => void): () => void {
+  extendedListeners.add(listener);
+  return () => {
+    extendedListeners.delete(listener);
+  };
+}
+
+export function notifyExtended(startedAt: Moment): void {
+  for (const l of [...extendedListeners]) l(startedAt);
 }
 
 /** 403 뒤의 `/auth/me` 재조회가 401이 아닌 이유로 실패했다(AuthProvider가 내고 셸이 알린다). 화면·권한은 옛 값 그대로다 */

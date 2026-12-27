@@ -32,9 +32,11 @@ export interface LayerProps {
   dismissOnBackdrop?: boolean;
   /** 닫은 뒤 초점을 돌려줄 곳(기본: 열릴 때의 초점 요소). 모달 교체(연속 업무)에서 처음 연 요소를 넘긴다 */
   returnFocus?: FocusTarget | null;
+  /** 화면 가림(auth/CoverGate) 위에 띄운다 — 셸이 아니라 body에 그린다 */
+  outside?: boolean;
 }
 
-export function Layer({ kind, labelledBy, onClose, busy, wide, dismissOnBackdrop, returnFocus, children }: LayerProps) {
+export function Layer({ kind, labelledBy, onClose, busy, wide, dismissOnBackdrop, returnFocus, outside, children }: LayerProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [opener] = useState(() => returnFocus ?? captureFocus());
   const closeRef = useRef(onClose);
@@ -116,7 +118,7 @@ export function Layer({ kind, labelledBy, onClose, busy, wide, dismissOnBackdrop
     downOnBackdrop.current = false;
     if (hit && !busy && dimClosesRef.current) onClose(); // 입력이 없는 확인 창만 — 입력이 있는 확인 창·모달·서랍은 딤 클릭으로 닫지 않는다(입력 유실 방지)
   };
-  return createPortal(
+  const layer =
     kind === 'drawer' ? (
       <div className="c-drawer-ov" data-layer="drawer" onPointerDown={onBackdropDown} onClick={onBackdropClick}>
         {dialog}
@@ -125,7 +127,14 @@ export function Layer({ kind, labelledBy, onClose, busy, wide, dismissOnBackdrop
       <div className="p-overlay" data-layer="modal" onPointerDown={onBackdropDown} onClick={onBackdropClick}>
         {dialog}
       </div>
-    ),
-    document.querySelector<HTMLElement>('.p-app') ?? document.body,
-  );
+    );
+  // 가림 위의 층은 `.p-app` 범위의 대비 보정을 그대로 받도록 같은 클래스의 껍데기(상자 없음)에 담는다
+  if (outside)
+    return createPortal(
+      <div className="p-app c-cover-host" data-over-cover="">
+        {layer}
+      </div>,
+      document.body,
+    );
+  return createPortal(layer, document.querySelector<HTMLElement>('.p-app:not(.c-cover-host)') ?? document.body);
 }

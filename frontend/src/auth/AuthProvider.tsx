@@ -3,7 +3,7 @@
  *
  *  - 앱 시작: `GET /auth/me` → 사용자·기업·권한·기업 설정·단계 목록·CSRF 토큰. 401이면 미인증(→ /login), 그 밖의 실패는 오류 상태(다시 시도).
  *  - 세션 만료: 인증된 상태에서 API 클라이언트가 401 신호(api/session.ts)를 내면 `expired`가 켜지고 현재 화면 위에 로그인 모달
- *    (SessionExpiredModal)이 뜬다. 화면·입력은 그대로 둔다. 실패한 원 요청은 자동 재전송하지 않는다(변경 요청 자동 재시도 금지).
+ *    (CoverGate)이 화면을 가리고 뜬다. 화면·입력은 그대로 둔다. 실패한 원 요청은 자동 재전송하지 않는다(변경 요청 자동 재시도 금지).
  *  - 다시 로그인해 **같은 사용자**면 화면을 그대로 이어 간다. **다른 사용자**면 이전 사용자의 화면·입력값·보던 위치·검색어를 이어 주지 않는다.
  *    세션을 받아들이는 곳은 `accept` 하나(부트스트랩·로그인·재조회)이며, 사용자 id가 바뀌었으면 캐시와 목록 복귀 위치를 지우고
  *    `handover`를 켠다. RequireAuth가 옛 화면 전체를 내리고 `/`로 옮긴다. 화면마다 따로 처리하지 않는다.
@@ -17,6 +17,7 @@ import { notifyPermissionRefreshFailed, onForbidden } from '../api/session';
 import { clearListPositions } from '../list/listContext';
 import { fetchMe, postLogin, postLogout, type AuthSession } from './me';
 import { readOwner, setHistoryUser, writeOwner } from './owner';
+import { useExpiry, type Cover } from './useExpiry';
 
 /**
  * 개발 전용: `VITE_CRM_FAKE_AUTH=1 npm run dev`이면 `/auth/me` 대신 가짜 사용자로 시작한다(백엔드 없이 /dev 예시 열기).
@@ -31,6 +32,10 @@ export interface AuthContextValue {
   session: AuthSession | null;
   /** 세션이 끝나 로그인 모달이 떠야 하는 상태(인증됐던 화면 위) */
   expired: boolean;
+  /** 만료 시각이 돼 화면을 가리고 확인하는 중(P7 §2) */
+  cover: Cover;
+  /** 확인하지 못해 가린 상태에서 다시 확인 */
+  recheck: () => void;
   /** 부트스트랩 실패 원인(status === 'error') */
   error: unknown;
   /** 사용자가 바뀌었다 — 옛 화면을 내리고 `/`로 옮긴 뒤 `finishHandover`를 부른다(RequireAuth) */
@@ -139,7 +144,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  // 백그라운드 확인·연장. 401이면 만료 신호(위)가 창을 띄우고, 화면은 그대로다
+  const probe = useCallback(async () => {
+    accept(await fetchMe(undefined, true));
+  }, [accept]);
+  const extend = useCallback(async () => {
+    accept(await fetchMe(undefined, false));
+  }, [accept]);
+  const { cover, recheck, reset } = useExpiry({ active: status === 'authenticated' && !expired, expiry: session?.expiry, probe, extend });
+
   const refreshing = useRef<Promise<void> | null>(null);
+  // 403 `FORBIDDEN` 뒤의 재조회: 401이어도 화면을 내리지 않고 다른 401처럼 가리고 로그인 창(PM 결정 2026-12-27)
+  const keepScreen = useRef(false);
   const refresh = useCallback(() => {
     if (refreshing.current) return refreshing.current;
     const p = (async () => {
@@ -149,6 +165,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setError(null);
       } catch (e) {
         if (isApiError(e) && e.kind === 'unauthenticated') {
+          if (keepScreen.current) return;
           setHistoryUser(null);
           setSession(null);
           setStatus('unauthenticated');
@@ -157,6 +174,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw e;
       } finally {
         refreshing.current = null;
+        keepScreen.current = false;
       }
     })();
     refreshing.current = p;
@@ -181,7 +199,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const now = Date.now();
         if (now - forbiddenAt.current < FORBIDDEN_REFRESH_INTERVAL_MS) return;
         forbiddenAt.current = now;
-        // 401은 refresh가 처리한다. 그 밖의 실패는 지금 화면·권한을 그대로 두고 알린다 — 다음 403 때 다시 읽는다
+        keepScreen.current = true;
+        // 401은 만료 창이 처리한다. 그 밖의 실패는 지금 화면·권한을 그대로 두고 알린다 — 다음 403 때 다시 읽는다
         void refresh().catch(() => notifyPermissionRefreshFailed());
       }),
     [refresh],
@@ -206,11 +225,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const s = await postLogin(email, password);
       const userChanged = accept(s);
       setExpired(false);
+      reset();
       setError(null);
       setLoggedOut(false);
       return { userChanged, session: s };
     },
-    [accept],
+    [accept, reset],
   );
 
   const logout = useCallback(async () => {
@@ -226,9 +246,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setHistoryUser(null);
     setSession(null);
     setExpired(false);
+    reset();
     setLoggedOut(true);
     setStatus('unauthenticated');
-  }, [qc]);
+  }, [qc, reset]);
 
   const retry = useCallback(() => {
     setStatus('loading');
@@ -237,8 +258,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ status, session, expired, error, loggedOut, handover, finishHandover, login, logout, retry, refresh }),
-    [status, session, expired, error, loggedOut, handover, finishHandover, login, logout, retry, refresh],
+    () => ({ status, session, expired, cover, recheck, error, loggedOut, handover, finishHandover, login, logout, retry, refresh }),
+    [status, session, expired, cover, recheck, error, loggedOut, handover, finishHandover, login, logout, retry, refresh],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

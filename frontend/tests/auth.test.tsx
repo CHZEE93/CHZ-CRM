@@ -880,12 +880,12 @@ describe('403 뒤 다시 읽기의 결과별 동작', () => {
     expect(count('/home/summary')).toBe(1);
   });
 
-  it('401: 화면을 내리고 로그인 화면으로', async () => {
+  it('401: 다른 401과 같이 화면을 가리고 로그인 창 — 화면은 떼지 않는다(PM 결정 2026-12-27)', async () => {
     const { router } = await start(server(() => unauth('SESSION_EXPIRED')));
-    expect(await screen.findByRole('heading', { name: '로그인' })).toBeTruthy();
-    expect(router.state.location.pathname).toBe('/login');
-    expect(memo()).toBeNull();
-    expect(document.querySelector('[data-slot="session-expired-form"]')).toBeNull();
+    await waitFor(() => expect(document.querySelector('[data-slot="session-expired-form"]')).toBeTruthy());
+    expect(router.state.location.pathname).not.toBe('/login');
+    expect(memo()).not.toBeNull();
+    expect(document.querySelector('[data-covered]')).toBeTruthy();
   });
 
   it.each([

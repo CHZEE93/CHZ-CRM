@@ -3,8 +3,10 @@
  * 비밀번호는 로그인 요청 본문에만 있고 이 모듈 밖에 남기지 않는다(상태·로그·오류 보고에 넣지 않음).
  */
 import { api, setCsrfToken, type ApiResponse } from '../api';
+import { after, now, type Moment } from '../api/activity';
 import type { MeOut } from '../api/generated';
 import type { CompanySettings, CurrentUser, PermissionGrant, Stage } from './user';
+import type { Expiry } from './useExpiry';
 
 export interface AuthSession {
   user: CurrentUser;
@@ -13,6 +15,8 @@ export interface AuthSession {
   csrfToken: string;
   /** 첫 로그인·운영 재설정 뒤 비밀번호를 아직 바꾸지 않았다(서버가 강제 — api §9). true면 셸 대신 비밀번호 변경 화면 */
   mustChangePassword: boolean;
+  /** 만료 시각(P7 §2). 오프라인 개발 세션에는 없다 */
+  expiry?: Expiry;
   /** 오프라인 개발 세션(서버 없음, 가짜 사용자)만 true — 이때만 화면 사용자 전환이 허용된다 */
   offline?: true;
 }
@@ -26,7 +30,13 @@ export function initialsOf(displayName: string): string {
   return chars.slice(0, 2).join('').toUpperCase();
 }
 
-export function sessionFromMe(me: MeOut): AuthSession {
+/** 남은 초는 응답을 받은 시각부터 센다 — PC 시계의 절대 시각이나 서버 시각에 기대지 않는다 */
+function expiryOf(session: MeOut['session'] | undefined, receivedAt: Moment): Expiry | undefined {
+  if (!session) return undefined;
+  return { idleAt: after(receivedAt, session.idleRemainingSeconds * 1000), absoluteAt: after(receivedAt, session.absoluteRemainingSeconds * 1000), idleTimeoutMs: session.idleTimeoutSeconds * 1000 };
+}
+
+export function sessionFromMe(me: MeOut, receivedAt: Moment = now()): AuthSession {
   const grants: PermissionGrant[] = me.permissions.map((p) => ({ permission: p.permission, scope: p.scope, accessLevel: p.accessLevel }));
   // 메뉴·화면을 여는 권한은 FULL 행이 있는 것만(SUMMARY뿐이면 목록 화면 없음 — ui-sitemap §2.3)
   const full = [...new Set(grants.filter((g) => g.accessLevel === 'FULL').map((g) => g.permission))];
@@ -51,6 +61,7 @@ export function sessionFromMe(me: MeOut): AuthSession {
     stages: [...me.stages].sort((a, b) => a.sortOrder - b.sortOrder).map((s) => ({ ...s })),
     csrfToken: me.csrfToken,
     mustChangePassword: me.mustChangePassword === true,
+    expiry: expiryOf(me.session, receivedAt),
   };
 }
 
@@ -61,8 +72,8 @@ function adopt(me: MeOut): AuthSession {
   return s;
 }
 
-export async function fetchMe(signal?: AbortSignal): Promise<AuthSession> {
-  const res = await api.get<MeOut>('/auth/me', { signal });
+export async function fetchMe(signal?: AbortSignal, background?: boolean): Promise<AuthSession> {
+  const res = await api.get<MeOut>('/auth/me', { signal, background });
   return adopt(res.data);
 }
 

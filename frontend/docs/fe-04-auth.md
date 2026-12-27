@@ -12,7 +12,7 @@
 | 세션 상태 | `src/auth/AuthProvider.tsx` | 시작 시 `GET /auth/me` 부트스트랩(`loading`·`authenticated`·`unauthenticated`·`error`), `login`·`logout`·`retry`, 만료 상태(`expired`). TanStack Query 클라이언트를 알고 있어 로그아웃·다른 사용자 로그인에서 캐시를 비운다 |
 | 게이트 | `src/auth/RequireAuth.tsx` | 셸 경로 전체를 감싼다. 로딩·오류(`다시 시도`)·미인증(→ `/login`, 원래 경로를 `state.from`으로)·인증됨(`UserProvider`에 사용자·기업 설정·단계 목록 공급 + 세션 만료 모달) |
 | 로그인 화면 | `src/auth/LoginPage.tsx` · `loginForm.tsx` | `/login`(셸 밖). 이메일·비밀번호는 FE-03e `TextField`·`useAppForm`, 실패·잠금·429 안내, 로그인 뒤 원래 경로로 복귀 |
-| 세션 만료 모달 | `src/auth/SessionExpiredModal.tsx` | 401 → 현재 화면 위 로그인 모달(`ui/Layer` 위). 화면·입력·초점 유지 |
+| 화면 가림·세션 만료 창 | `src/auth/CoverGate.tsx`·`useExpiry.ts` | 401 또는 만료 시각 → 화면을 가리고(`inert`) 그 밖에 로그인 창. 화면·입력 유지 |
 | `/auth/me` → 화면용 | `src/auth/me.ts` | `sessionFromMe`(권한 행 → 메뉴 권한·`grants`, 설정·단계 정렬), `fetchMe`·`postLogin`·`postLogout`(CSRF 토큰 설정·해제) |
 | 권한 | `src/auth/user.ts` · `permissionCatalog.ts` | `CurrentUser`에 `grants`(범위·`accessLevel`)·`email` 추가, `accessLevelOf`, 권한 문자열 확정 목록(api §3.2 사본) |
 | 컨텍스트 | `src/auth/UserContext.tsx` | `useCompanySettings()`·`useStages()` 추가(`baseCurrency`·`currencyMinorUnit`·`timezone`·`locale`, 단계 목록) |
