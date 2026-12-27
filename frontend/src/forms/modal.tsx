@@ -142,15 +142,15 @@ export const DISCARD_TEXT = {
   leave: '나가기',
 } as const;
 
-function LeaveGuardInner({ when, logout }: { when: boolean; logout: boolean }) {
+function LeaveGuardInner({ when }: { when: boolean }) {
   // 로그아웃 확인에 답한 뒤의 이동(→ /login)은 다시 묻지 않는다
   const answered = useRef(false);
   const blocker = useBlocker(useCallback(() => when && !answered.current, [when]));
   const [pending, setPending] = useState<(() => void) | null>(null);
   useEffect(() => {
-    if (!when || !logout) return;
+    if (!when) return;
     return registerLeaveAsk((proceed) => setPending(() => proceed));
-  }, [when, logout]);
+  }, [when]);
   useEffect(() => {
     if (!when) return;
     const h = (e: BeforeUnloadEvent) => {
@@ -178,8 +178,8 @@ function LeaveGuardInner({ when, logout }: { when: boolean; logout: boolean }) {
   );
 }
 
-/** 저장되지 않은 변경이 있으면 라우터 이동·새로고침·탭 닫기 전에 확인한다. `logout`이면 셸의 로그아웃도 확인한다(forms/leave). 데이터 라우터 밖(일부 테스트)에서는 새로고침 확인만 건다 */
-export function LeaveGuard({ when, unsaved = when, logout = false }: { when: boolean; /** 저장하지 않은 입력이 있는가 — 전송 중에는 `when`을 꺼도 입력은 남아 있다 */ unsaved?: boolean; logout?: boolean }) {
+/** 저장되지 않은 변경이 있으면 라우터 이동·새로고침·탭 닫기 전에 확인한다. 셸의 로그아웃도 여기서 함께 확인한다(forms/leave) — 화면마다 따로 켜지 않는다. 데이터 라우터 밖(일부 테스트)에서는 새로고침 확인만 건다 */
+export function LeaveGuard({ when, unsaved = when }: { when: boolean; /** 저장하지 않은 입력이 있는가 — 전송 중에는 `when`을 꺼도 입력은 남아 있다 */ unsaved?: boolean }) {
   const router = useContext(UNSAFE_DataRouterContext);
   useEffect(() => {
     if (router || !when) return;
@@ -191,7 +191,7 @@ export function LeaveGuard({ when, unsaved = when, logout = false }: { when: boo
     return () => window.removeEventListener('beforeunload', h);
   }, [router, when]);
   useEffect(() => (unsaved ? holdUnsaved() : undefined), [unsaved]);
-  return router ? <LeaveGuardInner when={when} logout={logout} /> : null;
+  return router ? <LeaveGuardInner when={when} /> : null;
 }
 
 // ---------------------------------------------------------------- 확인 다이얼로그
