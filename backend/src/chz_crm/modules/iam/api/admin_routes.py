@@ -24,17 +24,20 @@ from chz_crm.modules.iam.api.admin_dto import (
     AdminCodeValueList,
     AdminCodeValueOut,
     AdminCompanyOut,
+    AdminRoleChangeOut,
     AdminRoleDetailOut,
     AdminRoleList,
     AdminRoleOut,
     AdminUserItem,
     AdminUserOut,
     AdminUserPage,
+    AdminUserRolesOut,
     CodeValueCreateIn,
     CodeValuePatchIn,
     CompanyPatchIn,
     GrantAccessLevel,
     GrantScope,
+    OwnershipWarningOut,
     RoleCreateIn,
     RoleGrantOut,
     RolePatchIn,
@@ -186,6 +189,19 @@ def user_out(
     )
 
 
+def user_roles_out(
+    session: Session, authorization: Authorization, row: admin_users.UserRow
+) -> AdminUserRolesOut:
+    """역할 배정 응답(v1.0.36): 사용자 단건 + 담당자 경고."""
+    base = user_out(session, authorization, row)
+    warnings: list[OwnershipWarningOut] = []  # 계약 커밋 자리값 — BE-7에서 계산한다
+    return AdminUserRolesOut(
+        **{name: getattr(base, name) for name in AdminUserOut.model_fields},
+        ownership_warnings=warnings,
+        ownership_warnings_total=len(warnings),
+    )
+
+
 def company_out(
     session: Session, authorization: Authorization, view: admin_company.CompanyView
 ) -> AdminCompanyOut:
@@ -278,6 +294,17 @@ def role_out(view: role_admin.RoleView) -> AdminRoleDetailOut:
         version=role.version,
         permissions=rows,
         available_actions=actions,
+    )
+
+
+def role_change_out(view: role_admin.RoleView) -> AdminRoleChangeOut:
+    """역할 권한 교체·기본값 복원 응답(v1.0.36): 역할 단건 + 담당자 경고."""
+    base = role_out(view)
+    warnings: list[OwnershipWarningOut] = []  # 계약 커밋 자리값 — BE-7에서 계산한다
+    return AdminRoleChangeOut(
+        **{name: getattr(base, name) for name in AdminRoleDetailOut.model_fields},
+        ownership_warnings=warnings,
+        ownership_warnings_total=len(warnings),
     )
 
 
@@ -407,7 +434,9 @@ def build_router() -> APIRouter:
 
         return runner.run(Command(authorize=ROLE_MANAGE.authorize, execute=execute))
 
-    def _role_command(role_id: UUID, runner: VersionedCommandRunnerDep, run: Any) -> Response:
+    def _role_command(
+        role_id: UUID, runner: VersionedCommandRunnerDep, run: Any, *, warnings: bool = False
+    ) -> Response:
         def scope(ctx: CommandContext) -> None:
             ctx.target = role_admin.lock_for_change(
                 ctx.session, role_id=role_id, actor_user_id=ctx.tenant.user_id
@@ -416,7 +445,8 @@ def build_router() -> APIRouter:
         def execute(ctx: CommandContext) -> CommandResult:
             view: role_admin.RoleView = ctx.target
             run(ctx, view)
-            return CommandResult(role_out(view), version=view.role.version)
+            body = role_change_out(view) if warnings else role_out(view)
+            return CommandResult(body, version=view.role.version)
 
         return runner.run(
             Command(
@@ -444,7 +474,7 @@ def build_router() -> APIRouter:
 
     @router.put(
         f"{ROLES}/{{role_id}}/permissions",
-        response_model=AdminRoleDetailOut,
+        response_model=AdminRoleChangeOut,
         dependencies=[Depends(ROLE_MANAGE.declared)],
         responses=problem_responses(400, 401, 403, 404, 409, 412, 422, 428),
     )
@@ -454,12 +484,15 @@ def build_router() -> APIRouter:
         """권한 전체 교체(`If-Match` 필수). 검사 순서: 운영 관리자 역할 409 `SYSTEM_ROLE_PROTECTED`
         → 자신에게 배정된 역할 409 `SELF_CHANGE_FORBIDDEN` → 규칙 422 `permissions[n]`(모든 위반 한 번에).
         바뀐 것이 없으면 version·감사 그대로.
-        바뀐 권한은 그 역할을 가진 사용자의 **다음 요청부터** 적용된다(세션은 유지)."""
+        바뀐 권한은 그 역할을 가진 사용자의 **다음 요청부터** 적용된다(세션은 유지).
+        응답의 `ownershipWarnings`·`ownershipWarningsTotal`(v1.0.36): 이 역할을 가진 활성 구성원 중 변경 뒤 읽을 수 없는
+        종류의 열린 Lead·영업기회를 담당한 사람(막지 않고 경고만, 오너 C-8)."""
         requested = [(p.permission, p.scope) for p in body.permissions]
         return _role_command(
             role_id,
             runner,
             lambda ctx, view: role_admin.replace_permissions(ctx.session, view, requested),
+            warnings=True,
         )
 
     @router.post(
@@ -491,16 +524,20 @@ def build_router() -> APIRouter:
 
     @router.post(
         f"{ROLES}/{{role_id}}/actions/restore-defaults",
-        response_model=AdminRoleDetailOut,
+        response_model=AdminRoleChangeOut,
         dependencies=[Depends(ROLE_MANAGE.declared)],
         responses=problem_responses(400, 401, 403, 404, 409, 412, 428),
     )
     def restore_role_defaults(role_id: UUID, runner: VersionedCommandRunnerDep) -> Response:
         """시스템 역할(운영 관리자 제외)의 권한을 시드 기본값으로 되돌리기(`If-Match` 필수). 운영 관리자 409
         `SYSTEM_ROLE_PROTECTED`, 자신에게 배정된 역할 409 `SELF_CHANGE_FORBIDDEN`, 새 역할 409
-        `INVALID_STATE_TRANSITION`(기본값 없음). 이미 기본값이면 200, version·감사 그대로."""
+        `INVALID_STATE_TRANSITION`(기본값 없음). 이미 기본값이면 200, version·감사 그대로.
+        응답에 담당자 경고 `ownershipWarnings`·`ownershipWarningsTotal`(v1.0.36, 권한 교체와 같은 계산)."""
         return _role_command(
-            role_id, runner, lambda ctx, view: role_admin.restore_defaults(ctx.session, view)
+            role_id,
+            runner,
+            lambda ctx, view: role_admin.restore_defaults(ctx.session, view),
+            warnings=True,
         )
 
     @router.get(
@@ -574,12 +611,15 @@ def build_router() -> APIRouter:
         status_code=201,
         response_model=AdminUserOut,
         dependencies=[Depends(USER_MANAGE.declared)],
-        responses=problem_responses(401, 403, 422),
+        responses=problem_responses(401, 403, 409, 422, 429),
     )
     def create_user(body: UserCreateIn, runner: CommandRunnerDep) -> Response:
         """사용자 생성: 관리자가 이메일·표시명·초기 비밀번호·역할을 정한다.
 
-        이미 있는 이메일은 409 `EMAIL_ALREADY_REGISTERED`. 생성된 사용자는 첫 로그인에서 비밀번호를 바꿔야 한다.
+        등록할 수 없는 이메일(같은 기업·다른 기업에서 이미 쓰임 — 응답으로 구분하지 않는다)은 409
+        `EMAIL_ALREADY_REGISTERED`("이 이메일로는 등록할 수 없습니다. 이메일을 확인해 주세요."). 관리자 한 명당 1시간에
+        거절 10건에 닿으면 그동안의 등록 요청은 조회 전에 429 `RATE_LIMITED`(+ `Retry-After`, v1.0.36 P7 §4).
+        생성된 사용자는 첫 로그인에서 비밀번호를 바꿔야 한다.
         """
 
         def execute(ctx: CommandContext) -> CommandResult:
@@ -618,11 +658,14 @@ def build_router() -> APIRouter:
         run: Any,
         *,
         also_lock: UUID | None = None,
+        out: Any = None,
     ) -> Response:
         def execute(ctx: CommandContext) -> CommandResult:
             auth = context_authorization(ctx)
             row = run(ctx, auth)
-            return CommandResult(user_out(ctx.session, auth, row), version=row.membership.version)
+            return CommandResult(
+                (out or user_out)(ctx.session, auth, row), version=row.membership.version
+            )
 
         return runner.run(
             Command(
@@ -660,7 +703,7 @@ def build_router() -> APIRouter:
 
     @router.put(
         f"{USERS}/{{user_id}}/roles",
-        response_model=AdminUserOut,
+        response_model=AdminUserRolesOut,
         dependencies=[Depends(ROLE_MANAGE.declared)],
         responses=problem_responses(401, 403, 404, 409, 412, 422, 428),
     )
@@ -668,7 +711,9 @@ def build_router() -> APIRouter:
         user_id: UUID, body: UserRolesIn, runner: VersionedCommandRunnerDep
     ) -> Response:
         """역할 전체 교체(`iam.assign_roles`). 마지막 활성 관리자의 ADMIN 제거는 409 `LAST_ADMIN_REQUIRED`,
-        자기 자신의 역할 변경은 409 `SELF_CHANGE_FORBIDDEN`. 바뀌면 그 사용자의 세션이 모두 무효화된다."""
+        자기 자신의 역할 변경은 409 `SELF_CHANGE_FORBIDDEN`. 바뀌면 그 사용자의 세션이 모두 무효화된다.
+        응답에 담당자 경고 `ownershipWarnings`·`ownershipWarningsTotal`(v1.0.36): 변경 뒤 그 사용자가 읽을 수 없는
+        종류의 열린 Lead·영업기회 건수(막지 않고 경고만)."""
         return _user_command(
             user_id,
             runner,
@@ -680,6 +725,7 @@ def build_router() -> APIRouter:
                 roles=body.roles,
                 now=ctx.now,
             ),
+            out=user_roles_out,
         )
 
     @router.post(
@@ -729,6 +775,29 @@ def build_router() -> APIRouter:
             runner,
             USER_MANAGE,
             lambda ctx, auth: admin_users.reactivate(ctx.session, ctx.target, now=ctx.now),
+        )
+
+    @router.post(
+        f"{USERS}/{{user_id}}/actions/unlock-login",
+        status_code=204,
+        dependencies=[Depends(USER_MANAGE.declared)],
+        responses=problem_responses(401, 403, 404),
+    )
+    def unlock_login(user_id: UUID, runner: CommandRunnerDep) -> Response:
+        """로그인 잠금 해제(v1.0.36, P7 §3, 오너 C-5). 그 사용자의 로그인 실패 횟수와 잠금을 지운다. 잠겨 있지
+        않아도 204(본문 없음). `If-Match` 없음(버전 있는 자원이 아니다). 검사 순서: 권한 → 같은 기업 구성원(아니면
+        404) → 해제. 잠겨 있었으면 보안 이벤트 `ACCOUNT_UNLOCKED`(사유 `MANUAL`, 행위자)를 남긴다.
+        비밀번호 변경 화면의 오입력 잠금은 풀지 않는다(로그인 잠금만)."""
+
+        def execute(ctx: CommandContext) -> CommandResult:
+            raise NotImplementedError("P7 BE-3b에서 구현(계약 커밋은 선언만)")
+
+        return runner.run(
+            Command(
+                authorize=USER_MANAGE.authorize,
+                scope=_user_scope(user_id),
+                execute=execute,
+            )
         )
 
     # ============================================================ 기업 설정

@@ -49,6 +49,7 @@ def _task_area(area: activity.HomeTaskArea | None) -> HomeTaskArea:
                     type=t.target_type,
                     id=t.target_id,
                     label=t.target_label or "",
+                    restricted=False,
                 )
                 if t.target_type is not None and t.target_id is not None
                 else None,

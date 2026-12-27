@@ -37,8 +37,13 @@ class AssignableMemberOut(ApiModel):
     display_name: str
     roles: list[RoleRefOut]
     #: 비활성화 일괄 이관을 받을 수 있는가: 활성 역할로 `lead.read`·`opportunity.read` FULL 보유(서버 이관 검사와
-    #: 같은 판정). 목록에서 빼지는 않는다 — 단건 이관·담당자 지정은 역할을 보지 않는다
+    #: 같은 판정). 목록에서 빼지는 않는다
     transfer_eligible: bool
+    #: Lead 단건 이관·재개의 새 담당자가 될 수 있는가: 활성 역할로 `lead.read` FULL 보유(v1.0.36, P7 §6-2 — 서버의
+    #: 이관 대상 검사와 같은 판정 함수). 아니면 그 요청은 422 `ownerUserId`·`INVALID_CHOICE`
+    lead_transfer_eligible: bool
+    #: 영업기회 단건 이관·재개의 새 담당자가 될 수 있는가: 활성 역할로 `opportunity.read` FULL 보유(v1.0.36)
+    opportunity_transfer_eligible: bool
 
 
 class AssignableMemberList(ApiModel):
@@ -107,6 +112,9 @@ def list_assignable_members(
                     display_name=m.display_name,
                     roles=[RoleRefOut(code=code, name=role_name) for code, role_name in m.roles],
                     transfer_eligible=m.transfer_eligible,
+                    # 계약 커밋 자리값 — BE-6에서 종류별 판정으로 채운다
+                    lead_transfer_eligible=m.transfer_eligible,
+                    opportunity_transfer_eligible=m.transfer_eligible,
                 )
                 for m in members
             ]

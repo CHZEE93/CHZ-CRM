@@ -61,13 +61,20 @@ class _Refs:
 
     def lead(self, lead_id: UUID | None) -> LinkedLeadRef | None:
         link = self.leads.get(lead_id) if lead_id is not None else None
-        return LinkedLeadRef(id=link.id, company_name=link.company_name) if link else None
+        return (
+            LinkedLeadRef(id=link.id, company_name=link.company_name, restricted=False)
+            if link
+            else None
+        )
 
     def opportunity(self, opportunity_id: UUID | None) -> LinkedOpportunityRef | None:
         link = self.opportunities.get(opportunity_id) if opportunity_id is not None else None
         return (
             LinkedOpportunityRef(
-                id=link.id, name=link.name, opportunity_number=link.opportunity_number
+                id=link.id,
+                name=link.name,
+                opportunity_number=link.opportunity_number,
+                restricted=False,
             )
             if link
             else None
