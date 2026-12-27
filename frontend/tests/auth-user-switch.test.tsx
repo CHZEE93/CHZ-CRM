@@ -882,84 +882,88 @@ describe('라우터보다 먼저 방문 기록을 받는다', () => {
 
 describe('뒤로 가기 캐시(bfcache)에서 되살아난 문서', () => {
   const show = (persisted: boolean) => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted }));
-  const KEY = 'chz-crm-session-user';
-  /** 지금 이 브라우저의 로그인. 되살아난 문서의 sessionStorage는 옛 값이라(Chromium) 건드리지 않는다 */
-  const store = (owner: { id: string; signedOut?: boolean }) => (owner.signedOut ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, owner.id));
+  const leave = (persisted: boolean) => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted }));
+  const store = (owner: object) => sessionStorage.setItem('chz-crm-owner', JSON.stringify(owner));
+  const uncover = () => document.documentElement.style.removeProperty('display');
   afterEach(() => {
-    document.documentElement.style.removeProperty('display');
+    uncover();
+    vi.restoreAllMocks();
     window.history.replaceState(null, '', '/');
   });
 
-  /** A의 문서를 띄우고, 새로 고침을 부르는 순간의 화면·제목·주소를 적는다 */
-  async function restored() {
-    const seen: { display: string; title: string; url: string }[] = [];
-    const reload = vi.spyOn(entries.page, 'reload').mockImplementation(() => {
-      seen.push({ display: document.documentElement.style.display, title: document.title, url: window.location.pathname + window.location.search });
+  /** A의 문서를 띄우고, 새로 읽기를 부르는 순간의 화면·제목을 적는다 */
+  async function opened() {
+    const seen: { display: string; title: string }[] = [];
+    vi.spyOn(entries.page, 'reload').mockImplementation(() => {
+      seen.push({ display: document.documentElement.style.display, title: document.title });
     });
     open('/tasks', server());
     await screen.findByRole('navigation', { name: '주 메뉴' });
-    window.history.replaceState({ idx: 1 }, '', '/accounts?q=ZZA');
     document.title = 'ZZA거래 · CHZ CRM';
-    return { seen, reload };
+    return seen;
   }
-  const blank = { display: 'none', title: 'CHZ CRM', url: '/' };
+  const covered = { display: 'none', title: 'CHZ CRM' };
 
   it.each([
-    ['다른 사용자가 로그인했다', () => localStorage.setItem(KEY, 'user-b')],
-    ['로그아웃만 했다', () => localStorage.removeItem(KEY)],
-  ])('%s: 화면·제목·주소를 비운 다음에 다시 읽는다(sessionStorage는 옛 값)', async (_, change) => {
-    const { seen, reload } = await restored();
+    ['같은 사용자', () => {}],
+    ['다른 사용자', () => store({ id: 'user-b' })],
+    ['저장값이 옛 값(A의 것 그대로)', () => store({ id: 'u-eunsol' })],
+    ['저장값이 없다', () => sessionStorage.removeItem('chz-crm-owner')],
+  ])('복원이면 비교 없이 가린 다음에 새로 읽는다: %s', async (_, change) => {
+    const seen = await opened();
     change();
     show(true);
-    expect(seen).toEqual([blank]);
-    reload.mockRestore();
+    expect(seen).toEqual([covered]);
   });
 
-  it('비우기는 reload 호출보다 먼저다(sessionStorage도 새 값인 경우)', async () => {
-    const { seen, reload } = await restored();
-    sessionStorage.setItem('chz-crm-owner', JSON.stringify({ id: 'user-b' }));
-    localStorage.setItem(KEY, 'user-b');
+  it('로그아웃 상태의 문서도 복원이면 가린 다음에 새로 읽는다', async () => {
+    const user = userEvent.setup();
+    const seen = await opened();
+    await user.click(screen.getByRole('button', { name: '로그아웃' }));
+    await screen.findByLabelText('비밀번호');
     show(true);
-    expect(seen).toEqual([blank]);
-    reload.mockRestore();
+    expect(seen).toEqual([{ display: 'none', title: 'CHZ CRM' }]);
   });
 
-  it('같은 사용자면 화면·제목·주소를 건드리지 않는다', async () => {
-    const { seen, reload } = await restored();
-    show(true);
+  it('복원이 아닌 pageshow에서는 아무것도 하지 않는다', async () => {
+    const seen = await opened();
+    show(false);
     expect(seen).toEqual([]);
     expect(document.documentElement.style.display).toBe('');
     expect(document.title).toBe('ZZA거래 · CHZ CRM');
-    expect(window.location.search).toBe('?q=ZZA');
-    reload.mockRestore();
   });
 
-  it('저장된 사용자(또는 로그아웃 여부)가 메모리와 다를 때만 다시 읽는다', async () => {
-    const user = userEvent.setup();
-    const reload = vi.spyOn(entries.page, 'reload').mockImplementation(() => {});
-    open('/tasks', server());
-    await screen.findByRole('navigation', { name: '주 메뉴' });
+  it.each([true, false])('떠날 때(pagehide, persisted=%s) 미리 가리고 제목을 중립 문구로 바꾼다', async (persisted) => {
+    await opened();
+    leave(persisted);
+    expect(document.documentElement.style.display).toBe('none');
+    expect(document.title).toBe('CHZ CRM');
+  });
 
-    show(true); // 같은 사용자
-    store({ id: 'user-b' });
-    show(false); // 새로 읽은 문서
-    expect(reload).not.toHaveBeenCalled();
-    show(true); // 그 사이 다른 사용자가 이 탭을 썼다
-    expect(reload).toHaveBeenCalledTimes(1);
-    store({ id: 'u-eunsol', signedOut: true }); // 그 사이 로그아웃했다
-    show(true);
-    expect(reload).toHaveBeenCalledTimes(2);
-
+  it('새로 읽은 뒤 저장값이 A여도 서버가 B면 A의 기록·주소를 쓰지 않고 저장값을 덮어쓴다', async () => {
+    const srv = server();
+    srv.state.who = 'B';
     store({ id: 'u-eunsol' });
-    document.documentElement.style.removeProperty('display'); // reload를 대역으로 바꿔 숨긴 문서가 그대로 남는다
-    await user.click(screen.getByRole('button', { name: '로그아웃' }));
-    await screen.findByLabelText('비밀번호');
-    expect(JSON.parse(sessionStorage.getItem('chz-crm-owner')!)).toMatchObject({ id: 'u-eunsol', signedOut: true });
-    show(true); // 메모리도 로그아웃 상태 — 같다
-    expect(reload).toHaveBeenCalledTimes(2);
-    store({ id: 'u-eunsol' }); // 메모리는 로그아웃인데 저장은 로그인 — 다르다
-    show(true);
-    expect(reload).toHaveBeenCalledTimes(3);
-    reload.mockRestore();
+    window.history.replaceState({ idx: 0, key: 'a', usr: null, crmOwner: 'u-eunsol' }, '', '/accounts?q=ZZA');
+    vi.stubGlobal('fetch', srv.fetch);
+    qc = createQueryClient();
+    const requested: string[] = [];
+    vi.stubGlobal('fetch', ((input: RequestInfo | URL, init?: RequestInit) => {
+      requested.push(decodeURIComponent(String(input)));
+      return srv.fetch(input, init);
+    }) as typeof fetch);
+    const router = createBrowserRouter(buildRoutes([], []));
+    render(
+      <QueryClientProvider client={qc}>
+        <AuthProvider>
+          <RouterProvider router={router} />
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+    await screen.findByRole('navigation', { name: '주 메뉴' });
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(window.location.search).toBe('');
+    expect(requested.filter((u) => u.includes('ZZA'))).toEqual([]);
+    expect(JSON.parse(sessionStorage.getItem('chz-crm-owner')!)).toMatchObject({ id: 'user-b' });
   });
 });

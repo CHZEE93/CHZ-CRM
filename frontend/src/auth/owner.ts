@@ -3,10 +3,6 @@
  *
  * 새로 고침·주소 다시 열기 뒤에도 "다른 사용자"를 알아보도록 sessionStorage에 **서버가 준 사용자 id만** 남긴다(이름·이메일·권한은 두지 않는다).
  *  - pending: 사용자가 바뀌었는데 아직 옛 화면에서 벗어나지 않았다(비밀번호 변경 화면에 있는 동안 등).
- *  - signedOut: 그 사용자의 로그인이 끝난 것을 이 탭이 확인했다.
- *
- * 뒤로 가기 캐시에서 되살아난 문서는 sessionStorage를 옛 값으로 읽는다(Chromium, QA2-P6-06). 그래서 그 판단에는
- * localStorage의 현재 로그인 사용자 id를 쓴다 — 로그인 쿠키처럼 브라우저 전체의 값이다.
  *
  * 방문 기록 항목에는 사용자 id를 `history.state`에 표시한다. **이동하는 순간**(`pushState`·`replaceState`)에 적는다 —
  * 화면이 그려진 뒤에 적으면 그 전에 다음 메뉴로 간 항목에 표시가 빠진다(QA2-P6-04).
@@ -18,8 +14,6 @@
 import { LANDING_STATE } from './paths';
 
 const OWNER_KEY = 'chz-crm-owner';
-/** 이 브라우저에 지금 로그인한 사용자 id(localStorage). 뒤로 가기 캐시에서 되살아난 문서만 읽는다 */
-const SESSION_KEY = 'chz-crm-session-user';
 const ENTRY_KEY = 'crmOwner';
 /** 로그인 확인 전에 열린 항목: 그때 이 탭을 마지막으로 쓴 사용자. 그 사용자가 뒤로 가기로 돌아오면 자기 것이다 */
 const OPENED_KEY = 'crmOpenedBy';
@@ -29,13 +23,12 @@ const STALE = '';
 export interface TabOwner {
   id: string;
   pending?: boolean;
-  signedOut?: boolean;
 }
 
 export function readOwner(): TabOwner | null {
   try {
     const v = JSON.parse(sessionStorage.getItem(OWNER_KEY) ?? 'null') as Partial<TabOwner> | null;
-    return v && typeof v.id === 'string' ? { id: v.id, pending: v.pending === true, ...(v.signedOut === true && { signedOut: true }) } : null;
+    return v && typeof v.id === 'string' ? { id: v.id, pending: v.pending === true } : null;
   } catch {
     return null;
   }
@@ -52,37 +45,12 @@ export function writeOwner(owner: TabOwner): void {
 /** 문서를 다시 읽는다 — 테스트가 바꿔 끼울 수 있게 객체에 둔다(jsdom의 `location.reload`는 바꿀 수 없다) */
 export const page = { reload: (): void => window.location.reload() };
 
-function writeSessionUser(userId: string | null): void {
-  try {
-    if (userId === null) localStorage.removeItem(SESSION_KEY);
-    else localStorage.setItem(SESSION_KEY, userId);
-  } catch {
-    /* 못 쓰면 되살아난 문서는 늘 다시 읽는다 */
-  }
-}
-
-function readSessionUser(): string | null {
-  try {
-    return localStorage.getItem(SESSION_KEY);
-  } catch {
-    return null;
-  }
-}
-
-/** 로그인이 끝났다. 누가 마지막으로 썼는지는 남긴다(다음 로그인에서 사용자가 바뀌었는지 본다) */
-export function markSignedOut(): void {
-  writeSessionUser(null);
-  const owner = readOwner();
-  if (owner) writeOwner({ ...owner, signedOut: true });
-}
-
 type State = Record<string, unknown>;
 
 /** 지금 로그인한 사용자(없으면 null) — 새로 만드는 방문 기록 항목에 적는다 */
 let historyUser: string | null = null;
 export function setHistoryUser(userId: string | null): void {
   historyUser = userId;
-  if (userId !== null) writeSessionUser(userId); // 지우는 것은 로그인이 끝난 것을 확인한 markSignedOut만 한다
 }
 
 /** 라우터가 만든 항목의 상태(`idx`가 있다)에 사용자를 적는다. 이미 적힌 표시는 덮지 않는다 */
@@ -152,25 +120,22 @@ function watchHistory(): void {
   checkOnLoad();
 }
 
-/**
- * 되살아난 화면을 지금 바로 비운다 — 새 문서가 올 때까지 이전 화면이 남는다(QA2-P6-06).
- * 화면(모달 포함)을 숨기고, 제목의 레코드 이름과 주소의 검색어·id도 치운다.
- */
-function blank(current: string | null): void {
+/** 화면(모달 포함)을 숨기고 제목의 레코드 이름을 치운다. 내용은 지우지 않는다 */
+function cover(): void {
   document.documentElement.style.setProperty('display', 'none', 'important');
   document.title = 'CHZ CRM';
-  window.history.replaceState({ ...(window.history.state as State | null), usr: LANDING_STATE, [ENTRY_KEY]: current ?? STALE }, '', '/');
 }
 
 /**
- * 뒤로 가기 캐시(bfcache)는 화면을 메모리째 되살려 세션 확인을 다시 하지 않는다. 그 사이 로그인이 달라졌으면 화면을 비우고 문서를 다시 읽는다.
+ * 뒤로 가기 캐시(bfcache)는 화면을 메모리째 되살려 세션 확인을 다시 하지 않는다. 되살아난 문서는 sessionStorage도
+ * 옛 값으로 읽으므로(Chromium, QA2-P6-06) 비교하지 않고 언제나 가린 뒤 다시 읽는다. 누구의 화면인지는 새 문서가
+ * 서버(`/auth/me`)로 판단한다. 복원 화면이 pageshow보다 먼저 그려지지 않도록 떠날 때(pagehide)도 가린다.
  */
 function watchRestore(): void {
+  window.addEventListener('pagehide', cover);
   window.addEventListener('pageshow', (e) => {
     if (!e.persisted) return;
-    const current = readSessionUser();
-    if (current === historyUser) return;
-    blank(current);
+    cover();
     page.reload();
   });
 }

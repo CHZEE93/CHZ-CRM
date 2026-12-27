@@ -16,7 +16,7 @@ import { isApiError, onPasswordChangeRequired, onSessionExpired, setCsrfToken } 
 import { notifyPermissionRefreshFailed, onForbidden } from '../api/session';
 import { clearListPositions } from '../list/listContext';
 import { fetchMe, postLogin, postLogout, type AuthSession } from './me';
-import { markSignedOut, readOwner, setHistoryUser, writeOwner } from './owner';
+import { readOwner, setHistoryUser, writeOwner } from './owner';
 
 /**
  * 개발 전용: `VITE_CRM_FAKE_AUTH=1 npm run dev`이면 `/auth/me` 대신 가짜 사용자로 시작한다(백엔드 없이 /dev 예시 열기).
@@ -120,7 +120,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch (e) {
         if (ctl.signal.aborted) return;
         if (isApiError(e) && e.kind === 'unauthenticated') {
-          markSignedOut();
           setStatus('unauthenticated');
         } else {
           setError(e);
@@ -151,7 +150,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch (e) {
         if (isApiError(e) && e.kind === 'unauthenticated') {
           setHistoryUser(null);
-          markSignedOut();
           setSession(null);
           setStatus('unauthenticated');
           return;
@@ -226,7 +224,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     qc.clear();
     clearListPositions();
     setHistoryUser(null);
-    markSignedOut();
     setSession(null);
     setExpired(false);
     setLoggedOut(true);
