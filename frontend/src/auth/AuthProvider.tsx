@@ -16,7 +16,7 @@ import { isApiError, onPasswordChangeRequired, onSessionExpired, setCsrfToken } 
 import { notifyPermissionRefreshFailed, onForbidden } from '../api/session';
 import { clearListPositions } from '../list/listContext';
 import { fetchMe, postLogin, postLogout, type AuthSession } from './me';
-import { historyIndex, readOwner, writeOwner } from './owner';
+import { readOwner, writeOwner } from './owner';
 
 /**
  * 개발 전용: `VITE_CRM_FAKE_AUTH=1 npm run dev`이면 `/auth/me` 대신 가짜 사용자로 시작한다(백엔드 없이 /dev 예시 열기).
@@ -90,7 +90,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         clearListPositions();
         document.title = 'CHZ CRM'; // 이전 화면의 레코드 이름이 제목에 남지 않게
       }
-      writeOwner({ id: s.user.id, floor: owner?.floor, pending });
+      writeOwner({ id: s.user.id, pending });
       if (pending) setHandover(true);
       setSession(s);
       setStatus('authenticated');
@@ -101,7 +101,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const finishHandover = useCallback(() => {
     const id = lastUserId.current;
-    if (id !== null) writeOwner({ id, floor: historyIndex() ?? undefined });
+    if (id !== null) writeOwner({ id });
     setHandover(false);
   }, []);
 

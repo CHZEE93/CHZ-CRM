@@ -427,3 +427,141 @@ describe('같은 사용자로 다시 로그인: 화면과 입력값 유지', () 
     expect(router.state.location.search).toBe('?task=t-1');
   });
 });
+
+/**
+ * QA2-P6-01: 사용자가 바뀐 탭에서 주소를 직접 열면(주소 창 입력·붙여넣기·바깥 링크 = 새 문서 + 새 방문 기록 항목) 화면이 떠야 한다.
+ * 직접 연 항목은 `history.state`가 비어 있어 라우터가 순번을 0부터 다시 매긴다.
+ */
+describe('사용자 전환 뒤 주소 직접 열기·새로 고침·링크·뒤로 가기', () => {
+  /** 지금 window 주소·방문 기록 그대로 앱을 새로 띄운다(sessionStorage는 남는다) */
+  function load(srv: ReturnType<typeof server>) {
+    vi.stubGlobal('fetch', srv.fetch);
+    qc = createQueryClient();
+    const router = createBrowserRouter(buildRoutes([], []));
+    render(
+      <QueryClientProvider client={qc}>
+        <AuthProvider>
+          <RouterProvider router={router} />
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+    return router;
+  }
+  function typeAddress(srv: ReturnType<typeof server>, path: string) {
+    cleanup();
+    window.history.pushState(null, '', path);
+    return load(srv);
+  }
+  function reload(srv: ReturnType<typeof server>) {
+    cleanup();
+    return load(srv);
+  }
+  const shows = (router: ReturnType<typeof open>, path: string) =>
+    waitFor(() => {
+      expect(router.state.location.pathname).toBe(path);
+      expect(screen.queryByRole('navigation', { name: '주 메뉴' })).toBeTruthy();
+      expect(rows()).toBeGreaterThan(0);
+    });
+  async function go(delta: number) {
+    const popped = new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }));
+    window.history.go(delta);
+    await popped;
+  }
+
+  async function switchByLogout(srv: ReturnType<typeof server>) {
+    const user = userEvent.setup();
+    const router = open('/accounts', srv, true);
+    await waitFor(() => expect(rows()).toBeGreaterThan(0));
+    await user.click(within(screen.getByRole('navigation', { name: '주 메뉴' })).getByRole('button', { name: '로그아웃' }));
+    await screen.findByRole('heading', { name: '로그인' });
+    await signIn(user, loginForm()!);
+    await landed(router);
+    return router;
+  }
+  async function switchByExpiry(srv: ReturnType<typeof server>) {
+    const user = userEvent.setup();
+    const router = open('/accounts?q=%EC%83%98%ED%94%8C', srv, true);
+    await waitFor(() => expect(rows()).toBeGreaterThan(0));
+    await router.navigate('/accounts/a-1001');
+    await waitFor(has('ZZA샘플고객 001'));
+    await expire(srv);
+    await signIn(user, modal());
+    await landed(router);
+    return router;
+  }
+
+  it.each([
+    { name: '로그아웃 뒤 전환', change: switchByLogout },
+    { name: '만료 창에서 전환', change: switchByExpiry },
+  ])('$name: 직접 연 주소와 새로 고침이 새 사용자의 화면을 연다', async ({ change }) => {
+    const srv = server();
+    await change(srv);
+    const w = watch();
+    let router = typeAddress(srv, '/accounts');
+    await shows(router, '/accounts');
+    router = reload(srv);
+    await shows(router, '/accounts');
+    // 첫 주소와 상세 주소(링크로 연 것과 같다)
+    router = typeAddress(srv, '/');
+    await landed(router);
+    router = typeAddress(srv, '/accounts/a-1001');
+    await waitFor(has('샘플고객 001'));
+    expect(router.state.location.pathname).toBe('/accounts/a-1001');
+    w.stop();
+    expect(w.exposed).toEqual([]);
+  });
+
+  it('직접 연 주소에서 앱 안 링크로 옮기고 뒤로 가면 새 사용자의 앞 화면이 보인다', async () => {
+    const srv = server();
+    await switchByExpiry(srv);
+    const router = typeAddress(srv, '/accounts');
+    await shows(router, '/accounts');
+    await router.navigate('/accounts/a-1001');
+    await waitFor(has('샘플고객 001'));
+    await go(-1);
+    await shows(router, '/accounts');
+  });
+
+  it.each([1, 2])('직접 연 뒤에도 이전 사용자의 기록(%d번째 앞)은 그리지 않고 앞으로 되돌린다', async (depth) => {
+    const srv = server();
+    await switchByExpiry(srv);
+    const router = typeAddress(srv, '/accounts');
+    await shows(router, '/accounts');
+    const w = watch();
+    const before = srv.afterLogin.length;
+    // 직접 연 항목(0) ← 전환 뒤 홈 ← 이전 사용자의 상세(1) ← 이전 사용자의 검색 목록(2)
+    await go(-1 - depth);
+    await landed(router);
+    w.stop();
+    expect(w.exposed).toEqual([]);
+    expect(carriesA(srv.afterLogin.slice(before))).toEqual([]);
+  });
+
+  it('이전 사용자의 기록에서 새로 고침해도 멈추지 않는다', async () => {
+    const srv = server();
+    await switchByExpiry(srv);
+    const router = typeAddress(srv, '/accounts');
+    await shows(router, '/accounts');
+    cleanup();
+    await go(-2);
+    const w = watch();
+    const again = load(srv);
+    await landed(again);
+    w.stop();
+    expect(w.exposed).toEqual([]);
+  });
+
+  it('이전 사용자의 항목 앞에 갈 곳이 없으면(브라우저가 알려 줄 때) 첫 화면으로 바꾼다', async () => {
+    const srv = server();
+    srv.state.who = 'B';
+    sessionStorage.setItem('chz-crm-owner', JSON.stringify({ id: 'user-b' }));
+    vi.stubGlobal('navigation', { canGoForward: false });
+    window.history.pushState({ idx: 0, crmOwner: 'u-eunsol' }, '', '/accounts/a-1001');
+    const w = watch();
+    const router = load(srv);
+    await landed(router);
+    w.stop();
+    expect(w.exposed).toEqual([]);
+    expect(srv.afterLogin.filter((r) => r.includes('a-1001'))).toEqual([]);
+  });
+});
