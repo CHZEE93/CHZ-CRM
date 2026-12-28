@@ -324,11 +324,11 @@ describe('남은 초가 0·1이어도 잇따라 확인하지 않는다 (QA2-P7-0
   });
 
   it('만료 확인 직후에 남은 시간이 다시 0이 돼도 가림은 늦지 않는다', async () => {
-    const srv = await atBoundary(1);
-    await run(1100);
+    const srv = await atBoundary(2);
+    await run(2100);
     await waitFor(() => expect(covered()).toBe(false));
     srv.state.expired = true;
-    await run(1100);
+    await run(2100);
     expect(covered()).toBe(true);
   });
 });

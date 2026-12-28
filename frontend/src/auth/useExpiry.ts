@@ -60,14 +60,15 @@ export function useExpiry({ active, expiry, probe, extend }: Options): { cover: 
     focusManager.setFocused(false); // 같은 순간의 창 복귀 재조회가 먼저 나가지 않게
     setCover('checking');
     try {
-      // 서버가 남은 시간 0을 주고도 살아 있다고 하면(경계) 가린 채 간격을 두고 다시 묻는다 — 곧 401이 오거나 남은 시간이 는다
+      // 남은 시간이 확인 간격 이하면(서버의 남은 초 0·1) 살아 있다고 해도 가린 채 다시 묻는다 — 곧 401이 오거나 남은 시간이 는다.
+      // 풀면 1초 안팎 뒤 다시 가려야 해 그사이 내용이 보인다(QA2-P7-03)
       for (;;) {
         const wait = checkedAt.current + MIN_CHECK_GAP_MS - performance.now();
         if (wait > 0) await new Promise((r) => setTimeout(r, wait));
         if (gone.current) return;
         checkedAt.current = performance.now();
         const next = await calls.current.probe();
-        if (!next || leftOf(next) > 0) break;
+        if (!next || leftOf(next) > MIN_CHECK_GAP_MS) break;
       }
       setCover(null);
     } catch (e) {
