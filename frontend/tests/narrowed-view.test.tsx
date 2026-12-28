@@ -13,6 +13,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../src/api';
 import { buildRoutes } from '../src/app/routes';
 import { AuthProvider } from '../src/auth/AuthProvider';
+import { createFakeActivityServer } from '../src/dev/activity/fakeActivityServer';
 import { createFakeCustomerServer } from '../src/dev/customer/fakeCustomerServer';
 import { createFakeTaskServer } from '../src/dev/task/fakeTaskServer';
 import { isNarrower } from '../src/forms/narrowed';
@@ -38,7 +39,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 interface World {
   /** 대상의 조회를 이 모양으로 바꾼다 */
   shape: Shape | 'restricted' | null;
-  /** 내 정보에서 빠지는 권한 */
+  /** 내 정보에서 빠지는 권한(여럿이면 쉼표) */
   drop?: string;
   /** 저장이 받을 답(없으면 가짜 서버) */
   write: { status: 200 | 403 | 404 | 500; ms: number } | null;
@@ -66,7 +67,7 @@ async function boot(path: string, inner: typeof fetch, target: RegExp, read: str
     const p = new URL(String(input), 'http://x').pathname;
     const get = (init?.method ?? 'GET') === 'GET';
     if (p.endsWith('/auth/me'))
-      return json({ user: { id: 'u-manager', email: 'a@example.invalid', displayName: '지' }, company: { id: 'c', name: '테스트' }, roles: [role], roleRefs: [], permissions: grantsFor(role).filter((g) => !(world.write === null || !world.drop ? false : refused && g.permission === world.drop)), session: SESSION, companySettings: { baseCurrency: 'KRW', currencyMinorUnit: 0, timezone: 'Asia/Seoul', locale: 'ko-KR' }, stages: [], csrfToken: 't', mustChangePassword: false });
+      return json({ user: { id: 'u-manager', email: 'a@example.invalid', displayName: '지' }, company: { id: 'c', name: '테스트' }, roles: [role], roleRefs: [], permissions: grantsFor(role).filter((g) => !(world.write === null || !world.drop ? false : refused && world.drop.split(',').includes(g.permission))), session: SESSION, companySettings: { baseCurrency: 'KRW', currencyMinorUnit: 0, timezone: 'Asia/Seoul', locale: 'ko-KR' }, stages: [], csrfToken: 't', mustChangePassword: false });
     if (!get && world.write && p !== '/api/v1/quotations/calculate' && !p.endsWith('/quotations/calculate')) {
       const { status, ms } = world.write;
       await wait(ms);
@@ -173,6 +174,17 @@ describe.each(CASES)('$name 수정 창과 요약 보기', (c) => {
     await expectNarrowed(app, c.full);
   });
 
+  it('저장 403 뒤 조회 권한까지 함께 빠지면 ③이 아니다 — 화면을 비우고 다시 읽으며 줄 하나', async () => {
+    const app = await editing(c);
+    app.world.drop = `${c.read.replace('.read', '.update')},lead.read`;
+    app.world.write = { status: 403, ms: 80 };
+    await app.user.click(await el('.c-layer [data-action="submit"]'));
+    await waitFor(() => expect(app.field.isConnected).toBe(false), { timeout: 3000 });
+    await pause(600);
+    expect(dialog()).toBeNull();
+    expect(lines()).toBe(1);
+  });
+
   it.each([
     { status: 200 as const, expected: 0 },
     { status: 500 as const, expected: 1 },
@@ -209,6 +221,25 @@ describe.each(CASES)('$name 수정 창과 요약 보기', (c) => {
     await pause(400);
     expect(app.field.isConnected && app.field.value).toBe(typed);
     expect(lines()).toBe(0);
+  });
+});
+
+describe('고객사 상세에서 연 활동 수정 창과 요약 보기', () => {
+  it('창·활동 내용·적던 글이 내려가고 줄 하나', async () => {
+    const c = CASES[0];
+    const server = createFakeActivityServer(createFakeCustomerServer({ role: 'manager' }), { role: 'manager' });
+    const app = await boot(c.path, server.fetch, c.target, c.read);
+    await app.user.click(await screen.findByRole('tab', { name: /활동/ }));
+    await app.user.click(await screen.findByText('사양 협의 미팅'));
+    await el('.c-layer'); // 활동 서랍
+    const inDrawer = await screen.findAllByRole('button', { name: '수정' });
+    await app.user.click(inDrawer.find((b) => b.closest('.c-layer'))!);
+    const field = (await el('.c-layer input[type="text"], .c-layer input:not([type])')) as HTMLInputElement;
+    await app.user.type(field, 'QAINPUT');
+    await pause(30);
+    app.world.shape = 'summary';
+    await app.reread();
+    await expectNarrowed({ ...app, field }, [...c.full, '사양 협의', '라인 증설 사양']);
   });
 });
 
