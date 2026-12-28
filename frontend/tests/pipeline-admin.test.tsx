@@ -634,3 +634,7 @@ describe('입력이 열린 채 대상·권한이 없어져도 입력이 남거�
 describe('남이 먼저 저장한 뒤(forms/basis.ts)', () => {
   describeHeldTarget([{ name: '단계 이름 수정', path: '/admin/pipeline', open: ['tr[data-row-id="s1"] [data-action="update"]'], read: 'admin.pipeline.manage', target: /pipeline/, server: () => fakeServer().fetch, role: 'ADMIN' as const }]);
 });
+
+describe('남이 먼저 저장한 뒤 — 입력 없는 확인 창', () => {
+  describeHeldTarget([{ name: '단계 비활성', path: '/admin/pipeline', open: ['tr[data-row-id="s2"] [data-action="deactivate"]'], read: 'admin.pipeline.manage', target: /pipeline/, server: () => fakeServer().fetch, role: 'ADMIN' as const, noInput: true }]);
+});

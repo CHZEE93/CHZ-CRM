@@ -19,6 +19,7 @@ import { HeaderActions, resolveActions, type ActionSpec } from '../detail/action
 import { Drawer } from '../detail/Drawer';
 import { HeaderError } from '../detail/parts';
 import { ConfirmDialog, useModalFlow } from '../forms';
+import { useBasis } from '../forms/basis';
 import { DataGrid, type GridColumn } from '../list/DataGrid';
 import { DropFilter, FilterBar, ListHead, Pager, RefreshButton, SearchInput, SegmentFilter } from '../list/ListParts';
 import { useListView } from '../list/useListView';
@@ -210,6 +211,11 @@ function Loaded({ u, roles, timezone, onClose }: { u: AdminUserDetail; roles?: r
   /** 비활성화가 409 OPEN_RECORDS_OWNED로 거부됐을 때 받은 건수·상한(이관 단계) */
   const [owned, setOwned] = useState<OwnedRecords | null>(null);
 
+  // 확인 창(과 이어지는 이관 창)은 연 때의 사용자와 version으로만 보낸다
+  const held = useBasis(u);
+  if (flow.key !== 'toggle' && flow.key !== 'transfer') held.follow();
+  const target = held.basis;
+
   const canManage = useCurrentUser().permissions.includes(PERM.adminUserManage);
   const [unlocking, setUnlocking] = useState(false);
   const unlockSent = useRef(false);
@@ -243,11 +249,11 @@ function Loaded({ u, roles, timezone, onClose }: { u: AdminUserDetail; roles?: r
   };
 
   const toggle = async () => {
-    const next = u.status !== 'ACTIVE';
+    const next = target.status !== 'ACTIVE';
     setBusy(true);
     setToggleError(null);
     try {
-      await prepareSetUserActive(api, u, next).send();
+      await prepareSetUserActive(api, target, next).send();
       await refresh();
       settle();
       flow.closeSettled();
@@ -272,7 +278,7 @@ function Loaded({ u, roles, timezone, onClose }: { u: AdminUserDetail; roles?: r
   };
 
   const reloadAfterConflict = async () => {
-    await refetchAfterVersionConflict<AdminUserDetail>(qc, toggleError, USER_RESOURCE, u.id);
+    await held.reload(() => refetchAfterVersionConflict<AdminUserDetail>(qc, toggleError, USER_RESOURCE, u.id));
     setToggleError(null);
   };
 
@@ -360,7 +366,7 @@ function Loaded({ u, roles, timezone, onClose }: { u: AdminUserDetail; roles?: r
       {flow.key === 'transfer' && owned && (
         <UserDeactivateTransferModal
           api={api}
-          user={u}
+          user={target}
           owned={owned}
           returnFocus={flow.returnFocus}
           onClose={flow.close}
@@ -374,6 +380,7 @@ function Loaded({ u, roles, timezone, onClose }: { u: AdminUserDetail; roles?: r
             // 다른 사용자가 먼저 수정했다 — 사용자 정보를 다시 읽고 처음(확인 창)부터. 그사이 비활성이 됐으면 창을 닫는다
             const fresh = await refetchDetail();
             await refresh();
+            held.rebase(fresh);
             if (fresh.status === 'ACTIVE') flow.replace('toggle');
             else flow.close();
           }}
@@ -381,10 +388,10 @@ function Loaded({ u, roles, timezone, onClose }: { u: AdminUserDetail; roles?: r
       )}
       {flow.key === 'toggle' && (
         <ConfirmDialog
-          title={active ? `'${u.displayName}' 사용자를 비활성으로 바꿉니다.` : `'${u.displayName}' 사용자를 활성으로 바꿉니다.`}
-          icon={active}
-          body={active ? '비활성으로 바꾸면 이 사용자는 즉시 로그아웃되고 다시 로그인할 수 없습니다. 언제든 다시 활성으로 바꿀 수 있습니다.' : '활성으로 바꾸면 이 사용자가 다시 로그인할 수 있습니다.'}
-          confirmLabel={active ? '비활성으로 바꾸기' : '활성으로 바꾸기'}
+          title={target.status === 'ACTIVE' ? `'${target.displayName}' 사용자를 비활성으로 바꿉니다.` : `'${target.displayName}' 사용자를 활성으로 바꿉니다.`}
+          icon={target.status === 'ACTIVE'}
+          body={target.status === 'ACTIVE' ? '비활성으로 바꾸면 이 사용자는 즉시 로그아웃되고 다시 로그인할 수 없습니다. 언제든 다시 활성으로 바꿀 수 있습니다.' : '활성으로 바꾸면 이 사용자가 다시 로그인할 수 있습니다.'}
+          confirmLabel={target.status === 'ACTIVE' ? '비활성으로 바꾸기' : '활성으로 바꾸기'}
           pendingLabel="처리 중…"
           busy={busy}
           error={toggleError}

@@ -1234,3 +1234,7 @@ describe('남이 먼저 저장한 뒤(forms/basis.ts)', () => {
     ].map((s) => ({ server: () => fetchOf(fakeServer().handle), role: 'ADMIN' as const, ...s })),
   );
 });
+
+describe('남이 먼저 저장한 뒤 — 입력 없는 확인 창', () => {
+  describeHeldTarget([{ name: '역할 비활성', path: '/admin/roles?role=r-custom', open: ['[data-action="deactivate"]'], read: 'admin.role.manage', target: /roles/, server: () => { const srv = fakeServer(); srv.role('r-custom').availableActions = [{ action: 'deactivate', enabled: true, reasonCode: null }]; return fetchOf(srv.handle); }, role: 'ADMIN' as const, noInput: true }]);
+});

@@ -13,6 +13,7 @@ import { Link } from 'react-router';
 import { describeError, MESSAGES_KO } from '../api/errorCatalog';
 import { isApiErrorOf } from '../api/problem';
 import type { RelatedRef } from '../api/generated';
+import { useBasis } from '../forms/basis';
 import { ConfirmDialog, RequestRef } from '../forms';
 import type { FocusTarget } from '../ui/focus';
 import { useToast } from '../ui/toast';
@@ -60,13 +61,15 @@ interface Props {
   onDone?: (account: AccountDetail) => void;
 }
 
-export function AccountActionDialog({ account, verb, onClose, returnFocus, onDone }: Props) {
+export function AccountActionDialog({ account: live, verb, onClose, returnFocus, onDone }: Props) {
   const api = useApi();
   const qc = useQueryClient();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [blocked, setBlocked] = useState<{ related: RelatedRef[]; traceId: string | null } | null>(null);
+  // 창을 연 때의 version으로만 보낸다
+  const { basis: account, reload } = useBasis(live);
   const text = verb === 'archive' ? ARCHIVE_TEXT : REACTIVATE_TEXT;
 
   const run = async () => {
@@ -81,6 +84,8 @@ export function AccountActionDialog({ account, verb, onClose, returnFocus, onDon
       if (isApiErrorOf(e, 'conflict') && e.problem.code === 'ACCOUNT_HAS_OPEN_WORK') {
         setBlocked({ related: e.problem.related, traceId: e.problem.traceId });
       } else {
+        // `다시 시도`가 다른 이유로 거절되면 일반 확인 창으로 돌아가 그 이유를 보인다
+        setBlocked(null);
         setError(e);
       }
     } finally {
@@ -141,10 +146,7 @@ export function AccountActionDialog({ account, verb, onClose, returnFocus, onDon
       error={error}
       onReload={
         conflict412
-          ? () => {
-              setError(null);
-              void qc.refetchQueries({ queryKey: ['accounts', 'detail', account.id], exact: true });
-            }
+          ? () => void reload(() => qc.refetchQueries({ queryKey: ['accounts', 'detail', account.id], exact: true })).then(() => setError(null), setError)
           : undefined
       }
       onConfirm={() => void run()}

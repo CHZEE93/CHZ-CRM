@@ -855,3 +855,7 @@ describe('남이 먼저 저장한 뒤(forms/basis.ts)', () => {
     { name: '사용자 비활성(이관 대상)', path: `/admin/users?user=${ID(3)}`, open: ['[role="dialog"] [data-action="deactivate"]', '[data-action="toggle-confirm"]'], server: () => { const f = fakeServer(); f.mode.open = { counts: { openLeads: 3 } }; return f.fetch; }, read: 'admin.user.manage', target: /users/, role: 'ADMIN' as const, userId: ID(1), closes: true },
   ]);
 });
+
+describe('남이 먼저 저장한 뒤 — 입력 없는 확인 창', () => {
+  describeHeldTarget([{ name: '사용자 비활성 전환', path: `/admin/users?user=${ID(3)}`, open: ['[role="dialog"] [data-action="deactivate"]'], read: 'admin.user.manage', target: /users/, server: () => fakeServer().fetch, role: 'ADMIN' as const, userId: ID(1), noInput: true }]);
+});

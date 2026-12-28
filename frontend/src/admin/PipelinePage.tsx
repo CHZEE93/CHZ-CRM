@@ -19,6 +19,7 @@ import { useCurrentUser } from '../auth/UserContext';
 import { useApi } from '../customer/api';
 import { ActionButton, collapseBlockedPair, resolveActions, withoutRedundantToggle, type ActionSpec } from '../detail/actions';
 import { CheckboxField, ConfirmDialog, ErrorBanner, ModalForm, TextField, useAppForm, useModalFlow } from '../forms';
+import { useBasis } from '../forms/basis';
 import { refreshStageData } from '../opportunity/api';
 import { ForbiddenState } from '../pages/states';
 import type { FocusTarget } from '../ui/focus';
@@ -77,6 +78,10 @@ function Loaded({ api, pipeline }: { api: ApiClient; pipeline: Pipeline }) {
   const flow = useModalFlow<Flow>();
   const [targetId, setTargetId] = useState<string | null>(null);
   const target = pipeline.stages.find((s) => s.id === targetId) ?? null;
+  // 비활성화·재활성화 확인 창은 연 때의 파이프라인 version과 단계 상태로만 보낸다
+  const held = useBasis(pipeline);
+  if (flow.key !== 'toggle') held.follow();
+  const toggling = held.basis.stages.find((s) => s.id === targetId) ?? null;
   const canOpenList = canAny(user, [PERM.opportunityRead]);
 
   const open = pipeline.stages.filter((s) => s.category === 'OPEN');
@@ -177,12 +182,12 @@ function Loaded({ api, pipeline }: { api: ApiClient; pipeline: Pipeline }) {
   };
 
   const toggle = async () => {
-    if (!target || inflight.current) return;
+    if (!toggling || inflight.current) return;
     inflight.current = true;
-    const activate = !target.isActive;
-    const sig = `${target.id}:${activate}:${pipeline.version}`;
+    const activate = !toggling.isActive;
+    const sig = `${toggling.id}:${activate}:${held.basis.version}`;
     const prev = pending.current;
-    const sub = prev && prev.sig === sig && prev.sub.canResend ? prev.sub : prepareStageActive(api, pipeline, target.id, activate);
+    const sub = prev && prev.sig === sig && prev.sub.canResend ? prev.sub : prepareStageActive(api, held.basis, toggling.id, activate);
     pending.current = { sig, sub };
     setBusy(true);
     setErr(null);
@@ -191,7 +196,7 @@ function Loaded({ api, pipeline }: { api: ApiClient; pipeline: Pipeline }) {
       pending.current = null;
       settle();
       flow.closeSettled();
-      toast(activate ? `'${target.label}' 단계를 다시 사용합니다.` : `'${target.label}' 단계를 비활성화했습니다.`);
+      toast(activate ? `'${toggling.label}' 단계를 다시 사용합니다.` : `'${toggling.label}' 단계를 비활성화했습니다.`);
     } catch (e) {
       setErr(e);
       // 409는 화면의 건수·사유가 낡았다는 뜻 — 창은 그대로 두고 행을 다시 읽는다
@@ -342,21 +347,21 @@ function Loaded({ api, pipeline }: { api: ApiClient; pipeline: Pipeline }) {
           }}
         />
       )}
-      {flow.key === 'toggle' && target && (
+      {flow.key === 'toggle' && target && toggling && (
         <ConfirmDialog
-          title={target.isActive ? `'${target.label}' 단계를 비활성화합니다.` : `'${target.label}' 단계를 다시 사용합니다.`}
-          icon={target.isActive}
+          title={toggling.isActive ? `'${toggling.label}' 단계를 비활성화합니다.` : `'${toggling.label}' 단계를 다시 사용합니다.`}
+          icon={toggling.isActive}
           body={
             <>
-              <p>{target.isActive ? '영업기회의 단계 선택지와 Kanban에서 빠집니다. 과거 단계 이력에는 (비활성) 표시와 함께 남고, 언제든 다시 사용할 수 있습니다.' : '영업기회의 단계 선택지와 Kanban에 다시 나타납니다.'}</p>
-              {typeof inUseCount === 'number' && <p data-slot="in-use">{inUseNote(target, inUseCount)}</p>}
+              <p>{toggling.isActive ? '영업기회의 단계 선택지와 Kanban에서 빠집니다. 과거 단계 이력에는 (비활성) 표시와 함께 남고, 언제든 다시 사용할 수 있습니다.' : '영업기회의 단계 선택지와 Kanban에 다시 나타납니다.'}</p>
+              {typeof inUseCount === 'number' && <p data-slot="in-use">{inUseNote(toggling, inUseCount)}</p>}
             </>
           }
-          confirmLabel={target.isActive ? '비활성화' : '재활성화'}
+          confirmLabel={toggling.isActive ? '비활성화' : '재활성화'}
           pendingLabel="처리 중…"
           busy={busy}
           error={err}
-          onReload={() => void latest().then(() => setErr(null))}
+          onReload={() => void held.reload(latest).then(() => setErr(null), setErr)}
           onConfirm={() => void toggle()}
           onCancel={flow.close}
           returnFocus={flow.returnFocus}

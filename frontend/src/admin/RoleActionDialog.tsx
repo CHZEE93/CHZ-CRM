@@ -7,12 +7,15 @@ import { useRef, useState } from 'react';
 import type { ApiClient } from '../api/client';
 import { isApiError, isApiErrorOf } from '../api/problem';
 import { ConfirmDialog } from '../forms';
+import { useBasis } from '../forms/basis';
 import type { FocusTarget } from '../ui/focus';
 import { ChangeList, WidenedNotice } from './RoleChanges';
 import { ROLES_TEXT, roleErrorDisplay } from './roleText';
 import { changedRows, prepareRoleAction, restoreChanges, widenedRows, type RoleAction, type RoleDetail } from './roles';
 
-export function RoleActionDialog({ api, role, action, latest, onDone, onCancel, returnFocus }: { api: ApiClient; role: RoleDetail; action: RoleAction; latest: () => Promise<RoleDetail>; onDone: (res: Awaited<ReturnType<ReturnType<typeof prepareRoleAction>['send']>>, before: number) => void; onCancel: () => void; returnFocus?: FocusTarget | null }) {
+export function RoleActionDialog({ api, role: live, action, latest, onDone, onCancel, returnFocus }: { api: ApiClient; role: RoleDetail; action: RoleAction; latest: () => Promise<RoleDetail>; onDone: (res: Awaited<ReturnType<ReturnType<typeof prepareRoleAction>['send']>>, before: number) => void; onCancel: () => void; returnFocus?: FocusTarget | null }) {
+  // 창을 연 때의 역할과 version으로만 보낸다 — 새 값은 `최신 내용 불러오기` 뒤에만 쓴다
+  const { basis: role, reload } = useBasis(live);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const inflight = useRef(false);
@@ -47,7 +50,7 @@ export function RoleActionDialog({ api, role, action, latest, onDone, onCancel, 
   // 건수는 한 번만 — ROLE_IN_USE의 서버 문구는 사용 중인 인원을 스스로 말하므로 그때는 화면의 건수를 덧붙이지 않는다
   const refused = isApiError(error) && error.code === 'ROLE_IN_USE' ? error.problem : null;
   const inUse = (refused?.body as { assignedCount?: unknown } | null | undefined)?.assignedCount;
-  const count = refused?.detail ? null : <p data-slot="assigned-count">배정된 구성원 {typeof inUse === 'number' ? inUse : role.assignedCount}명</p>;
+  const count = refused?.detail ? null : <p data-slot="assigned-count">배정된 구성원 {typeof inUse === 'number' ? inUse : live.assignedCount}명</p>;
 
   const text = {
     deactivate: { title: `'${role.name}' 역할을 비활성화합니다.`, confirm: '비활성화', lead: '이 역할은 사용자에게 지정하는 선택지에서 빠집니다. 다시 켤 수 있습니다.' },
@@ -85,7 +88,7 @@ export function RoleActionDialog({ api, role, action, latest, onDone, onCancel, 
       busy={busy}
       error={error}
       describe={roleErrorDisplay}
-      onReload={() => void latest().then(() => setError(null), setError)}
+      onReload={() => void reload(latest).then(() => setError(null), setError)}
       onConfirm={() => void run()}
       onCancel={onCancel}
       returnFocus={returnFocus}

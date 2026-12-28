@@ -559,3 +559,7 @@ describe('입력이 열린 채 대상·권한이 없어져도 입력이 남거�
 describe('남이 먼저 저장한 뒤(forms/basis.ts)', () => {
   describeHeldTarget([{ name: '상품 수정', path: `/products/${product(1).id}`, open: ['수정'], read: 'catalog.read', target: /products/, server: () => fakeServer().fetch, role: 'ADMIN' as const }]);
 });
+
+describe('남이 먼저 저장한 뒤 — 입력 없는 확인 창', () => {
+  describeHeldTarget([{ name: '상품 비활성 전환', path: `/products/${product(1).id}`, open: ['[data-action="deactivate"]'], read: 'catalog.read', target: /products/, server: () => fakeServer().fetch, role: 'ADMIN' as const, noInput: true }]);
+});

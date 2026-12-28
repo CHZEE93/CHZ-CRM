@@ -16,6 +16,7 @@ import { DetailLoadFrame } from '../customer/detailParts';
 import { HeaderActions, resolveActions, withoutRedundantToggle, type ActionSpec } from '../detail/actions';
 import { HeaderError, InfoBanner } from '../detail/parts';
 import { ConfirmDialog, useModalFlow } from '../forms';
+import { useBasis } from '../forms/basis';
 import { useRecordNav } from '../list/useRecordNav';
 import { RecordHeader } from '../shell/RecordHeader';
 import { useToast } from '../ui/toast';
@@ -49,17 +50,21 @@ function Loaded({ p, api, crumbs, recordNav }: { p: ProductDetail; api: ApiClien
   const [busy, setBusy] = useState(false);
   const [toggleError, setToggleError] = useState<unknown>(null);
   const [headerError, setHeaderError] = useState<unknown>(null);
+  // 확인 창은 연 때의 상품과 version으로만 보낸다
+  const held = useBasis(p);
+  if (flow.key !== 'toggle') held.follow();
+  const target = held.basis;
 
   const actions = resolveActions(SPECS, withoutRedundantToggle(p.availableActions, ['activate', 'deactivate']));
   const refetchDetail = async () => (await qc.fetchQuery({ ...detailQuery<ProductDetail>(api, PRODUCT_RESOURCE, p.id), staleTime: 0 })).data;
   const refresh = () => qc.invalidateQueries({ queryKey: [PRODUCT_RESOURCE] });
 
   const toggle = async () => {
-    const next = !p.isActive;
+    const next = !target.isActive;
     setBusy(true);
     setToggleError(null);
     try {
-      await prepareSetActive(api, p, next).send();
+      await prepareSetActive(api, target, next).send();
       await refresh();
       flow.close();
       toast(next ? `'${p.name}' 상품을 활성으로 바꿨습니다.` : `'${p.name}' 상품을 비활성으로 바꿨습니다.`);
@@ -76,7 +81,7 @@ function Loaded({ p, api, crumbs, recordNav }: { p: ProductDetail; api: ApiClien
   };
 
   const reloadAfterConflict = async () => {
-    await refetchAfterVersionConflict<ProductDetail>(qc, toggleError, PRODUCT_RESOURCE, p.id);
+    await held.reload(() => refetchAfterVersionConflict<ProductDetail>(qc, toggleError, PRODUCT_RESOURCE, p.id));
     setToggleError(null);
   };
 
@@ -159,10 +164,10 @@ function Loaded({ p, api, crumbs, recordNav }: { p: ProductDetail; api: ApiClien
       )}
       {flow.key === 'toggle' && (
         <ConfirmDialog
-          title={p.isActive ? `'${p.name}' 상품을 비활성으로 바꿉니다.` : `'${p.name}' 상품을 활성으로 바꿉니다.`}
-          icon={p.isActive}
-          body={p.isActive ? '비활성 상품은 새 견적 행에서 선택할 수 없습니다. 이전 견적의 값은 그대로입니다. 언제든 다시 활성으로 바꿀 수 있습니다.' : '활성으로 바꾸면 새 견적 행에서 선택할 수 있습니다.'}
-          confirmLabel={p.isActive ? '비활성으로 바꾸기' : '활성으로 바꾸기'}
+          title={target.isActive ? `'${target.name}' 상품을 비활성으로 바꿉니다.` : `'${target.name}' 상품을 활성으로 바꿉니다.`}
+          icon={target.isActive}
+          body={target.isActive ? '비활성 상품은 새 견적 행에서 선택할 수 없습니다. 이전 견적의 값은 그대로입니다. 언제든 다시 활성으로 바꿀 수 있습니다.' : '활성으로 바꾸면 새 견적 행에서 선택할 수 있습니다.'}
+          confirmLabel={target.isActive ? '비활성으로 바꾸기' : '활성으로 바꾸기'}
           pendingLabel="처리 중…"
           busy={busy}
           error={toggleError}
