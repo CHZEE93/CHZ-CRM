@@ -5,25 +5,36 @@
  *  - `noteInputLost`   단건 재조회가 404·403이라 내용을 내리기 직전(api/query), 그리고 403을 받은 때 —
  *                      권한을 다시 읽으면 창이 내려가고 화면이 권한 없음으로 바뀔 수 있다(P6 A-6)
  *  - `useInputLost`    없음·권한 없음 화면이 안내를 그릴지
+ *  - `onWrite`         저장이 진행 중이면 안내를 미루고, 성공하면 잃은 것이 아니므로 거둔다. 실패·연결 끊김이면 보인다
  *  - `beginDiscard`    권한이 줄어 받은 조회 결과를 비우고 다시 읽는 동안. 그 사이 창이 내려갔는데 없음·권한 없음 화면이
  *                      아니면(계속 볼 수 있으면) 셸이 안내를 띄운다(`useDroppedNotice`)
  */
 import { useEffect, useSyncExternalStore } from 'react';
 import { useLocation } from 'react-router';
-import { onForbidden } from '../api/session';
+import { onForbidden, onWrite } from '../api/session';
 
 export const INPUT_LOST_TEXT = '입력하던 내용은 저장되지 않았습니다.';
 
-let held = 0;
+/** 입력을 붙든 곳마다, 붙들 때까지의 성공한 저장 수 */
+const holds = new Set<{ savedAt: number }>();
+/** 붙든 뒤 저장이 성공하지 않은 입력이 있는가 — 성공한 저장의 창은 닫히는 중이어도 잃은 것이 아니다 */
+const unsavedHeld = () => [...holds].some((h) => h.savedAt === saved);
 let pending = false;
 /** 안내를 받은 주소(history 항목). 같은 주소의 화면이 다시 그려져도(권한 재확인 뒤의 바깥 틀 등) 계속 보인다 */
 let shownAt: string | null = null;
 const discards = new Set<symbol>();
 let dropped = false;
+/** 진행 중인 저장 수·성공한 저장 수 */
+let writing = 0;
+let saved = 0;
+let version = 0;
 /** 화면 안에 그려진 안내 줄 수 — 있으면 셸은 같은 말을 또 하지 않는다 */
 let lines = 0;
 const listeners = new Set<() => void>();
-const emit = () => listeners.forEach((l) => l());
+const emit = () => {
+  version += 1;
+  listeners.forEach((l) => l());
+};
 const subscribe = (l: () => void) => {
   listeners.add(l);
   return () => void listeners.delete(l);
@@ -35,13 +46,29 @@ function setDropped(value: boolean) {
 }
 
 export function holdUnsaved(): () => void {
-  held += 1;
+  const hold = { savedAt: saved };
+  holds.add(hold);
   setDropped(false); // 다시 적기 시작했다
   return () => {
-    held -= 1;
-    if (discards.size > 0) setDropped(true);
+    holds.delete(hold);
+    if (discards.size > 0 && hold.savedAt === saved) setDropped(true);
   };
 }
+
+onWrite(() => {
+  writing += 1;
+  emit();
+  return (ok) => {
+    writing -= 1;
+    if (ok) {
+      saved += 1;
+      pending = false;
+      shownAt = null;
+      dropped = false;
+    }
+    emit();
+  };
+});
 
 export function beginDiscard(): () => void {
   const token = Symbol('discard');
@@ -50,7 +77,7 @@ export function beginDiscard(): () => void {
 }
 
 export function noteInputLost(): void {
-  if (held > 0) pending = true;
+  if (unsavedHeld()) pending = true;
 }
 
 onForbidden(() => noteInputLost());
@@ -74,13 +101,14 @@ export function registerInputLostLine(): () => void {
 }
 
 export function useDroppedNotice(): boolean {
-  return useSyncExternalStore(subscribe, () => dropped && lines === 0);
+  return useSyncExternalStore(subscribe, () => dropped && lines === 0 && writing === 0);
 }
 
 /** 안내는 그 주소에 머무는 동안 계속 보인다(다시 조회하거나 화면을 새로 그려도). 표시는 한 주소에만 넘겨준다 */
 export function useInputLost(): boolean {
   const { key } = useLocation();
-  const lost = pending || shownAt === key;
+  useSyncExternalStore(subscribe, () => version);
+  const lost = writing === 0 && (pending || shownAt === key);
   useEffect(() => {
     if (!lost || !pending) return;
     pending = false;

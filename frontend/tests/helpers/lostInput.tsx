@@ -249,7 +249,28 @@ export async function runSave(s: Surface, c: SaveCase): Promise<SaveResult> {
     }
     return inner(input, init);
   }) as typeof fetch);
-  const { user } = await open(s);
+  const { user, field, state, button, submit } = await fill(s, c.noInput);
+  const typedBefore = state();
+  const window_ = button!.closest('.c-layer') ?? button!;
+  arm = true;
+  await submit(() => refused);
+  let typed = typedBefore;
+  if (c.typeMore && field && !(field as HTMLInputElement).disabled && !field.closest('fieldset:disabled')) {
+    await user.type(field, '+');
+    typed = state();
+  }
+  await settle(writeMs + readMs + meMs + 500);
+  expect(refused, '저장 요청이 나가지 않았다').toBe(true);
+  const kept = field ? field.isConnected && state() === typed : window_.isConnected;
+  const notices = document.body.textContent!.split(INPUT_LOST_TEXT).length - 1;
+  // 창 안(창) 또는 화면 안 편집의 저장 줄 옆
+  const alert = kept && !!document.querySelector('.c-layer [role="alert"], main [role="alert"]');
+  return { kept, notices, alert, reads };
+}
+
+/** 창을 열고(이미 건 가짜 서버로) 필수 칸을 채워 제출할 수 있게 한다 */
+async function fill(s: Surface, noInput?: boolean) {
+  const { user, qc } = await open(s);
   const layers = () => document.querySelectorAll('.c-layer').length;
   const scope = () => [...document.querySelectorAll<HTMLElement>('.c-layer')].at(-1) ?? document.querySelector<HTMLElement>('main')!;
   const SUBMIT = '[data-action="submit"], [data-action="save-lines"], [data-action="save-company"], button[type="submit"]';
@@ -259,7 +280,7 @@ export async function runSave(s: Surface, c: SaveCase): Promise<SaveResult> {
 
   let field: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | undefined;
   const state = () => (!field ? '' : field.type === 'checkbox' ? String((field as HTMLInputElement).checked) : field.value);
-  if (!c.noInput) {
+  if (!noInput) {
     field = await waitFor(
       () => {
         const f = FIELDS.map((q) => scope().querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(q)).find(Boolean);
@@ -288,29 +309,17 @@ export async function runSave(s: Surface, c: SaveCase): Promise<SaveResult> {
   const button = submitButton();
   expect(button, '제출 버튼').toBeTruthy();
   expect(button!.disabled, '제출할 수 있어야 한다: ' + (scope().querySelector('[data-slot="submit-reason"]')?.textContent ?? '')).toBe(false);
-  const typedBefore = state();
-  const window_ = button!.closest('.c-layer') ?? button!;
-  arm = true;
-  const before = layers();
-  await user.click(button!);
-  await settle(20);
-  // 저장 전 확인(넓어지는 권한 등)이 뜨면 이어서 누른다
-  if (!refused && layers() > before) {
-    const confirm = scope().querySelector<HTMLButtonElement>(SUBMIT);
-    if (confirm && !confirm.disabled) await user.click(confirm);
-  }
-  let typed = typedBefore;
-  if (c.typeMore && field && !(field as HTMLInputElement).disabled && !field.closest('fieldset:disabled')) {
-    await user.type(field, '+');
-    typed = state();
-  }
-  await settle(writeMs + readMs + meMs + 500);
-  expect(refused, '저장 요청이 나가지 않았다').toBe(true);
-  const kept = field ? field.isConnected && state() === typed : window_.isConnected;
-  const notices = document.body.textContent!.split(INPUT_LOST_TEXT).length - 1;
-  // 창 안(창) 또는 화면 안 편집의 저장 줄 옆
-  const alert = kept && !!document.querySelector('.c-layer [role="alert"], main [role="alert"]');
-  return { kept, notices, alert, reads };
+  const submit = async (answered: () => boolean) => {
+    const before = layers();
+    await user.click(button!);
+    await settle(20);
+    // 저장 전 확인(넓어지는 권한 등)이 뜨면 이어서 누른다
+    if (!answered() && layers() > before) {
+      const confirm = scope().querySelector<HTMLButtonElement>(SUBMIT);
+      if (confirm && !confirm.disabled) await user.click(confirm);
+    }
+  };
+  return { user, qc, field, state, button: button!, submit };
 }
 
 async function enter(user: ReturnType<typeof userEvent.setup>, field: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement) {
@@ -370,6 +379,101 @@ export function describeLostSurvivesRecheck(surfaces: readonly Surface[]) {
       expect(kept).toBe(false);
       expect(notice, '권한을 다시 읽은 뒤에도 줄이 남아야 한다').toBe(true);
       expect(await leaveAndReturn(), '다른 화면에 갔다 오면 사라진다').toBe(false);
+    });
+  });
+}
+
+// ------------------------------------------------------------------ 저장이 진행 중일 때 창이 내려간다(QA2-P7-08)
+/** 내려가게 하는 것: 조회 범위 축소(계속 보임·다시 읽기) · 단건 404 · 조회 403 뒤 권한 재확인 */
+export type Drop = 'scope' | 'gone' | 'recheck';
+export interface DropCase {
+  drop: Drop;
+  /** 저장 결과: 성공 · 서버 거절(500) · 연결 끊김(결과를 모름) */
+  outcome: 'ok' | 'fail' | 'lost';
+  writeMs: number;
+  readMs: number;
+  meMs?: number;
+}
+
+export async function runDrop(s: Surface, c: DropCase) {
+  window.matchMedia = vi.fn().mockReturnValue({ matches: !!s.wide, addEventListener() {}, removeEventListener() {} });
+  sessionStorage.clear();
+  const inner = s.server();
+  const role: RoleCode = s.role ?? 'SALES_MANAGER';
+  const { drop, writeMs, readMs, meMs = 20 } = c;
+  let changed = false;
+  let arm = false;
+  let sent = false;
+  let status = 0;
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const me = () => ({
+    user: { id: s.userId ?? (role === 'SALES_REP' ? 'u-eunsol' : 'u-manager'), email: 'a@example.invalid', displayName: '지' },
+    company: { id: 'c', name: '테스트' },
+    roles: [role],
+    roleRefs: [],
+    permissions: grantsFor(role)
+      .filter((g) => !(changed && drop === 'recheck' && g.permission === s.read))
+      .map((g) => (g.permission === s.read ? { ...g, scope: changed && drop === 'scope' ? 'OWN' : 'COMPANY' } : g)),
+    session: SESSION,
+    companySettings: { baseCurrency: 'KRW', currencyMinorUnit: 0, timezone: 'Asia/Seoul', locale: 'ko-KR' },
+    stages: [],
+    csrfToken: 't',
+    mustChangePassword: false,
+  });
+  vi.stubGlobal('fetch', (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const p = new URL(String(input), 'http://x').pathname;
+    const get = (init?.method ?? 'GET') === 'GET';
+    if (p.endsWith('/auth/me')) {
+      if (changed) await wait(meMs);
+      return json(me());
+    }
+    if (p.endsWith('/probe')) return problem(403, 'FORBIDDEN');
+    if (arm && !get && !p.endsWith('/calculate')) {
+      sent = true;
+      await wait(writeMs);
+      if (c.outcome === 'lost') {
+        status = -1;
+        throw new TypeError('Failed to fetch');
+      }
+      const res = c.outcome === 'ok' ? await inner(input, init) : problem(500, 'INTERNAL_ERROR');
+      status = res.status;
+      return res;
+    }
+    if (changed) await wait(readMs);
+    if (changed && get && s.target.test(p)) {
+      if (drop === 'gone') return problem(404, 'NOT_FOUND');
+      if (drop === 'recheck') return problem(403, 'FORBIDDEN');
+    }
+    return inner(input, init);
+  }) as typeof fetch);
+  const { api } = await import('../../src/api');
+  const { qc, button, submit } = await fill(s);
+  const window_ = button.closest('.c-layer') ?? button;
+  arm = true;
+  await submit(() => sent);
+  changed = true;
+  if (drop === 'scope') await act(async () => void api.get('/probe').catch(() => {}));
+  else await act(async () => void qc.invalidateQueries());
+  await pause(writeMs + readMs + meMs + 600);
+  expect(sent, '저장 요청이 나가지 않았다').toBe(true);
+  if (c.outcome === 'ok') expect(status, '저장이 성공해야 하는 경우').toBeLessThan(300);
+  return { closed: !window_.isConnected, notices: document.body.textContent!.split(INPUT_LOST_TEXT).length - 1 };
+}
+
+export function describeDroppedWhileSaving(surfaces: readonly Surface[]) {
+  const ORDERS = [
+    { order: '저장 응답이 다시 읽기보다 먼저', writeMs: 60, readMs: 400 },
+    { order: '다시 읽기가 저장 응답보다 먼저', writeMs: 500, readMs: 30 },
+  ];
+  const CASES: readonly (DropCase & { name: string; skip?: boolean })[] = (['scope', 'gone', 'recheck'] as const).flatMap((drop) =>
+    ORDERS.flatMap(({ order, ...ms }) => (['ok', 'fail', 'lost'] as const).map((outcome) => ({ name: `${drop} · 저장 ${outcome} · ${order}`, drop, outcome, ...ms }))),
+  );
+  describe.each(CASES)('저장 중 $name', (c) => {
+    it.each(surfaces)('$name', async (s) => {
+      const r = await runDrop(s, c);
+      process.stdout.write(`DROP\t${s.name}\t${c.name}\t${r.closed ? '내려감' : '창 남음'}\t안내 ${r.notices}\n`);
+      // 성공한 저장은 잃은 것이 아니다. 실패·결과 모름은 창이 내려갔으면 알린다
+      expect(r.notices).toBe(c.outcome === 'ok' || !r.closed ? 0 : 1);
     });
   });
 }

@@ -23,7 +23,7 @@ import {
   nonProblem,
   type RequestInfo,
 } from './problem';
-import { notifyExtended, notifyForbidden, notifyPasswordChangeRequired, notifySessionExpired, notifyWriteRefused } from './session';
+import { notifyExtended, notifyForbidden, notifyPasswordChangeRequired, notifySessionExpired, notifyWrite, notifyWriteRefused } from './session';
 
 export const API_BASE = '/api/v1';
 export const IF_MATCH = 'If-Match';
@@ -300,9 +300,12 @@ export class ApiClient {
 
     const startedAt = now();
     let res: Response;
+    const written = method === 'GET' ? null : notifyWrite(path);
     try {
       res = await this.fetchImpl(url, { method, headers, body: o.body, credentials: 'same-origin', signal: o.signal });
+      written?.(res.ok); // 2xx면 서버에 저장된 것 — 본문을 읽기 전이라 화면이 창을 닫기 전이다
     } catch (e) {
+      written?.(false);
       // 호출부가 취소한 요청(TanStack Query 취소 포함)은 오류로 바꾸지 않고 그대로 던진다
       if (o.signal?.aborted || (e instanceof DOMException && e.name === 'AbortError')) throw e;
       throw new ApiError(networkProblem(e), info);

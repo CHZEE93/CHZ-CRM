@@ -107,6 +107,26 @@ export function notifyWriteRefused(method: string, path: string): void {
   for (const l of [...writeRefusedListeners]) l(path);
 }
 
+/**
+ * 저장·상태 변경 하나의 시작과 결과(QA2-P7-08, forms/unsaved). 계산·로그인처럼 저장이 아닌 POST는 넣지 않는다.
+ * 구독자는 시작 때 끝을 받을 함수를 돌려주고, 끝에는 저장이 성공했는지를 받는다.
+ */
+type WriteListener = () => (saved: boolean) => void;
+const writeListeners = new Set<WriteListener>();
+
+export function onWrite(listener: WriteListener): () => void {
+  writeListeners.add(listener);
+  return () => {
+    writeListeners.delete(listener);
+  };
+}
+
+export function notifyWrite(path: string): (saved: boolean) => void {
+  if (path.startsWith('/auth/') || path === '/quotations/calculate') return () => {};
+  const ends = [...writeListeners].map((l) => l());
+  return (saved) => ends.forEach((end) => end(saved));
+}
+
 /** 유휴 만료를 늘리는 요청이 성공했다(P7 §2-2). 인자는 그 요청을 보낸 시각 */
 const extendedListeners = new Set<(startedAt: Moment) => void>();
 
