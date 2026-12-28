@@ -1062,33 +1062,34 @@ async function transferThenSave() {
   }
 }
 
-// QA2-P7-09: 이관 뒤에도 요약 보기로 읽히는 고객사·담당자 — 창과 입력이 남고, 닫으면 요약 보기만 남는다
+// QA2-P7-09: 이관 뒤에도 요약 보기로 읽히는 고객사·담당자 — 범위가 줄었으므로 창과 옛 값이 내려가고 미저장 줄 하나
 async function summaryAfterTransfer() {
   const mgr = await makeUser('h-smgr', ['SALES_MANAGER']);
   const from = await makeUser('h-sfrom', ['SALES_REP']);
   const to = await makeUser('h-sto', ['SALES_REP']);
   const m = await userPage(mgr.email);
   const p = await userPage(from.email);
-  const acc = await ok(p, 'POST', '/accounts', { name: `H요약고객 ${tag}` });
-  const contact = await ok(p, 'POST', '/contacts', { accountId: acc.id, name: `H요약담당 ${tag}` });
-  for (const [kind, plural, id] of [['담당자', 'contacts', contact.id], ['고객사', 'accounts', acc.id]]) {
+  // 옛 값이 남는지 보려면 가려지는 칸을 채워 둔다
+  const secrets = { registrationNo: `H-${tag}-등록`, websiteDomain: `h${tag}.example.invalid`.toLowerCase(), phone: '02-000-4321', jobTitle: `H직책 ${tag}` };
+  const acc = await ok(p, 'POST', '/accounts', { name: `H요약고객 ${tag}`, jurisdiction: 'KR', registrationType: 'BRN', registrationNo: secrets.registrationNo, websiteDomain: secrets.websiteDomain, phone: secrets.phone });
+  const contact = await ok(p, 'POST', '/contacts', { accountId: acc.id, name: `H요약담당 ${tag}`, jobTitle: secrets.jobTitle });
+  const left = (values) => p.evaluate((vs) => {
+    const all = document.documentElement.innerHTML + [...document.querySelectorAll('input, textarea, select')].map((e) => e.value).join(' ');
+    return vs.filter((v) => all.includes(v));
+  }, values);
+  for (const [kind, plural, id, hidden] of [['담당자', 'contacts', contact.id, [secrets.jobTitle]], ['고객사', 'accounts', acc.id, [secrets.registrationNo, secrets.websiteDomain, secrets.phone]]]) {
+    // 저장 거절 쪽이다(저장 없이 창에 돌아오는 쪽은 tests/narrowed-view)
     await p.goto(`${base}/${plural}/${id}`, { waitUntil: 'networkidle' });
     await p.getByRole('button', { name: '수정', exact: true }).click();
     const dlg = p.getByRole('dialog').last();
-    const field = dlg.locator('input[type="text"]:not([role="combobox"])').first();
-    await field.fill(`H입력 ${tag}`);
+    await dlg.locator('input[type="text"]:not([role="combobox"])').first().fill(`H입력 ${tag}`);
     await ok(m, 'POST', `/${plural}/${id}/actions/transfer`, { ownerUserId: to.id }, `/${plural}/${id}`);
     const res = await submitAndWait(p, dlg.locator('[data-action="submit"]'), (r) => r.request().method() === 'PATCH', `${kind} 이관 직후 저장`);
     await sleep(5000);
-    const kept = (await dlg.count()) === 1 && (await field.inputValue().catch(() => '')) === `H입력 ${tag}`;
-    const alerts = kept ? (await dlg.getByRole('alert').allInnerTexts()).join(' ').replace(/\s+/g, ' ') : '';
+    const remains = await left([...hidden, `H입력 ${tag}`]);
+    const windows = await p.locator('.c-layer').count();
     const summary = await p.locator('[data-access-level="SUMMARY"]').count();
-    check(res.status() === 404 && kept && alerts.length > 0 && summary === 1 && (await lostCount(p)) === 0, `${kind} 이관 직후 저장 → ${res.status()}: 창·입력 ${kept ? '남음' : '없음'}, 오류 "${alerts}", 뒤 화면 ${summary ? '요약 보기' : '?'}, 미저장 줄 ${await lostCount(p)}개`);
-    if (!kept) continue;
-    await dlg.locator('[data-action="cancel"]').click();
-    await p.locator('[data-action="discard"]').click();
-    await sleep(1500);
-    check((await p.locator('.c-layer').count()) === 0 && (await p.locator('[data-access-level="FULL"]').count()) === 0 && (await lostCount(p)) === 0, `${kind} 창을 닫은 뒤: ${await where(p)}`);
+    check(res.status() === 404 && windows === 0 && summary === 1 && remains.length === 0 && (await lostCount(p)) === 1, `${kind} 이관 직후 저장 → ${res.status()}: 창 ${windows}개, ${summary ? '요약 보기' : '?'}, 남은 옛 값·입력 ${JSON.stringify(remains)}, 미저장 줄 ${await lostCount(p)}개`);
   }
 }
 

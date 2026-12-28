@@ -31,6 +31,7 @@ import { StageBar, type StageDef, type StageMoveRequest } from '../detail/StageB
 import { StageMoveDialogs } from '../detail/StageMoveDialogs';
 import { TabPanel, Tabs, useTabIds, useTabParam, type TabDef } from '../detail/Tabs';
 import { useModalFlow } from '../forms';
+import { useNarrowedView } from '../forms/narrowed';
 import { useRecordNav } from '../list/useRecordNav';
 import { RecordHeader } from '../shell/RecordHeader';
 import { useToast } from '../ui/toast';
@@ -92,6 +93,7 @@ function LeadView({ d, crumbs, recordNav }: { d: LeadDetail; crumbs: { label: st
   const tabs: TabDef[] = [...TABS, ...(canAny(me, [PERM.activityRead]) ? [{ id: 'activity', label: '활동', count: d.relatedCounts.activities }] : [])];
   const [tab, selectTab] = useTabParam(tabs);
   const flow = useModalFlow<Layer>();
+  useNarrowedView(d, flow.close);
   const settle = useSettleFocus({ open: flow.key !== null, version: d.version }); // 행위 성공으로 연 버튼이 사라질 때의 초점(ui/useSettleFocus)
   const [err, setErr] = useState<unknown>(null);
   const [move, setMove] = useState<StageMoveRequest | null>(null);

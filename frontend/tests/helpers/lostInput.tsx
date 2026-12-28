@@ -417,7 +417,10 @@ async function enter(user: ReturnType<typeof userEvent.setup>, field: HTMLInputE
  * 화면마다 저장 404·403의 결과를 단언한다. 대상이 없어졌거나 볼 수 없으면 창이 내려가고 안내는 하나(입력이 없던 창은 없음),
  * 대상이 그대로면 창·입력이 남고 창에 오류가 보인다. 거절·다시 읽기·내 정보는 늦게 답한다.
  */
-/** 다시 읽은 200이 전과 다른 모양인 경우 — 창과 입력은 남고 창 안에 오류(QA2-P7-09) */
+/**
+ * 다시 읽은 200이 전과 다른 모양인 경우(QA2-P7-09, PM 규칙): 전체 보기 그대로이고 행위만 빠지면(noActions·closed) 창과 입력이 남고
+ * 창 안에 오류, 읽을 수 있는 범위가 줄면(summary) 창이 내려가고 미저장 줄은 하나(입력이 없던 창은 없음).
+ */
 export function describeSaveRefusedReshaped(surfaces: readonly (Surface & { noInput?: boolean })[], shapes: readonly Shape[] = ['noActions', 'closed']) {
   const CASES: readonly (SaveCase & { name: string })[] = shapes.flatMap((shape) =>
     ([404, 403] as const).map((status) => ({ name: `저장 ${status}, 대상 200(${shape})`, status, after: 200 as const, shape, writeMs: 150, readMs: 200 })),
@@ -426,6 +429,11 @@ export function describeSaveRefusedReshaped(surfaces: readonly (Surface & { noIn
     it.each(surfaces)('$name', async (s) => {
       const r = await runSave(s, { ...c, noInput: s.noInput });
       process.stdout.write(`SHAPE\t${s.name}\t${c.name}\t${r.kept ? '창 남음' : '내려감'}\t오류 ${r.alert}\t조회 ${r.reads}\t바뀜 ${r.reshaped}\n`);
+      if (c.shape === 'summary') {
+        expect(r.kept, '창이 내려가야 한다').toBe(false);
+        expect(r.notices).toBe(s.noInput ? 0 : 1);
+        return;
+      }
       expect(r.kept, '창과 입력이 남아야 한다').toBe(true);
       expect(r.alert, '창 안에 오류').toBe(true);
       expect(r.notices).toBe(0);

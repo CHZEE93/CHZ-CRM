@@ -16,13 +16,6 @@ import { createPortal } from 'react-dom';
 import { captureFocus, focusableIn, restoreFocus, type FocusTarget } from './focus';
 
 const stack: symbol[] = [];
-const stackListeners = new Set<() => void>();
-/** 떠 있는 레이어 수와 그 변화(forms/held) */
-export const openLayers = (): number => stack.length;
-export function onLayers(listener: () => void): () => void {
-  stackListeners.add(listener);
-  return () => void stackListeners.delete(listener);
-}
 
 export interface LayerProps {
   /** `drawer` = 오른쪽 480 서랍, `modal` = 가운데 모달(확인 창 `confirm` 폭 360) */
@@ -58,7 +51,6 @@ export function Layer({ kind, labelledBy, onClose, busy, wide, dismissOnBackdrop
   useLayoutEffect(() => {
     const id = Symbol('layer');
     stack.push(id);
-    stackListeners.forEach((l) => l());
     const root = ref.current!;
     const first = root.querySelector<HTMLElement>('[data-autofocus]') ?? focusableIn(root)[0] ?? root;
     first.focus();
@@ -101,7 +93,6 @@ export function Layer({ kind, labelledBy, onClose, busy, wide, dismissOnBackdrop
       const at = stack.indexOf(id);
       const below = at > 0 ? stack[at - 1] : undefined;
       if (at >= 0) stack.splice(at, 1);
-      stackListeners.forEach((l) => l());
       // 닫은 뒤 연 요소로 돌아간다 — 같은 화면 갱신에서 연 요소가 새로 그려질 수 있으므로 그리기가 끝난 뒤(마이크로태스크)에 찾는다.
       // 맨 위가 아직(또는 다시) 내 아래에 있던 레이어(없으면 빈 스택)일 때만 — 새 레이어가 열렸다면(모달 교체) 그 레이어가 초점을 쥔다.
       queueMicrotask(() => {

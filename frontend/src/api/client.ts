@@ -304,7 +304,7 @@ export class ApiClient {
     const written = method === 'GET' ? null : notifyWrite(path, from);
     try {
       res = await this.fetchImpl(url, { method, headers, body: o.body, credentials: 'same-origin', signal: o.signal });
-      if (res.ok) written?.(true); // 2xx면 서버에 저장된 것 — 본문을 읽기 전이라 화면이 창을 닫기 전이다
+      written?.(res.ok); // 2xx면 서버에 저장된 것 — 본문을 읽기 전이라 화면이 창을 닫기 전이다
     } catch (e) {
       written?.(false);
       // 호출부가 취소한 요청(TanStack Query 취소 포함)은 오류로 바꾸지 않고 그대로 던진다
@@ -312,22 +312,14 @@ export class ApiClient {
       throw new ApiError(networkProblem(e), info);
     }
 
-    if (checked && !afterReceive()) {
-      if (!res.ok) written?.(false);
-      throw dropped();
-    }
+    if (checked && !afterReceive()) throw dropped();
 
     if (!res.ok) {
-      // 거절의 끝(written)은 거절을 알린 다음 — 그 사이에 저장이 끝난 것으로 보이면 창을 붙들 근거가 끊긴다(forms/held)
-      const err = await errorFromResponse(res, info).catch((e: unknown) => {
-        written?.(false);
-        throw e;
-      });
+      const err = await errorFromResponse(res, info);
       if (err.problem.kind === 'unauthenticated') this.onUnauthenticated(err);
       else if (err.problem.kind === 'forbidden' && err.problem.code === 'PASSWORD_CHANGE_REQUIRED') this.onPasswordChangeRequired(err);
       else if (err.problem.kind === 'forbidden' && err.problem.code === 'FORBIDDEN') this.onForbidden(err);
       if (method !== 'GET' && (err.problem.kind === 'notFound' || (err.problem.kind === 'forbidden' && err.problem.code === 'FORBIDDEN'))) notifyWriteRefused(method, path);
-      written?.(false);
       throw err;
     }
 
