@@ -51,8 +51,10 @@ const settled = (set: Set<Hold>) => [...set].some((h) => !writing.has(h.bundle))
 export function holdUnsaved(bundle: object): () => void {
   const hold: Hold = { bundle, saved: false };
   holds.add(hold);
-  if (dropped.size > 0) {
-    dropped.clear(); // 다시 적기 시작했다
+  // 다시 적기 시작했다 — 답이 온 지난 안내는 걷는다. 답을 기다리는 것은 실패하면 알려야 하므로 남긴다
+  const answered = [...dropped].filter((h) => !writing.has(h.bundle));
+  if (answered.length > 0) {
+    for (const h of answered) dropped.delete(h);
     emit();
   }
   return () => {
@@ -68,7 +70,8 @@ onWrite((bundle) => {
   if (!bundle) return () => {};
   writing.set(bundle, (writing.get(bundle) ?? 0) + 1);
   // 보낼 때 있던 입력에만 결과를 적용한다 — 답을 기다리는 사이에 새로 붙든 것은 넣지 않는다
-  const sent = [...holds].filter((h) => h.bundle === bundle);
+  // 앞서 놓였지만 표시로 남은 것(거절 뒤 되돌렸다가 다시 적은 것)도 같은 묶음의 지난 입력이다
+  const sent = [...new Set([...holds, ...pending, ...dropped])].filter((h) => h.bundle === bundle);
   emit();
   return (ok) => {
     const left = (writing.get(bundle) ?? 1) - 1;
@@ -102,7 +105,10 @@ onForbidden(() => noteInputLost());
 export function noteViewNarrowed(): void {
   const lost = unsaved();
   if (lost.length === 0) return;
-  for (const h of lost) dropped.add(h);
+  for (const h of lost) {
+    pending.delete(h); // 화면은 남는다 — 줄은 셸의 하나뿐이다
+    dropped.add(h);
+  }
   emit();
 }
 
