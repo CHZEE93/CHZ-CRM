@@ -136,3 +136,12 @@ describeSaveRefused(SURFACES.filter((s) => !CREATE.includes(s.name) && s.name !=
 
 // 활동 수정은 단건 조회가 없어 창이 남는다(PM 예외)
 describeLostSurvivesRecheck(SURFACES.filter((s) => s.name !== '활동 수정'));
+
+// 적을 칸이 없거나 앞의 표에 없던 행위 창 — 내려갈 때 잃는 입력이 없으면 줄도 없다
+describeSaveRefused([
+  { name: '고객사 보관', path: '/accounts/a-0031', open: ['더보기', '보관'], ...acc, noInput: true },
+  { name: '견적 승인 요청', open: ['▶ 승인 요청'], ...quote('q-3'), noInput: true },
+  { name: '견적 승인', open: ['승인'], ...quote('q-1', 'manager'), noInput: true },
+  { name: '영업기회 이관', path: '/opportunities/op-0412', open: ['더보기', '소유자 이관'], ...opp, server: () => createFakeOpportunityServer({ role: 'manager' }).fetch },
+  { name: '영업기회 재개', path: '/opportunities/op-0421', open: ['재개'], ...opp, target: /\/opportunities\/op-0421(\/|$)/, server: () => createFakeOpportunityServer({ role: 'manager' }).fetch },
+]);
