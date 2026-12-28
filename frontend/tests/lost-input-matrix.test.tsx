@@ -75,6 +75,7 @@ const SURFACES: Surface[] = [
   { name: '영업기회 등록', path: '/opportunities', open: ['＋ 신규 영업기회'], ...opp, target: /\/opportunities$/ },
   { name: '영업기회 수정', path: '/opportunities/op-0412', open: ['수정'], ...opp },
   { name: '영업기회 실패 처리', path: '/opportunities/op-0412', open: ['실패 처리'], ...opp },
+  { name: '영업기회 단계 역행 사유', path: '/opportunities/op-0412', open: ['[data-slot="stage-bar"] [data-stage-id="s-qual"]'], ...opp },
   { name: '활동 수정', path: '/activities', open: ['사양 협의', '수정'], server: activities, read: 'activity.read', target: /\/activities\/[^/]+$/ },
   { name: 'Task 등록', path: '/tasks', open: ['＋ 신규 Task'], ...task, target: /\/tasks$/ },
   { name: 'Task 수정(서랍)', path: '/tasks?task=t-1', open: ['더보기', '수정'], ...task },

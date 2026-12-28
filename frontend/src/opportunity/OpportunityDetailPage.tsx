@@ -173,6 +173,9 @@ function Loaded({ d, api, crumbs, recordNav }: { d: OpportunityDetail; api: ApiC
         toast(STAGE_REJECTED_TEXT, { tone: 'error' });
       } else if (isApiErrorOf(e, 'validation')) {
         setMoveDialogError(e);// 사유 거부(422) — 창을 열어 둔 채 사유 칸 아래에 표시
+      } else if (input.reason && (isApiErrorOf(e, 'forbidden') || isApiErrorOf(e, 'notFound'))) {
+        // 적은 사유가 있는 창은 여기서 닫지 않는다 — 더 볼 수 없으면 화면이 내려가며 안내하고, 저장 권한만 빠졌으면 창 안에 오류를 둔다
+        setMoveDialogError(e);
       } else {
         setMove(null);
         setMoveError(e);
