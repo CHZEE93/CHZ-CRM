@@ -17,7 +17,7 @@ import { createFakeTaskServer } from '../src/dev/task/fakeTaskServer';
 import { INPUT_LOST_TEXT } from '../src/forms/unsaved';
 import { createIntegrationFake } from '../scripts/integration-fake.mjs';
 import { fakeFetchOf } from './helpers/integrationEnv';
-import { run, TRIGGERS, type Surface } from './helpers/lostInput';
+import { describeLostSurvivesRecheck, describeSaveRefused, run, TRIGGERS, type Surface } from './helpers/lostInput';
 import { createQuotationServer, QID } from './helpers/quotationEnv';
 
 afterEach(() => {
@@ -129,3 +129,10 @@ describe('저장이 404·403이면 창 안에 보이고 입력이 남는다(창�
     expect(alert).not.toBe('');
   });
 });
+
+// 저장이 거절된 뒤(QA2-P7-04). 등록 창(대상이 아직 없다)과 PM 예외인 활동 수정은 뺀다
+const CREATE = ['고객사 등록', '담당자 추가', '활동 등록(고객사 활동 탭)', 'Lead 등록', '영업기회 등록', 'Task 등록'];
+describeSaveRefused(SURFACES.filter((s) => !CREATE.includes(s.name) && s.name !== '활동 수정'));
+
+// 활동 수정은 단건 조회가 없어 창이 남는다(PM 예외)
+describeLostSurvivesRecheck(SURFACES.filter((s) => s.name !== '활동 수정'));

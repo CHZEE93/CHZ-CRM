@@ -14,7 +14,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { isApiError, onPasswordChangeRequired, onSessionExpired, setCsrfToken } from '../api';
 import { markReopened } from '../api/activity';
-import { notifyPermissionRefreshFailed, onForbidden } from '../api/session';
+import { notifyPermissionRefreshFailed, onForbidden, onWriteRefused } from '../api/session';
 import { checkTab, judge, readMark, removeMark, sameMark, setTabHandlers, writeMark, SESSION_MARK_KEY, type SessionMark } from '../api/tabSession';
 import { allowUnload } from '../forms/leave';
 import { beginDiscard } from '../forms/unsaved';
@@ -205,6 +205,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }),
     [refresh],
   );
+
+  // 저장이 404·403(QA2-P7-04): 상세를 다시 읽는다. 상세도 404·403이면 조회 오류의 공통 처리(api/query)가 내용과 창을 내리고,
+  // 200이면 하위 자료나 수정 권한만 없는 것이라 창과 입력이 남는다
+  useEffect(() => onWriteRefused(() => void qc.invalidateQueries({ predicate: (q) => q.queryKey[1] === 'detail' })), [qc]);
 
   // 로그인 뒤 권한이 바뀐 경우(P6 A-6): 403 FORBIDDEN이면 다시 읽어 메뉴·버튼을 맞춘다
   const forbiddenAt = useRef(-Infinity);

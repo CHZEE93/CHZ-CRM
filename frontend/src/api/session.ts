@@ -82,6 +82,31 @@ export function notifyForbidden(error: ApiError): void {
   }
 }
 
+/**
+ * 저장·상태 변경이 404 또는 403 `FORBIDDEN`으로 거절됐다(QA2-P7-04, screen-spec §10). 대상이 없어졌거나 볼 수 없게 됐는지는 상세를
+ * 다시 읽어야 안다 — AuthProvider가 구독한다. 원 요청은 그대로 실패한다.
+ */
+const writeRefusedListeners = new Set<(path: string) => void>();
+
+export function onWriteRefused(listener: (path: string) => void): () => void {
+  writeRefusedListeners.add(listener);
+  return () => {
+    writeRefusedListeners.delete(listener);
+  };
+}
+
+/** PM 예외: 활동 수정·코드 편집·역할 복사는 거절을 창 안에 보이고 입력을 둔다 — 다시 읽지 않는다 */
+const KEEPS_WINDOW: readonly (readonly [string, RegExp])[] = [
+  ['PATCH', /^\/activities\/[^/]+$/],
+  ['PATCH', /^\/admin\/code-sets\/[^/]+\/values\/[^/]+$/],
+  ['POST', /^\/admin\/roles$/],
+];
+
+export function notifyWriteRefused(method: string, path: string): void {
+  if (path.startsWith('/auth/') || KEEPS_WINDOW.some(([m, p]) => m === method && p.test(path))) return;
+  for (const l of [...writeRefusedListeners]) l(path);
+}
+
 /** 유휴 만료를 늘리는 요청이 성공했다(P7 §2-2). 인자는 그 요청을 보낸 시각 */
 const extendedListeners = new Set<(startedAt: Moment) => void>();
 

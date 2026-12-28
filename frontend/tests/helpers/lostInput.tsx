@@ -4,7 +4,7 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
-import { expect, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../src/api';
 import { buildRoutes } from '../../src/app/routes';
 import { AuthProvider } from '../../src/auth/AuthProvider';
@@ -29,6 +29,8 @@ export interface Surface {
   userId?: string;
   /** 1100px 이상에서만 열리는 화면 */
   wide?: boolean;
+  /** 대상 조회가 하나뿐인 문서(설정·단계 목록)라 404가 없다 */
+  noDetail404?: boolean;
 }
 
 export const TRIGGERS = ['404', '403', '범위 축소(계속 보임)', '범위 축소(안 보임)'] as const;
@@ -40,6 +42,7 @@ const FIELDS = [
   'input:is([type="text"], :not([type])):not(:disabled):not([readonly]):not([role="combobox"]):not([inputmode])',
   'input[inputmode]:not(:disabled):not([readonly]):not([role="combobox"])',
   'input[type="date"]:not(:disabled)',
+  'input[type="datetime-local"]:not(:disabled)',
   'select:not(:disabled)',
   'input[type="checkbox"]:not(:disabled)',
 ];
@@ -48,7 +51,7 @@ const clickables = () => [...document.querySelectorAll<HTMLElement>('[role="dial
 const pause = (ms: number) => act(() => new Promise<void>((r) => setTimeout(r, ms)));
 
 /** `saveStatus`를 주면 권한·대상을 바꾸지 않고, 입력한 뒤 저장을 눌러 그 상태로 거절한다(대상의 GET도 그 뒤로 같다) */
-export async function run(s: Surface, trigger: Trigger | null, opts: { saveStatus?: 404 | 403;  /** 권한이 바뀌기 전에 사용자가 창을 닫는다(변경 확인 포함) */ closeFirst?: boolean } = {}) {
+export async function run(s: Surface, trigger: Trigger | null, opts: { saveStatus?: 404 | 403; /** 403을 단건 재조회에서 받고 그 뒤 내 정보를 다시 읽는다(창 복귀) */ refetch?: boolean; meMs?: number;  /** 권한이 바뀌기 전에 사용자가 창을 닫는다(변경 확인 포함) */ closeFirst?: boolean } = {}) {
   window.matchMedia = vi.fn().mockReturnValue({ matches: !!s.wide, addEventListener() {}, removeEventListener() {} });
   sessionStorage.clear();
   const inner = s.server();
@@ -73,7 +76,10 @@ export async function run(s: Surface, trigger: Trigger | null, opts: { saveStatu
   vi.stubGlobal('fetch', (async (input: RequestInfo | URL, init?: RequestInit) => {
     const p = new URL(String(input), 'http://x').pathname;
     const get = (init?.method ?? 'GET') === 'GET';
-    if (p.endsWith('/auth/me')) return json(me());
+    if (p.endsWith('/auth/me')) {
+      if (changed && opts.meMs) await new Promise((r) => setTimeout(r, opts.meMs));
+      return json(me());
+    }
     if (p.endsWith('/probe')) return problem(403, 'FORBIDDEN');
     if (changed) await new Promise((r) => setTimeout(r, 60));
     if (changed && get && s.target.test(p)) {
@@ -84,7 +90,7 @@ export async function run(s: Surface, trigger: Trigger | null, opts: { saveStatu
     return inner(input, init);
   }) as typeof fetch);
   const { api } = await import('../../src/api');
-  const { user, qc } = await open(s);
+  const { user, qc, router } = await open(s);
   // 상단바의 사용자 메뉴도 role=dialog다 — 창·서랍(.c-layer)만 본다
   const scope = () => [...document.querySelectorAll<HTMLElement>('.c-layer')].at(-1) ?? document.querySelector<HTMLElement>('main')!;
   // 서랍 위에 창을 열 때 서랍 자체는 입력 창이 아니다 — 마지막 창에서 고른다
@@ -118,15 +124,23 @@ export async function run(s: Surface, trigger: Trigger | null, opts: { saveStatu
     await user.click(scope().querySelector<HTMLElement>('[data-action="submit"]')!);
     await pause(300);
     const alert = field.isConnected ? (field.closest('.c-layer')?.querySelector('[role="alert"]')?.textContent ?? '') : '';
-    return { kept: field.isConnected && state() === typed, notice: false, alert };
+    return { kept: field.isConnected && state() === typed, notice: false, alert, leaveAndReturn: async () => false };
   }
   changed = true;
-  if (trigger === '404') await act(async () => void qc.invalidateQueries());
+  if (trigger === '404' || opts.refetch) await act(async () => void qc.invalidateQueries());
   else await act(async () => void api.get('/probe').catch(() => {}));
   await pause(700);
   const kept = field.isConnected && state() === typed;
   const notice = document.body.textContent!.includes(INPUT_LOST_TEXT);
-  return { kept, notice, alert: '' };
+  /** 다른 화면에 갔다가 뒤로 온다 — 그때도 줄이 보이는가 */
+  const leaveAndReturn = async () => {
+    await act(async () => void (await router.navigate('/')));
+    await pause(100);
+    await act(async () => void (await router.navigate(-1)));
+    await pause(200);
+    return document.body.textContent!.includes(INPUT_LOST_TEXT);
+  };
+  return { kept, notice, alert: '', leaveAndReturn };
 }
 
 
@@ -134,10 +148,11 @@ export async function run(s: Surface, trigger: Trigger | null, opts: { saveStatu
 async function open(s: Surface) {
   const qc = createQueryClient();
   const user = userEvent.setup();
+  const router = createMemoryRouter(buildRoutes(), { initialEntries: [s.path] });
   render(
     <QueryClientProvider client={qc}>
       <AuthProvider>
-        <RouterProvider router={createMemoryRouter(buildRoutes(), { initialEntries: [s.path] })} />
+        <RouterProvider router={router} />
       </AuthProvider>
     </QueryClientProvider>,
   );
@@ -150,7 +165,7 @@ async function open(s: Surface) {
     await user.click(el);
     await pause(30);
   }
-  return { user, qc };
+  return { user, qc, router };
 }
 
 /** 로그인한 채 그 창까지 연다(응답을 바꾸지 않는다) */
@@ -160,4 +175,201 @@ export async function openSurface(s: Surface) {
   vi.stubGlobal('fetch', (async (input: RequestInfo | URL, init?: RequestInit) =>
     String(input).endsWith('/auth/me') ? json({ user: { id: 'u-manager', email: 'a@example.invalid', displayName: '지' }, company: { id: 'c', name: '테스트' }, roles: [role], roleRefs: [], permissions: grantsFor(role), session: SESSION, companySettings: { baseCurrency: 'KRW', currencyMinorUnit: 0, timezone: 'Asia/Seoul', locale: 'ko-KR' }, stages: [], csrfToken: 't', mustChangePassword: false }) : inner(input, init)) as typeof fetch);
   return open(s);
+}
+
+// ------------------------------------------------------------------ 저장이 거절된 뒤(QA2-P7-04)
+/** 저장 뒤 그 대상의 조회가 어떻게 답하는가: 404 없어짐 · 403 볼 수 없음 · 200 그대로(하위 자료만 없거나 수정 권한만 없음) */
+export type After = 404 | 403 | 200;
+
+export interface SaveCase {
+  status: 404 | 403;
+  after: After;
+  /** 입력이 없는 확인 창 — 적지 않고 바로 누른다 */
+  noInput?: boolean;
+  /** 저장의 거절이 늦게 오는 동안 더 적는다 */
+  typeMore?: boolean;
+  /** 저장 403 뒤 내 정보에서 조회 권한도 빠진다(권한 재확인 경로와 겹친다) */
+  revokeRead?: boolean;
+  /** 거절·다시 읽기의 지연(ms) */
+  writeMs?: number;
+  readMs?: number;
+  meMs?: number;
+}
+
+export interface SaveResult {
+  /** 창과 입력이 그대로인가(입력 없는 창은 창이 남았는가) */
+  kept: boolean;
+  notices: number;
+  alert: boolean;
+  /** 저장 뒤 대상을 다시 읽은 횟수 */
+  reads: number;
+}
+
+const settle = (ms: number) => pause(ms);
+
+export async function runSave(s: Surface, c: SaveCase): Promise<SaveResult> {
+  window.matchMedia = vi.fn().mockReturnValue({ matches: !!s.wide, addEventListener() {}, removeEventListener() {} });
+  sessionStorage.clear();
+  const inner = s.server();
+  const role: RoleCode = s.role ?? 'SALES_MANAGER';
+  const { writeMs = 80, readMs = 120, meMs = 100 } = c;
+  let refused = false;
+  let reads = 0;
+  const me = () => ({
+    user: { id: s.userId ?? (role === 'SALES_REP' ? 'u-eunsol' : 'u-manager'), email: 'a@example.invalid', displayName: '지' },
+    company: { id: 'c', name: '테스트' },
+    roles: [role],
+    roleRefs: [],
+    permissions: grantsFor(role).filter((g) => !(refused && c.revokeRead && g.permission === s.read)),
+    session: SESSION,
+    companySettings: { baseCurrency: 'KRW', currencyMinorUnit: 0, timezone: 'Asia/Seoul', locale: 'ko-KR' },
+    stages: [],
+    csrfToken: 't',
+    mustChangePassword: false,
+  });
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  let arm = false;
+  vi.stubGlobal('fetch', (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const p = new URL(String(input), 'http://x').pathname;
+    const get = (init?.method ?? 'GET') === 'GET';
+    if (p.endsWith('/auth/me')) {
+      if (refused) await wait(meMs);
+      return json(me());
+    }
+    if (arm && !get) {
+      await wait(writeMs);
+      refused = true;
+      return c.status === 404 ? problem(404, 'NOT_FOUND') : problem(403, 'FORBIDDEN');
+    }
+    if (refused && s.target.test(p)) {
+      reads += 1;
+      await wait(readMs);
+      if (c.after === 404) return problem(404, 'NOT_FOUND');
+      if (c.after === 403) return problem(403, 'FORBIDDEN');
+    }
+    return inner(input, init);
+  }) as typeof fetch);
+  const { user } = await open(s);
+  const layers = () => document.querySelectorAll('.c-layer').length;
+  const scope = () => [...document.querySelectorAll<HTMLElement>('.c-layer')].at(-1) ?? document.querySelector<HTMLElement>('main')!;
+  const SUBMIT = '[data-action="submit"], [data-action="save-lines"], [data-action="save-company"], button[type="submit"]';
+  const submitButton = () =>
+    scope().querySelector<HTMLButtonElement>(SUBMIT) ?? [...scope().querySelectorAll<HTMLButtonElement>('button')].find((b) => /^(권한 저장|임시 저장)/.test(textOf(b)));
+  await waitFor(() => expect(submitButton() ?? scope().querySelector(FIELDS.join(',')), '누를 버튼·적을 칸').toBeTruthy(), { timeout: 1500 });
+
+  let field: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | undefined;
+  const state = () => (!field ? '' : field.type === 'checkbox' ? String((field as HTMLInputElement).checked) : field.value);
+  if (!c.noInput) {
+    field = await waitFor(
+      () => {
+        const f = FIELDS.map((q) => scope().querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(q)).find(Boolean);
+        expect(f, '적을 칸').toBeTruthy();
+        return f!;
+      },
+      { timeout: 1500 },
+    );
+    await enter(user, field);
+  }
+  // 남은 필수 칸을 채워 제출할 수 있게 한다
+  for (let i = 0; i < 8 && submitButton()?.disabled; i += 1) {
+    await settle(30);
+    const radio = [...scope().querySelectorAll('[role="radiogroup"]')].find((g) => !g.querySelector('[aria-checked="true"]'))?.querySelector<HTMLElement>('[role="radio"]');
+    if (radio) {
+      await user.click(radio);
+      continue;
+    }
+    const candidates = [...scope().querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(FIELDS.join(','))].filter((f) =>
+      f.type === 'checkbox' ? !(f as HTMLInputElement).checked : f !== field && (f.value === '' || f.value === '0'),
+    );
+    const empty = candidates.find((f) => f.getAttribute('aria-required') === 'true') ?? candidates[0];
+    if (empty) await enter(user, empty);
+  }
+  await settle(30);
+  const button = submitButton();
+  expect(button, '제출 버튼').toBeTruthy();
+  expect(button!.disabled, '제출할 수 있어야 한다: ' + (scope().querySelector('[data-slot="submit-reason"]')?.textContent ?? '')).toBe(false);
+  const typedBefore = state();
+  const window_ = button!.closest('.c-layer') ?? button!;
+  arm = true;
+  const before = layers();
+  await user.click(button!);
+  await settle(20);
+  // 저장 전 확인(넓어지는 권한 등)이 뜨면 이어서 누른다
+  if (!refused && layers() > before) {
+    const confirm = scope().querySelector<HTMLButtonElement>(SUBMIT);
+    if (confirm && !confirm.disabled) await user.click(confirm);
+  }
+  let typed = typedBefore;
+  if (c.typeMore && field && !(field as HTMLInputElement).disabled && !field.closest('fieldset:disabled')) {
+    await user.type(field, '+');
+    typed = state();
+  }
+  await settle(writeMs + readMs + meMs + 500);
+  expect(refused, '저장 요청이 나가지 않았다').toBe(true);
+  const kept = field ? field.isConnected && state() === typed : window_.isConnected;
+  const notices = document.body.textContent!.split(INPUT_LOST_TEXT).length - 1;
+  // 창 안(창) 또는 화면 안 편집의 저장 줄 옆
+  const alert = kept && !!document.querySelector('.c-layer [role="alert"], main [role="alert"]');
+  return { kept, notices, alert, reads };
+}
+
+async function enter(user: ReturnType<typeof userEvent.setup>, field: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement) {
+  if (field instanceof HTMLSelectElement) {
+    const other = await waitFor(() => {
+      const o = [...field.options].find((x) => !x.disabled && x.value !== '' && x.value !== field.value);
+      expect(o, '고를 값').toBeTruthy();
+      return o!;
+    });
+    await user.selectOptions(field, other.value);
+  } else if (field.type === 'checkbox') await user.click(field);
+  else if (field.type === 'date') fireEvent.change(field, { target: { value: '2099-01-02' } });
+  else if (field.type === 'datetime-local') fireEvent.change(field, { target: { value: '2026-12-01T10:00' } }); // 발송 뒤·지금 전(가짜 견적 서버의 발송 시각)
+  else await user.type(field, field.getAttribute('inputmode') ? '7' : 'QAINPUT');
+  await pause(30);
+}
+
+/**
+ * 화면마다 저장 404·403의 결과를 단언한다. 대상이 없어졌거나 볼 수 없으면 창이 내려가고 안내는 하나(입력이 없던 창은 없음),
+ * 대상이 그대로면 창·입력이 남고 창에 오류가 보인다. 거절·다시 읽기·내 정보는 늦게 답한다.
+ */
+export function describeSaveRefused(surfaces: readonly (Surface & { noInput?: boolean })[]) {
+  const CASES: readonly (SaveCase & { name: string })[] = [
+    { name: '저장 404, 대상 조회 404', status: 404, after: 404 },
+    { name: '저장 403, 대상 조회 404', status: 403, after: 404 },
+    { name: '저장 403, 대상 조회 403', status: 403, after: 403 },
+    { name: '저장 404, 대상 조회 200', status: 404, after: 200 },
+    { name: '저장 403, 대상 조회 200', status: 403, after: 200 },
+    { name: '저장 404가 늦고 그동안 더 적는다, 대상 조회가 더 늦게 404', status: 404, after: 404, typeMore: true, writeMs: 400, readMs: 600 },
+    { name: '저장 403 + 조회 권한 제거: 내 정보가 먼저, 대상 조회 403이 나중', status: 403, after: 403, revokeRead: true, meMs: 20, readMs: 300 },
+    { name: '저장 403 + 조회 권한 제거: 대상 조회 403이 먼저, 내 정보가 나중', status: 403, after: 403, revokeRead: true, meMs: 300, readMs: 20 },
+  ];
+  describe.each(CASES.filter((c) => surfaces.some((s) => !(s.noDetail404 && c.after === 404))))('$name', (c) => {
+    it.each(surfaces.filter((s) => !(s.noDetail404 && c.after === 404)))('$name', async (s) => {
+      const r = await runSave(s, { ...c, noInput: s.noInput });
+      process.stdout.write(`SAVE\t${s.name}\t${c.name}\t${r.kept ? '창 남음' : '내려감'}\t안내 ${r.notices}\t조회 ${r.reads}\n`);
+      if (c.after === 200) {
+        expect(r.kept, '창과 입력이 남아야 한다').toBe(true);
+        expect(r.alert, '창 안에 오류').toBe(true);
+        expect(r.notices).toBe(0);
+      } else {
+        expect(r.kept, '옛 내용과 창이 내려가야 한다').toBe(false);
+        expect(r.notices).toBe(s.noInput ? 0 : 1);
+      }
+    });
+  });
+}
+
+/**
+ * 조회 403 뒤 권한을 다시 읽어 바깥 틀이 권한 없음 화면을 새로 그려도 미저장 줄이 남고, 다른 화면에 갔다 오면 사라진다(QA2-P7-05).
+ */
+export function describeLostSurvivesRecheck(surfaces: readonly Surface[]) {
+  describe.each([0, 150])('조회 403 → 권한 재확인(내 정보 지연 %ims) 뒤에도 미저장 줄이 남는다', (meMs) => {
+    it.each(surfaces)('$name', async (s) => {
+      const { notice, kept, leaveAndReturn } = await run(s, '403', { refetch: true, meMs });
+      process.stdout.write(`RECHECK\t${s.name}\t${meMs}\t${kept ? '입력 남음' : notice ? '줄 남음' : '줄 없음'}\n`);
+      expect(kept).toBe(false);
+      expect(notice, '권한을 다시 읽은 뒤에도 줄이 남아야 한다').toBe(true);
+      expect(await leaveAndReturn(), '다른 화면에 갔다 오면 사라진다').toBe(false);
+    });
+  });
 }

@@ -23,7 +23,7 @@ import {
   nonProblem,
   type RequestInfo,
 } from './problem';
-import { notifyExtended, notifyForbidden, notifyPasswordChangeRequired, notifySessionExpired } from './session';
+import { notifyExtended, notifyForbidden, notifyPasswordChangeRequired, notifySessionExpired, notifyWriteRefused } from './session';
 
 export const API_BASE = '/api/v1';
 export const IF_MATCH = 'If-Match';
@@ -315,6 +315,7 @@ export class ApiClient {
       if (err.problem.kind === 'unauthenticated') this.onUnauthenticated(err);
       else if (err.problem.kind === 'forbidden' && err.problem.code === 'PASSWORD_CHANGE_REQUIRED') this.onPasswordChangeRequired(err);
       else if (err.problem.kind === 'forbidden' && err.problem.code === 'FORBIDDEN') this.onForbidden(err);
+      if (method !== 'GET' && (err.problem.kind === 'notFound' || (err.problem.kind === 'forbidden' && err.problem.code === 'FORBIDDEN'))) notifyWriteRefused(method, path);
       throw err;
     }
 
