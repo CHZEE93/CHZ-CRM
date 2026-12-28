@@ -910,6 +910,155 @@ async function main() {
       await d.getByRole('button', { name: '취소' }).click();
       await A.getByRole('button', { name: '버리고 닫기' }).click();
     });
+
+    // ============================================================ PHASE 7 장면
+    // 앞 장면의 목록·대시보드가 달라지지 않게 자료를 만드는 장면은 모두 끝에 둔다
+    const discardIfAsked = async (page) => {
+      const discard = page.getByRole('button', { name: '버리고 닫기' });
+      await discard.click({ timeout: 2000 }).catch(() => {});
+    };
+    const closeDialog = async (page, d) => {
+      await d.getByRole('button', { name: '취소' }).click();
+      await discardIfAsked(page);
+      await d.waitFor({ state: 'hidden', timeout: 10000 });
+    };
+    const mkUser = (name, email) => must(`사용자 ${name}`, call(A, 'POST', '/admin/users', { displayName: name, email, password: `${PASS}u1`, roles: ['SALES_REP'] }));
+    const transfer = (kind, record, to) => must('이관', call(M, 'POST', `/${kind}/${record.id}/actions/transfer`, { ownerUserId: to.id }, `/${kind}/${record.id}`));
+    const openUser = async (name) => {
+      await A.goto(`${base}/admin/users`, { waitUntil: 'networkidle' });
+      await A.getByRole('textbox').first().fill(name);
+      await A.keyboard.press('Enter');
+      await A.getByRole('cell', { name }).first().click();
+      const drawer = A.getByRole('dialog').last();
+      await drawer.getByRole('button', { name: '역할 변경' }).waitFor({ timeout: 10000 });
+      return drawer;
+    };
+
+    await step('0-version-conflict', async () => {
+      await R.goto(`${base}/accounts/${saeron.acc.id}`, { waitUntil: 'networkidle' });
+      await header(R).getByRole('button', { name: '수정' }).click();
+      const d = R.getByRole('dialog', { name: '고객사를 수정합니다.' });
+      await d.getByLabel('전화').fill('02-555-0111');
+      // 창을 연 뒤 다른 곳에서 먼저 저장된 상황
+      await must('먼저 저장', call(R, 'PATCH', `/accounts/${saeron.acc.id}`, { phone: '02-555-0122' }, `/accounts/${saeron.acc.id}`));
+      await d.getByRole('button', { name: '저장' }).click();
+      const reload = d.getByRole('button', { name: '최신 내용 불러오기' });
+      await reload.waitFor({ timeout: 10000 });
+      await snap(R, '0-version-conflict', { reload, save: d.getByRole('button', { name: '저장' }) });
+      await closeDialog(R, d);
+    });
+    await step('0-logout-confirm', async () => {
+      const opp = await mkOpp('누리전자 추가 공급', nuri, '3000000', null);
+      const q = await mkQuote(opp, 'CHZ-M100', '2', false);
+      await R.goto(`${base}/quotes/${q.id}`, { waitUntil: 'networkidle' });
+      await R.getByLabel('1행 수량').fill('4');
+      await R.locator('[data-slot="unsaved-note"]').waitFor();
+      await R.locator('[data-action="logout"]').click();
+      const keep = R.getByRole('button', { name: '계속 입력' });
+      await keep.waitFor();
+      await snap(R, '0-logout-confirm', { keep, leave: R.getByRole('button', { name: '나가기' }) });
+      await keep.click();
+    });
+    await step('4-task-restricted', async () => {
+      const opp = await mkOpp('누리전자 창고 증설', nuri, '7000000', null);
+      await must('Task', call(R, 'POST', '/tasks', { title: '창고 증설 현장 방문', dueDate: '2099-12-01', accountId: nuri.acc.id, opportunityId: opp.id }));
+      const manager = await must('관리자 확인', call(M, 'GET', '/auth/me'));
+      await transfer('opportunities', opp, { id: manager.user.id });
+      await R.goto(`${base}/tasks`, { waitUntil: 'networkidle' });
+      const restricted = R.getByText('접근 권한이 없는 거래').first();
+      await restricted.waitFor({ timeout: 10000 });
+      await snap(R, '4-task-restricted', { restricted });
+    });
+
+    // 담당자가 비활성인 재개: 로그인하지 않는 새 사용자에게 넘긴 뒤 닫고, 그 사용자를 비활성화한다
+    let leadGone = null;
+    let oppGone = null;
+    await step('재개 자료', async () => {
+      const gone = await mkUser('서지안', 'jian.seo@example.invalid');
+      leadGone = await must('Lead', call(R, 'POST', '/leads', { companyName: '노을전자', contactName: '배서준', email: 'seojun.bae@example.invalid', phone: '010-0000-0002' }));
+      oppGone = await mkOpp('누리전자 검사 장비', nuri, '6000000', null);
+      await transfer('leads', leadGone, gone);
+      await transfer('opportunities', oppGone, gone);
+      await M.goto(`${base}/leads/${leadGone.id}`, { waitUntil: 'networkidle' });
+      await M.locator('[data-slot="stage-bar"]').getByRole('button', { name: '부적격 처리' }).click();
+      let d = M.getByRole('dialog', { name: "'노을전자' Lead를 부적격 처리합니다." });
+      await d.getByLabel('사유').selectOption({ label: '기타' });
+      await d.getByLabel('비고').fill('예산 보류');
+      await d.getByRole('button', { name: '부적격 처리' }).click();
+      await header(M).locator('.p-chip', { hasText: '부적격' }).waitFor({ timeout: 10000 });
+      await M.goto(`${base}/opportunities/${oppGone.id}`, { waitUntil: 'networkidle' });
+      await M.getByRole('button', { name: '실패 처리' }).first().click();
+      d = M.getByRole('dialog', { name: /실패 처리합니다/ });
+      await d.getByLabel('실패 사유').selectOption({ index: 1 });
+      await d.getByRole('button', { name: '실패 처리' }).click();
+      await d.waitFor({ state: 'hidden', timeout: 10000 });
+      await must('비활성', call(A, 'POST', `/admin/users/${gone.id}/actions/deactivate`, undefined, `/admin/users/${gone.id}`));
+    });
+    const snapReopen = async (name, url, title) => {
+      await M.goto(url, { waitUntil: 'networkidle' });
+      await header(M).getByRole('button', { name: '재개', exact: true }).click();
+      const d = M.getByRole('dialog', { name: title });
+      const owner = d.getByLabel('새 담당자');
+      await owner.waitFor({ timeout: 10000 });
+      await d.getByLabel('재개 사유').fill('고객이 다시 검토를 요청');
+      await snap(M, name, { reason: d.getByLabel('재개 사유'), owner, submit: d.getByRole('button', { name: '재개', exact: true }) });
+      await closeDialog(M, d);
+    };
+    await step('2-lead-reopen-owner', () => snapReopen('2-lead-reopen-owner', `${base}/leads/${leadGone.id}`, /Lead를 재개합니다/));
+    await step('3-opp-reopen-owner', () => snapReopen('3-opp-reopen-owner', `${base}/opportunities/${oppGone.id}`, /영업기회를 재개합니다/));
+
+    await step('9-user-new-rejected', async () => {
+      await A.goto(`${base}/admin/users`, { waitUntil: 'networkidle' });
+      await A.getByRole('button', { name: /사용자 등록/ }).click();
+      const d = dialog(A);
+      await d.getByLabel(/이메일/).fill(NEWUSER);
+      await d.getByLabel(/표시명/).fill('김하늘');
+      await d.getByLabel(/초기 비밀번호/).fill(NEWUSER_PASS);
+      await d.getByRole('checkbox', { name: '영업 담당자' }).check();
+      await d.getByRole('button', { name: '등록', exact: true }).click();
+      await d.getByText('이 이메일로는 등록할 수 없습니다.').first().waitFor({ timeout: 10000 });
+      // 초기 비밀번호 칸은 가려진 채로 찍힌다(type=password)
+      await snap(A, '9-user-new-rejected', { email: d.getByLabel(/이메일/) });
+      await closeDialog(A, d);
+    });
+
+    const LOCKED_EMAIL = 'dohyun.nam@example.invalid';
+    await step('9-role-warning', async () => {
+      const holder = await mkUser('남도현', LOCKED_EMAIL);
+      const opp = await mkOpp('누리전자 라인 점검', nuri, '2000000', null);
+      await transfer('opportunities', opp, holder);
+      const drawer = await openUser('남도현');
+      await drawer.getByRole('button', { name: '역할 변경' }).click();
+      const d = dialog(A);
+      await d.getByRole('checkbox', { name: '연동 운영자' }).check();
+      await d.getByRole('checkbox', { name: '영업 담당자' }).uncheck();
+      await d.getByRole('button', { name: '역할 변경' }).click();
+      const warning = A.locator('[data-slot="ownership-warnings"]');
+      await warning.waitFor({ timeout: 10000 });
+      await snap(A, '9-role-warning', { warning, close: warning.getByRole('button', { name: '닫기' }) });
+    });
+    // 잠금은 계정 단위라 다른 장면에 쓰지 않는 계정으로 한다. 5번째 실패까지는 일반 실패 안내, 그다음 시도에서 잠금 안내가 보인다
+    await step('0-login-locked', async () => {
+      const anon = await newContext(browser, base, '', '', false);
+      ctxs.push(anon.ctx);
+      const P = anon.page;
+      await P.goto(`${base}/login`, { waitUntil: 'networkidle' });
+      for (let i = 0; i < 6; i += 1) {
+        await P.getByLabel('이메일').fill(LOCKED_EMAIL);
+        await P.getByLabel('비밀번호').fill(`${PASS}-wrong`);
+        await Promise.all([P.waitForResponse((r) => r.url().includes('/auth/login')), P.getByRole('button', { name: '로그인' }).click()]);
+      }
+      await P.getByText('로그인 시도가 많아 잠시 잠겼습니다.').first().waitFor({ timeout: 10000 });
+      await snap(P, '0-login-locked');
+      await anon.ctx.close();
+    });
+    await step('9-user-unlock', async () => {
+      const drawer = await openUser('남도현');
+      const unlock = drawer.getByRole('button', { name: '로그인 잠금 해제' });
+      await unlock.click();
+      await waitToast(A, '로그인 잠금을 해제 처리했습니다.');
+      await snap(A, '9-user-unlock', { unlock });
+    });
     writeFileSync(path.join(SHOTS, 'menus.json'), JSON.stringify(menus, null, 2) + '\n');
   } finally {
     for (const c of ctxs) await c.close().catch(() => {});
