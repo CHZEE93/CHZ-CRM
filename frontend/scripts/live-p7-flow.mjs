@@ -1125,6 +1125,47 @@ async function otherSaveThenGone() {
   check((await qty.count()) === 0 && (await lostCount(p)) === 1, `조건 저장 뒤 이관: 품목 입력 ${await qty.count()}곳, 미저장 줄 ${await lostCount(p)}개`);
 }
 
+// 품목 표는 입력을 시작한 개정의 번호·version으로만 저장한다: 남이 먼저 저장했거나 새 개정을 만들었으면 412
+async function lineTableOverwrite() {
+  const mgr = await makeUser('h-lmgr', ['SALES_MANAGER']);
+  const owner = await makeUser('h-lrep', ['SALES_REP']);
+  const a = await adminPage();
+  const uom = (await ok(a, 'GET', '/lookups/units-of-measure')).items[0].id;
+  const product = await ok(a, 'POST', '/products', { code: `H${tag}L`.toUpperCase(), name: `H표상품 ${tag}`, type: 'GOODS', uomId: uom, basePrice: '1000', isSellable: true });
+  const m = await userPage(mgr.email);
+  const p = await userPage(owner.email);
+  const other = await userPage(owner.email); // 다른 곳에서 저장하는 사람
+  const line = (quantity) => ({ lines: [{ productId: product.id, quantity, unitPrice: '1000', discountRate: '0' }] });
+  for (const kind of ['같은 개정 저장', '새 개정 생성']) {
+    const acc = await ok(other, 'POST', '/accounts', { name: `H표고객 ${tag} ${kind}` });
+    const opp = await ok(other, 'POST', '/opportunities', { accountId: acc.id, name: `H표기회 ${tag} ${kind}` });
+    const quote = await ok(other, 'POST', '/quotations', { opportunityId: opp.id, validUntil: new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10) });
+    const rev = `/quotations/${quote.id}/revisions/1`;
+    await ok(other, 'PUT', `${rev}/lines`, line('2'), rev);
+    await p.goto(`${base}/quotes/${quote.id}`, { waitUntil: 'networkidle' });
+    const qty = p.locator('input[aria-label="1행 수량"]');
+    await qty.fill('7');
+    let latest = rev;
+    if (kind === '같은 개정 저장') {
+      await ok(other, 'PUT', `${rev}/lines`, line('5'), rev);
+    } else {
+      await ok(other, 'POST', `${rev}/actions/submit`, undefined, rev);
+      await ok(m, 'POST', `${rev}/actions/reject`, { reason: 'H반려' }, rev);
+      await ok(other, 'POST', `/quotations/${quote.id}/actions/revise`, { fromRevisionNo: 1, reason: 'H개정' }, `/quotations/${quote.id}`);
+      latest = `/quotations/${quote.id}/revisions/2`;
+    }
+    const before = JSON.stringify((await ok(other, 'GET', latest)).lines.map((l) => l.quantity));
+    await later();
+    await backToWindow(p);
+    await sleep(3000);
+    const res = await submitAndWait(p, p.locator('[data-action="save-lines"]'), (r) => r.request().method() === 'PUT', `${kind} 뒤 임시 저장`);
+    await sleep(1000);
+    const after = JSON.stringify((await ok(other, 'GET', latest)).lines.map((l) => l.quantity));
+    const banner = await p.getByText('다른 사용자가 먼저 수정했습니다.').count();
+    check(res.status() === 412 && res.url().includes('/revisions/1/') && banner === 1 && before === after && (await qty.inputValue()) === '7', `${kind} 뒤 저장 → ${res.status()} ${new URL(res.url()).pathname.replace(/.*revisions/, 'revisions')}: 412 안내 ${banner}개, 서버 수량 ${before} → ${after}, 내 입력 ${await qty.inputValue()}`);
+  }
+}
+
 async function lostLineAfterRevoke() {
   // 고객사·담당자 조회는 영업 담당자에게 고정 권한이라 뺄 수 없다 — Lead 조회(와 그것에 묶인 Task·활동)를 뺀다
   const role = await customRole('H Lead회수', 'SALES_REP');
@@ -1224,7 +1265,7 @@ async function sectionH() {
   // 하나가 멈춰도 다음 것을 본다
   // CRM_FLOW_H=이름,이름 이면 그 부분만
   const only = process.env.CRM_FLOW_H?.split(',');
-  for (const part of [loginTabFollow, transferThenSave, summaryAfterTransfer, otherSaveThenGone, lostLineAfterRevoke, savedWhileDropping, codeEditGone, noCodeStrings, idleExpiry].filter((f) => !only || only.includes(f.name))) {
+  for (const part of [loginTabFollow, transferThenSave, summaryAfterTransfer, otherSaveThenGone, lineTableOverwrite, lostLineAfterRevoke, savedWhileDropping, codeEditGone, noCodeStrings, idleExpiry].filter((f) => !only || only.includes(f.name))) {
     try {
       await part();
     } catch (e) {
