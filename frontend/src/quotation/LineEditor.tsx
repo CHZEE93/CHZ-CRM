@@ -11,6 +11,7 @@
  *   오류       422 → 칸별(첫 오류 칸으로 초점) · 412 → `다른 사용자가 먼저 수정했습니다` + `최신 내용 불러오기`(확인 뒤 내 변경을 버리고 최신 행으로) · 409 → 다음 조치 버튼
  * 요청 행은 `toLineIn` 한 곳에서만 만든다(QuotationLineIn 필드만 — 금액·세율은 보내지 않는다).
  */
+import { forgetInputLost, holdUnsaved } from '../forms/unsaved';
 import { useBasis } from '../forms/basis';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -103,8 +104,10 @@ export function LineEditor({ api, quotationId, rev, ownWrite, onSaved, onReload,
   // ---------------------------------------------------------------- 기준(저장된 값) 동기화
   // 고친 입력이 없을 때만 다시 읽은 개정을 따라간다. 같은 개정의 옛 응답(내 저장보다 앞선 것)으로는 되돌아가지 않는다.
   const dirty = methods.formState.isDirty;
+  /** 설명 창이 고치는 행. 창이 열려 있는 동안은 입력 중이다 — 다시 읽어도 행을 바꾸지 않는다 */
+  const [descIndex, setDescIndex] = useState<number | null>(null);
   const followed = rev.id !== base.id || rev.version >= base.version ? rev : base;
-  if (!dirty && followed !== base) setBase(followed);
+  if (!dirty && descIndex === null && followed !== base) setBase(followed);
   // 내가 견적 조건을 저장해 version이 하나 올랐다(행은 그대로). 그 사이 남의 저장이 있었다면 번호가 이어지지 않는다
   else if (ownWrite && ownWrite.id === base.id && ownWrite.version === base.version + 1) setBase(ownWrite);
   const applied = useRef(stampOf(rev));
@@ -147,9 +150,16 @@ export function LineEditor({ api, quotationId, rev, ownWrite, onSaved, onReload,
     document.querySelector<HTMLElement>(sel)?.focus();
   });
   const atLimit = fields.length >= maxLines;
+  /** 저장 요청이 끝날 때까지 표를 잠근다 — 그 사이 적은 것은 저장 뒤 서버 값으로 덮인다. 입력 칸은 읽기 전용이라 초점이 남는다 */
+  const saving = form.busy;
+  const savingRef = useRef(saving);
+  useLayoutEffect(() => {
+    savingRef.current = saving;
+  });
   const nearLimit = maxLines === MAX_LINES ? NEAR_LINE_LIMIT : maxLines + 1; // 작은 한도를 쓰는 시험은 `가까움` 안내를 건너뛴다
   /** 상품을 행으로 추가 — 초점은 새 행 수량 칸. 한도면 막고 false */
   const addProduct = (p: ProductItem): boolean => {
+    if (savingRef.current) return false;
     if (methods.getValues('lines').length >= maxLines) {
       toast(LIMIT_TEXT(maxLines));
       return false;
@@ -168,6 +178,7 @@ export function LineEditor({ api, quotationId, rev, ownWrite, onSaved, onReload,
       action: {
         label: '되돌리기',
         onAction: () => {
+          if (savingRef.current) return;
           insert(Math.min(i, methods.getValues('lines').length), line, { shouldFocus: false });
           focusSel.current = `[data-line-key="${line.key}"] [data-action="delete-line"]`;
         },
@@ -177,7 +188,6 @@ export function LineEditor({ api, quotationId, rev, ownWrite, onSaved, onReload,
 
   // ---------------------------------------------------------------- 창
   const flow = useModalFlow<'catalog'>();
-  const [descIndex, setDescIndex] = useState<number | null>(null);
   const [confirmReload, setConfirmReload] = useState(false);
   const [reloading, setReloading] = useState(false);
 
@@ -271,7 +281,7 @@ export function LineEditor({ api, quotationId, rev, ownWrite, onSaved, onReload,
             </span>
           )}
           <span className="p-spacer" />
-          <button className="p-btn outline" type="button" onClick={() => flow.open('catalog')} data-action="open-catalog" data-focus-key="catBtn">
+          <button className="p-btn outline" type="button" onClick={() => flow.open('catalog')} data-action="open-catalog" data-focus-key="catBtn" disabled={saving}>
             카탈로그에서 추가
           </button>
         </div>
@@ -308,7 +318,7 @@ export function LineEditor({ api, quotationId, rev, ownWrite, onSaved, onReload,
           ))}
         </div>
         <div className="c-isearch-row" data-edit-row="">
-          <ItemSearch api={api} onAdd={addProduct} />
+          <ItemSearch api={api} onAdd={addProduct} disabled={saving} />
         </div>
 
         <div className="c-itemswrap">
@@ -362,10 +372,10 @@ export function LineEditor({ api, quotationId, rev, ownWrite, onSaved, onReload,
                     </td>
                     <td data-col="uom">{meta?.uomCode ?? '—'}</td>
                     <td className="c-edit-cell">
-                      <UnderlineDecimal name={`lines.${i}.quantity`} field="quantity" label={`${i + 1}행 수량`} required scale={4} integerDigits={6} />
+                      <UnderlineDecimal name={`lines.${i}.quantity`} field="quantity" label={`${i + 1}행 수량`} readOnly={saving} required scale={4} integerDigits={6} />
                     </td>
                     <td className="c-edit-cell">
-                      <UnderlineDecimal name={`lines.${i}.unitPrice`} field="unitPrice" label={`${i + 1}행 단가`} required scale={4} integerDigits={9} />
+                      <UnderlineDecimal name={`lines.${i}.unitPrice`} field="unitPrice" label={`${i + 1}행 단가`} readOnly={saving} required scale={4} integerDigits={9} />
                       {priceChanged && (
                         <span className="c-item-tag c-tag-orange" title={`카탈로그 기준가 ${formatDecimal(trimZeros(meta.basePrice))}`} data-slot="price-changed">
                           단가 수정됨
@@ -373,7 +383,7 @@ export function LineEditor({ api, quotationId, rev, ownWrite, onSaved, onReload,
                       )}
                     </td>
                     <td className="c-edit-cell">
-                      <UnderlineDecimal name={`lines.${i}.discountRate`} field="discountRate" label={`${i + 1}행 할인율`} scale={2} integerDigits={3} />
+                      <UnderlineDecimal name={`lines.${i}.discountRate`} field="discountRate" label={`${i + 1}행 할인율`} readOnly={saving} scale={2} integerDigits={3} />
                     </td>
                     <td className="num" data-col="taxRate" title="기업 기본 세율을 복사한 값. 행에서 고칠 수 없습니다.">
                       {taxRate === null ? '—' : plain(taxRate)}
@@ -391,6 +401,7 @@ export function LineEditor({ api, quotationId, rev, ownWrite, onSaved, onReload,
                         buttonLabel={`${i + 1}행 메뉴`}
                         alignEnd
                         data-focus-key={`line-menu-${i}`}
+                        disabled={saving}
                         items={[
                           { label: '위로 이동', disabled: i === 0, onSelect: () => move(i, i - 1) },
                           { label: '아래로 이동', disabled: i === fields.length - 1, onSelect: () => move(i, i + 1) },
@@ -399,7 +410,7 @@ export function LineEditor({ api, quotationId, rev, ownWrite, onSaved, onReload,
                       >
                         ⋯
                       </MenuButton>
-                      <button className="p-btn ghost icon" type="button" data-action="delete-line" aria-label={`${i + 1}행 삭제`} onClick={() => removeLine(i)}>
+                      <button className="p-btn ghost icon" type="button" data-action="delete-line" aria-label={`${i + 1}행 삭제`} disabled={saving} onClick={() => removeLine(i)}>
                         ✕
                       </button>
                     </td>
@@ -464,8 +475,15 @@ function DescriptionDialog({ name, initial, onApply, onCancel }: { name: string;
   const titleId = useId();
   const fieldId = useId();
   const [text, setText] = useState(initial);
+  const [bundle] = useState(() => ({}));
+  const typed = text.trim() !== initial.trim();
+  useEffect(() => (typed ? holdUnsaved(bundle) : undefined), [typed, bundle]);
+  const cancel = () => {
+    forgetInputLost(bundle); // 사용자가 닫는 입력은 "사라진" 것이 아니다
+    onCancel();
+  };
   return (
-    <Layer kind="confirm" labelledBy={titleId} onClose={onCancel} dismissOnBackdrop={false}>
+    <Layer kind="confirm" labelledBy={titleId} onClose={cancel} dismissOnBackdrop={false}>
       <form
         className="c-modal-form"
         noValidate
@@ -486,7 +504,7 @@ function DescriptionDialog({ name, initial, onApply, onCancel }: { name: string;
         </div>
         <div className="p-modal-f">
           <span className="p-spacer" />
-          <button className="p-btn ghost" type="button" onClick={onCancel} data-action="cancel-description">
+          <button className="p-btn ghost" type="button" onClick={cancel} data-action="cancel-description">
             취소
           </button>
           <button className="p-btn strong" type="submit" data-action="apply-description">
