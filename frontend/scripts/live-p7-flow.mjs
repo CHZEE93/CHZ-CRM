@@ -76,6 +76,8 @@ async function submitAndWait(page, button, match, what) {
   try {
     await button.click();
   } catch (e) {
+    // 무엇이 클릭을 막았는지는 Playwright의 호출 기록에만 있다
+    traffic.push(e.message);
     await fail(`제출 클릭이 막힘(${e.message.split('\n')[0]})`);
   }
   let timer;
@@ -1246,8 +1248,10 @@ async function noCodeStrings() {
   const a = await userPage(ADMIN);
   await a.goto(`${base}/admin/audit-log`, { waitUntil: 'networkidle' });
   for (let i = 0; i < 6 && (await a.locator('[data-action="load-more"]').count()); i += 1) {
+    // 다음 쪽의 행이 붙을 때까지 — 이미 지난 load 상태를 기다리면 불러오는 중인 버튼을 다시 누르게 된다
+    const rows = await a.locator('tbody tr').count();
     await a.locator('[data-action="load-more"]').click();
-    await a.waitForLoadState('networkidle');
+    await a.waitForFunction((n) => document.querySelectorAll('tbody tr').length > n, rows);
   }
   const text = await a.locator('tbody').innerText();
   note(`견적 생성 행: ${(await a.locator('tbody tr', { hasText: '견적 생성' }).first().innerText().catch(() => '없음')).replace(/\s+/g, ' ')}`);
