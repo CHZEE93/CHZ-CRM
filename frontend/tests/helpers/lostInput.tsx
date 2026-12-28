@@ -48,7 +48,10 @@ const FIELDS = [
 ];
 const textOf = (b: Element) => (b.getAttribute('aria-label') ?? b.textContent ?? '').trim();
 const clickables = () => [...document.querySelectorAll<HTMLElement>('[role="dialog"] button, [role="menu"] button, [role="menuitem"], main button, [data-activity-open]')];
-const pause = (ms: number) => act(() => new Promise<void>((r) => setTimeout(r, ms)));
+// 긴 act 하나로 기다리면 화면 반영이 끝날 때까지 밀려 「창이 먼저 닫히고 응답이 나중에」 순서가 나오지 않는다 — 짧게 나눠 기다린다
+const pause = async (ms: number) => {
+  for (const end = Date.now() + ms; Date.now() < end; ) await act(() => new Promise<void>((r) => setTimeout(r, 10)));
+};
 
 /** `saveStatus`를 주면 권한·대상을 바꾸지 않고, 입력한 뒤 저장을 눌러 그 상태로 거절한다(대상의 GET도 그 뒤로 같다) */
 export async function run(s: Surface, trigger: Trigger | null, opts: { saveStatus?: 404 | 403; /** 403을 단건 재조회에서 받고 그 뒤 내 정보를 다시 읽는다(창 복귀) */ refetch?: boolean; meMs?: number;  /** 권한이 바뀌기 전에 사용자가 창을 닫는다(변경 확인 포함) */ closeFirst?: boolean } = {}) {

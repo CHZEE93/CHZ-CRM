@@ -28,7 +28,10 @@ const change = (v: unknown, s: HeldSurface): void => {
   Object.values(o).forEach((x) => change(x, s));
 };
 
-const pause = (ms: number) => act(() => new Promise<void>((r) => setTimeout(r, ms)));
+// 긴 act 하나로 기다리면 화면 반영이 끝날 때까지 밀려 「창이 먼저 닫히고 응답이 나중에」 순서가 나오지 않는다 — 짧게 나눠 기다린다
+const pause = async (ms: number) => {
+  for (const end = Date.now() + ms; Date.now() < end; ) await act(() => new Promise<void>((r) => setTimeout(r, 10)));
+};
 
 export function describeHeldTarget(surfaces: readonly HeldSurface[]) {
   const cases = surfaces.flatMap((s) => (['다시 읽은 뒤 저장', '다시 읽기 응답이 입력 뒤에 늦게 옴'] as const).map((when) => [s.name, when, s] as const));
