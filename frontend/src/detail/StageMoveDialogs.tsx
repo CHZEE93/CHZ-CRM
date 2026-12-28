@@ -28,6 +28,8 @@ export interface StageMoveDialogsProps {
   busy?: boolean;
   /** 서버 오류(422 사유 거부 등) — 창이 열려 있는 동안 창 안에 표시 */
   error?: unknown;
+  /** 사유 창의 412 `최신 내용 불러오기` — 다시 읽은 뒤에만 새 version으로 보낸다(적은 사유는 그대로) */
+  onReload?: () => void;
   /** 확인 — 이전 단계면 `reason`이 있다 */
   onConfirm: (req: StageMoveRequest, input: { reason?: string }) => void;
   onCancel: () => void;
@@ -35,7 +37,7 @@ export interface StageMoveDialogsProps {
   returnFocus?: FocusTarget | null;
 }
 
-export function StageMoveDialogs({ request, busy, error, onConfirm, onCancel, returnFocus }: StageMoveDialogsProps) {
+export function StageMoveDialogs({ request, busy, error, onReload, onConfirm, onCancel, returnFocus }: StageMoveDialogsProps) {
   if (!request) return null;
   const actions = { confirm: 'move-confirm', cancel: 'move-cancel' };
   if (request.direction === 'forward') {
@@ -64,6 +66,7 @@ export function StageMoveDialogs({ request, busy, error, onConfirm, onCancel, re
       cancelLabel={MOVE_TEXT.cancel}
       busy={busy}
       error={error}
+      onReload={onReload}
       actions={actions}
       returnFocus={returnFocus}
       onConfirm={(i) => onConfirm(request, { reason: i.reason })}

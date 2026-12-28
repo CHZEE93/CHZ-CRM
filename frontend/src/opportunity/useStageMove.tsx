@@ -57,8 +57,8 @@ export interface RowMoveOptions {
   region: string;
 }
 
-/** 사유 창을 닫지 않는 거절 — 사유 거부(422)와, 적은 사유를 말없이 버리면 안 되는 권한 없음(403)·대상 없음(404) */
-const staysInDialog = (e: unknown) => isApiErrorOf(e, 'validation') || isApiErrorOf(e, 'forbidden') || isApiErrorOf(e, 'notFound');
+/** 사유 창을 닫지 않는 거절 — 사유 거부(422)와, 적은 사유를 말없이 버리면 안 되는 version 충돌(412)·권한 없음(403)·대상 없음(404) */
+const staysInDialog = (e: unknown) => isApiErrorOf(e, 'validation') || isApiErrorOf(e, 'versionConflict') || isApiErrorOf(e, 'forbidden') || isApiErrorOf(e, 'notFound');
 
 export function useStageMove(api: ApiClient, columns: readonly PipelineStageOut[], rows?: RowMoveOptions): KanbanMove {
   const keyPrefix = rows ? 'more-' : 'card-menu-';
@@ -235,6 +235,18 @@ export function useStageMove(api: ApiClient, columns: readonly PipelineStageOut[
         request={back?.req ?? null}
         busy={!!back && busy.has(back.item.id)}
         error={backError}
+        onReload={() => {
+          const cur = back;
+          if (!cur) return;
+          // 412: 최신 상세를 읽은 뒤에만 그 version으로 보낸다(적은 사유는 창에 남는다)
+          void qc.fetchQuery({ ...detailQuery<OpportunityDetail>(api, 'opportunities', cur.item.id), staleTime: 0 }).then(
+            (r) => {
+              setBack((now) => (now?.item.id === cur.item.id ? { ...now, detail: r.data } : now));
+              setBackError(null);
+            },
+            setBackError,
+          );
+        }}
         returnFocus={back?.returnFocus}
         onCancel={() => {
           setBack(null);

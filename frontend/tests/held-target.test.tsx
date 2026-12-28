@@ -3,6 +3,7 @@
 import { cleanup } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
 import { createFakeCustomerServer } from '../src/dev/customer/fakeCustomerServer';
+import { createFakeLeadServer } from '../src/dev/lead/fakeLeadServer';
 import { createFakeOpportunityServer } from '../src/dev/opportunity/fakeOpportunityServer';
 import { createFakeQuotationServer } from '../src/dev/quotation/fakeQuotationServer';
 import { createIntegrationFake } from '../scripts/integration-fake.mjs';
@@ -47,7 +48,8 @@ describeHeldTarget([
   { name: '연동 다시 시도', path: '/admin/integrations?request=ir-31', open: ['[data-action="retry"]'], ...erp },
   { name: '연동 품목 매핑', path: '/admin/integrations?request=ir-31', open: ['[data-action="map-line"]'], ...erp },
   { name: '연동 고객 매핑', path: '/admin/integrations?request=ir-31', open: ['[data-action="map-customer"]'], ...erp },
-  { name: '영업기회 단계 변경', path: '/opportunities/op-0412', open: ['[data-slot="stage-bar"] [data-stage-id="s-qual"]'], ...opp, closes: true },
+  { name: '영업기회 단계 변경', path: '/opportunities/op-0412', open: ['[data-slot="stage-bar"] [data-stage-id="s-qual"]'], ...opp },
+  { name: 'Lead 단계 이동', path: '/leads/l-0233', open: ['[data-slot="stage-bar"] [data-stage-id="QUALIFIED"]'], server: () => createFakeLeadServer({ role: 'manager' }).fetch, read: 'lead.read', target: /\/leads\/l-0233(\/|$)/, noInput: true, closes: true },
   { name: '영업기회 고객 수락 기록', path: '/opportunities/op-0412', open: ['[data-action="acceptLatestQuotation"]'], ...opp, server: () => acceptServer(), role: 'SALES_REP' },
   // 입력 없는 상태 변경 확인 창(독립 리뷰 B2)
   { name: '고객사 보관', path: '/accounts/a-0031', open: ['더보기', '보관'], ...acc, noInput: true },
