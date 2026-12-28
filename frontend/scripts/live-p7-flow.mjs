@@ -1376,6 +1376,8 @@ async function rebased(p, { label, open, mine, other, field, value, own, retype 
     const save = () => submitAndWait(p, lastLayer(p).locator('[data-action="submit"]'), (r) => r.request().method() !== 'GET' && r.url().includes('/api/v1/'), name);
     const first = await save();
     await p.getByRole('button', { name: RELOAD }).last().click();
+    // 불러오기가 끝나야 배너가 사라진다 — 내 입력이 남는 칸은 값만 봐서는 끝났는지 알 수 없다
+    await p.getByRole('button', { name: RELOAD }).last().waitFor({ state: 'detached', timeout: RESPONSE_MS });
     const after = await shownAs(box, own ?? theirs);
     check(first.status() === 412 && plain(after) === plain(own ?? theirs), `${name}: ${first.status()} → 불러온 뒤 칸 "${after}"${own ? ' (내 입력)' : ` (남의 값 ${theirs})`}`);
     if (retype) await box.fill(opening.replace(/,(?=\d{3})/g, ''));
