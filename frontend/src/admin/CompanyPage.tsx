@@ -141,7 +141,7 @@ function Loaded({ c, api }: { c: AdminCompanyOut; api: ApiClient }) {
           </dl>
           {!canEdit && <span className="p-hint">이 설정을 바꿀 권한이 없습니다.</span>}
         </form>
-        <LeaveGuard when={dirty && !form.busy} unsaved={dirty} />
+        <LeaveGuard when={dirty && !form.busy} unsaved={dirty} bundle={form.bundle} />
       </FormScope>
       {flow.key === 'confirm' && (
         <ConfirmDialog

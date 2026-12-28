@@ -1062,6 +1062,68 @@ async function transferThenSave() {
   }
 }
 
+// QA2-P7-09: 이관 뒤에도 요약 보기로 읽히는 고객사·담당자 — 창과 입력이 남고, 닫으면 요약 보기만 남는다
+async function summaryAfterTransfer() {
+  const mgr = await makeUser('h-smgr', ['SALES_MANAGER']);
+  const from = await makeUser('h-sfrom', ['SALES_REP']);
+  const to = await makeUser('h-sto', ['SALES_REP']);
+  const m = await userPage(mgr.email);
+  const p = await userPage(from.email);
+  const acc = await ok(p, 'POST', '/accounts', { name: `H요약고객 ${tag}` });
+  const contact = await ok(p, 'POST', '/contacts', { accountId: acc.id, name: `H요약담당 ${tag}` });
+  for (const [kind, plural, id] of [['담당자', 'contacts', contact.id], ['고객사', 'accounts', acc.id]]) {
+    await p.goto(`${base}/${plural}/${id}`, { waitUntil: 'networkidle' });
+    await p.getByRole('button', { name: '수정', exact: true }).click();
+    const dlg = p.getByRole('dialog').last();
+    const field = dlg.locator('input[type="text"]:not([role="combobox"])').first();
+    await field.fill(`H입력 ${tag}`);
+    await ok(m, 'POST', `/${plural}/${id}/actions/transfer`, { ownerUserId: to.id }, `/${plural}/${id}`);
+    const res = await submitAndWait(p, dlg.locator('[data-action="submit"]'), (r) => r.request().method() === 'PATCH', `${kind} 이관 직후 저장`);
+    await sleep(5000);
+    const kept = (await dlg.count()) === 1 && (await field.inputValue().catch(() => '')) === `H입력 ${tag}`;
+    const alerts = kept ? (await dlg.getByRole('alert').allInnerTexts()).join(' ').replace(/\s+/g, ' ') : '';
+    const summary = await p.locator('[data-access-level="SUMMARY"]').count();
+    check(res.status() === 404 && kept && alerts.length > 0 && summary === 1 && (await lostCount(p)) === 0, `${kind} 이관 직후 저장 → ${res.status()}: 창·입력 ${kept ? '남음' : '없음'}, 오류 "${alerts}", 뒤 화면 ${summary ? '요약 보기' : '?'}, 미저장 줄 ${await lostCount(p)}개`);
+    if (!kept) continue;
+    await dlg.locator('[data-action="cancel"]').click();
+    await p.locator('[data-action="discard"]').click();
+    await sleep(1500);
+    check((await p.locator('.c-layer').count()) === 0 && (await p.locator('[data-access-level="FULL"]').count()) === 0 && (await lostCount(p)) === 0, `${kind} 창을 닫은 뒤: ${await where(p)}`);
+  }
+}
+
+// QA2-P7-10: 견적 조건 저장이 성공해도 품목에 적어 둔 것은 저장되지 않은 것이다
+async function otherSaveThenGone() {
+  const mgr = await makeUser('h-qmgr', ['SALES_MANAGER']);
+  const from = await makeUser('h-qfrom', ['SALES_REP']);
+  const to = await makeUser('h-qto', ['SALES_REP']);
+  const a = await adminPage();
+  const uom = (await ok(a, 'GET', '/lookups/units-of-measure')).items[0].id;
+  const product = await ok(a, 'POST', '/products', { code: `H${tag}Q`.toUpperCase(), name: `H상품 ${tag}`, type: 'GOODS', uomId: uom, basePrice: '1000', isSellable: true });
+  const m = await userPage(mgr.email);
+  const p = await userPage(from.email);
+  const acc = await ok(p, 'POST', '/accounts', { name: `H견적고객 ${tag}` });
+  const opp = await ok(p, 'POST', '/opportunities', { accountId: acc.id, name: `H견적기회 ${tag}` });
+  const quote = await ok(p, 'POST', '/quotations', { opportunityId: opp.id, validUntil: new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10) });
+  const rev = `/quotations/${quote.id}/revisions/1`;
+  await ok(p, 'PUT', `${rev}/lines`, { lines: [{ productId: product.id, quantity: '2', unitPrice: '1000', discountRate: '0' }] }, rev);
+  await p.goto(`${base}/quotes/${quote.id}`, { waitUntil: 'networkidle' });
+  const qty = p.locator('input[aria-label="1행 수량"]');
+  await qty.fill('7');
+  await p.locator('[data-action="update"]').click();
+  const dlg = p.getByRole('dialog').last();
+  await dlg.locator('textarea').first().fill(`H조건 ${tag}`);
+  const saved = await submitAndWait(p, dlg.locator('[data-action="submit"]'), (r) => r.request().method() === 'PATCH', '견적 조건 저장');
+  await dlg.waitFor({ state: 'detached' });
+  check(saved.status() === 200 && (await qty.inputValue()) === '7', `견적 조건 저장 → ${saved.status()}: 품목 입력 ${await qty.inputValue()}`);
+  await ok(m, 'POST', `/opportunities/${opp.id}/actions/transfer`, { ownerUserId: to.id }, `/opportunities/${opp.id}`);
+  await later();
+  await backToWindow(p);
+  await sleep(4000);
+  note(`이관 뒤: ${await where(p)}`);
+  check((await qty.count()) === 0 && (await lostCount(p)) === 1, `조건 저장 뒤 이관: 품목 입력 ${await qty.count()}곳, 미저장 줄 ${await lostCount(p)}개`);
+}
+
 async function lostLineAfterRevoke() {
   // 고객사·담당자 조회는 영업 담당자에게 고정 권한이라 뺄 수 없다 — Lead 조회(와 그것에 묶인 Task·활동)를 뺀다
   const role = await customRole('H Lead회수', 'SALES_REP');
@@ -1161,7 +1223,7 @@ async function sectionH() {
   // 하나가 멈춰도 다음 것을 본다
   // CRM_FLOW_H=이름,이름 이면 그 부분만
   const only = process.env.CRM_FLOW_H?.split(',');
-  for (const part of [loginTabFollow, transferThenSave, lostLineAfterRevoke, savedWhileDropping, codeEditGone, noCodeStrings, idleExpiry].filter((f) => !only || only.includes(f.name))) {
+  for (const part of [loginTabFollow, transferThenSave, summaryAfterTransfer, otherSaveThenGone, lostLineAfterRevoke, savedWhileDropping, codeEditGone, noCodeStrings, idleExpiry].filter((f) => !only || only.includes(f.name))) {
     try {
       await part();
     } catch (e) {

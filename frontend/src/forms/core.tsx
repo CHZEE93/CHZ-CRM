@@ -18,6 +18,7 @@ import { parseFieldPath } from '../api/calculate';
 import type { ApiResponse } from '../api/client';
 import { describeError, message, type ErrorAction, type ErrorDisplay, type FieldMessage } from '../api/errorCatalog';
 import { isApiError } from '../api/problem';
+import { sendingFor } from '../api/session';
 
 /** 보내기 한 번 — FE-03b `Submission`(POST)과 PATCH용 대역(`catalog/products.ts`)이 같은 모양으로 맞는다 */
 export interface Submission<T> {
@@ -108,6 +109,8 @@ export interface AppFormOptions<V extends FieldValues, T> {
 }
 
 export interface AppForm<V extends FieldValues> {
+  /** 이 폼의 입력 묶음(forms/unsaved) — 이 폼의 저장 결과는 이 묶음에만 적용한다 */
+  bundle: object;
   methods: UseFormReturn<V>;
   /** `<form onSubmit>` */
   onSubmit: (e?: { preventDefault?: () => void }) => void;
@@ -184,6 +187,7 @@ export function useAppForm<V extends FieldValues, T = unknown>(options: AppFormO
   const uid = useId();
   const formId = `form-${uid}`;
   const bannerId = `banner-${uid}`;
+  const [bundle] = useState(() => ({}));
   const [busy, setBusy] = useState(false);
   const inflight = useRef(false);
   const [problem, setProblem] = useState<FormProblem | null>(null);
@@ -234,11 +238,13 @@ export function useAppForm<V extends FieldValues, T = unknown>(options: AppFormO
         const prev = last.current;
         if (prev && prev.sig === sig && prev.sub.canResend) {
           sub = prev.sub; // 같은 입력 + 응답 유실 → 같은 키·같은 본문
-          res = await sub.resend();
+          const again = sub;
+          res = await sendingFor(bundle, () => again.resend());
         } else {
           sub = optsRef.current.prepare(vals); // 입력이 바뀌었거나 서버가 응답한 실패 → 새 키
           last.current = { sig, sub };
-          res = await sub.send();
+          const first = sub;
+          res = await sendingFor(bundle, () => first.send());
         }
       } catch (e) {
         fail(e, sub);
@@ -255,7 +261,7 @@ export function useAppForm<V extends FieldValues, T = unknown>(options: AppFormO
         setBusy(false);
       }
     },
-    [fail, methods],
+    [fail, methods, bundle],
   );
 
   const submitNow = useCallback(() => {
@@ -325,6 +331,7 @@ export function useAppForm<V extends FieldValues, T = unknown>(options: AppFormO
   const dismissProblem = useCallback(() => setProblem(null), []);
 
   return {
+    bundle,
     methods,
     onSubmit,
     busy,

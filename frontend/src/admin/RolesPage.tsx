@@ -23,6 +23,7 @@ import { ConfirmDialog, DISCARD_TEXT, ErrorBanner, LeaveGuard, ModalForm, TextFi
 import { lookupKeys } from '../lookups/queries';
 import { ForbiddenState } from '../pages/states';
 import { InputLostLine } from '../forms/InputLostLine';
+import { sendingFor } from '../api/session';
 import { useInputLost } from '../forms/unsaved';
 import type { FocusTarget } from '../ui/focus';
 import { EmptyContent, ErrorContent, LoadingBox, stateAttrs } from '../ui/states';
@@ -214,6 +215,8 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
   const flow = useModalFlow<'rename' | 'widen' | 'guard' | RoleAction>();
   const [asked, setAsked] = useState<RoleAction>('deactivate');
   const [draft, setDraft] = useState<Draft | null>(null);
+  /** 화면 안 권한 편집의 입력 묶음(forms/unsaved) */
+  const [bundle] = useState(() => ({}));
   const [busy, setBusy] = useState(false);
   const inflight = useRef(false);
   const [error, setError] = useState<unknown>(null);
@@ -312,7 +315,7 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
     setWarnings(null);
     const body = replacementOf(rows, changes);
     try {
-      const res = await putPermissions(api, view, body);
+      const res = await sendingFor(bundle, () => putPermissions(api, view, body));
       qc.setQueryData(queryKeys.detail(ROLES_RESOURCE, view.id), res);
       setWarnings(warningsOf(res.data));
       setDraft(null);
@@ -491,7 +494,7 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
         </div>
       )}
       {/* 라우터의 이탈 확인은 하나만 걸 수 있다 — 고친 것이 있을 때만 건다(그때는 입력 창이 열리지 않는다) */}
-      {dirty && <LeaveGuard when />}
+      {dirty && <LeaveGuard when bundle={bundle} />}
 
       {flow.key === 'widen' && (
         <ConfirmDialog

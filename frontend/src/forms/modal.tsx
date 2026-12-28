@@ -18,6 +18,7 @@ import { captureFocus, releaseFocus, type FocusTarget } from '../ui/focus';
 import { Layer } from '../ui/Layer';
 import { registerLeaveAsk, unloadAllowed } from './leave';
 import { forgetInputLost, holdUnsaved } from './unsaved';
+import { sendingFor } from '../api/session';
 import { FormScope, validationSummary, type AppForm, type FormProblem } from './core';
 import type { FieldValues } from 'react-hook-form';
 
@@ -182,7 +183,7 @@ function LeaveGuardInner({ when }: { when: boolean }) {
 }
 
 /** 저장되지 않은 변경이 있으면 라우터 이동·새로고침·탭 닫기 전에 확인한다. 셸의 로그아웃도 여기서 함께 확인한다(forms/leave) — 화면마다 따로 켜지 않는다. 데이터 라우터 밖(일부 테스트)에서는 새로고침 확인만 건다 */
-export function LeaveGuard({ when, unsaved = when }: { when: boolean; /** 저장하지 않은 입력이 있는가 — 전송 중에는 `when`을 꺼도 입력은 남아 있다 */ unsaved?: boolean }) {
+export function LeaveGuard({ when, unsaved = when, bundle }: { when: boolean; /** 저장하지 않은 입력이 있는가 — 전송 중에는 `when`을 꺼도 입력은 남아 있다 */ unsaved?: boolean; /** 그 입력의 묶음 — 폼은 `form.bundle` */ bundle: object }) {
   const router = useContext(UNSAFE_DataRouterContext);
   useEffect(() => {
     if (router || !when) return;
@@ -194,7 +195,7 @@ export function LeaveGuard({ when, unsaved = when }: { when: boolean; /** 저장
     window.addEventListener('beforeunload', h);
     return () => window.removeEventListener('beforeunload', h);
   }, [router, when]);
-  useEffect(() => (unsaved ? holdUnsaved() : undefined), [unsaved]);
+  useEffect(() => (unsaved ? holdUnsaved(bundle) : undefined), [unsaved, bundle]);
   return router ? <LeaveGuardInner when={when} /> : null;
 }
 
@@ -254,9 +255,10 @@ export function ConfirmDialog({ title, icon, body, confirmLabel = '확인', canc
   const ok = !reason?.required || text.trim().length > 0;
   // 적은 사유도 저장하지 않은 입력이다 — 대상이 없어지거나 권한이 줄어 창이 내려가면 알린다
   const typed = text !== '';
-  useEffect(() => (typed ? holdUnsaved() : undefined), [typed]);
+  const [bundle] = useState(() => ({}));
+  useEffect(() => (typed ? holdUnsaved(bundle) : undefined), [typed, bundle]);
   const cancel = () => {
-    if (reason) forgetInputLost(); // 사용자가 닫는 입력은 "사라진" 것이 아니다
+    if (reason) forgetInputLost(bundle); // 사용자가 닫는 입력은 "사라진" 것이 아니다
     onCancel();
   };
   const showBanner = !!d && (d.fieldMessages.length === 0 || otherErrors.length > 0);
@@ -269,7 +271,9 @@ export function ConfirmDialog({ title, icon, body, confirmLabel = '확인', canc
 
   const submit = () => {
     if (!ok || busy) return;
-    onConfirm(reason ? { reason: text.trim() } : {});
+    // 사유를 받는 창의 저장은 그 사유의 저장이다 — `onConfirm`이 첫 await 전에 보내야 한다(api/session `sendingFor`)
+    if (reason) sendingFor(bundle, () => onConfirm({ reason: text.trim() }));
+    else onConfirm({});
   };
   const errId = `${fieldId}-err`;
   const hintId = `${fieldId}-hint`;
@@ -405,10 +409,10 @@ export function ModalForm<V extends FieldValues>({ title, form, size = 'modal', 
 
   const requestClose = useCallback(() => {
     if (form.busy) return;
-    forgetInputLost(); // 창이 남아 있는 채 받은 403의 표시 — 사용자가 닫는 입력은 "사라진" 것이 아니다
+    forgetInputLost(form.bundle); // 창이 남아 있는 채 받은 403의 표시 — 사용자가 닫는 입력은 "사라진" 것이 아니다
     if (form.dirty) setDiscard(true);
     else onClose();
-  }, [form.busy, form.dirty, onClose]);
+  }, [form.busy, form.dirty, form.bundle, onClose]);
 
   const hint = blockedReason ?? form.reason;
   const disabled = !!blockedReason || form.missing.length > 0 || form.busy;
@@ -493,7 +497,7 @@ export function ModalForm<V extends FieldValues>({ title, form, size = 'modal', 
           actions={{ confirm: 'discard', cancel: 'keep-editing' }}
         />
       )}
-      <LeaveGuard when={form.dirty && !form.busy} unsaved={form.dirty} />
+      <LeaveGuard when={form.dirty && !form.busy} unsaved={form.dirty} bundle={form.bundle} />
     </>
   );
 }
@@ -525,7 +529,7 @@ export function InlineForm<V extends FieldValues>({ form, submitLabel, pendingLa
           </div>
         </fieldset>
       </form>
-      <LeaveGuard when={form.dirty && !form.busy} unsaved={form.dirty} />
+      <LeaveGuard when={form.dirty && !form.busy} unsaved={form.dirty} bundle={form.bundle} />
     </FormScope>
   );
 }

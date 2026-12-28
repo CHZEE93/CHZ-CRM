@@ -23,7 +23,7 @@ import {
   nonProblem,
   type RequestInfo,
 } from './problem';
-import { notifyExtended, notifyForbidden, notifyPasswordChangeRequired, notifySessionExpired, notifyWrite, notifyWriteRefused } from './session';
+import { notifyExtended, notifyForbidden, notifyPasswordChangeRequired, notifySessionExpired, notifyWrite, notifyWriteRefused, currentSender } from './session';
 
 export const API_BASE = '/api/v1';
 export const IF_MATCH = 'If-Match';
@@ -278,6 +278,7 @@ export class ApiClient {
     path: string,
     o: RequestOptions & { body?: string; ifMatch?: string | null; idempotencyKey?: string },
   ): Promise<ApiResponse<T>> {
+    const from = currentSender(); // 첫 await 전에 읽는다
     const checked = !TAB_CHECK_EXEMPT.has(path);
     if (checked) {
       const gate = beforeSend();
@@ -300,7 +301,7 @@ export class ApiClient {
 
     const startedAt = now();
     let res: Response;
-    const written = method === 'GET' ? null : notifyWrite(path);
+    const written = method === 'GET' ? null : notifyWrite(path, from);
     try {
       res = await this.fetchImpl(url, { method, headers, body: o.body, credentials: 'same-origin', signal: o.signal });
       if (res.ok) written?.(true); // 2xx면 서버에 저장된 것 — 본문을 읽기 전이라 화면이 창을 닫기 전이다

@@ -111,7 +111,7 @@ export function notifyWriteRefused(method: string, path: string): void {
  * 저장·상태 변경 하나의 시작과 결과(QA2-P7-08, forms/unsaved). 계산·로그인처럼 저장이 아닌 POST는 넣지 않는다.
  * 구독자는 시작 때 끝을 받을 함수를 돌려주고, 끝에는 저장이 성공했는지를 받는다.
  */
-type WriteListener = () => (saved: boolean) => void;
+type WriteListener = (from: object | null) => (saved: boolean) => void;
 const writeListeners = new Set<WriteListener>();
 
 export function onWrite(listener: WriteListener): () => void {
@@ -121,9 +121,25 @@ export function onWrite(listener: WriteListener): () => void {
   };
 }
 
-export function notifyWrite(path: string): (saved: boolean) => void {
+/**
+ * 저장이 어느 입력 묶음에서 나갔는가(forms/unsaved). `send`가 요청을 **첫 await 전에** 시작해야 그 저장에 붙는다 —
+ * 그러지 않으면 묶음 없는 저장이 되고, 그 입력은 저장되지 않은 것으로 남는다.
+ */
+let sender: object | null = null;
+export function sendingFor<T>(bundle: object | null, send: () => T): T {
+  const before = sender;
+  sender = bundle;
+  try {
+    return send();
+  } finally {
+    sender = before;
+  }
+}
+export const currentSender = (): object | null => sender;
+
+export function notifyWrite(path: string, from: object | null = null): (saved: boolean) => void {
   if (path.startsWith('/auth/') || path === '/quotations/calculate') return () => {};
-  const ends = [...writeListeners].map((l) => l());
+  const ends = [...writeListeners].map((l) => l(from));
   return (saved) => ends.forEach((end) => end(saved));
 }
 
