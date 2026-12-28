@@ -1070,7 +1070,7 @@ async function summaryAfterTransfer() {
   const m = await userPage(mgr.email);
   const p = await userPage(from.email);
   // 옛 값이 남는지 보려면 가려지는 칸을 채워 둔다
-  const secrets = { registrationNo: `H-${tag}-등록`, websiteDomain: `h${tag}.example.invalid`.toLowerCase(), phone: '02-000-4321', jobTitle: `H직책 ${tag}` };
+  const secrets = { registrationNo: String(Date.now()).slice(-10), websiteDomain: `h${tag}.example.invalid`.toLowerCase(), phone: '02-000-4321', jobTitle: `H직책 ${tag}` };
   const acc = await ok(p, 'POST', '/accounts', { name: `H요약고객 ${tag}`, jurisdiction: 'KR', registrationType: 'BRN', registrationNo: secrets.registrationNo, websiteDomain: secrets.websiteDomain, phone: secrets.phone });
   const contact = await ok(p, 'POST', '/contacts', { accountId: acc.id, name: `H요약담당 ${tag}`, jobTitle: secrets.jobTitle });
   const left = (values) => p.evaluate((vs) => {
@@ -1293,7 +1293,7 @@ async function fillRequired(dlg) {
   for (const f of await dlg.locator('textarea, input[type="text"], input:not([type]), input[type="datetime-local"]').all()) {
     if ((await f.getAttribute('role')) === 'combobox' || (await f.inputValue()) || !(await f.isEditable())) continue;
     const type = await f.getAttribute('type');
-    await f.fill(type === 'datetime-local' ? `${new Date(Date.now() - 3600_000 + 9 * 3600_000).toISOString().slice(0, 16)}` : 'H-DOC-1');
+    await f.fill(type === 'datetime-local' ? `${new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 16)}` : 'H-DOC-1');
   }
 }
 
@@ -1302,6 +1302,8 @@ async function fillRequired(dlg) {
  * `read()`는 서버의 지금 값. 거절 뒤 그대로 다시 눌러도 서버 값이 그대로여야 한다. `retry`면 `최신 내용 불러오기` 뒤 저장이 성공해야 한다.
  */
 async function held(p, { label, open, other, read, button, statuses = [412], url, retry }) {
+  // CRM_FLOW_W=정규식 이면 그 이름의 창만
+  if (process.env.CRM_FLOW_W && !new RegExp(process.env.CRM_FLOW_W).test(label)) return;
   try {
     await open();
     await other();
@@ -1332,11 +1334,24 @@ async function held(p, { label, open, other, read, button, statuses = [412], url
     await sleep(800);
     check(ok2.status() < 300, `${label} 불러온 뒤 저장: ${ok2.status()}`);
   } catch (e) {
-    check(false, `${label} 중단: ${e.message.split('\n').slice(0, 3).join(' / ')}`);
+    const shown = await p.locator('.c-layer').last().innerText({ timeout: 1000 }).catch(() => '');
+    check(false, `${label} 중단: ${e.message.split('\n').slice(0, 3).join(' / ')}${shown ? ` · 창: ${shown.replace(/\s+/g, ' ').slice(0, 300)}` : ''}`);
   }
 }
 
 async function sectionW() {
+  // 시험 백엔드의 유휴 만료가 2분이라, 잠시 쓰지 않는 창의 세션을 이어 둔다
+  const alive = setInterval(() => {
+    for (const c of contexts) for (const page of c.pages()) page.evaluate(() => fetch('/api/v1/pipeline-stages')).catch(() => {});
+  }, 40_000);
+  try {
+    await sectionWBody();
+  } finally {
+    clearInterval(alive);
+  }
+}
+
+async function sectionWBody() {
   const mgr = await makeUser('w-mgr', ['SALES_MANAGER']);
   const rep = await makeUser('w-rep', ['SALES_REP']);
   const a = await adminPage();
@@ -1359,6 +1374,9 @@ async function sectionW() {
     await ok(o, 'POST', '/contacts', { accountId: acc.id, name: `W담당 ${tag}` });
     const opp = await ok(o, 'POST', '/opportunities', { accountId: acc.id, name: `W기회 ${tag} ${name}` });
     const q = (await ok(o, 'POST', '/quotations', { opportunityId: opp.id, validUntil: new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10) })).id;
+    // 발송은 견적 발송을 허용하는 단계에서만 된다
+    const stage = (await ok(o, 'GET', '/pipeline-stages')).items.find((s) => s.allowsQuoteSend && s.isActive && s.category === 'OPEN');
+    await ok(o, 'POST', `/opportunities/${opp.id}/actions/change-stage`, { stageId: stage.id }, `/opportunities/${opp.id}`);
     await ok(o, 'PUT', `/quotations/${q}/revisions/1/lines`, line('2'), `/quotations/${q}/revisions/1`);
     if (upTo !== 'DRAFT') await act(o, q, 1, 'submit');
     if (upTo === 'APPROVED' || upTo === 'SENT') await act(m, q, 1, 'approve');
@@ -1367,11 +1385,11 @@ async function sectionW() {
   };
   const openButton = async (page, q, name) => {
     await page.goto(`${base}/quotes/${q}`, { waitUntil: 'networkidle' });
-    const b = page.getByRole('button', { name, exact: true }).first();
+    const b = page.getByRole('button', { name: new RegExp(`^(▶ )?${name.replace('▶ ', '')}$`) }).first();
     if (await b.count()) await b.click();
     else {
       await page.getByRole('button', { name: '더보기' }).first().click();
-      await page.getByRole('menuitem', { name }).click();
+      await page.getByRole('menuitem', { name: name.replace('▶ ', '') }).click();
     }
     await lastLayer(page).waitFor();
   };
@@ -1392,6 +1410,8 @@ async function sectionW() {
     await held(page, {
       label: c.name,
       open: async () => {
+        // 수락 시각은 발송 이후의 분이어야 한다
+        if (c.verb === 'accept') await sleep(61_000);
         await openButton(page, q, c.open);
         await fillRequired(lastLayer(page));
       },
@@ -1571,7 +1591,7 @@ async function sectionW() {
     });
 
     const made = await ok(a2, 'POST', '/admin/pipeline/stages', { label: `W단계${tag}`.slice(0, 30), allowsQuoteSend: false }, '/admin/pipeline');
-    const stage = made.stages.find((x) => x.label.startsWith('W단계'));
+    const stage = made.stages.find((x) => x.label === `W단계${tag}`.slice(0, 30));
     const stageNow = async () => (await ok(a2, 'GET', '/admin/pipeline')).stages.find((x) => x.id === stage.id);
     await held(a, {
       label: '단계 비활성화',
@@ -1591,8 +1611,8 @@ async function sectionW() {
     const next = await makeUser('w-sto', ['SALES_REP']);
     const s = await userPage(owner.email);
     for (const typed of [true, false]) {
-      const secrets = [`W-${tag}-${typed}`, '02-000-9876', `W직책 ${tag}`];
-      const acc = await ok(s, 'POST', '/accounts', { name: `W요약 ${tag} ${typed}`, jurisdiction: 'KR', registrationType: 'BRN', registrationNo: secrets[0], phone: secrets[1] });
+      const secrets = [`7${String(Date.now()).slice(-9)}`, '02-000-9876', `W직책 ${tag}`];
+      const acc = await ok(s, 'POST', '/accounts', { name: `W요약 ${tag} ${typed}`, jurisdiction: 'KR', registrationType: 'BRN', registrationNo: secrets[0], phone: secrets[1], duplicateOverrideReason: 'W 시험 자료' });
       const contact = await ok(s, 'POST', '/contacts', { accountId: acc.id, name: `W요약담당 ${tag}`, jobTitle: secrets[2] });
       for (const [kind, plural, id, hidden] of [['담당자', 'contacts', contact.id, [secrets[2]]], ['고객사', 'accounts', acc.id, secrets.slice(0, 2)]]) {
         await s.goto(`${base}/${plural}/${id}`, { waitUntil: 'networkidle' });
