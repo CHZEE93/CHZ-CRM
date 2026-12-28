@@ -17,12 +17,12 @@ meta:
   subtitle: 영업 담당자 · 영업 관리자 · 연동 운영자 · 운영 관리자를 위한 화면 사용 안내
   version: v1.2
   # 원고만 고친 상태다(캡처 전). 캡처하는 사람이 캡처한 코드의 커밋으로 baselineLabel·history의 baseline을 바꾼다.
-  baselineLabel: PHASE 7 · task/P7-FE-1 eba55f2 (원고, 캡처 전)
+  baselineLabel: PHASE 7 · task/P7-FE-1 f67265a (원고, 캡처 전)
   date: 2026-12-28
   history:
     - { version: v1.0, baseline: "MVP · main 09ef1d9 (화면 캡처: develop c4959ac)", date: "2026-12-20", note: "첫 판. 0~10장 (10장: 알려진 한계)" }
     - { version: v1.1, baseline: "PHASE 6 · develop 66444c3 + fix/qa2-p6 4b6a76e", date: "2026-12-27", note: "홈, 역할·권한, 파이프라인 단계, ERP 매핑 점검, ERP 상태 자동 확인, 다시 로그인 안내를 더함" }
-    - { version: v1.2, baseline: "PHASE 7 · task/P7-FE-1 eba55f2 (원고, 캡처 전)", date: "2026-12-28", note: "단계별 로그인 잠금과 잠금 해제, 화면 자동 가림, 다른 탭의 사용자 전환, 재개 담당자 선택, 접근 권한이 없는 거래, 담당자 경고를 더함" }
+    - { version: v1.2, baseline: "PHASE 7 · task/P7-FE-1 f67265a (원고, 캡처 전)", date: "2026-12-28", note: "단계별 로그인 잠금과 잠금 해제, 화면 자동 가림, 다른 탭의 사용자 전환, 재개 담당자 선택, 접근 권한이 없는 거래, 담당자 경고를 더함" }
 
 nextVersion:
   - "Phase가 끝날 때마다 바뀐 화면을 다시 캡처해 이 매뉴얼을 갱신합니다(절차: docs/manual/README.md)."
@@ -63,7 +63,7 @@ chapters:
       - id: login-locked
         title: 로그인이 잠겼을 때
         roles: [모든 사용자]
-        # 새 캡처 필요: 0-login-locked (같은 계정으로 5번 틀린 직후의 로그인 화면)
+        # 새 캡처 필요: 0-login-locked (같은 계정으로 5번 틀린 뒤 한 번 더 시도해 잠금 안내가 보이는 로그인 화면)
         screenshot: 0-login-locked
         steps:
           # 출처: frontend/src/auth/loginForm.tsx(locked 문구, Countdown), owner-decisions.md §8 C-3, P7-security-usability.md §3
@@ -221,12 +221,15 @@ chapters:
         title: 입력한 내용이 저장되지 않았다는 안내
         roles: [모든 사용자]
         bullets:
-          # 출처: docs/ux/screen-spec-draft.md §10(수정 중 대상이 없어지거나 볼 수 없게 됨, fix/p7-qa1 @ 56747dc의 v1.1.25 — QA 확인 전), frontend/src/forms/unsaved.ts(INPUT_LOST_TEXT)
-          - "내용을 고치는 중에 그 대상이 없어지거나 볼 권한이 없어지면, 화면과 수정 창이 닫힐 수 있습니다."
-          - "닫힐 때 저장하지 않은 입력이 있었으면 입력하던 내용은 저장되지 않았다고 알려 줍니다."
-          - "안내는 대상이 없거나 볼 권한이 없다는 화면에 함께 나옵니다. 그 화면을 계속 볼 수 있으면 아래 가운데에 따로 뜹니다."
-          - "창이 닫히지 않고 남으면 미리 알리지 않습니다. 저장을 누르면 창 안에 거절 안내가 보이고 입력은 그대로입니다."
-          - "권한이 바뀐 것 같으면 운영 관리자에게 확인합니다. 코드 수정 창은 저장 전에도 창 안에 오류가 보일 수 있습니다."
+          # 출처: f67265a의 docs/ux/screen-spec-draft.md §10(수정 중 대상이 없어지거나 볼 수 없게 됨, v1.1.26), frontend/src/forms/unsaved.ts(INPUT_LOST_TEXT),
+          # frontend/src/api/session.ts(활동 수정·코드 편집·역할 복사 예외) — QA 재검수 통과 전
+          - "내용을 고치는 중에 그 대상이 없어지거나 볼 권한이 없어지면, 화면과 수정 창이 닫힐 수 있습니다. 저장을 눌렀을 때 확인되어 닫히기도 합니다."
+          - "닫힐 때 저장하지 않은 입력이 있었으면 입력하던 내용은 저장되지 않았다고 알려 줍니다. 대상이 없거나 볼 수 없다는 화면에 함께 나오고, 그 화면을 계속 볼 수 있으면 아래 가운데에 뜹니다."
+          - "저장이 거절됐지만 대상을 계속 볼 수 있으면 창과 입력이 그대로 남고, 창 안에 거절 안내가 보입니다."
+          - "활동 수정, 코드 수정, 역할 복사 창은 저장이 거절되면 항상 남습니다. 코드 수정 창은 저장 전에도 창 안에 오류가 보일 수 있습니다."
+          - "저장을 누른 뒤 창이 닫혔더라도 저장에 성공했으면 저장되지 않았다는 안내는 나오지 않습니다."
+        notes:
+          - "권한이 바뀐 것 같으면 운영 관리자에게 확인합니다. 저장되지 않은 내용은 다시 입력해야 합니다."
 
       - id: role-menus
         type: menus
@@ -1380,6 +1383,7 @@ chapters:
       - id: roles-view
         title: 역할·권한 보기
         roles: [운영 관리자]
+        # 다시 캡처 필요: 9-roles (권한 편집표에서 권한 코드가 없어졌다)
         screenshot: 9-roles
         crop: { x: 164, y: 60, w: 1048, h: 700 }
         marks:
@@ -1398,6 +1402,7 @@ chapters:
       - id: roles-copy
         title: 역할을 복사해 새 역할 만들기
         roles: [운영 관리자]
+        # 다시 캡처 필요: 9-roles-copy (권한 편집표에서 권한 코드가 없어졌다)
         screenshot: 9-roles-copy
         crop: { x: 380, y: 226, w: 680, h: 448 }
         marks:
@@ -1415,6 +1420,7 @@ chapters:
       - id: roles-edit
         title: 권한 바꾸기
         roles: [운영 관리자]
+        # 다시 캡처 필요: 9-roles-edit (권한 편집표에서 권한 코드가 없어졌다)
         screenshot: 9-roles-edit
         crop: { x: 473, y: 370, w: 740, h: 510 }
         marks:
@@ -1436,6 +1442,7 @@ chapters:
       - id: roles-state
         title: 역할 이름 변경·비활성화·기본값 복원
         roles: [운영 관리자]
+        # 다시 캡처 필요: 9-roles-state·9-roles-deactivate (권한 편집표에서 권한 코드가 없어졌다)
         screenshot: 9-roles-state
         crop: { x: 473, y: 60, w: 740, h: 440 }
         textFrom: [9-roles, 9-roles-deactivate]
@@ -1503,7 +1510,7 @@ chapters:
       - id: audit
         title: 감사 기록(Audit Log)
         roles: [운영 관리자]
-        # 다시 캡처 필요: 9-audit (행위·대상·항목이 한글 이름으로 바뀌었다)
+        # 다시 캡처 필요: 9-audit (행위·대상·항목 이름과 요청 참조의 종류가 한글로 바뀌었다)
         screenshot: 9-audit
         marks:
           - { key: table, step: 3 }
@@ -1515,7 +1522,7 @@ chapters:
           - "오른쪽 열이 보이지 않으면 표를 옆으로 밀어 봅니다."
         notes:
           # 출처: docs/ux/screen-spec-draft.md §9.6(Audit Log 표시 이름), frontend/src/admin/auditTerms.ts
-          - "행위·대상·바뀐 항목은 한글로 보이며, 일부 값은 시스템 표기 그대로입니다. 문의할 때는 「요청 참조」를 알려 줍니다."
+          - "행위·대상·항목 이름과 요청 참조의 종류는 한글로 보이고, 일부 바뀐 값은 시스템 값 그대로입니다. 문의할 때는 「요청 참조」를 알려 줍니다."
 
   # ============================================================ 10 자주 묻는 질문·알려진 한계
   - no: 10
