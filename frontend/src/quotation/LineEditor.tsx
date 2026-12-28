@@ -39,6 +39,8 @@ export interface LineEditorProps {
   api: ApiClient;
   quotationId: string;
   rev: QuotationRevisionDetail;
+  /** 이 화면에서 내가 저장한 개정(견적 조건 수정). 표의 version 바로 다음 것이면 표가 이어 받는다 */
+  ownWrite?: QuotationRevisionDetail | null;
   /** 저장 성공 — 화면이 견적·목록 캐시를 다시 읽는다(토스트는 이 편집기가 띄운다) */
   onSaved: (saved: QuotationRevisionDetail) => Promise<void> | void;
   /** 412 `최신 내용 불러오기` — 최신 견적을 다시 읽는다 */
@@ -68,15 +70,20 @@ function nextAfterSave(): HTMLElement | null {
   return h;
 }
 
-export function LineEditor({ api, quotationId, rev, onSaved, onReload, onNextAction, maxLines = MAX_LINES, headerSlot, noteSlot, onChanges }: LineEditorProps) {
+/** 폼에 담긴 값이 어느 개정의 어느 version에서 왔는지 */
+const stampOf = (r: QuotationRevisionDetail) => `${r.id}:${r.version}`;
+
+export function LineEditor({ api, quotationId, rev, ownWrite, onSaved, onReload, onNextAction, maxLines = MAX_LINES, headerSlot, noteSlot, onChanges }: LineEditorProps) {
   const toast = useToast();
-  const currency = rev.currency;
-  const initial = useMemo<Values>(() => ({ lines: rev.lines.map(editLineOf) }), [rev]);
+  /** 입력의 바탕이 된 개정. 저장 대상(개정 번호)과 If-Match는 늘 이것이다 — 고친 입력이 있으면 다시 읽어도 바꾸지 않는다 */
+  const [base, setBase] = useState(rev);
+  const currency = base.currency;
+  const initial = useMemo<Values>(() => ({ lines: base.lines.map(editLineOf) }), [base]);
   const form = useAppForm<Values, QuotationRevisionDetail>({
     defaultValues: initial,
-    // 이 값이 If-Match가 되는 개정 version — 폼 옵션은 매 렌더 최신 값을 읽는다(useAppForm)
-    prepare: (v) => preparePutLines(api, revisionRef(quotationId, rev), { lines: v.lines.map(toLineIn) }),
+    prepare: (v) => preparePutLines(api, revisionRef(quotationId, base), { lines: v.lines.map(toLineIn) }),
     onSuccess: async (res) => {
+      setBase(res.data); // 내 저장의 응답이 다음 저장의 바탕이다
       await onSaved(res.data);
       toast('견적을 저장했습니다.');
     },
@@ -93,18 +100,22 @@ export function LineEditor({ api, quotationId, rev, onSaved, onReload, onNextAct
   });
 
   // ---------------------------------------------------------------- 기준(저장된 값) 동기화
-  // 개정이 바뀌어(저장 성공·다른 개정) 서버 값이 달라지면, 입력이 없을 때만 폼을 서버 값으로 맞춘다 — 입력 중인 내용은 지우지 않는다.
-  const applied = useRef(rev.version);
+  // 고친 입력이 없을 때만 다시 읽은 개정을 따라간다. 같은 개정의 옛 응답(내 저장보다 앞선 것)으로는 되돌아가지 않는다.
   const dirty = methods.formState.isDirty;
+  const followed = rev.id !== base.id || rev.version >= base.version ? rev : base;
+  if (!dirty && followed !== base) setBase(followed);
+  // 내가 견적 조건을 저장해 version이 하나 올랐다(행은 그대로). 그 사이 남의 저장이 있었다면 번호가 이어지지 않는다
+  else if (ownWrite && ownWrite.id === base.id && ownWrite.version === base.version + 1) setBase(ownWrite);
+  const applied = useRef(stampOf(rev));
   useEffect(() => {
-    if (dirty || applied.current === rev.version) return;
-    applied.current = rev.version;
-    methods.reset({ lines: rev.lines.map(editLineOf) });
-  }, [dirty, rev, methods]);
+    if (dirty || applied.current === stampOf(base)) return;
+    applied.current = stampOf(base);
+    methods.reset({ lines: base.lines.map(editLineOf) });
+  }, [dirty, base, methods]);
 
-  const baselineRows = useMemo(() => rev.lines.map(editLineOf), [rev]);
-  const baseline = useMemo(() => baselineOf(rev, baselineRows), [rev, baselineRows]);
-  const calc = useLineCalc({ api, quotationId, revisionNo: rev.revisionNo, rows, baseline });
+  const baselineRows = useMemo(() => base.lines.map(editLineOf), [base]);
+  const baseline = useMemo(() => baselineOf(base, baselineRows), [base, baselineRows]);
+  const calc = useLineCalc({ api, quotationId, revisionNo: base.revisionNo, rows, baseline });
 
   // 계산 오류 → 칸 아래(수량·단가·할인). 그 밖의 칸(품목 등) 오류는 행의 품목 줄 아래. 입력이 바뀌면(계산 중) 이전 오류는 걷는다
   const rowKeys = rows.map((r) => r.key).join('|');
@@ -196,7 +207,8 @@ export function LineEditor({ api, quotationId, rev, onSaved, onReload, onNextAct
       await form.reload(); // 최신 견적을 다시 읽는다
       // 확인했으므로 내 변경을 버리고 서버의 최신 행으로 바꾼다
       const latest = latestRev.current;
-      applied.current = latest.version;
+      applied.current = stampOf(latest);
+      setBase(latest);
       methods.reset({ lines: latest.lines.map(editLineOf) });
     } finally {
       setReloading(false);

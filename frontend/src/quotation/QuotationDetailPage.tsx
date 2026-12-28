@@ -199,6 +199,8 @@ function Loaded({
   const [unsaved, setUnsaved] = useState(0);
   const onChanges = useCallback((n: number) => setUnsaved(n), []);
   const flow = useModalFlow<Flow>();
+  /** 이 화면에서 저장한 견적 조건의 응답 — 고치던 품목 표가 그 version을 이어 받는다 */
+  const [ownWrite, setOwnWrite] = useState<QuotationRevisionDetail | null>(null);
   const canOpenIntegration = useCanOpenIntegration();
   const erp = useErpStatusRefresh({
     api,
@@ -409,6 +411,7 @@ function Loaded({
                 onReload={reload}
                 onNextAction={onNextAction}
                 onSaved={reload}
+                ownWrite={ownWrite}
                 onOpenRevise={() => qa.flow.open("revise")}
                 onEdit={() => flow.open("edit")}
                 headerSlot={headerSlot}
@@ -435,7 +438,10 @@ function Loaded({
           rev={rev}
           returnFocus={flow.returnFocus}
           onClose={flow.close}
-          onDone={flow.close}
+          onDone={(saved) => {
+            setOwnWrite(saved);
+            flow.close();
+          }}
         />
       )}
       {qa.dialogs}
@@ -514,6 +520,7 @@ function DocumentTab({
   rev,
   api,
   tz,
+  ownWrite,
   onReload,
   onSaved,
   onNextAction,
@@ -528,6 +535,7 @@ function DocumentTab({
   api: ApiClient;
   tz?: string;
   onReload: () => Promise<void>;
+  ownWrite: QuotationRevisionDetail | null;
   onSaved: () => Promise<void>;
   onNextAction: (a: ErrorAction, e: unknown) => void;
   onOpenRevise: () => void;
@@ -551,7 +559,9 @@ function DocumentTab({
     },
     [onChanges],
   );
-  const showEditor = wide && (editable || (pending > 0 && editedKey === revKey));
+  // 최신 개정을 보던 중 남이 새 개정을 만들어도(`?rev` 없이 따라간 것) 고치던 표는 남긴다. 옛 개정을 골라 보면 내린다
+  const followed = rev.isLatest && !!editedKey?.startsWith(`${detail.id}:`);
+  const showEditor = wide && (editable || (pending > 0 && (editedKey === revKey || followed)));
   const update = rev.availableActions.find((a) => a.action === "update");
   const updateReason =
     update && !update.enabled ? describeReason(update.reasonCode) : null;
@@ -592,9 +602,11 @@ function DocumentTab({
       </section>
       {showEditor ? (
         <LineEditor
+          key={detail.id}
           api={api}
           quotationId={detail.id}
           rev={rev}
+          ownWrite={ownWrite}
           onSaved={() => onSaved()}
           onReload={onReload}
           onNextAction={onNextAction}
