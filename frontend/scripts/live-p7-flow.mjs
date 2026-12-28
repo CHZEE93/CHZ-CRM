@@ -1529,7 +1529,75 @@ async function sectionWBody() {
       },
       other: () => ok(o, 'PATCH', `/opportunities/${opp.id}`, { name: `W남의 이름 ${tag}` }, `/opportunities/${opp.id}`),
       read: async () => (await ok(o, 'GET', `/opportunities/${opp.id}`)).stage.id,
+      // 412를 받아도 사유 창과 적은 사유가 남고, 불러온 뒤 같은 창에서 저장된다
+      retry: {
+        afterReload: async () => {
+          await sleep(1500);
+          const reason = await lastLayer(p).locator('textarea').first().inputValue({ timeout: 2000 }).catch(() => null);
+          check(reason === 'H-DOC-1', `역행 사유 창: 412 뒤 불러와도 적은 사유 ${reason === 'H-DOC-1' ? '그대로' : `없음(${reason})`}`);
+        },
+      },
     });
+  }
+
+  // ── Lead 단계 이동 확인 창: 연 때의 version으로만 간다. 불러온 뒤 다시 열어 옮긴다
+  {
+    const lead = await ok(o, 'POST', '/leads', { companyName: `W리드 ${tag}`, contactName: '송하준' });
+    const openMove = () => p.locator('[data-slot="stage-bar"] [data-stage-id="CONTACTING"]').click();
+    await held(p, {
+      label: 'Lead 단계 이동',
+      open: async () => {
+        await p.goto(`${base}/leads/${lead.id}`, { waitUntil: 'networkidle' });
+        await openMove();
+        await lastLayer(p).waitFor();
+      },
+      other: () => ok(o, 'PATCH', `/leads/${lead.id}`, { contactName: '남의 담당' }, `/leads/${lead.id}`),
+      read: async () => (await ok(o, 'GET', `/leads/${lead.id}`)).status,
+      retry: { afterReload: async () => { await sleep(1500); await openMove(); } },
+    });
+  }
+
+  // ── 상품·단계 수정: 412 뒤 불러와 저장해도 내가 고치지 않은 칸은 남의 값이 남는다
+  {
+    const made = await ok(a2, 'POST', '/products', { code: `WE${tag}`.toUpperCase(), name: `W수정상품 ${tag}`, type: 'GOODS', uomId: uom, basePrice: '1000', isSellable: true });
+    const now = () => ok(a2, 'GET', `/products/${made.id}`);
+    await held(a, {
+      label: '상품 수정',
+      open: async () => {
+        await a.goto(`${base}/products/${made.id}`, { waitUntil: 'networkidle' });
+        await a.getByRole('button', { name: '수정', exact: true }).click();
+        await lastLayer(a).getByLabel(/명칭/).fill(`W내 상품명 ${tag}`);
+      },
+      other: () => ok(a2, 'PATCH', `/products/${made.id}`, { basePrice: '2000' }, `/products/${made.id}`),
+      read: now,
+      retry: {},
+    });
+    if (!process.env.CRM_FLOW_W || new RegExp(process.env.CRM_FLOW_W).test('상품 수정')) {
+      const after = await now();
+      check(after.name === `W내 상품명 ${tag}` && Number(after.basePrice) === 2000, `상품 수정 412 → 불러오기 → 저장: 명칭 "${after.name}", 남이 바꾼 기준가 ${after.basePrice}`);
+    }
+
+    const label = `W수${tag}`.slice(0, 30);
+    const mine = `W내${tag}`.slice(0, 30);
+    const created = await ok(a2, 'POST', '/admin/pipeline/stages', { label, allowsQuoteSend: false }, '/admin/pipeline');
+    const id = created.stages.find((x) => x.label === label).id;
+    const stageNow = async () => (await ok(a2, 'GET', '/admin/pipeline')).stages.find((x) => x.id === id);
+    await held(a, {
+      label: '단계 수정',
+      open: async () => {
+        await a.goto(`${base}/admin/pipeline`, { waitUntil: 'networkidle' });
+        await a.locator(`tr[data-row-id="${id}"] [data-action="update"]`).click();
+        await lastLayer(a).getByLabel(/표시명/).fill(mine);
+      },
+      other: () => ok(a2, 'PATCH', `/admin/pipeline/stages/${id}`, { allowsQuoteSend: true }, '/admin/pipeline'),
+      read: stageNow,
+      retry: {},
+    });
+    if (!process.env.CRM_FLOW_W || new RegExp(process.env.CRM_FLOW_W).test('단계 수정')) {
+      const after = await stageNow();
+      check(after.label === mine && after.allowsQuoteSend === true, `단계 수정 412 → 불러오기 → 저장: 표시명 "${after.label}", 남이 켠 견적 발송 ${after.allowsQuoteSend}`);
+    }
+    await ok(a2, 'POST', `/admin/pipeline/stages/${id}/actions/deactivate`, undefined, '/admin/pipeline');
   }
 
   // ── 운영 관리자 화면
