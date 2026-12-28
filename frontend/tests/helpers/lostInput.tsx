@@ -203,6 +203,8 @@ export interface SaveResult {
   alert: boolean;
   /** 저장 뒤 대상을 다시 읽은 횟수 */
   reads: number;
+  /** 창이 내려간 뒤 다른 화면에 갔다가 뒤로 왔을 때 되살아난 것(없어야 한다) */
+  back: string[];
 }
 
 const settle = (ms: number) => pause(ms);
@@ -215,6 +217,7 @@ export async function runSave(s: Surface, c: SaveCase): Promise<SaveResult> {
   const { writeMs = 80, readMs = 120, meMs = 100 } = c;
   let refused = false;
   let reads = 0;
+  let id: string | undefined;
   const me = () => ({
     user: { id: s.userId ?? (role === 'SALES_REP' ? 'u-eunsol' : 'u-manager'), email: 'a@example.invalid', displayName: '지' },
     company: { id: 'c', name: '테스트' },
@@ -236,6 +239,8 @@ export async function runSave(s: Surface, c: SaveCase): Promise<SaveResult> {
       if (refused) await wait(meMs);
       return json(me());
     }
+    // 대상의 id — 캐시에 옛 내용이 남았는지 볼 때 쓴다(설정 같은 단일 문서는 id가 없다)
+    if (get && s.target.test(p)) id ??= s.target.exec(p)![0].split('/').filter(Boolean)[1];
     if (arm && !get) {
       await wait(writeMs);
       refused = true;
@@ -249,7 +254,7 @@ export async function runSave(s: Surface, c: SaveCase): Promise<SaveResult> {
     }
     return inner(input, init);
   }) as typeof fetch);
-  const { user, field, state, button, submit } = await fill(s, c.noInput);
+  const { user, qc, router, field, state, button, submit } = await fill(s, c.noInput);
   const typedBefore = state();
   const window_ = button!.closest('.c-layer') ?? button!;
   arm = true;
@@ -265,12 +270,28 @@ export async function runSave(s: Surface, c: SaveCase): Promise<SaveResult> {
   const notices = document.body.textContent!.split(INPUT_LOST_TEXT).length - 1;
   // 창 안(창) 또는 화면 안 편집의 저장 줄 옆
   const alert = kept && !!document.querySelector('.c-layer [role="alert"], main [role="alert"]');
-  return { kept, notices, alert, reads };
+  const back: string[] = [];
+  if (!kept && c.after !== 200) {
+    const look = (when: string) => {
+      if (window_.isConnected || (field?.isConnected ?? false)) back.push(`${when}: 옛 창`);
+      if (typed.length >= 5 && [...document.querySelectorAll<HTMLInputElement>('input, textarea')].some((i) => i.value === typed)) back.push(`${when}: 입력값`);
+      if (document.body.textContent!.includes(INPUT_LOST_TEXT)) back.push(`${when}: 미저장 줄`);
+      const cached = qc.getQueryCache().findAll({ predicate: (q) => q.queryKey[1] === 'detail' && id !== undefined && q.queryKey[2] === id && q.state.data !== undefined });
+      if (cached.length) back.push(`${when}: 캐시의 옛 내용`);
+    };
+    await act(async () => void (await router.navigate('/')));
+    await settle(100);
+    await act(async () => void (await router.navigate(-1)));
+    look('돌아온 직후');
+    await settle(readMs + 200);
+    look('다시 읽은 뒤');
+  }
+  return { kept, notices, alert, reads, back };
 }
 
 /** 창을 열고(이미 건 가짜 서버로) 필수 칸을 채워 제출할 수 있게 한다 */
 async function fill(s: Surface, noInput?: boolean) {
-  const { user, qc } = await open(s);
+  const { user, qc, router } = await open(s);
   const layers = () => document.querySelectorAll('.c-layer').length;
   const scope = () => [...document.querySelectorAll<HTMLElement>('.c-layer')].at(-1) ?? document.querySelector<HTMLElement>('main')!;
   const SUBMIT = '[data-action="submit"], [data-action="save-lines"], [data-action="save-company"], button[type="submit"]';
@@ -319,7 +340,7 @@ async function fill(s: Surface, noInput?: boolean) {
       if (confirm && !confirm.disabled) await user.click(confirm);
     }
   };
-  return { user, qc, field, state, button: button!, submit };
+  return { user, qc, router, field, state, button: button!, submit };
 }
 
 async function enter(user: ReturnType<typeof userEvent.setup>, field: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement) {
@@ -363,6 +384,7 @@ export function describeSaveRefused(surfaces: readonly (Surface & { noInput?: bo
       } else {
         expect(r.kept, '옛 내용과 창이 내려가야 한다').toBe(false);
         expect(r.notices).toBe(s.noInput ? 0 : 1);
+        expect(r.back, '갔다가 돌아와도 옛 내용·입력은 보이지 않는다').toEqual([]);
       }
     });
   });
