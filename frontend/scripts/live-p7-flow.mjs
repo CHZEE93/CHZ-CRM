@@ -126,7 +126,8 @@ async function api(page, method, p, body, from) {
       const headers = { 'Content-Type': 'application/json' };
       if (me.csrfToken) headers['X-CSRF-Token'] = me.csrfToken;
       if (method === 'POST') headers['Idempotency-Key'] = crypto.randomUUID();
-      if (from) headers['If-Match'] = (await fetch(`/api/v1${from}`)).headers.get('ETag');
+      // `from`이 따옴표로 시작하면 그 값이 ETag다(단건 GET이 없는 매핑)
+      if (from) headers['If-Match'] = from.startsWith('"') ? from : (await fetch(`/api/v1${from}`)).headers.get('ETag');
       const r = await fetch(`/api/v1${p}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
       return { status: r.status, body: await r.json().catch(() => null) };
     },
@@ -949,9 +950,9 @@ const where = (p) =>
   }, LOST);
 
 /** 다른 화면에 갔다가 뒤로 온다 */
-async function leaveAndReturn(p) {
-  await p.locator('a[href="/"]').first().click();
-  await p.waitForURL((u) => u.pathname === '/');
+async function leaveAndReturn(p, to = '/') {
+  await p.locator(`a[href="${to}"]`).first().click();
+  await p.waitForURL((u) => u.pathname === to);
   // 주소만 바뀌고 화면이 아직 그려지기 전에 뒤로 가면 '나갔다 온' 것이 아니다 — 홈이 그려져 앞 화면의 줄이 사라진 것을 본다
   await p.getByText(LOST).first().waitFor({ state: 'detached' });
   await p.waitForLoadState('networkidle');
@@ -1076,7 +1077,7 @@ async function lostLineAfterRevoke() {
   await sleep(4000);
   note(`권한 제거 뒤: ${await where(p)}`);
   check((await lostCount(p)) === 1, `조회 권한 제거 뒤 4초: 미저장 줄 ${await lostCount(p)}개`);
-  await leaveAndReturn(p);
+  await leaveAndReturn(p, '/dashboard');
   check((await lostCount(p)) === 0, `갔다가 돌아온 뒤: 미저장 줄 ${await lostCount(p)}개`);
 }
 
@@ -1136,7 +1137,7 @@ async function noCodeStrings() {
   const opp = await ok(p, 'POST', '/opportunities', { accountId: acc.id, name: `H감사기회 ${tag}` });
   await ok(p, 'POST', '/quotations', { opportunityId: opp.id, validUntil: new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10) });
   const o = await userPage(operator.email);
-  const mapped = await api(o, 'PUT', `/integration/mappings/CUSTOMER/${acc.id}`, { erpId: `ERP-H-${tag}` });
+  const mapped = await api(o, 'PUT', `/integration/mappings/CUSTOMER/${acc.id}`, { erpId: `ERP-H-${tag}` }, '"0"');
   note(`ERP 매핑 등록 → ${mapped.status} ${mapped.status >= 300 ? JSON.stringify(mapped.body?.errors) : ''}`);
   const a = await userPage(ADMIN);
   await a.goto(`${base}/admin/audit-log`, { waitUntil: 'networkidle' });
