@@ -400,30 +400,29 @@ function StageModal({
 }) {
   // If-Match는 창을 연 때의 버전 — 그사이 다른 관리자가 고치면 412가 나고, `최신 내용 불러오기` 뒤에만 새 버전을 쓴다(입력은 그대로)
   const base = useRef(pipeline);
-  const sent = useRef(stage);
+  // 바뀐 칸은 창을 연 때의 값과 비교한다 — 고치지 않은 칸은 보내지 않는다
+  const [initial] = useState(() => ({ label: stage?.label ?? '', allowsQuoteSend: stage?.allowsQuoteSend ?? false }));
   // 성공·실패처럼 보호된 단계인지는 서버가 준 사유 코드로만 안다
   const locked = !!stage?.availableActions.some((a) => a.reasonCode === 'STAGE_PROTECTED');
 
   const form = useAppForm<Values, Pipeline>({
-    defaultValues: { label: stage?.label ?? '', allowsQuoteSend: stage?.allowsQuoteSend ?? false },
+    defaultValues: initial,
     prepare: (v) => {
-      const cur = sent.current;
-      if (!cur) return prepareCreateStage(api, base.current, { label: v.label.trim(), allowsQuoteSend: v.allowsQuoteSend });
-      return preparePatchStage(api, base.current, cur.id, {
-        ...(v.label.trim() !== cur.label ? { label: v.label.trim() } : {}),
-        ...(v.allowsQuoteSend !== cur.allowsQuoteSend ? { allowsQuoteSend: v.allowsQuoteSend } : {}),
+      if (!stage) return prepareCreateStage(api, base.current, { label: v.label.trim(), allowsQuoteSend: v.allowsQuoteSend });
+      return preparePatchStage(api, base.current, stage.id, {
+        ...(v.label.trim() !== initial.label ? { label: v.label.trim() } : {}),
+        ...(v.allowsQuoteSend !== initial.allowsQuoteSend ? { allowsQuoteSend: v.allowsQuoteSend } : {}),
       });
     },
     onSuccess: (res, v) => onSaved(res, v.label.trim()),
     onReload: async () => {
       base.current = await latest();
-      if (stage) sent.current = base.current.stages.find((s) => s.id === stage.id) ?? sent.current;
     },
   });
 
   // 앞뒤 공백만 더한 것은 바뀐 것이 아니다(서버가 자른다)
   const [label, quoteSend] = useWatch({ control: form.methods.control, name: ['label', 'allowsQuoteSend'] });
-  const unchanged = !!stage && (!form.dirty || (label.trim() === stage.label && quoteSend === stage.allowsQuoteSend));
+  const unchanged = !!stage && (!form.dirty || (label.trim() === initial.label && quoteSend === initial.allowsQuoteSend));
 
   return (
     <ModalForm

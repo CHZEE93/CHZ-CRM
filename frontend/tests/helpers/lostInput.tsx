@@ -148,7 +148,7 @@ export async function run(s: Surface, trigger: Trigger | null, opts: { saveStatu
 
 
 /** 화면을 그리고 `open`의 것을 차례로 누른다. 가짜 서버(`fetch`)는 부르는 쪽이 건다 */
-async function open(s: Surface) {
+export async function open(s: Surface) {
   const qc = createQueryClient();
   const user = userEvent.setup();
   const router = createMemoryRouter(buildRoutes(), { initialEntries: [s.path] });

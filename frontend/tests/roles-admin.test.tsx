@@ -5,6 +5,7 @@
  */
 import { describeLostSurvivesRecheck, describeSaveRefused, describeSaveRefusedReshaped, run, type Surface, type Trigger } from './helpers/lostInput';
 import { describeHeldTarget } from './helpers/heldTarget';
+import { describeReloadUntouched } from './helpers/reloadUntouched';
 import { fetchOf } from './helpers/appEnv';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -1237,4 +1238,20 @@ describe('남이 먼저 저장한 뒤(forms/basis.ts)', () => {
 
 describe('남이 먼저 저장한 뒤 — 입력 없는 확인 창', () => {
   describeHeldTarget([{ name: '역할 비활성', path: '/admin/roles?role=r-custom', open: ['[data-action="deactivate"]'], read: 'admin.role.manage', target: /roles/, server: () => { const srv = fakeServer(); srv.role('r-custom').availableActions = [{ action: 'deactivate', enabled: true, reasonCode: null }]; return fetchOf(srv.handle); }, role: 'ADMIN' as const, noInput: true }]);
+});
+
+describe('412 뒤 불러오고 저장 — 고치지 않은 칸', () => {
+  const base = { path: '/admin/roles?role=r-custom', read: 'admin.role.manage', target: /roles/, server: () => fetchOf(fakeServer().handle), role: 'ADMIN' as const };
+  describeReloadUntouched([
+    {
+      ...base, name: '역할 이름(적었다가 되돌림)', open: ['이름 변경'], mine: [['[name="name"]', '내 이름']], revert: ['[name="name"]', '지원 담당'],
+      others: (o) => void (o.id === 'r-custom' && (o.name = '남의 이름')),
+      check: (b) => expect(b.name).not.toBe('지원 담당'),
+    },
+    {
+      ...base, name: '역할 권한 편집표', open: [], mine: [['tr[data-permission="lead.read"] select', 'COMPANY']],
+      others: (o) => void (o.permission === 'opportunity.read' && 'grants' in o && (o.grants = [{ scope: 'COMPANY', accessLevel: 'FULL' }])),
+      check: (b) => expect(b.permissions).toEqual(expect.arrayContaining([{ permission: 'lead.read', scope: 'COMPANY' }, { permission: 'opportunity.read', scope: 'COMPANY' }])),
+    },
+  ]);
 });

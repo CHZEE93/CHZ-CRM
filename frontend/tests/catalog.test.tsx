@@ -5,6 +5,7 @@
  */
 import { describeLostSurvivesRecheck, describeSaveRefused, describeSaveRefusedReshaped, run, type Surface, type Trigger } from './helpers/lostInput';
 import { describeHeldTarget } from './helpers/heldTarget';
+import { describeReloadUntouched, type Body } from './helpers/reloadUntouched';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -562,4 +563,16 @@ describe('남이 먼저 저장한 뒤(forms/basis.ts)', () => {
 
 describe('남이 먼저 저장한 뒤 — 입력 없는 확인 창', () => {
   describeHeldTarget([{ name: '상품 비활성 전환', path: `/products/${product(1).id}`, open: ['[data-action="deactivate"]'], read: 'catalog.read', target: /products/, server: () => fakeServer().fetch, role: 'ADMIN' as const, noInput: true }]);
+});
+
+describe('412 뒤 불러오고 저장 — 고치지 않은 칸', () => {
+  const base = { path: `/products/${product(1).id}`, open: ['수정'], read: 'catalog.read', target: /products/, server: () => fakeServer().fetch, role: 'ADMIN' as const };
+  const others = (values: Body) => (o: Body) => {
+    for (const [k, v] of Object.entries(values)) if (k in o) o[k] = v;
+  };
+  const only = (mine: Body) => (body: Body) => expect(body).toEqual(mine);
+  describeReloadUntouched([
+    { ...base, name: '상품 수정(명칭만)', mine: [['[name="name"]', '내 명칭']], others: others({ basePrice: '5555.0000', code: 'OTHERS', type: 'SERVICE', isSellable: false, uomId: 'uom-others', defaultTaxRateId: 'tax-others' }), check: only({ name: '내 명칭' }) },
+    { ...base, name: '상품 수정(기준가만)', mine: [['[name="basePrice"]', '7777']], others: others({ name: '남의 명칭' }), check: (b) => expect(Object.keys(b)).toEqual(['basePrice']) },
+  ]);
 });

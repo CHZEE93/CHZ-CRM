@@ -49,6 +49,7 @@ function useLatestVersion(target: ActionTarget) {
   const reload = async () => {
     const fresh = (await qc.fetchQuery({ ...detailQuery<TaskDetail>(api, TASK_RESOURCE, target.id), staleTime: 0 })).data;
     setVersion(fresh.version);
+    return fresh;
   };
   return { version, reload };
 }
@@ -195,7 +196,11 @@ export function ChangeDueDialog({ target, task, onClose, returnFocus, onDone, on
       toast(DUE_TEXT.done(target.title));
       onDone(res.data);
     },
-    onReload: reload,
+    // 412: 기한을 고치지 않았으면 최신 기한으로 바꾼다 — 그대로 눌러 남이 바꾼 기한을 되돌리지 않는다. 고쳤으면 적은 것을 둔다
+    onReload: async () => {
+      const fresh = await reload();
+      if (!form.dirty) form.methods.reset(dueValuesOf(fresh, isoToZonedLocal(fresh.dueAt, timezone)));
+    },
     onNextAction: (a, e) => a.effect === 'createFollowUp' && onTaskClosed?.(e, { followUp: true }),
   });
 
@@ -231,7 +236,7 @@ export function ReassignTaskDialog({ target, owner, onClose, returnFocus, onDone
       toast(REASSIGN_TEXT.done(target.title, res.data.owner.name ?? ''));
       onDone(res.data);
     },
-    onReload: reload,
+    onReload: async () => void (await reload()),
     onNextAction: (a, e) => a.effect === 'createFollowUp' && onTaskClosed?.(e, { followUp: true }),
   });
   const others = members.data?.filter((m) => m.userId !== owner.id) ?? [];

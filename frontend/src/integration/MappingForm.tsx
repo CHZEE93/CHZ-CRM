@@ -5,7 +5,7 @@
  * 검증은 필수 입력만 화면에서 하고 ID 형식·중복(`EXTERNAL_ID_ALREADY_LINKED`)은 서버 422가 칸 아래에 나온다.
  * 412는 입력을 유지한 채 `최신 내용 불러오기` → `current`가 새 값으로 내려오면 `현재 값` 줄이 갱신된다(screen-spec §10).
  */
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { ApiResponse } from '../api/client';
 import { ModalForm, TextField, useAppForm, type Submission } from '../forms';
 import type { FocusTarget } from '../ui/focus';
@@ -45,9 +45,12 @@ export interface MappingFormProps<T> {
 }
 
 export function MappingForm<T>({ customer, subject, registered, current, uomRequired, fromRequest, intro, prepare, mapField, onDone, onReload, onClose, returnFocus }: MappingFormProps<T>) {
+  // 저장은 전체 교체라, 고치지 않은 칸(연 때 값 그대로)에는 지금 값(412 뒤 불러온 값)을 담는다
+  const [initial] = useState(current);
+  const toSend = (id: string, uom: string) => ({ erpId: id.trim() === initial.erpId ? current.erpId : id.trim(), erpUom: uom.trim() === initial.erpUom ? current.erpUom : uom.trim() });
   const form = useAppForm<Values, T>({
-    defaultValues: { erpCustomerId: current.erpId, erpItemId: current.erpId, erpUom: current.erpUom },
-    prepare: (v) => prepare({ erpId: (customer ? v.erpCustomerId : v.erpItemId).trim(), erpUom: v.erpUom.trim() }),
+    defaultValues: { erpCustomerId: initial.erpId, erpItemId: initial.erpId, erpUom: initial.erpUom },
+    prepare: (v) => prepare(toSend(customer ? v.erpCustomerId : v.erpItemId, v.erpUom)),
     onSuccess: (res) => onDone(res),
     onReload: async () => {
       await onReload();
@@ -55,7 +58,8 @@ export function MappingForm<T>({ customer, subject, registered, current, uomRequ
     mapField,
   });
   const v = form.methods.watch();
-  const unchanged = customer ? v.erpCustomerId.trim() === current.erpId : v.erpItemId.trim() === current.erpId && v.erpUom.trim() === current.erpUom;
+  const next = toSend(customer ? v.erpCustomerId : v.erpItemId, v.erpUom);
+  const unchanged = next.erpId === current.erpId && (customer || next.erpUom === current.erpUom);
   const verb = registered ? '정정' : '등록';
   return (
     <ModalForm

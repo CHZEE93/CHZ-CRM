@@ -5,6 +5,7 @@
  */
 import { describeLostSurvivesRecheck, describeSaveRefused, describeSaveRefusedReshaped, run, type Surface, type Trigger } from './helpers/lostInput';
 import { describeHeldTarget } from './helpers/heldTarget';
+import { describeReloadUntouched } from './helpers/reloadUntouched';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -637,4 +638,12 @@ describe('남이 먼저 저장한 뒤(forms/basis.ts)', () => {
 
 describe('남이 먼저 저장한 뒤 — 입력 없는 확인 창', () => {
   describeHeldTarget([{ name: '단계 비활성', path: '/admin/pipeline', open: ['tr[data-row-id="s2"] [data-action="deactivate"]'], read: 'admin.pipeline.manage', target: /pipeline/, server: () => fakeServer().fetch, role: 'ADMIN' as const, noInput: true }]);
+});
+
+describe('412 뒤 불러오고 저장 — 고치지 않은 칸', () => {
+  const base = { path: '/admin/pipeline', open: ['tr[data-row-id="s1"] [data-action="update"]'], read: 'admin.pipeline.manage', target: /pipeline/, server: () => fakeServer().fetch, role: 'ADMIN' as const };
+  describeReloadUntouched([
+    { ...base, name: '단계 수정(표시명만)', mine: [['[name="label"]', '내 단계']], others: (o) => void ('allowsQuoteSend' in o && (o.allowsQuoteSend = !o.allowsQuoteSend)), check: (b) => expect(b).toEqual({ label: '내 단계' }) },
+    { ...base, name: '단계 수정(발송 가능만)', mine: [['[name="allowsQuoteSend"]']], others: (o) => void ('allowsQuoteSend' in o && o.id === 's1' && (o.label = '남의 단계')), check: (b) => expect(Object.keys(b)).toEqual(['allowsQuoteSend']) },
+  ]);
 });
