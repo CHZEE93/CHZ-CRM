@@ -120,7 +120,11 @@ export function MappingDialog({ detail: live, target, onClose, onDone, onReload,
       }
       mapField={mapMappingField}
       onDone={(res) => onDone(res.data)}
-      onReload={() => reload(onReload)}
+      onReload={async () => {
+        const fresh = await reload(onReload);
+        const mapping = line && fresh.lines.find((l) => l.lineNo === line.lineNo)?.mapping;
+        return { erpId: (customer ? fresh.customerMapping.erpCustomerId : mapping?.erpItemId) ?? '', erpUom: mapping?.erpUom ?? '' };
+      }}
       onClose={onClose}
       returnFocus={returnFocus}
     />

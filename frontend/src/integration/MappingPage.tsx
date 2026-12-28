@@ -139,6 +139,7 @@ export function MappingPage() {
       const latest = res.data.items.find((m) => m.id === current.id);
       if (latest) setEditing(latest);
       await invalidate();
+      return latest && { erpId: latest.erpId ?? '', erpUom: latest.erpUom ?? '' };
     } catch (e) {
       toast(describeError(e).message, { tone: 'error' });
     }

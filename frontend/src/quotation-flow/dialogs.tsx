@@ -203,7 +203,7 @@ export function SendRecordDialog({ revision: live, onClose, onDone, onReload, re
         ...(v.channel.trim() ? { channel: v.channel.trim() } : {}),
       }),
     onSuccess: (res) => onDone(res.data),
-    onReload: () => reload(onReload),
+    onReload: async () => void (await reload(onReload)),
   });
   return (
     <ModalForm form={form} title={FLOW_TEXT.sendTitle(revisionName(revision))} submitLabel="발송 기록" pendingLabel="기록 중…" onClose={onClose} returnFocus={returnFocus} intro={<p className="p-hint">{FLOW_TEXT.sendHint}</p>}>
