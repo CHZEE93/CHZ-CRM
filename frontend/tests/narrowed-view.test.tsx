@@ -185,6 +185,40 @@ describe.each(CASES)('$name 수정 창과 요약 보기', (c) => {
     expect(lines()).toBe(1);
   });
 
+  it('저장 403으로 창이 남은 뒤 남이 저장해도, 다시 누른 저장은 처음 version이라 412(덮지 않는다)', async () => {
+    const server = createFakeCustomerServer({ role: 'manager' });
+    const sent: (string | null)[] = [];
+    const app = await boot(c.path, ((input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'PATCH') sent.push(new Headers(init.headers).get('If-Match'));
+      return server.fetch(input, init);
+    }) as typeof fetch, c.target, c.read);
+    await app.user.click(await screen.findByRole('button', { name: '수정' }));
+    const field = (await el('.c-layer input[type="text"], .c-layer input:not([type])')) as HTMLInputElement;
+    await app.user.type(field, 'QAINPUT');
+
+    app.world.write = { status: 403, ms: 20 };
+    await app.user.click(await el('.c-layer [data-action="submit"]'));
+    await pause(400);
+    expect(field.isConnected, '수정 권한만 빠지면 창이 남는다').toBe(true);
+
+    // 남이 먼저 저장
+    const url = `/api/v1${c.path}`;
+    const tag = (await server.fetch(url)).headers.get('ETag')!;
+    const other = await server.fetch(url, { method: 'PATCH', headers: { 'Content-Type': 'application/json', 'If-Match': tag, 'X-CSRF-Token': 't' }, body: JSON.stringify({ name: '남이 고친 이름' }) });
+    expect(other.status).toBe(200);
+    app.world.write = null;
+    await app.reread();
+    await pause(200);
+
+    await app.user.click(await el('.c-layer [data-action="submit"]'));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toBe(tag);
+    await pause(200);
+    expect(((await (await server.fetch(url)).json()) as { name: string }).name).toBe('남이 고친 이름');
+    expect(field.isConnected).toBe(true);
+    expect(document.body.textContent).toContain('최신 내용 불러오기');
+  });
+
   it.each([
     { status: 200 as const, expected: 0 },
     { status: 500 as const, expected: 1 },
