@@ -622,7 +622,7 @@ function PermissionLine({ row, rows, changes, picked, cascade, editable, disable
   return (
     <tr data-permission={row.permission} data-changed={changes[row.permission] !== undefined || undefined} data-cascaded={cascade ? (cascade.to === '' ? 'removed' : 'narrowed') : undefined}>
       <td>
-        <b>{name}</b> {name !== row.permission && <span className="p-hint">{row.permission}</span>}
+        <b>{name}</b>
         {notes.length > 0 && (
           <div id={noteId}>
             {row.notice && (

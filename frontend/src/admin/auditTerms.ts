@@ -102,6 +102,12 @@ export const ACTION_LABEL: Readonly<Record<string, string>> = {
   'code_value.delete': '코드 삭제',
 };
 
+/** 요청 참조(`종류:…:id`)의 종류 → 화면 이름 */
+export const REQUEST_REF_LABEL: Readonly<Record<string, string>> = {
+  integration_mapping: 'ERP 매핑',
+  integration_request: 'ERP 연동 요청',
+};
+
 /** 바뀐 항목의 키 → 화면 이름. 키는 `_`를 빼고 소문자로 맞춘 값(snake_case·camelCase 공용) */
 export const FIELD_LABEL: Readonly<Record<string, string>> = {
   // 공통
@@ -122,6 +128,13 @@ export const FIELD_LABEL: Readonly<Record<string, string>> = {
   leadid: 'Lead',
   opportunityid: '영업기회',
   quotationid: '견적',
+  quotenumber: '견적 번호',
+  latestrevisionno: '최신 개정 번호',
+  lateststatus: '최신 개정 상태',
+  latestexpiresat: '최신 개정 만료 시각',
+  latestsubtotal: '최신 개정 공급가액',
+  latestgrandtotal: '최신 개정 합계',
+  acceptedrevisionid: '수락된 견적 개정',
   // 고객사·담당자
   accountnumber: '고객 번호',
   namenormalized: '이름(검색용)',

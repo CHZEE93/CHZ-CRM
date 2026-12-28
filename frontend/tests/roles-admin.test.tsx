@@ -181,6 +181,8 @@ describe('목록과 편집표는 서버 응답대로', () => {
     expect(within(list).getAllByRole('link').map((a) => a.textContent)).toEqual(['운영 관리자 (1명) · 기본 역할', '영업 담당자 (3명) · 기본 역할', '지원 담당 (3명)', '단기 지원 (0명) · 비활성']);
     expect(srv.calls[0]!.path).toBe('/admin/roles?includeInactive=true');
     expect([...document.querySelectorAll('tr[data-permission]')].map((e) => e.getAttribute('data-permission'))).toEqual(table().map((r) => r.permission));
+    // 행은 이름만 보인다 — 권한 코드는 data 속성에만 있다(QA2-P7-07)
+    expect(document.querySelector('[data-slot="role-permissions"]')!.textContent).not.toMatch(/[a-z]+\.[a-z_]+/);
     expect(line('account.read').querySelector('select')).toBeNull();
     expect(line('account.read').querySelector('[data-slot="granted"]')!.textContent).toBe('본인, 기업 전체(요약만)');
     expect(line('account.read').querySelector('[data-slot="locked"]')!.textContent).toBe('고객 조회 범위는 고정입니다(가상 문구).');
