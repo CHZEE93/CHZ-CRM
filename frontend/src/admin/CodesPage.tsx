@@ -6,8 +6,9 @@
  * 수정 · 사용/사용 안 함 · 삭제(위험, 확인 창)를 서버 행위 목록대로 그린다. 시스템 코드값은 코드·메모 필수가 잠기고 삭제할 수 없다.
  * 사용 중인 코드는 삭제 대신 비활성(409 CODE_IN_USE 문구).
  */
+import { useBasis } from '../forms/basis';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import type { ApiClient } from '../api/client';
 import { describeError } from '../api/errorCatalog';
@@ -266,40 +267,53 @@ type ModalProps = {
 
 const intOrNull = (v: unknown) => (typeof v === 'string' && /^\d{1,9}$/.test(v.trim()) ? null : '순서는 0 이상의 정수로 입력해주세요.');
 
+const codeValuesOf = (v: CodeValue | null): Values => ({ code: v?.code ?? '', label: v?.label ?? '', sortOrder: String(v?.sortOrder ?? 0), requiresNote: v?.requiresNote ?? false });
+
 function CodeValueModal(props: ModalProps) {
   const { api, set, onClose, returnFocus, onSaved } = props;
   const edit = props.mode === 'edit';
   const value = edit ? props.value : null;
   const detail = useQuery({ ...valueQuery(api, set.id, value?.id ?? ''), enabled: edit });
-  const latest = useRef<CodeValue | null>(value);
   const fresh = detail.data?.data;
-  useLayoutEffect(() => {
-    if (fresh && latest.current && fresh.version > latest.current.version) latest.current = fresh;
-  });
+  // basis = 저장의 If-Match, shown = 입력의 바탕(바뀐 칸을 고르는 기준). 고친 입력이 없을 때만 다시 읽은 값을 따라간다
+  const { basis, rebase, follow } = useBasis<CodeValue | null>(fresh && value && fresh.version > value.version ? fresh : value);
+  const [shown, setShown] = useState<CodeValue | null>(value);
   const actions = resolveActions(ACTION_SPECS, withoutRedundantToggle(fresh?.availableActions, ['activate', 'deactivate']));
   const canUpdate = !edit || !fresh || fresh.availableActions.some((a) => a.action === 'update' && a.enabled);
   const locked = !!value?.isSystem;
 
   const form = useAppForm<Values, CodeValueDetail>({
-    defaultValues: { code: value?.code ?? '', label: value?.label ?? '', sortOrder: String(value?.sortOrder ?? 0), requiresNote: value?.requiresNote ?? false },
+    defaultValues: codeValuesOf(value),
     prepare: (v) => {
       if (props.mode === 'edit') {
-        const cur = latest.current!;
+        const cur = shown!;
         const body: Record<string, unknown> = {};
         if (!cur.isSystem && v.code.trim() !== cur.code) body.code = v.code.trim();
         if (v.label.trim() !== cur.label) body.label = v.label.trim();
         if (Number(v.sortOrder) !== cur.sortOrder) body.sortOrder = Number(v.sortOrder);
         if (!cur.isSystem && v.requiresNote !== cur.requiresNote) body.requiresNote = v.requiresNote;
-        return preparePatchValue(api, cur, body);
+        return preparePatchValue(api, basis!, body);
       }
       return prepareCreateValue(api, set.id, { code: v.code.trim(), label: v.label.trim(), sortOrder: Number(v.sortOrder), requiresNote: v.requiresNote });
     },
     onSuccess: (res) => onSaved(res.data),
     onReload: async () => {
       if (props.mode !== 'edit') return;
-      latest.current = await props.reload();
+      rebase(await props.reload());
     },
   });
+
+  const { methods } = form;
+  if (!form.dirty) {
+    follow();
+    if (shown !== basis) setShown(basis);
+  }
+  const applied = useRef(value?.version);
+  useEffect(() => {
+    if (form.dirty || applied.current === shown?.version) return;
+    applied.current = shown?.version;
+    methods.reset(codeValuesOf(shown));
+  }, [form.dirty, shown, methods]);
 
   return (
     <ModalForm

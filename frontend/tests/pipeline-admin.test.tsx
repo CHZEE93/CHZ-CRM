@@ -4,6 +4,7 @@
  * 가짜 서버의 `availableActions` 판정은 시험용이다(화면은 받은 목록만 그린다 — `override`로 임의 값을 주는 시험 참고).
  */
 import { describeLostSurvivesRecheck, describeSaveRefused, describeSaveRefusedReshaped, run, type Surface, type Trigger } from './helpers/lostInput';
+import { describeHeldTarget } from './helpers/heldTarget';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -628,4 +629,8 @@ describe('입력이 열린 채 대상·권한이 없어져도 입력이 남거�
   describeSaveRefused(surfaces.filter((s) => s.name !== '단계 추가'));
   describeSaveRefusedReshaped(surfaces.filter((s) => s.name !== '단계 추가'));
   describeLostSurvivesRecheck(surfaces.filter((s) => s.name !== '단계 추가'));
+});
+
+describe('남이 먼저 저장한 뒤(forms/basis.ts)', () => {
+  describeHeldTarget([{ name: '단계 이름 수정', path: '/admin/pipeline', open: ['tr[data-row-id="s1"] [data-action="update"]'], read: 'admin.pipeline.manage', target: /pipeline/, server: () => fakeServer().fetch, role: 'ADMIN' as const }]);
 });

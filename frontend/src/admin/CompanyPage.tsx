@@ -4,8 +4,9 @@
  * 영향이 큰 변경(기준 통화·시간대)은 확인 다이얼로그를 거친다. 409 BASE_CURRENCY_LOCKED · 422 INVALID_CHOICE(칸 아래) · 412(최신 내용 불러오기).
  * 기본 정보를 바꿔도 다른 화면의 기업 설정(`/auth/me`)은 새로 고침한 뒤 반영된다 — 저장 토스트에 알린다.
  */
+import { useBasis } from '../forms/basis';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ApiClient, ApiResponse } from '../api/client';
 import { describeError } from '../api/errorCatalog';
 import type { AdminCompanyOut, CompanyPatchIn } from '../api/generated';
@@ -59,43 +60,57 @@ export function CompanyPage() {
   return <Loaded c={c} api={api} />;
 }
 
+const valuesOf = (c: AdminCompanyOut): Values => ({ name: c.name, timezone: c.timezone, baseCurrency: c.baseCurrency });
+
 function Loaded({ c, api }: { c: AdminCompanyOut; api: ApiClient }) {
   const qc = useQueryClient();
   const toast = useToast();
   const flow = useModalFlow<'confirm'>();
-  const latest = useRef(c);
-  useLayoutEffect(() => {
-    latest.current = c;
-  });
+  // basis = 저장의 If-Match, shown = 입력의 바탕(바뀐 칸을 고르는 기준). 고친 입력이 없을 때만 다시 읽은 값을 따라간다
+  const { basis, rebase, follow } = useBasis(c);
+  const [shown, setShown] = useState(c);
   const tzOptions = useMemo(() => timezoneOptions(c.timezone), [c.timezone]);
   const canEdit = !!resolveActions(SPEC, c.availableActions).primary;
 
   const form = useAppForm<Values, AdminCompanyOut>({
-    defaultValues: { name: c.name, timezone: c.timezone, baseCurrency: c.baseCurrency },
+    defaultValues: valuesOf(c),
     prepare: (v) => {
-      const cur = latest.current;
+      const cur = shown;
       const body: CompanyPatchIn = {};
       if (v.name.trim() !== cur.name) body.name = v.name.trim();
       if (v.timezone !== cur.timezone) body.timezone = v.timezone;
       const currency = v.baseCurrency.trim().toUpperCase();
       if (currency !== cur.baseCurrency) body.baseCurrency = currency;
-      const send = (): Promise<ApiResponse<AdminCompanyOut>> => api.patch<AdminCompanyOut>(`/${RESOURCE}`, cur, body);
+      const send = (): Promise<ApiResponse<AdminCompanyOut>> => api.patch<AdminCompanyOut>(`/${RESOURCE}`, basis, body);
       return { send, resend: send, canResend: false };
     },
     onSuccess: (res) => {
+      rebase(res.data);
       qc.setQueryData(companyQuery(api).queryKey, res);
       toast('기업 설정을 저장했습니다. 다른 화면에는 새로 고침한 뒤 반영됩니다.');
     },
     onReload: async () => {
       const fresh = await qc.fetchQuery({ ...companyQuery(api), staleTime: 0 });
-      latest.current = fresh.data;
-      qc.setQueryData(companyQuery(api).queryKey, fresh); // 내 입력은 그대로 — 저장하면 최신 버전으로 보낸다
+      rebase(fresh.data); // 내 입력은 그대로 — 저장하면 최신 버전으로 보낸다
+      qc.setQueryData(companyQuery(api).queryKey, fresh);
     },
   });
 
-  const vals = form.methods.watch();
-  const currencyChanged = vals.baseCurrency.trim().toUpperCase() !== c.baseCurrency;
-  const timezoneChanged = vals.timezone !== c.timezone;
+  const { methods } = form;
+  if (!form.dirty) {
+    follow();
+    if (shown !== basis) setShown(basis);
+  }
+  const applied = useRef(c.version);
+  useEffect(() => {
+    if (form.dirty || applied.current === shown.version) return;
+    applied.current = shown.version;
+    methods.reset(valuesOf(shown));
+  }, [form.dirty, shown, methods]);
+
+  const vals = methods.watch();
+  const currencyChanged = vals.baseCurrency.trim().toUpperCase() !== shown.baseCurrency;
+  const timezoneChanged = vals.timezone !== shown.timezone;
   const dirty = form.dirty;
 
   const save = () => {

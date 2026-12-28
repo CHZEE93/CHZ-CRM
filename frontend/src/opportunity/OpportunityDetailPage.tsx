@@ -10,6 +10,7 @@
  *   패널   고객사 · 담당자
  * 상태 영역: `opportunity-detail`(불러오는 중·오류·없음), `opportunity-stage-history`. 오류: 전이 거부는 헤더 아래 빨강 한 줄(원인 + 조치 + 요청 참조).
  */
+import { useBasis } from '../forms/basis';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useParams } from 'react-router';
@@ -130,6 +131,9 @@ function Loaded({ d, api, crumbs, recordNav }: { d: OpportunityDetail; api: ApiC
   const [moving, setMoving] = useState(false);
   const [moveError, setMoveError] = useState<unknown>(null);
   const [moveDialogError, setMoveDialogError] = useState<unknown>(null);
+  // 단계 변경 창은 연 때의 영업기회를 붙든다
+  const { basis: moveTarget, follow } = useBasis(d);
+  if (!move) follow();
   // 신규 견적이 409(이미 계보가 있음)일 때 `기존 견적 열기` — 창을 먼저 내린 뒤 이동한다(<Navigate>는 창이 사라진 커밋의 효과로 이동)
   const [existingQuotation, setExistingQuotation] = useState<string | null>(null);
 
@@ -158,7 +162,7 @@ function Loaded({ d, api, crumbs, recordNav }: { d: OpportunityDetail; api: ApiC
     setMoveDialogError(null);
     try {
       // If-Match = 지금 보고 있는 상세의 version, 멱등 키는 새로(FE-03b prepareAction)
-      await prepareOpportunityAction(api, d, 'change-stage', { stageId: req.to.id, ...(input.reason ? { reason: input.reason } : {}) }).send();
+      await prepareOpportunityAction(api, moveTarget, 'change-stage', { stageId: req.to.id, ...(input.reason ? { reason: input.reason } : {}) }).send();
       await qc.invalidateQueries({ queryKey: ['opportunities'] });
       setMove(null);
       toast(`'${req.to.label}' 단계로 이동했습니다.`);

@@ -4,6 +4,7 @@
  * 화면이 응답의 값만 따르는지 보려고 값을 바꿔 가며 준다.
  */
 import { describeLostSurvivesRecheck, describeSaveRefused, describeSaveRefusedReshaped, run, type Surface, type Trigger } from './helpers/lostInput';
+import { describeHeldTarget } from './helpers/heldTarget';
 import { fetchOf } from './helpers/appEnv';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -1223,4 +1224,13 @@ describe('저장이 404·403이면 창 안에 보이고 입력이 남는다(창�
     expect(kept).toBe(true);
     expect(alert).not.toBe('');
   });
+});
+
+describe('남이 먼저 저장한 뒤(forms/basis.ts)', () => {
+  describeHeldTarget(
+    [
+      { name: '역할 이름 변경', path: '/admin/roles?role=r-custom', open: ['이름 변경'], read: 'admin.role.manage', target: /roles/ },
+      { name: '역할 권한 편집(화면 안)', path: '/admin/roles?role=r-custom', open: [], read: 'admin.role.manage', target: /roles/ },
+    ].map((s) => ({ server: () => fetchOf(fakeServer().handle), role: 'ADMIN' as const, ...s })),
+  );
 });
