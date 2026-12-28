@@ -3,7 +3,7 @@
 //
 //   (백엔드: 빈 볼륨의 자기 compose 프로젝트 api. CRM_SESSION_IDLE_TIMEOUT_MINUTES=2, CRM_LOGIN_IP_MAX_ATTEMPTS=300,
 //    provisioning admin 두 번 — ci-admin@ / b-admin@ (서로 다른 기업))
-//   CRM_DEV_API=http://127.0.0.1:<port> CRM_FLOW_PASSWORD=… npm run live-p7-flow -- [a b c e f g h p6 d]
+//   CRM_DEV_API=http://127.0.0.1:<port> CRM_FLOW_PASSWORD=… npm run live-p7-flow -- [a b c e f g h w p6 d]
 //
 // 비밀번호는 환경 변수로만 받고 출력하지 않는다. 데이터는 전부 가상. 결과: docs/admin-check/live-p7-flow-<항목>.md.
 import { chromium } from '@playwright/test';
@@ -1275,11 +1275,372 @@ async function sectionH() {
   }
 }
 
-const SECTIONS = { h: sectionH, g: sectionG, a: sectionA, b: sectionB, c: sectionC, d: sectionD, e: sectionE, f: sectionF, p6: sectionP6 };
+// ================================================================ W 저장의 바탕: 창을 연 때의 대상·version으로만 저장한다(남의 저장 뒤는 412·409, 서버 값은 그대로)
+const RELOAD = '최신 내용 불러오기';
+const CONFIRM = '[data-action="submit"], [data-action^="confirm-"], [data-action$="-confirm"], [data-action="save-company"]';
+const lastLayer = (p) => p.locator('.c-layer').last();
+
+/** 확인 버튼이 눌리게 필수 칸을 채운다 */
+async function fillRequired(dlg) {
+  for (const group of await dlg.locator('[role="radiogroup"]').all()) {
+    if (!(await group.locator('[aria-checked="true"]').count())) await group.locator('[role="radio"]').first().click();
+  }
+  for (const s of await dlg.locator('select').all()) {
+    if (await s.inputValue()) continue;
+    const value = await s.evaluate((e) => [...e.options].find((o) => o.value)?.value ?? '');
+    if (value) await s.selectOption(value);
+  }
+  for (const f of await dlg.locator('textarea, input[type="text"], input:not([type]), input[type="datetime-local"]').all()) {
+    if ((await f.getAttribute('role')) === 'combobox' || (await f.inputValue()) || !(await f.isEditable())) continue;
+    const type = await f.getAttribute('type');
+    await f.fill(type === 'datetime-local' ? `${new Date(Date.now() - 3600_000 + 9 * 3600_000).toISOString().slice(0, 16)}` : 'H-DOC-1');
+  }
+}
+
+/**
+ * 창(또는 화면)을 연 뒤 남이 바꾸고 화면이 다시 읽은 다음 누른다.
+ * `read()`는 서버의 지금 값. 거절 뒤 그대로 다시 눌러도 서버 값이 그대로여야 한다. `retry`면 `최신 내용 불러오기` 뒤 저장이 성공해야 한다.
+ */
+async function held(p, { label, open, other, read, button, statuses = [412], url, retry }) {
+  try {
+    await open();
+    await other();
+    await later();
+    await backToWindow(p);
+    await sleep(3000);
+    const before = JSON.stringify(await read());
+    const press = async (what) => {
+      const b = button ? p.locator(button).last() : lastLayer(p).locator(CONFIRM).last();
+      return submitAndWait(p, b, (r) => r.request().method() !== 'GET' && r.url().includes('/api/v1/') && !r.url().endsWith('/calculate'), what);
+    };
+    const res = await press(label);
+    await sleep(1200);
+    if (res.status() === 412) note(`${label}: 412 안내 ${await p.getByText('다른 사용자가 먼저 수정').count()}개`);
+    const path = new URL(res.url()).pathname.replace('/api/v1', '');
+    check(statuses.includes(res.status()) && (!url || url.test(path)) && JSON.stringify(await read()) === before, `${label}: ${res.status()} ${path.replace(/[0-9a-f-]{36}/g, ':id')}, 서버 값 ${JSON.stringify(await read()) === before ? '그대로' : `바뀜 ${before} → ${JSON.stringify(await read())}`}`);
+    const b = button ? p.locator(button).last() : lastLayer(p).locator(CONFIRM).last();
+    if ((await b.count()) && (await b.isEnabled())) {
+      const again = await press(`${label} 다시`);
+      await sleep(800);
+      check(again.status() >= 400 && JSON.stringify(await read()) === before, `${label} 그대로 다시 누름: ${again.status()}, 서버 값 ${JSON.stringify(await read()) === before ? '그대로' : '바뀜'}`);
+    } else note(`${label}: 거절 뒤 버튼 없음·잠김`);
+    if (!retry) return;
+    await p.getByRole('button', { name: RELOAD }).last().click();
+    await retry.afterReload?.();
+    await sleep(2000);
+    const ok2 = await press(`${label} 불러온 뒤`);
+    await sleep(800);
+    check(ok2.status() < 300, `${label} 불러온 뒤 저장: ${ok2.status()}`);
+  } catch (e) {
+    check(false, `${label} 중단: ${e.message.split('\n').slice(0, 3).join(' / ')}`);
+  }
+}
+
+async function sectionW() {
+  const mgr = await makeUser('w-mgr', ['SALES_MANAGER']);
+  const rep = await makeUser('w-rep', ['SALES_REP']);
+  const a = await adminPage();
+  const a2 = await userPage(ADMIN); // 다른 곳의 운영 관리자
+  const uom = (await ok(a2, 'GET', '/lookups/units-of-measure')).items[0].id;
+  const product = await ok(a2, 'POST', '/products', { code: `W${tag}`.toUpperCase(), name: `W상품 ${tag}`, type: 'GOODS', uomId: uom, basePrice: '1000', isSellable: true });
+  const m = await userPage(mgr.email);
+  const o = await userPage(rep.email); // 다른 곳에서 저장하는 사람
+  const p = await userPage(rep.email);
+  const pm = await userPage(mgr.email);
+  const line = (quantity) => ({ lines: [{ productId: product.id, quantity, unitPrice: '1000', discountRate: '0' }] });
+  const act = (page, q, no, verb, body) => ok(page, 'POST', `/quotations/${q}/revisions/${no}/actions/${verb}`, body, `/quotations/${q}/revisions/${no}`);
+  const revise = (q) => ok(o, 'POST', `/quotations/${q}/actions/revise`, { fromRevisionNo: 1, reason: 'W개정' }, `/quotations/${q}`);
+  const state = (q, no) => async () => {
+    const r = await ok(o, 'GET', `/quotations/${q}/revisions/${no}`);
+    return { status: r.status, version: r.version, terms: r.terms, quantities: r.lines.map((l) => l.quantity) };
+  };
+  const makeQuote = async (name, upTo) => {
+    const acc = await ok(o, 'POST', '/accounts', { name: `W고객 ${tag} ${name}` });
+    await ok(o, 'POST', '/contacts', { accountId: acc.id, name: `W담당 ${tag}` });
+    const opp = await ok(o, 'POST', '/opportunities', { accountId: acc.id, name: `W기회 ${tag} ${name}` });
+    const q = (await ok(o, 'POST', '/quotations', { opportunityId: opp.id, validUntil: new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10) })).id;
+    await ok(o, 'PUT', `/quotations/${q}/revisions/1/lines`, line('2'), `/quotations/${q}/revisions/1`);
+    if (upTo !== 'DRAFT') await act(o, q, 1, 'submit');
+    if (upTo === 'APPROVED' || upTo === 'SENT') await act(m, q, 1, 'approve');
+    if (upTo === 'SENT') await act(o, q, 1, 'send', {});
+    return { q, opp: opp.id };
+  };
+  const openButton = async (page, q, name) => {
+    await page.goto(`${base}/quotes/${q}`, { waitUntil: 'networkidle' });
+    const b = page.getByRole('button', { name, exact: true }).first();
+    if (await b.count()) await b.click();
+    else {
+      await page.getByRole('button', { name: '더보기' }).first().click();
+      await page.getByRole('menuitem', { name }).click();
+    }
+    await lastLayer(page).waitFor();
+  };
+
+  // ── 견적의 행위 창: 남이 다음 개정까지 진행 → 연 때의 개정 번호로 가고, 새 개정은 그대로
+  const quoteCases = [
+    { name: '발송 기록(승인된 2차)', from: 'APPROVED', by: 'rep', open: '▶ 발송 기록', first: (q) => act(o, q, 1, 'withdraw', { reason: 'W철회' }), then: ['submit', 'approve'], verb: 'send' },
+    { name: '견적 철회', from: 'APPROVED', by: 'rep', open: '철회', first: (q) => act(o, q, 1, 'withdraw', { reason: 'W철회' }), then: ['submit', 'approve'], verb: 'withdraw' },
+    { name: '견적 승인', from: 'PENDING', by: 'mgr', open: '승인', first: (q) => act(m, q, 1, 'reject', { reason: 'W반려' }), then: ['submit'], verb: 'approve' },
+    { name: '견적 반려', from: 'PENDING', by: 'mgr', open: '반려', first: (q) => act(m, q, 1, 'reject', { reason: 'W반려' }), then: ['submit'], verb: 'reject' },
+    { name: '승인 요청', from: 'DRAFT', by: 'rep', open: '▶ 승인 요청', first: async (q) => { await act(o, q, 1, 'submit'); await act(m, q, 1, 'reject', { reason: 'W반려' }); }, then: [], verb: 'submit' },
+    { name: '거절 기록', from: 'SENT', by: 'rep', open: '거절 기록', first: (q) => act(o, q, 1, 'decline', { reason: 'W거절' }), then: ['submit', 'approve', 'send'], verb: 'decline' },
+    { name: '수락 기록', from: 'SENT', by: 'rep', open: '▶ 고객 수락 기록', first: (q) => act(o, q, 1, 'decline', { reason: 'W거절' }), then: ['submit', 'approve', 'send'], verb: 'accept' },
+  ];
+  for (const c of quoteCases) {
+    const { q } = await makeQuote(c.name, c.from === 'PENDING' ? 'PENDING' : c.from);
+    const page = c.by === 'mgr' ? pm : p;
+    await held(page, {
+      label: c.name,
+      open: async () => {
+        await openButton(page, q, c.open);
+        await fillRequired(lastLayer(page));
+      },
+      other: async () => {
+        await c.first(q);
+        await revise(q);
+        for (const verb of c.then) await act(verb === 'approve' ? m : o, q, 2, verb, verb === 'send' ? {} : undefined);
+      },
+      read: state(q, 2),
+      statuses: [404, 409, 412],
+      url: new RegExp(`/revisions/1/actions/${c.verb}$`),
+    });
+  }
+
+  // ── 개정 작성 창: 남이 먼저 개정을 만들면 거절(개정이 두 개 생기지 않는다)
+  {
+    const { q } = await makeQuote('개정', 'SENT');
+    await held(p, {
+      label: '개정 작성',
+      open: async () => {
+        await openButton(p, q, '개정 작성');
+        await fillRequired(lastLayer(p));
+      },
+      other: () => revise(q),
+      read: async () => (await ok(o, 'GET', `/quotations/${q}`)).latestRevisionNo,
+      statuses: [409, 412],
+    });
+  }
+
+  // ── 조건 창: 같은 개정의 남의 저장 → 412, 불러온 뒤 성공 / 새 개정(version 숫자가 같아도) → 옛 개정으로 거절
+  for (const kind of ['같은 개정', '새 개정']) {
+    const { q } = await makeQuote(`조건 ${kind}`, 'DRAFT');
+    const rev = `/quotations/${q}/revisions/1`;
+    await held(p, {
+      label: `조건 수정(${kind})`,
+      open: async () => {
+        await p.goto(`${base}/quotes/${q}`, { waitUntil: 'networkidle' });
+        await p.locator('[data-action="update"]').click();
+        await lastLayer(p).locator('textarea').first().fill(`W내 조건 ${tag}`);
+      },
+      other: async () => {
+        if (kind === '같은 개정') return ok(o, 'PATCH', rev, { terms: 'W남의 조건' }, rev);
+        await act(o, q, 1, 'submit');
+        await act(m, q, 1, 'reject', { reason: 'W반려' });
+        return revise(q);
+      },
+      read: state(q, kind === '같은 개정' ? 1 : 2),
+      statuses: [409, 412],
+      url: /\/revisions\/1$/,
+      retry: {},
+    });
+  }
+
+  // ── 품목 표: 거절 뒤 바로 다시 저장해도 덮지 않고, 불러온 뒤 다시 적어 저장하면 성공
+  for (const kind of ['같은 개정', '새 개정']) {
+    const { q } = await makeQuote(`표 ${kind}`, 'DRAFT');
+    const rev = `/quotations/${q}/revisions/1`;
+    const qty = p.locator('input[aria-label="1행 수량"]');
+    await held(p, {
+      label: `품목 표(${kind})`,
+      open: async () => {
+        await p.goto(`${base}/quotes/${q}`, { waitUntil: 'networkidle' });
+        await qty.fill('7');
+      },
+      other: async () => {
+        if (kind === '같은 개정') return ok(o, 'PUT', `${rev}/lines`, line('5'), rev);
+        await act(o, q, 1, 'submit');
+        await act(m, q, 1, 'reject', { reason: 'W반려' });
+        return revise(q);
+      },
+      read: state(q, kind === '같은 개정' ? 1 : 2),
+      button: '[data-action="save-lines"]',
+      url: /\/revisions\/1\/lines$/,
+      retry: {
+        afterReload: async () => {
+          await p.locator('[data-action="discard-reload"]').click();
+          await sleep(2000);
+          await qty.fill('9');
+        },
+      },
+    });
+  }
+
+  // ── 고객사·담당자 확인 창
+  {
+    const acc = await ok(o, 'POST', '/accounts', { name: `W보관고객 ${tag}` });
+    const contact = await ok(o, 'POST', '/contacts', { accountId: acc.id, name: `W비활성담당 ${tag}` });
+    for (const [label, plural, id, item, patch] of [['담당자 비활성화', 'contacts', contact.id, '비활성화', { jobTitle: 'W남의 직책' }], ['고객사 보관', 'accounts', acc.id, '보관', { phone: '02-000-1111' }]]) {
+      await held(pm, {
+        label,
+        open: async () => {
+          await pm.goto(`${base}/${plural}/${id}`, { waitUntil: 'networkidle' });
+          await pm.getByRole('button', { name: '더보기' }).first().click();
+          await pm.getByRole('menuitem', { name: item }).click();
+          await fillRequired(lastLayer(pm));
+        },
+        other: () => ok(m, 'PATCH', `/${plural}/${id}`, patch, `/${plural}/${id}`),
+        read: () => ok(o, 'GET', `/${plural}/${id}`),
+      });
+    }
+  }
+
+  // ── 영업기회 단계 역행 사유 창
+  {
+    const acc = await ok(o, 'POST', '/accounts', { name: `W단계고객 ${tag}` });
+    const opp = await ok(o, 'POST', '/opportunities', { accountId: acc.id, name: `W단계기회 ${tag}` });
+    const stages = (await ok(o, 'GET', '/pipeline-stages')).items.filter((s) => s.category === 'OPEN' && s.isActive).sort((x, y) => x.sortOrder - y.sortOrder);
+    await ok(o, 'POST', `/opportunities/${opp.id}/actions/change-stage`, { stageId: stages[1].id }, `/opportunities/${opp.id}`);
+    await held(p, {
+      label: '영업기회 단계 변경',
+      open: async () => {
+        await p.goto(`${base}/opportunities/${opp.id}`, { waitUntil: 'networkidle' });
+        await p.locator(`[data-slot="stage-bar"] [data-stage-id="${stages[0].id}"]`).click();
+        await fillRequired(lastLayer(p));
+      },
+      other: () => ok(o, 'PATCH', `/opportunities/${opp.id}`, { name: `W남의 이름 ${tag}` }, `/opportunities/${opp.id}`),
+      read: async () => (await ok(o, 'GET', `/opportunities/${opp.id}`)).stage.id,
+    });
+  }
+
+  // ── 운영 관리자 화면
+  {
+    const user = await makeUser('w-target', ['SALES_REP']);
+    await held(a, {
+      label: '사용자 비활성 전환',
+      open: async () => {
+        await a.goto(`${base}/admin/users?user=${user.id}`, { waitUntil: 'networkidle' });
+        await a.locator('[data-action="deactivate"]').click();
+      },
+      other: () => ok(a2, 'PATCH', `/admin/users/${user.id}`, { displayName: `W남의 이름 ${tag}` }, `/admin/users/${user.id}`),
+      read: async () => (await ok(a2, 'GET', `/admin/users/${user.id}`)).status,
+    });
+    await held(a, {
+      label: '상품 비활성 전환',
+      open: async () => {
+        await a.goto(`${base}/products/${product.id}`, { waitUntil: 'networkidle' });
+        await a.locator('[data-action="deactivate"]').click();
+      },
+      other: () => ok(a2, 'PATCH', `/products/${product.id}`, { name: `W남의 상품 ${tag}` }, `/products/${product.id}`),
+      read: async () => (await ok(a2, 'GET', `/products/${product.id}`)).isActive,
+    });
+    const role = await customRole('W역할', 'SALES_REP');
+    await held(a, {
+      label: '역할 비활성화',
+      open: async () => {
+        await a.goto(`${base}/admin/roles?role=${role.id}`, { waitUntil: 'networkidle' });
+        await a.locator('[data-record="role"] [data-action="deactivate"]').click();
+      },
+      other: () => ok(a2, 'PATCH', `/admin/roles/${role.id}`, { name: `W남의 역할 ${tag}` }, `/admin/roles/${role.id}`),
+      read: async () => (await ok(a2, 'GET', `/admin/roles/${role.id}`)).isActive,
+    });
+    const company = await ok(a2, 'GET', '/admin/company');
+    await held(a, {
+      label: '회사 설정',
+      open: async () => {
+        await a.goto(`${base}/admin/company`, { waitUntil: 'networkidle' });
+        await a.getByLabel('기업명').fill(`W내 기업명 ${tag}`);
+      },
+      other: () => ok(a2, 'PATCH', '/admin/company', { name: `W남의 기업명 ${tag}` }, '/admin/company'),
+      read: async () => (await ok(a2, 'GET', '/admin/company')).name,
+      button: '[data-action="save-company"]',
+    });
+    await ok(a2, 'PATCH', '/admin/company', { name: company.name }, '/admin/company');
+
+    const set = (await ok(a2, 'GET', '/admin/code-sets')).items[0];
+    const value = await ok(a2, 'POST', `/admin/code-sets/${set.id}/values`, { code: `W${tag}`.toUpperCase(), label: `W코드 ${tag}`, sortOrder: 990, requiresNote: false });
+    const valuePath = `/admin/code-sets/${set.id}/values/${value.id}`;
+    await held(a, {
+      label: '코드 편집',
+      open: async () => {
+        await a.goto(`${base}/admin/codes`, { waitUntil: 'networkidle' });
+        await a.getByRole('button', { name: `코드 편집: W코드 ${tag}` }).click();
+        await lastLayer(a).getByLabel('표시명').fill(`W내 코드 ${tag}`);
+      },
+      other: () => ok(a2, 'PATCH', valuePath, { label: `W남의 코드 ${tag}` }, valuePath),
+      read: async () => (await ok(a2, 'GET', valuePath)).label,
+    });
+
+    const made = await ok(a2, 'POST', '/admin/pipeline/stages', { label: `W단계${tag}`.slice(0, 30), allowsQuoteSend: false }, '/admin/pipeline');
+    const stage = made.stages.find((x) => x.label.startsWith('W단계'));
+    const stageNow = async () => (await ok(a2, 'GET', '/admin/pipeline')).stages.find((x) => x.id === stage.id);
+    await held(a, {
+      label: '단계 비활성화',
+      open: async () => {
+        await a.goto(`${base}/admin/pipeline`, { waitUntil: 'networkidle' });
+        await a.locator(`tr[data-row-id="${stage.id}"] [data-action="deactivate"]`).click();
+      },
+      other: () => ok(a2, 'PATCH', `/admin/pipeline/stages/${stage.id}`, { label: `W남의${tag}`.slice(0, 30) }, '/admin/pipeline'),
+      read: async () => (await stageNow()).isActive,
+    });
+    await ok(a2, 'POST', `/admin/pipeline/stages/${stage.id}/actions/deactivate`, undefined, '/admin/pipeline');
+  }
+
+  // ── 담당자·고객사: 저장 없이 창에 돌아와 요약 보기가 된 경우 — 적었으면 줄 하나, 열기만 했으면 없음, 옛 값은 DOM 어디에도 없다
+  {
+    const owner = await makeUser('w-sfrom', ['SALES_REP']);
+    const next = await makeUser('w-sto', ['SALES_REP']);
+    const s = await userPage(owner.email);
+    for (const typed of [true, false]) {
+      const secrets = [`W-${tag}-${typed}`, '02-000-9876', `W직책 ${tag}`];
+      const acc = await ok(s, 'POST', '/accounts', { name: `W요약 ${tag} ${typed}`, jurisdiction: 'KR', registrationType: 'BRN', registrationNo: secrets[0], phone: secrets[1] });
+      const contact = await ok(s, 'POST', '/contacts', { accountId: acc.id, name: `W요약담당 ${tag}`, jobTitle: secrets[2] });
+      for (const [kind, plural, id, hidden] of [['담당자', 'contacts', contact.id, [secrets[2]]], ['고객사', 'accounts', acc.id, secrets.slice(0, 2)]]) {
+        await s.goto(`${base}/${plural}/${id}`, { waitUntil: 'networkidle' });
+        await s.getByRole('button', { name: '수정', exact: true }).click();
+        if (typed) await lastLayer(s).locator('input[type="text"]:not([role="combobox"])').first().fill(`W입력 ${tag}`);
+        await ok(m, 'POST', `/${plural}/${id}/actions/transfer`, { ownerUserId: next.id }, `/${plural}/${id}`);
+        await later();
+        await backToWindow(s);
+        await sleep(4000);
+        const remains = await s.evaluate((vs) => {
+          const all = document.documentElement.innerHTML + [...document.querySelectorAll('input, textarea, select')].map((e) => e.value).join(' ');
+          return vs.filter((v) => all.includes(v));
+        }, [...hidden, `W입력 ${tag}`]);
+        const windows = await s.locator('.c-layer').count();
+        const summary = await s.locator('[data-access-level="SUMMARY"]').count();
+        check(windows === 0 && summary === 1 && remains.length === 0 && (await lostCount(s)) === (typed ? 1 : 0), `${kind} 창 복귀(${typed ? '적음' : '열기만'}): 창 ${windows}개, 요약 ${summary}, 남은 옛 값 ${JSON.stringify(remains)}, 줄 ${await lostCount(s)}개`);
+      }
+    }
+  }
+
+  // ── 저장 404: Task 수정, 견적 품목 표
+  {
+    const next = await makeUser('w-nto', ['SALES_REP']);
+    const t = await ok(o, 'POST', '/tasks', { title: `W할일 ${tag}`, dueDate: new Date().toISOString().slice(0, 10), accountId: (await ok(o, 'POST', '/accounts', { name: `W할일고객 ${tag}` })).id });
+    await p.goto(`${base}/tasks?task=${t.id}`, { waitUntil: 'networkidle' });
+    await p.getByRole('button', { name: '더보기' }).last().click();
+    await p.getByRole('menuitem', { name: '수정' }).click();
+    await lastLayer(p).locator('input[type="text"]:not([role="combobox"])').first().fill(`W입력 ${tag}`);
+    await ok(m, 'POST', `/tasks/${t.id}/actions/reassign`, { ownerUserId: next.id }, `/tasks/${t.id}`);
+    const saved = await submitAndWait(p, lastLayer(p).locator('[data-action="submit"]'), (r) => r.request().method() === 'PATCH', 'Task 저장');
+    await sleep(4000);
+    check(saved.status() === 404 && (await lostCount(p)) === 1 && !(await p.locator('body').innerText()).includes(`W입력 ${tag}`), `Task 수정 저장 → ${saved.status()}: 미저장 줄 ${await lostCount(p)}개`);
+
+    const { q, opp } = await makeQuote('404', 'DRAFT');
+    await p.goto(`${base}/quotes/${q}`, { waitUntil: 'networkidle' });
+    await p.locator('input[aria-label="1행 수량"]').fill('7');
+    await ok(m, 'POST', `/opportunities/${opp}/actions/transfer`, { ownerUserId: next.id }, `/opportunities/${opp}`);
+    const res = await submitAndWait(p, p.locator('[data-action="save-lines"]'), (r) => r.request().method() === 'PUT', '품목 저장');
+    await sleep(4000);
+    check(res.status() === 404 && (await p.locator('input[aria-label="1행 수량"]').count()) === 0 && (await lostCount(p)) === 1, `품목 표 저장 → ${res.status()}: 미저장 줄 ${await lostCount(p)}개`);
+  }
+}
+
+const SECTIONS = { w: sectionW, h: sectionH, g: sectionG, a: sectionA, b: sectionB, c: sectionC, d: sectionD, e: sectionE, f: sectionF, p6: sectionP6 };
 
 async function main() {
   const wanted = process.argv.slice(2);
-  const names = wanted.length ? wanted : ['a', 'b', 'c', 'e', 'f', 'g', 'h', 'p6', 'd'];
+  const names = wanted.length ? wanted : ['a', 'b', 'c', 'e', 'f', 'g', 'h', 'w', 'p6', 'd'];
   const server = await createServer({ root: FRONTEND_DIR, logLevel: 'error', server: { port: PORT, strictPort: true, host: 'localhost' } });
   await server.listen();
   base = `http://localhost:${PORT}`;
