@@ -1,4 +1,4 @@
-/* global document, window, getComputedStyle, requestAnimationFrame */
+/* global document, window, location, history, getComputedStyle, requestAnimationFrame */
 // P7 실서버 브라우저 대조 — 개발 서버(vite, `/api` 프록시)와 운영 빌드(뒤로 가기 캐시 확인)로 **실제 백엔드**에 붙는다(수동 실행, CI 아님).
 //
 //   (백엔드: 빈 볼륨의 자기 compose 프로젝트 api. CRM_SESSION_IDLE_TIMEOUT_MINUTES=2, CRM_LOGIN_IP_MAX_ATTEMPTS=300,
@@ -941,10 +941,20 @@ const later = (ms = 16_000) => sleep(ms); // 상세의 staleTime(15초)이 지�
 const backToWindow = (p) => p.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
 const lostCount = (p) => p.getByText(LOST).count();
 
+/** 주소·방문 기록 key·미저장 줄이 놓인 곳·본문 앞부분 */
+const where = (p) =>
+  p.evaluate((lost) => {
+    const at = [...document.querySelectorAll('span, p, div')].filter((e) => e.childElementCount === 0 && e.textContent.includes(lost)).map((e) => e.parentElement.outerHTML.slice(0, 200));
+    return JSON.stringify({ path: location.pathname, key: history.state?.key, dialogs: document.querySelectorAll('.c-layer').length, at, main: document.querySelector('main')?.innerText.replace(/\s+/g, ' ').slice(0, 250) });
+  }, LOST);
+
 /** 다른 화면에 갔다가 뒤로 온다 */
 async function leaveAndReturn(p) {
   await p.locator('a[href="/"]').first().click();
   await p.waitForURL((u) => u.pathname === '/');
+  // 주소만 바뀌고 화면이 아직 그려지기 전에 뒤로 가면 '나갔다 온' 것이 아니다 — 홈이 그려져 앞 화면의 줄이 사라진 것을 본다
+  await p.getByText(LOST).first().waitFor({ state: 'detached' });
+  await p.waitForLoadState('networkidle');
   await p.goBack();
   await p.waitForLoadState('networkidle');
   await sleep(800);
@@ -959,7 +969,7 @@ async function loginTabFollow() {
   const cases = [
     { label: '같은 사용자', email: one.email, password: PW, path: '/' },
     { label: '같은 기업의 다른 사용자', email: two.email, password: PW, path: '/' },
-    { label: '다른 기업의 사용자', email: ADMIN_B, password: PW, path: '/' },
+    { label: '다른 기업의 사용자', email: ADMIN_B, password: PW, path: '/accounts' }, // 운영 관리자의 첫 화면
     { label: '비밀번호 변경이 필요한 사용자', email: mustChange.email, password: `${PW}-first`, path: '/password-change' },
   ];
   for (const c of cases) {
@@ -1043,25 +1053,28 @@ async function transferThenSave() {
     const shown = async () => ({ inputs: await p.locator('input, textarea').evaluateAll((els) => els.filter((e) => e.value.includes('H입력')).length), text: await p.locator('body').innerText() });
     let now = await shown();
     check(res.status() === 404 && now.inputs === 0 && !now.text.includes(secret) && (await lostCount(p)) === 1, `${kind} 이관 직후 저장 → ${res.status()}: 옛 창 입력 ${now.inputs}곳, 옛 이름 ${now.text.includes(secret) ? '보임' : '없음'}, 미저장 줄 ${await lostCount(p)}개`);
+    note(`${kind} 저장 뒤: ${await where(p)}`);
     await leaveAndReturn(p);
+    note(`${kind} 돌아온 뒤: ${await where(p)}`);
     now = await shown();
     check(now.inputs === 0 && !now.text.includes(secret) && (await lostCount(p)) === 0, `${kind} 갔다가 돌아온 뒤: 입력·옛 이름 없음, 미저장 줄 ${await lostCount(p)}개`);
   }
 }
 
 async function lostLineAfterRevoke() {
-  const role = await customRole('H담당자회수', 'SALES_REP');
+  // 고객사·담당자 조회는 영업 담당자에게 고정 권한이라 뺄 수 없다 — Lead 조회(와 그것에 묶인 Task·활동)를 뺀다
+  const role = await customRole('H Lead회수', 'SALES_REP');
   const user = await makeUser('h-rev', [role.code]);
   const p = await userPage(user.email);
-  const acc = await ok(p, 'POST', '/accounts', { name: `H회수고객 ${tag}` });
-  const contact = await ok(p, 'POST', '/contacts', { accountId: acc.id, name: `H회수담당 ${tag}` });
-  await p.goto(`${base}/contacts/${contact.id}`, { waitUntil: 'networkidle' });
+  const lead = await ok(p, 'POST', '/leads', { companyName: `H회수Lead ${tag}`, contactName: '송하준' });
+  await p.goto(`${base}/leads/${lead.id}`, { waitUntil: 'networkidle' });
   await p.getByRole('button', { name: '수정', exact: true }).click();
   await p.getByRole('dialog').last().locator('input[type="text"]:not([role="combobox"])').first().fill(`H입력 ${tag}`);
-  await removePermissions(role.id, ['contact.']);
+  await removePermissions(role.id, ['lead.', 'task.', 'activity.']);
   await later();
   await backToWindow(p);
   await sleep(4000);
+  note(`권한 제거 뒤: ${await where(p)}`);
   check((await lostCount(p)) === 1, `조회 권한 제거 뒤 4초: 미저장 줄 ${await lostCount(p)}개`);
   await leaveAndReturn(p);
   check((await lostCount(p)) === 0, `갔다가 돌아온 뒤: 미저장 줄 ${await lostCount(p)}개`);
@@ -1106,7 +1119,7 @@ async function codeEditGone() {
   await p.goto(`${base}/admin/codes?set=${set.code}`, { waitUntil: 'networkidle' });
   await p.getByRole('button', { name: `코드 편집: H코드 ${tag}` }).click();
   const dlg = p.getByRole('dialog').last();
-  const label = dlg.locator('input[type="text"]:not([readonly]):not(:disabled)').first();
+  const label = dlg.getByLabel(/표시명/);
   await label.fill(`H입력 ${tag}`);
   await ok(a, 'DELETE', `/admin/code-sets/${set.id}/values/${value.id}`, undefined, `/admin/code-sets/${set.id}/values/${value.id}`);
   const res = await submitAndWait(p, dlg.locator('[data-action="submit"]'), (r) => r.request().method() === 'PATCH', '삭제된 코드 저장');
@@ -1123,8 +1136,8 @@ async function noCodeStrings() {
   const opp = await ok(p, 'POST', '/opportunities', { accountId: acc.id, name: `H감사기회 ${tag}` });
   await ok(p, 'POST', '/quotations', { opportunityId: opp.id, validUntil: new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10) });
   const o = await userPage(operator.email);
-  const mapped = await api(o, 'PUT', `/integration/mappings/account/${acc.id}`, { erpId: `ERP-H-${tag}` });
-  note(`ERP 매핑 등록 → ${mapped.status}`);
+  const mapped = await api(o, 'PUT', `/integration/mappings/CUSTOMER/${acc.id}`, { erpId: `ERP-H-${tag}` });
+  note(`ERP 매핑 등록 → ${mapped.status} ${mapped.status >= 300 ? JSON.stringify(mapped.body?.errors) : ''}`);
   const a = await userPage(ADMIN);
   await a.goto(`${base}/admin/audit-log`, { waitUntil: 'networkidle' });
   for (let i = 0; i < 6 && (await a.locator('[data-action="load-more"]').count()); i += 1) {
@@ -1132,6 +1145,7 @@ async function noCodeStrings() {
     await a.waitForLoadState('networkidle');
   }
   const text = await a.locator('tbody').innerText();
+  note(`견적 생성 행: ${(await a.locator('tbody tr', { hasText: '견적 생성' }).first().innerText().catch(() => '없음')).replace(/\s+/g, ' ')}`);
   const found = [...new Set(text.match(/\b[a-z]+(_[a-z]+)+\b/g) ?? [])];
   check(found.length === 0 && text.includes('ERP 매핑 ·') && text.includes('견적 번호'), `감사 화면 ${await a.locator('tbody tr').count()}행: 소문자 코드 ${JSON.stringify(found)}, 요청 참조·견적 번호의 한글 표기 ${text.includes('ERP 매핑 ·') && text.includes('견적 번호') ? '보임' : '없음'}`);
   note(`감사 변경 값에 남은 대문자 코드(값은 §9.6대로 서버 값): ${JSON.stringify([...new Set(text.match(/\b[A-Z]{3,}(_[A-Z]+)*\b/g) ?? [])].filter((w) => w !== 'ERP'))}`);
@@ -1144,7 +1158,9 @@ async function noCodeStrings() {
 
 async function sectionH() {
   // 하나가 멈춰도 다음 것을 본다
-  for (const part of [loginTabFollow, transferThenSave, lostLineAfterRevoke, savedWhileDropping, codeEditGone, noCodeStrings, idleExpiry]) {
+  // CRM_FLOW_H=이름,이름 이면 그 부분만
+  const only = process.env.CRM_FLOW_H?.split(',');
+  for (const part of [loginTabFollow, transferThenSave, lostLineAfterRevoke, savedWhileDropping, codeEditGone, noCodeStrings, idleExpiry].filter((f) => !only || only.includes(f.name))) {
     try {
       await part();
     } catch (e) {

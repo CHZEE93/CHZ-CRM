@@ -9,7 +9,7 @@
 import type { ApiClient } from '../api/client';
 import type { AuditLogItem, CursorPageAuditLogItem } from '../api/generated';
 import { PERM, canAny, type CurrentUser } from '../auth/user';
-import { ACTION_LABEL, ENTITY_LABEL, FIELD_LABEL, REQUEST_REF_LABEL, VALUE_LABEL } from './auditTerms';
+import { ACTION_LABEL, ENTITY_LABEL, FIELD_LABEL, MAPPING_TARGET_LABEL, REQUEST_REF_LABEL, VALUE_LABEL } from './auditTerms';
 import { zonedDayStartIso } from './format';
 import { permissionLabel } from './permissionLabels';
 import { scopeLabel } from './roles';
@@ -80,7 +80,7 @@ export function requestRefLabel(ref: string): string {
   const label = REQUEST_REF_LABEL[kind!];
   if (!label || rest.length === 0) return ref;
   const id = rest.pop()!;
-  return [label, ...rest.map((t) => ENTITY_LABEL[t.toLowerCase()] ?? t), id].join(' · ');
+  return [label, ...rest.map((t) => MAPPING_TARGET_LABEL[t] ?? t), id].join(' · ');
 }
 
 export interface SummaryOptions {

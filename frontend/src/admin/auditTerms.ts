@@ -108,6 +108,9 @@ export const REQUEST_REF_LABEL: Readonly<Record<string, string>> = {
   integration_request: 'ERP 연동 요청',
 };
 
+/** 요청 참조 `integration_mapping:<대상>:<id>`의 대상(서버 `MappingTargetType`) → 화면 이름 */
+export const MAPPING_TARGET_LABEL: Readonly<Record<string, string>> = { CUSTOMER: '고객사', PRODUCT: '상품' };
+
 /** 바뀐 항목의 키 → 화면 이름. 키는 `_`를 빼고 소문자로 맞춘 값(snake_case·camelCase 공용) */
 export const FIELD_LABEL: Readonly<Record<string, string>> = {
   // 공통

@@ -73,6 +73,13 @@ describe('서버 목록 대조', () => {
     expect(kinds.filter((k) => !REQUEST_REF_LABEL[k])).toEqual([]);
   });
 
+  it.skipIf(!present)('매핑 대상 종류마다 화면 이름이 있다', () => {
+    const literal = /MappingTargetType = Literal\[([^\]]*)\]/.exec(readFileSync(resolve(backend, 'modules/integration/application/dto.py'), 'utf8'))![1]!;
+    const kinds = [...literal.matchAll(/"(\w+)"/g)].map((m) => m[1]!);
+    expect(kinds).toContain('CUSTOMER');
+    expect(kinds.filter((k) => requestRefLabel(`integration_mapping:${k}:1`).includes(k))).toEqual([]);
+  });
+
   it.skipIf(!present)('감사 대상 종류마다 화면 이름이 있다', () => {
     const types = [...new Set([...readFileSync(AUDIT_PY, 'utf8').matchAll(/AuditAction\(\s*"[a-z_.]+",\s*"([a-z_]+)"/g)].map((m) => m[1]!))];
     expect(types.filter((t) => entityLabel(t) === t && t !== 'Lead')).toEqual([]);
@@ -128,7 +135,7 @@ describe('변경 요약의 표기', () => {
 
   it('요청 참조는 종류를 화면 용어로, 모르는 모양은 원문', () => {
     expect(requestRefLabel('integration_mapping:PRODUCT:01a2')).toBe('ERP 매핑 · 상품 · 01a2');
-    expect(requestRefLabel('integration_mapping:account:01a2')).toBe('ERP 매핑 · 고객사 · 01a2');
+    expect(requestRefLabel('integration_mapping:CUSTOMER:01a2')).toBe('ERP 매핑 · 고객사 · 01a2');
     expect(requestRefLabel('integration_request:01a2')).toBe('ERP 연동 요청 · 01a2');
     expect(requestRefLabel('4f2c9a')).toBe('4f2c9a');
     expect(requestRefLabel('future_kind:1')).toBe('future_kind:1');
