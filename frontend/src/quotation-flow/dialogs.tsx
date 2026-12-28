@@ -13,6 +13,7 @@ import { useRef, useState } from 'react';
 import { formatMoney } from '../api/decimal';
 import { isApiError } from '../api/problem';
 import { ConfirmDialog, ModalForm, TextField, DateField, useAppForm } from '../forms';
+import { useBasis } from '../forms/basis';
 import type { ApiResponse, Submission } from '../api/client';
 import { useCompanySettings } from '../auth/UserContext';
 import { zonedLocalToIso } from '../task/tasks';
@@ -108,7 +109,7 @@ interface DialogBase {
   onClose: () => void;
   onDone: (result: QuotationRevisionDetail) => void;
   /** 412 `최신 내용 불러오기` — 부모가 개정을 다시 읽어 `revision`(새 version)을 내려 준다 */
-  onReload: () => void;
+  onReload: () => unknown;
   /** 409 QUOTATION_EXPIRED → 개정 작성 안내로 */
   onExpired?: () => void;
   returnFocus?: FocusTarget | null;
@@ -116,8 +117,9 @@ interface DialogBase {
 
 // ---------------------------------------------------------------- 승인 요청 · 승인 확인
 
-export function ApprovalConfirmDialog({ verb, revision, onClose, onDone, onReload, onExpired, returnFocus }: DialogBase & { verb: 'submit' | 'approve' }) {
+export function ApprovalConfirmDialog({ verb, revision: live, onClose, onDone, onReload, onExpired, returnFocus }: DialogBase & { verb: 'submit' | 'approve' }) {
   const api = useApi();
+  const { basis: revision, reload } = useBasis(live);
   const name = revisionName(revision);
   const r = useRunner(
     () => (verb === 'submit' ? prepareQuotationAction(api, revision, 'submit') : prepareQuotationAction(api, revision, 'approve')),
@@ -137,7 +139,7 @@ export function ApprovalConfirmDialog({ verb, revision, onClose, onDone, onReloa
       pendingLabel="처리 중…"
       busy={r.busy}
       error={r.error}
-      onReload={onReload}
+      onReload={() => void reload(onReload)}
       onConfirm={() => void r.run()}
       onCancel={onClose}
       returnFocus={returnFocus}
@@ -154,8 +156,9 @@ const REASON_DIALOG = {
   withdraw: { title: FLOW_TEXT.withdrawTitle, label: '철회 사유', confirm: ACTION_LABEL.withdraw, icon: true },
 } as const;
 
-export function QuotationReasonDialog({ verb, revision, onClose, onDone, onReload, onExpired, returnFocus }: DialogBase & { verb: 'reject' | 'decline' | 'withdraw' }) {
+export function QuotationReasonDialog({ verb, revision: live, onClose, onDone, onReload, onExpired, returnFocus }: DialogBase & { verb: 'reject' | 'decline' | 'withdraw' }) {
   const api = useApi();
+  const { basis: revision, reload } = useBasis(live);
   const cfg = REASON_DIALOG[verb];
   const r = useRunner<QuotationRevisionDetail, string>(
     (reason) => prepareQuotationAction(api, revision, verb, { reason }),
@@ -172,7 +175,7 @@ export function QuotationReasonDialog({ verb, revision, onClose, onDone, onReloa
       pendingLabel="처리 중…"
       busy={r.busy}
       error={r.error}
-      onReload={onReload}
+      onReload={() => void reload(onReload)}
       onConfirm={(input) => void r.run(input.reason ?? '')}
       onCancel={onClose}
       returnFocus={returnFocus}
@@ -188,8 +191,9 @@ interface SendValues {
   channel: string;
 }
 
-export function SendRecordDialog({ revision, onClose, onDone, onReload, returnFocus }: DialogBase) {
+export function SendRecordDialog({ revision: live, onClose, onDone, onReload, returnFocus }: DialogBase) {
   const api = useApi();
+  const { basis: revision, reload } = useBasis(live);
   const tz = useCompanySettings()?.timezone;
   const form = useAppForm<SendValues, QuotationRevisionDetail>({
     defaultValues: { sentAt: '', channel: '' },
@@ -199,7 +203,7 @@ export function SendRecordDialog({ revision, onClose, onDone, onReload, returnFo
         ...(v.channel.trim() ? { channel: v.channel.trim() } : {}),
       }),
     onSuccess: (res) => onDone(res.data),
-    onReload: async () => onReload(),
+    onReload: () => reload(onReload),
   });
   return (
     <ModalForm form={form} title={FLOW_TEXT.sendTitle(revisionName(revision))} submitLabel="발송 기록" pendingLabel="기록 중…" onClose={onClose} returnFocus={returnFocus} intro={<p className="p-hint">{FLOW_TEXT.sendHint}</p>}>
@@ -212,8 +216,8 @@ export function SendRecordDialog({ revision, onClose, onDone, onReload, returnFo
 // ---------------------------------------------------------------- 개정 작성
 
 export function ReviseDialog({
-  revision,
-  lineage,
+  revision: liveRevision,
+  lineage: liveLineage,
   expiredNotice,
   onClose,
   onDone,
@@ -227,10 +231,14 @@ export function ReviseDialog({
   expiredNotice?: boolean;
   onClose: () => void;
   onDone: (detail: QuotationDetail) => void;
-  onReload: () => void;
+  onReload: () => unknown;
   returnFocus?: FocusTarget | null;
 }) {
   const api = useApi();
+  const {
+    basis: { revision, lineage },
+    reload,
+  } = useBasis({ revision: liveRevision, lineage: liveLineage });
   const next = revision.revisionNo + 1;
   const sent = revision.status === 'SENT';
   const r = useRunner<QuotationDetail, string>(
@@ -255,7 +263,7 @@ export function ReviseDialog({
       pendingLabel="작성 중…"
       busy={r.busy}
       error={r.error}
-      onReload={onReload}
+      onReload={() => void reload(onReload)}
       onConfirm={(input) => void r.run(input.reason ?? '')}
       onCancel={onClose}
       returnFocus={returnFocus}

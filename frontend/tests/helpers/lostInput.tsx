@@ -345,8 +345,9 @@ export async function runSave(s: Surface, c: SaveCase): Promise<SaveResult> {
 }
 
 /** 창을 열고(이미 건 가짜 서버로) 필수 칸을 채워 제출할 수 있게 한다 */
-async function fill(s: Surface, noInput?: boolean) {
+export async function fill(s: Surface, noInput?: boolean, afterOpen?: (qc: import("@tanstack/react-query").QueryClient) => Promise<void>) {
   const { user, qc, router } = await open(s);
+  await afterOpen?.(qc);
   const layers = () => document.querySelectorAll('.c-layer').length;
   const scope = () => [...document.querySelectorAll<HTMLElement>('.c-layer')].at(-1) ?? document.querySelector<HTMLElement>('main')!;
   const SUBMIT = '[data-action="submit"], [data-action="save-lines"], [data-action="save-company"], button[type="submit"]';

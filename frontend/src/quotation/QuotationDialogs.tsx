@@ -7,6 +7,7 @@
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { useBasis } from '../forms/basis';
 import { useNavigate } from 'react-router';
 import { listQuery } from '../api/query';
 import type { ListPage } from '../list/useListQuery';
@@ -65,7 +66,7 @@ export function ConditionsEditDialog({ detail, rev, onClose, returnFocus, onDone
   const qc = useQueryClient();
   const toast = useToast();
   const [initial] = useState<EditValues>(() => ({ validUntil: rev.validUntil, contactId: detail.contact?.id ?? '', terms: rev.terms ?? '' }));
-  const [version, setVersion] = useState(rev.version);
+  const { basis: target, rebase } = useBasis(rev);
 
   const patchOf = (v: EditValues) => ({
     ...(v.validUntil !== initial.validUntil ? { validUntil: v.validUntil } : {}),
@@ -75,7 +76,7 @@ export function ConditionsEditDialog({ detail, rev, onClose, returnFocus, onDone
 
   const form = useAppForm<EditValues, QuotationRevisionDetail>({
     defaultValues: initial,
-    prepare: (v) => prepareUpdateRevision(api, revisionRef(detail.id, { revisionNo: rev.revisionNo, version }), patchOf(v)),
+    prepare: (v) => prepareUpdateRevision(api, revisionRef(detail.id, target), patchOf(v)),
     onSuccess: async (res) => {
       await qc.invalidateQueries({ queryKey: quotationKeys.all });
       toast(EDIT_TEXT.done);
@@ -84,7 +85,7 @@ export function ConditionsEditDialog({ detail, rev, onClose, returnFocus, onDone
     // 412: 입력은 그대로 두고 최신 견적을 읽어 다음 제출부터 새 개정 version으로
     onReload: async () => {
       const latest = (await qc.fetchQuery({ ...quotationQuery(api, detail.id), staleTime: 0 })).data;
-      if (rev.isLatest) setVersion(latest.latestRevision.version);
+      if (target.isLatest) rebase(latest.latestRevision);
     },
   });
   const watched = form.methods.watch();

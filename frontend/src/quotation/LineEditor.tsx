@@ -11,6 +11,7 @@
  *   오류       422 → 칸별(첫 오류 칸으로 초점) · 412 → `다른 사용자가 먼저 수정했습니다` + `최신 내용 불러오기`(확인 뒤 내 변경을 버리고 최신 행으로) · 409 → 다음 조치 버튼
  * 요청 행은 `toLineIn` 한 곳에서만 만든다(QuotationLineIn 필드만 — 금액·세율은 보내지 않는다).
  */
+import { useBasis } from '../forms/basis';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useFieldArray, useWatch } from 'react-hook-form';
@@ -76,7 +77,7 @@ const stampOf = (r: QuotationRevisionDetail) => `${r.id}:${r.version}`;
 export function LineEditor({ api, quotationId, rev, ownWrite, onSaved, onReload, onNextAction, maxLines = MAX_LINES, headerSlot, noteSlot, onChanges }: LineEditorProps) {
   const toast = useToast();
   /** 입력의 바탕이 된 개정. 저장 대상(개정 번호)과 If-Match는 늘 이것이다 — 고친 입력이 있으면 다시 읽어도 바꾸지 않는다 */
-  const [base, setBase] = useState(rev);
+  const { basis: base, rebase: setBase } = useBasis(rev);
   const currency = base.currency;
   const initial = useMemo<Values>(() => ({ lines: base.lines.map(editLineOf) }), [base]);
   const form = useAppForm<Values, QuotationRevisionDetail>({
