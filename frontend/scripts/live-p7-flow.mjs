@@ -3,7 +3,7 @@
 //
 //   (백엔드: 빈 볼륨의 자기 compose 프로젝트 api. CRM_SESSION_IDLE_TIMEOUT_MINUTES=2, CRM_LOGIN_IP_MAX_ATTEMPTS=300,
 //    provisioning admin 두 번 — ci-admin@ / b-admin@ (서로 다른 기업))
-//   CRM_DEV_API=http://127.0.0.1:<port> CRM_FLOW_PASSWORD=… npm run live-p7-flow -- [a b c e f g p6 d]
+//   CRM_DEV_API=http://127.0.0.1:<port> CRM_FLOW_PASSWORD=… npm run live-p7-flow -- [a b c e f g h p6 d]
 //
 // 비밀번호는 환경 변수로만 받고 출력하지 않는다. 데이터는 전부 가상. 결과: docs/admin-check/live-p7-flow-<항목>.md.
 import { chromium } from '@playwright/test';
@@ -936,11 +936,229 @@ async function sectionG() {
   await scene({ title: 'Task 취소 창(사유)', without: ['task.cancel'], own: true, delay: 1500, open: taskCancel });
 }
 
-const SECTIONS = { g: sectionG, a: sectionA, b: sectionB, c: sectionC, d: sectionD, e: sectionE, f: sectionF, p6: sectionP6 };
+// ================================================================ H QA 재검수 결함(P7): 탭 따라가기·유휴 만료 가림·저장 404·미저장 줄·코드 문자열
+const later = (ms = 16_000) => sleep(ms); // 상세의 staleTime(15초)이 지나야 창 복귀에서 다시 읽는다
+const backToWindow = (p) => p.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+const lostCount = (p) => p.getByText(LOST).count();
+
+/** 다른 화면에 갔다가 뒤로 온다 */
+async function leaveAndReturn(p) {
+  await p.locator('a[href="/"]').first().click();
+  await p.waitForURL((u) => u.pathname === '/');
+  await p.goBack();
+  await p.waitForLoadState('networkidle');
+  await sleep(800);
+}
+
+async function loginTabFollow() {
+  const one = await makeUser('h-one', ['SALES_REP']);
+  const two = await makeUser('h-two', ['SALES_REP']);
+  const a = await adminPage();
+  const mustChange = { email: `p7-h-pw-${tag}@example.invalid` };
+  await ok(a, 'POST', '/admin/users', { email: mustChange.email, displayName: `P7 h-pw ${tag}`, password: `${PW}-first`, roles: ['SALES_REP'] });
+  const cases = [
+    { label: '같은 사용자', email: one.email, password: PW, path: '/' },
+    { label: '같은 기업의 다른 사용자', email: two.email, password: PW, path: '/' },
+    { label: '다른 기업의 사용자', email: ADMIN_B, password: PW, path: '/' },
+    { label: '비밀번호 변경이 필요한 사용자', email: mustChange.email, password: `${PW}-first`, path: '/password-change' },
+  ];
+  for (const c of cases) {
+    const ctx = await newContext();
+    const first = await ctx.newPage();
+    await signIn(first, one.email);
+    const second = await ctx.newPage();
+    await second.goto(`${base}/`, { waitUntil: 'networkidle' });
+    await logoutUi(first);
+    await second.waitForURL((u) => u.pathname === '/login');
+    const me = [];
+    second.on('request', (r) => r.url().includes('/api/v1/auth/me') && me.push(Date.now()));
+    await first.getByLabel('이메일').fill(c.email);
+    await first.getByLabel('비밀번호').fill(c.password);
+    await first.getByRole('button', { name: '로그인' }).click();
+    await first.waitForURL((u) => !u.pathname.startsWith('/login'));
+    await second.bringToFront();
+    await sleep(3000);
+    const settled = me.length;
+    await sleep(3000);
+    check(new URL(second.url()).pathname === c.path, `${c.label}: 로그인 화면이던 탭이 ${new URL(second.url()).pathname}`);
+    check(me.length === settled && new URL(first.url()).pathname === c.path, `${c.label}: 이후 3초 동안 /auth/me 추가 ${me.length - settled}건, 로그인한 탭 ${new URL(first.url()).pathname}`);
+    await ctx.close();
+  }
+}
+
+async function idleExpiry() {
+  const user = await makeUser('h-idle', ['SALES_REP']);
+  const setup = await userPage(user.email);
+  const acc = await ok(setup, 'POST', '/accounts', { name: `H만료고객 ${tag}` });
+  const opp = await ok(setup, 'POST', '/opportunities', { accountId: acc.id, name: `H만료기회 ${tag}` });
+  const paths = ['/accounts', `/accounts/${acc.id}`, `/opportunities/${opp.id}`, '/leads', '/tasks'];
+  const one = async (path, withWindow) => {
+    const p = await userPage(user.email);
+    await p.goto(`${base}${withWindow ? `/opportunities/${opp.id}` : path}`, { waitUntil: 'networkidle' });
+    const me = [];
+    p.on('request', (r) => r.url().includes('/api/v1/auth/me') && me.push(Date.now()));
+    if (withWindow) await p.getByRole('button', { name: '수정', exact: true }).click();
+    await p.evaluate(() => {
+      const s = (window.__cover = { firstAt: 0, covered: 0, shownWhileCovered: 0, released: 0 });
+      const look = () => {
+        const on = document.querySelector('[data-covered], [data-slot="session-expired-form"]');
+        if (on) {
+          s.firstAt ||= Date.now();
+          s.covered += 1;
+          const app = [...document.body.children].filter((el) => !el.hasAttribute('data-over-cover') && el.tagName !== 'SCRIPT');
+          if (app.some((el) => [el, ...el.querySelectorAll('input,textarea,h1,h2,td')].some((n) => n.getClientRects().length > 0 && getComputedStyle(n).visibility !== 'hidden'))) s.shownWhileCovered += 1;
+        } else if (s.firstAt) s.released += 1;
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    // 창을 연 입력은 5분 동안 '사용 중'이라 유휴를 늘린다 — 그 뒤에 만료된다
+    await p.locator('[data-slot="session-expired-form"] input[type="password"]').waitFor({ timeout: 10 * 60_000 });
+    await sleep(3000);
+    const r = await p.evaluate(() => window.__cover);
+    const around = me.filter((at) => Math.abs(at - r.firstAt) <= 5000).length;
+    check(r.released === 0 && r.shownWhileCovered === 0 && around <= 4, `유휴 만료(${withWindow ? '수정 창 열림' : `창 없음 ${path.replace(/[0-9a-f-]{36}/, ':id')}`}): 가림 뒤 풀린 프레임 ${r.released}, 가린 채 내용이 보인 프레임 ${r.shownWhileCovered}(가림 ${r.covered}), 만료 앞뒤 5초 /auth/me ${around}건`);
+    await p.context().close();
+  };
+  await Promise.all([...paths.map((path) => one(path, false)), ...paths.map(() => one(null, true))]);
+}
+
+async function transferThenSave() {
+  const mgr = await makeUser('h-mgr', ['SALES_MANAGER']);
+  const from = await makeUser('h-from', ['SALES_REP']);
+  const to = await makeUser('h-to', ['SALES_REP']);
+  const m = await userPage(mgr.email);
+  const p = await userPage(from.email);
+  const acc = await ok(p, 'POST', '/accounts', { name: `H이관고객 ${tag}` });
+  for (const [kind, plural] of [['영업기회', 'opportunities'], ['Lead', 'leads']]) {
+    const secret = `H비밀${kind} ${tag}`;
+    const made = await ok(p, 'POST', `/${plural}`, plural === 'leads' ? { companyName: secret, contactName: '송하준' } : { accountId: acc.id, name: secret });
+    await p.goto(`${base}/${plural}/${made.id}`, { waitUntil: 'networkidle' });
+    await p.getByRole('button', { name: '수정', exact: true }).click();
+    const dlg = p.getByRole('dialog').last();
+    await dlg.locator('input[type="text"]:not([role="combobox"])').first().fill(`H입력 ${tag}`);
+    await ok(m, 'POST', `/${plural}/${made.id}/actions/transfer`, { ownerUserId: to.id }, `/${plural}/${made.id}`);
+    const res = await submitAndWait(p, dlg.locator('[data-action="submit"]'), (r) => r.request().method() === 'PATCH', `${kind} 이관 직후 저장`);
+    await sleep(2500);
+    const shown = async () => ({ inputs: await p.locator('input, textarea').evaluateAll((els) => els.filter((e) => e.value.includes('H입력')).length), text: await p.locator('body').innerText() });
+    let now = await shown();
+    check(res.status() === 404 && now.inputs === 0 && !now.text.includes(secret) && (await lostCount(p)) === 1, `${kind} 이관 직후 저장 → ${res.status()}: 옛 창 입력 ${now.inputs}곳, 옛 이름 ${now.text.includes(secret) ? '보임' : '없음'}, 미저장 줄 ${await lostCount(p)}개`);
+    await leaveAndReturn(p);
+    now = await shown();
+    check(now.inputs === 0 && !now.text.includes(secret) && (await lostCount(p)) === 0, `${kind} 갔다가 돌아온 뒤: 입력·옛 이름 없음, 미저장 줄 ${await lostCount(p)}개`);
+  }
+}
+
+async function lostLineAfterRevoke() {
+  const role = await customRole('H담당자회수', 'SALES_REP');
+  const user = await makeUser('h-rev', [role.code]);
+  const p = await userPage(user.email);
+  const acc = await ok(p, 'POST', '/accounts', { name: `H회수고객 ${tag}` });
+  const contact = await ok(p, 'POST', '/contacts', { accountId: acc.id, name: `H회수담당 ${tag}` });
+  await p.goto(`${base}/contacts/${contact.id}`, { waitUntil: 'networkidle' });
+  await p.getByRole('button', { name: '수정', exact: true }).click();
+  await p.getByRole('dialog').last().locator('input[type="text"]:not([role="combobox"])').first().fill(`H입력 ${tag}`);
+  await removePermissions(role.id, ['contact.']);
+  await later();
+  await backToWindow(p);
+  await sleep(4000);
+  check((await lostCount(p)) === 1, `조회 권한 제거 뒤 4초: 미저장 줄 ${await lostCount(p)}개`);
+  await leaveAndReturn(p);
+  check((await lostCount(p)) === 0, `갔다가 돌아온 뒤: 미저장 줄 ${await lostCount(p)}개`);
+}
+
+async function savedWhileDropping() {
+  const role = await customRole('H범위저장', 'SALES_MANAGER');
+  const user = await makeUser('h-drop', [role.code]);
+  const p = await userPage(user.email);
+  const acc = await ok(p, 'POST', '/accounts', { name: `H범위고객 ${tag}` });
+  const opp = await ok(p, 'POST', '/opportunities', { accountId: acc.id, name: `H범위기회 ${tag}` });
+  await p.goto(`${base}/opportunities/${opp.id}`, { waitUntil: 'networkidle' });
+  await p.getByRole('button', { name: '수정', exact: true }).click();
+  const dlg = p.getByRole('dialog').last();
+  await dlg.locator('input[type="text"]:not([role="combobox"])').first().fill(`H저장됨 ${tag}`);
+  await narrow(role.id, ['task.read', 'task.create', 'task.update', 'task.complete', 'task.cancel', 'task.change_due', 'task.reassign']);
+  await later();
+  let savedAt = 0;
+  let droppedAt = 0;
+  await p.route('**/api/v1/**', async (route) => {
+    await sleep(route.request().method() === 'GET' ? 300 : 3000);
+    await route.continue().catch(() => {});
+  });
+  const response = p.waitForResponse((r) => r.request().method() === 'PATCH', { timeout: 30_000 }).then((r) => ((savedAt = Date.now()), r));
+  await backToWindow(p);
+  await dlg.locator('[data-action="submit"]').click();
+  const gone = dlg.waitFor({ state: 'detached', timeout: 30_000 }).then(() => (droppedAt = Date.now()));
+  const res = await response;
+  await gone;
+  await sleep(3000);
+  check(res.status() === 200 && (await lostCount(p)) === 0, `저장 중 범위 축소(본인 대상): 저장 ${res.status()}, 창은 저장 응답 ${droppedAt < savedAt ? '전' : '뒤'}에 내려감, 미저장 줄 ${await lostCount(p)}개`);
+  await p.unrouteAll({ behavior: 'ignoreErrors' });
+}
+
+async function codeEditGone() {
+  const a = await adminPage();
+  const sets = (await ok(a, 'GET', '/admin/code-sets')).items;
+  const set = sets[0];
+  const code = `H${tag}`.toUpperCase();
+  const value = await ok(a, 'POST', `/admin/code-sets/${set.id}/values`, { code, label: `H코드 ${tag}` });
+  const p = await userPage(ADMIN);
+  await p.goto(`${base}/admin/codes?set=${set.code}`, { waitUntil: 'networkidle' });
+  await p.getByRole('button', { name: `코드 편집: H코드 ${tag}` }).click();
+  const dlg = p.getByRole('dialog').last();
+  const label = dlg.locator('input[type="text"]:not([readonly]):not(:disabled)').first();
+  await label.fill(`H입력 ${tag}`);
+  await ok(a, 'DELETE', `/admin/code-sets/${set.id}/values/${value.id}`, undefined, `/admin/code-sets/${set.id}/values/${value.id}`);
+  const res = await submitAndWait(p, dlg.locator('[data-action="submit"]'), (r) => r.request().method() === 'PATCH', '삭제된 코드 저장');
+  await sleep(2000);
+  const alerts = await dlg.getByRole('alert').allInnerTexts();
+  check(res.status() === 404 && (await label.inputValue()) === `H입력 ${tag}` && alerts.join('').trim().length > 0, `삭제된 코드의 저장 → ${res.status()}: 창·입력 유지, 창 안 오류 "${alerts.join(' ').replace(/\s+/g, ' ')}"`);
+}
+
+async function noCodeStrings() {
+  const sales = await makeUser('h-aud', ['SALES_MANAGER']);
+  const operator = await makeUser('h-ops', ['INTEGRATION_OPERATOR']);
+  const p = await userPage(sales.email);
+  const acc = await ok(p, 'POST', '/accounts', { name: `H감사고객 ${tag}` });
+  const opp = await ok(p, 'POST', '/opportunities', { accountId: acc.id, name: `H감사기회 ${tag}` });
+  await ok(p, 'POST', '/quotations', { opportunityId: opp.id, validUntil: new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10) });
+  const o = await userPage(operator.email);
+  const mapped = await api(o, 'PUT', `/integration/mappings/account/${acc.id}`, { erpId: `ERP-H-${tag}` });
+  note(`ERP 매핑 등록 → ${mapped.status}`);
+  const a = await userPage(ADMIN);
+  await a.goto(`${base}/admin/audit-log`, { waitUntil: 'networkidle' });
+  for (let i = 0; i < 6 && (await a.locator('[data-action="load-more"]').count()); i += 1) {
+    await a.locator('[data-action="load-more"]').click();
+    await a.waitForLoadState('networkidle');
+  }
+  const text = await a.locator('tbody').innerText();
+  const found = [...new Set(text.match(/\b[a-z]+(_[a-z]+)+\b/g) ?? [])];
+  check(found.length === 0 && text.includes('ERP 매핑 ·') && text.includes('견적 번호'), `감사 화면 ${await a.locator('tbody tr').count()}행: 소문자 코드 ${JSON.stringify(found)}, 요청 참조·견적 번호의 한글 표기 ${text.includes('ERP 매핑 ·') && text.includes('견적 번호') ? '보임' : '없음'}`);
+  note(`감사 변경 값에 남은 대문자 코드(값은 §9.6대로 서버 값): ${JSON.stringify([...new Set(text.match(/\b[A-Z]{3,}(_[A-Z]+)*\b/g) ?? [])].filter((w) => w !== 'ERP'))}`);
+  await a.goto(`${base}/admin/roles`, { waitUntil: 'networkidle' });
+  await a.locator('tr[data-permission]').first().waitFor();
+  const editor = await a.locator('[data-slot="role-permissions"]').innerText();
+  const codes = editor.match(/\b[a-z]+\.[a-z_.]+\b/g) ?? [];
+  check(codes.length === 0, `권한 편집표 ${await a.locator('tr[data-permission]').count()}행: 권한 코드 ${codes.length}개`);
+}
+
+async function sectionH() {
+  // 하나가 멈춰도 다음 것을 본다
+  for (const part of [loginTabFollow, transferThenSave, lostLineAfterRevoke, savedWhileDropping, codeEditGone, noCodeStrings, idleExpiry]) {
+    try {
+      await part();
+    } catch (e) {
+      check(false, `${part.name} 중단: ${e.message.split('\n').slice(0, 3).join(' / ')}`);
+    }
+    admin = undefined;
+  }
+}
+
+const SECTIONS = { h: sectionH, g: sectionG, a: sectionA, b: sectionB, c: sectionC, d: sectionD, e: sectionE, f: sectionF, p6: sectionP6 };
 
 async function main() {
   const wanted = process.argv.slice(2);
-  const names = wanted.length ? wanted : ['a', 'b', 'c', 'e', 'f', 'g', 'p6', 'd'];
+  const names = wanted.length ? wanted : ['a', 'b', 'c', 'e', 'f', 'g', 'h', 'p6', 'd'];
   const server = await createServer({ root: FRONTEND_DIR, logLevel: 'error', server: { port: PORT, strictPort: true, host: 'localhost' } });
   await server.listen();
   base = `http://localhost:${PORT}`;
