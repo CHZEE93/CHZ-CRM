@@ -1343,6 +1343,162 @@ async function held(p, { label, open, other, read, button, statuses = [412], url
   }
 }
 
+const plain = (v) => {
+  const s = String(v ?? '').replace(/,(?=\d{3})/g, '');
+  return s !== '' && !Number.isNaN(Number(s)) ? String(Number(s)) : s;
+};
+
+/** 칸의 값이 `want`가 될 때까지 본다(다시 읽은 응답이 닿을 때까지). 끝내 다르면 지금 값을 돌려준다 */
+async function shownAs(field, want) {
+  const end = Date.now() + RESPONSE_MS;
+  let now = await field.inputValue();
+  while (plain(now) !== plain(want) && Date.now() < end) {
+    await sleep(100);
+    now = await field.inputValue();
+  }
+  return now;
+}
+
+/**
+ * 창을 열어 `mine`만 고치고 → 남이 `field` 칸을 바꿈 → 저장 412 → 불러오기 → (`retype`이면 연 때의 값을 다시 적고) 저장.
+ * 저장한 뒤의 서버 값 `value()`가 누를 때 칸에 보인 값과 같아야 한다. 칸이 `mine`과 같은 창(칸 하나)은 `own`으로 준다.
+ */
+async function rebased(p, { label, open, mine, other, field, value, own, retype }) {
+  const name = `${label}(${retype ? '다시 적음' : '안 적음'})`;
+  if (process.env.CRM_FLOW_W && !new RegExp(process.env.CRM_FLOW_W).test(name)) return;
+  try {
+    await open();
+    const box = field();
+    await box.waitFor();
+    const opening = await box.inputValue();
+    await mine?.();
+    const theirs = await other();
+    const save = () => submitAndWait(p, lastLayer(p).locator('[data-action="submit"]'), (r) => r.request().method() !== 'GET' && r.url().includes('/api/v1/'), name);
+    const first = await save();
+    await p.getByRole('button', { name: RELOAD }).last().click();
+    const after = await shownAs(box, own ?? theirs);
+    check(first.status() === 412 && plain(after) === plain(own ?? theirs), `${name}: ${first.status()} → 불러온 뒤 칸 "${after}"${own ? ' (내 입력)' : ` (남의 값 ${theirs})`}`);
+    if (retype) await box.fill(opening.replace(/,(?=\d{3})/g, ''));
+    const shown = await box.inputValue();
+    const res = await save();
+    const saved = await value();
+    check(res.status() < 300 && plain(saved) === plain(shown), `${name}: 저장 ${res.status()}, 칸 "${shown}" · 서버 "${saved}"`);
+  } catch (e) {
+    check(false, `${name} 중단: ${e.message.split('\n').slice(0, 3).join(' / ')}`);
+  }
+}
+
+async function rebasedSection({ a, a2, rep, repWindow, uom }) {
+  const operator = await makeUser('w-ops', ['INTEGRATION_OPERATOR']);
+  const ops = await userPage(operator.email); // 매핑 창을 쓰는 사람
+  const ops2 = await userPage(operator.email); // 다른 곳에서 저장하는 사람
+  for (const retype of [false, true]) {
+    const k = retype ? 'R' : 'K';
+
+    const made = await ok(a2, 'POST', '/products', { code: `WR${k}${tag}`.toUpperCase(), name: `W바탕상품${k} ${tag}`, type: 'GOODS', uomId: uom, basePrice: '1000', isSellable: true });
+    const product = () => ok(a2, 'GET', `/products/${made.id}`);
+    await rebased(a, {
+      label: '상품 수정',
+      retype,
+      open: async () => {
+        await a.goto(`${base}/products/${made.id}`, { waitUntil: 'networkidle' });
+        await a.getByRole('button', { name: '수정', exact: true }).click();
+      },
+      mine: () => lastLayer(a).getByLabel(/명칭/).fill(`W바탕 내 이름${k} ${tag}`),
+      other: async () => (await ok(a2, 'PATCH', `/products/${made.id}`, { basePrice: '2345' }, `/products/${made.id}`), '2345'),
+      field: () => lastLayer(a).getByLabel(/기준가/),
+      value: async () => (await product()).basePrice,
+    });
+
+    const label = `W바${k}${tag}`.slice(0, 30);
+    const created = await ok(a2, 'POST', '/admin/pipeline/stages', { label, allowsQuoteSend: false }, '/admin/pipeline');
+    const stageId = created.stages.find((x) => x.label === label).id;
+    const stage = async () => (await ok(a2, 'GET', '/admin/pipeline')).stages.find((x) => x.id === stageId);
+    const theirLabel = `W남${k}${tag}`.slice(0, 30);
+    await rebased(a, {
+      label: '단계 수정',
+      retype,
+      open: async () => {
+        await a.goto(`${base}/admin/pipeline`, { waitUntil: 'networkidle' });
+        await a.locator(`tr[data-row-id="${stageId}"] [data-action="update"]`).click();
+      },
+      mine: () => lastLayer(a).locator('[name="allowsQuoteSend"]').check(),
+      other: async () => (await ok(a2, 'PATCH', `/admin/pipeline/stages/${stageId}`, { label: theirLabel }, '/admin/pipeline'), theirLabel),
+      field: () => lastLayer(a).getByLabel(/표시명/),
+      value: async () => (await stage()).label,
+    });
+    await ok(a2, 'POST', `/admin/pipeline/stages/${stageId}/actions/deactivate`, undefined, '/admin/pipeline');
+
+    const role = await customRole(`W바탕역할${k}`, 'SALES_REP');
+    const rolePath = `/admin/roles/${role.id}`;
+    const mineName = `W내역할${k} ${tag}`;
+    await rebased(a, {
+      label: '역할 이름',
+      retype,
+      own: mineName,
+      open: async () => {
+        await a.goto(`${base}/admin/roles?role=${role.id}`, { waitUntil: 'networkidle' });
+        await a.getByRole('button', { name: '이름 변경' }).click();
+      },
+      mine: () => lastLayer(a).getByLabel(/역할 이름/).fill(mineName),
+      other: async () => (await ok(a2, 'PATCH', rolePath, { name: `W남역할${k} ${tag}` }, rolePath), `W남역할${k} ${tag}`),
+      field: () => lastLayer(a).getByLabel(/역할 이름/),
+      value: async () => (await ok(a2, 'GET', rolePath)).name,
+    });
+
+    const day = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+    const acc = await ok(rep, 'POST', '/accounts', { name: `W바탕할일고객${k} ${tag}` });
+    const task = await ok(rep, 'POST', '/tasks', { title: `W바탕할일${k} ${tag}`, dueDate: day(3), accountId: acc.id });
+    await rebased(repWindow, {
+      label: 'Task 기한 변경',
+      retype,
+      open: async () => {
+        await repWindow.goto(`${base}/tasks?task=${task.id}`, { waitUntil: 'networkidle' });
+        await repWindow.getByRole('button', { name: '기한 변경' }).last().click();
+      },
+      other: async () => (await ok(rep, 'POST', `/tasks/${task.id}/actions/change-due`, { dueDate: day(10) }, `/tasks/${task.id}`), day(10)),
+      field: () => lastLayer(repWindow).locator('[name="dueDate"]'),
+      value: async () => (await ok(rep, 'GET', `/tasks/${task.id}`)).dueDate,
+    });
+
+    for (const [type, kind, target] of [['PRODUCT', '품목', await ok(a2, 'POST', '/products', { code: `WM${k}${tag}`.toUpperCase(), name: `W매핑상품${k} ${tag}`, type: 'GOODS', uomId: uom, basePrice: '1000', isSellable: true })], ['CUSTOMER', '고객', await ok(rep, 'POST', '/accounts', { name: `W매핑고객${k} ${tag}` })]]) {
+      const q = type === 'PRODUCT' ? target.code : target.name;
+      const row = async () => (await ok(ops2, 'GET', `/integration/mappings?targetType=${type}&q=${encodeURIComponent(q)}`)).items.find((m) => m.id === target.id);
+      const put = async (body) => {
+        const res = await api(ops2, 'PUT', `/integration/mappings/${type}/${target.id}`, body, `"${(await row()).version ?? 0}"`);
+        if (res.status >= 300) throw new Error(`매핑 저장 ${res.status}`);
+      };
+      const eid = `ERP-${type[0]}${k}-${tag}`;
+      await put(type === 'PRODUCT' ? { erpId: eid, erpUom: 'EA' } : { erpId: eid });
+      const open = async () => {
+        await ops.goto(`${base}/admin/erp-mapping?target=${type}&q=${encodeURIComponent(q)}`, { waitUntil: 'networkidle' });
+        await ops.locator(`tr[data-row-id="${target.id}"] button`).first().click();
+      };
+      if (type === 'PRODUCT')
+        await rebased(ops, {
+          label: `ERP 매핑 점검 ${kind}`,
+          retype,
+          open,
+          mine: () => lastLayer(ops).locator('[name="erpItemId"]').fill(`${eid}-내`),
+          other: async () => (await put({ erpId: eid, erpUom: 'BOX' }), 'BOX'),
+          field: () => lastLayer(ops).locator('[name="erpUom"]'),
+          value: async () => (await row()).erpUom,
+        });
+      else
+        await rebased(ops, {
+          label: `ERP 매핑 점검 ${kind}`,
+          retype,
+          own: `${eid}-내`,
+          open,
+          mine: () => lastLayer(ops).locator('[name="erpCustomerId"]').fill(`${eid}-내`),
+          other: async () => (await put({ erpId: `${eid}-남` }), `${eid}-남`),
+          field: () => lastLayer(ops).locator('[name="erpCustomerId"]'),
+          value: async () => (await row()).erpId,
+        });
+    }
+  }
+}
+
 async function sectionW() {
   // 시험 백엔드의 유휴 만료가 2분이라, 잠시 쓰지 않는 창의 세션을 이어 둔다
   const alive = setInterval(() => {
@@ -1676,6 +1832,9 @@ async function sectionWBody() {
     });
     await ok(a2, 'POST', `/admin/pipeline/stages/${stage.id}/actions/deactivate`, undefined, '/admin/pipeline');
   }
+
+  // ── 412 → 불러오기 → (안 적음 / 다시 적음) → 저장: 보이는 값과 서버 값이 같다(screen-spec §10 저장의 바탕)
+  await rebasedSection({ a, a2, rep: o, repWindow: p, uom });
 
   // ── 담당자·고객사: 저장 없이 창에 돌아와 요약 보기가 된 경우 — 적었으면 줄 하나, 열기만 했으면 없음, 옛 값은 DOM 어디에도 없다
   {
