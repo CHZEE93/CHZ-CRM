@@ -16,8 +16,9 @@ import { createFakeQuotationServer } from '../src/dev/quotation/fakeQuotationSer
 import { createFakeTaskServer } from '../src/dev/task/fakeTaskServer';
 import { INPUT_LOST_TEXT } from '../src/forms/unsaved';
 import { createIntegrationFake } from '../scripts/integration-fake.mjs';
+import { acceptServer } from './helpers/acceptFromOpportunity';
 import { fakeFetchOf } from './helpers/integrationEnv';
-import { describeDroppedWhileSaving, describeLostSurvivesRecheck, describeSaveRefused, run, TRIGGERS, type Surface } from './helpers/lostInput';
+import { describeDroppedWhileSaving, describeLostSurvivesRecheck, describeSaveRefused, describeSaveRefusedReshaped, run, TRIGGERS, type Surface } from './helpers/lostInput';
 import { createQuotationServer, QID } from './helpers/quotationEnv';
 
 afterEach(() => {
@@ -46,7 +47,7 @@ const loggable = () => {
     const res = await inner(input, init);
     if (!/\/accounts\/a-0031$/.test(new URL(String(input), 'http://x').pathname) || !res.ok) return res;
     const body = (await res.json()) as { availableActions: unknown[] };
-    return new Response(JSON.stringify({ ...body, availableActions: [...body.availableActions, { action: 'log-activity', enabled: true, reasonCode: null }] }), { status: res.status, headers: res.headers });
+    return new Response(JSON.stringify({ ...body, availableActions: [...body.availableActions, { action: 'log-activity', enabled: true, reasonCode: null }, { action: 'add-task', enabled: true, reasonCode: null }] }), { status: res.status, headers: res.headers });
   }) as typeof fetch;
 };
 
@@ -145,6 +146,25 @@ describeSaveRefused([
   { name: '영업기회 이관', path: '/opportunities/op-0412', open: ['더보기', '소유자 이관'], ...opp, server: () => createFakeOpportunityServer({ role: 'manager' }).fetch },
   { name: '영업기회 재개', path: '/opportunities/op-0421', open: ['재개'], ...opp, target: /\/opportunities\/op-0421(\/|$)/, server: () => createFakeOpportunityServer({ role: 'manager' }).fetch },
 ]);
+
+// 다시 읽은 200이 전과 다른 모양(QA2-P7-09): 수정 권한 빠짐·상태 바뀜은 모든 화면, 요약 보기는 고객사·담당자 화면에서 여는 창 전부
+const REFUSED: (Surface & { noInput?: boolean })[] = [
+  ...SURFACES.filter((s) => !CREATE.includes(s.name) && s.name !== '활동 수정'),
+  { name: '고객사 보관', path: '/accounts/a-0031', open: ['더보기', '보관'], ...acc, noInput: true },
+  { name: '견적 승인 요청', open: ['▶ 승인 요청'], ...quote('q-3'), noInput: true },
+  { name: '견적 승인', open: ['승인'], ...quote('q-1', 'manager'), noInput: true },
+  { name: '영업기회 이관', path: '/opportunities/op-0412', open: ['더보기', '소유자 이관'], ...opp, server: () => createFakeOpportunityServer({ role: 'manager' }).fetch },
+  { name: '영업기회 고객 수락 기록', path: '/opportunities/op-0412', open: ['[data-action="acceptLatestQuotation"]'], ...opp, server: () => acceptServer(), role: 'SALES_REP' },
+];
+describeSaveRefusedReshaped(REFUSED);
+describeSaveRefusedReshaped(
+  [
+    ...REFUSED.filter((s) => s.read === 'account.read' || s.read === 'contact.read'),
+    ...SURFACES.filter((s) => s.name === '담당자 추가' || s.name === '활동 등록(고객사 활동 탭)'),
+    { name: '고객사 Task 등록(상세 패널)', path: '/accounts/a-0031', open: ['[data-action="add-task"]'], ...acc, server: loggable },
+  ],
+  ['summary'],
+);
 
 // 저장이 진행 중일 때 창이 내려가는 순서(QA2-P7-08)
 const SAVING = ['영업기회 수정', 'Lead 수정', 'Task 수정(서랍)', '견적 품목(화면 안 편집)', '고객사 수정', '담당자 수정', 'Task 취소', 'Task 완료', '견적 반려'];

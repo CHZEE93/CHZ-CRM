@@ -3,7 +3,7 @@
  * V5-FE 상품 카탈로그 — 목록(조건 ↔ URL)·상세(행위 계산·활성/비활성)·수정·등록 폼(코드 중복 필드 오류·412)·권한별 버튼·상태 5종.
  * 데이터는 이 파일 안의 작은 가짜 서버(fetch 대역, 상품 4건). 실제 서버 대조는 live-backend.test.ts.
  */
-import { describeLostSurvivesRecheck, describeSaveRefused, run, type Surface, type Trigger } from './helpers/lostInput';
+import { describeLostSurvivesRecheck, describeSaveRefused, describeSaveRefusedReshaped, run, type Surface, type Trigger } from './helpers/lostInput';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -551,5 +551,6 @@ describe('입력이 열린 채 대상·권한이 없어져도 입력이 남거�
     expect(kept && notice, '입력이 남았는데 저장되지 않았다고 알린다').toBe(false);
   });
   describeSaveRefused(surfaces.filter((s) => s.name !== '상품 등록'));
+  describeSaveRefusedReshaped(surfaces.filter((s) => s.name !== '상품 등록'));
   describeLostSurvivesRecheck(surfaces.filter((s) => s.name !== '상품 등록'));
 });

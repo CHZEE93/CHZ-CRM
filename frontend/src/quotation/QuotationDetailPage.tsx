@@ -539,6 +539,19 @@ function DocumentTab({
   const wide = useWide();
   const reason = readOnlyReason(detail, rev);
   const editable = reason === null;
+  // 저장하지 않은 편집이 있는 표는 같은 개정을 다시 읽어 수정할 수 없게 돼도 남긴다 — 저장이 거절되면 그 자리에 오류를 보인다(QA2-P7-09)
+  const revKey = `${detail.id}:${rev.revisionNo}`;
+  const [editedKey, setEditedKey] = useState<string | null>(null);
+  if (editable && editedKey !== revKey) setEditedKey(revKey);
+  const [pending, setPending] = useState(0);
+  const changeLines = useCallback(
+    (n: number) => {
+      setPending(n);
+      onChanges(n);
+    },
+    [onChanges],
+  );
+  const showEditor = wide && (editable || (pending > 0 && editedKey === revKey));
   const update = rev.availableActions.find((a) => a.action === "update");
   const updateReason =
     update && !update.enabled ? describeReason(update.reasonCode) : null;
@@ -577,7 +590,7 @@ function DocumentTab({
           </dd>
         </dl>
       </section>
-      {editable && wide ? (
+      {showEditor ? (
         <LineEditor
           api={api}
           quotationId={detail.id}
@@ -587,7 +600,7 @@ function DocumentTab({
           onNextAction={onNextAction}
           headerSlot={headerSlot}
           noteSlot={noteSlot}
-          onChanges={onChanges}
+          onChanges={changeLines}
         />
       ) : (
         <ReadOnlyLines

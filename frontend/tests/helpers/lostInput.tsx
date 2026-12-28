@@ -181,9 +181,51 @@ export async function openSurface(s: Surface) {
 /** 저장 뒤 그 대상의 조회가 어떻게 답하는가: 404 없어짐 · 403 볼 수 없음 · 200 그대로(하위 자료만 없거나 수정 권한만 없음) */
 export type After = 404 | 403 | 200;
 
+/**
+ * 저장이 거절된 뒤 다시 읽은 200의 모양(QA2-P7-09). 실서버는 옛 내용을 그대로 돌려주지 않을 수 있다.
+ *  - summary   조회 범위 밖의 고객사·담당자: AccountSummary·ContactSummary(backend modules/customer `get_account`·`get_contact`)
+ *  - noActions 수정 권한이 빠짐: `availableActions`가 비어 온다
+ *  - closed    상태가 바뀜: 상태 값이 바뀌고 모든 행위가 비활성
+ */
+export type Shape = 'summary' | 'noActions' | 'closed';
+
+const CLOSED_STATUS: Record<string, string> = { 'account.read': 'ARCHIVED', 'contact.read': 'INACTIVE', 'lead.read': 'DISQUALIFIED', 'opportunity.read': 'LOST', 'task.read': 'CANCELLED', 'quotation.read': 'ACCEPTED', 'integration.read': 'SUCCEEDED', 'admin.user.read': 'INACTIVE' };
+type Json = Record<string, unknown>;
+
+function mapActions(v: unknown, f: (a: Json[]) => Json[]): void {
+  if (!v || typeof v !== 'object') return;
+  const o = v as Json;
+  if (Array.isArray(o.availableActions)) o.availableActions = f(o.availableActions as Json[]);
+  Object.values(o).forEach((x) => mapActions(x, f));
+}
+
+/** 바꿀 것이 없으면 null — 시험이 비지 않았는지 볼 수 있게 */
+export function reshape(body: unknown, shape: Shape, read: string): unknown {
+  const before = JSON.stringify(body);
+  const o = JSON.parse(before) as Json;
+  if (shape === 'summary') {
+    if (o.accessLevel !== 'FULL') return null;
+    const keys = read === 'contact.read' ? ['id', 'name', 'businessEmail', 'businessPhone'] : ['id', 'accountNumber', 'name', 'status'];
+    return { accessLevel: 'SUMMARY', ...Object.fromEntries(keys.map((k) => [k, o[k]])) };
+  }
+  if (shape === 'noActions') mapActions(o, () => []);
+  else {
+    mapActions(o, (a) => a.map((x) => ({ ...x, enabled: false, reasonCode: 'INVALID_STATE_TRANSITION' })));
+    const to = CLOSED_STATUS[read];
+    for (const t of [o, o.latestRevision as Json | undefined]) {
+      if (!t || !to) continue;
+      if (typeof t.status === 'string') t.status = to;
+      if (typeof t.effectiveStatus === 'string') t.effectiveStatus = to;
+    }
+  }
+  return JSON.stringify(o) === before ? null : o;
+}
+
 export interface SaveCase {
   status: 404 | 403;
   after: After;
+  /** after 200의 모양(없으면 그대로) */
+  shape?: Shape;
   /** 입력이 없는 확인 창 — 적지 않고 바로 누른다 */
   noInput?: boolean;
   /** 저장의 거절이 늦게 오는 동안 더 적는다 */
@@ -203,6 +245,8 @@ export interface SaveResult {
   alert: boolean;
   /** 저장 뒤 대상을 다시 읽은 횟수 */
   reads: number;
+  /** 그중 `shape`대로 바뀐 응답 수 */
+  reshaped: number;
   /** 창이 내려간 뒤 다른 화면에 갔다가 뒤로 왔을 때 되살아난 것(없어야 한다) */
   back: string[];
 }
@@ -217,6 +261,7 @@ export async function runSave(s: Surface, c: SaveCase): Promise<SaveResult> {
   const { writeMs = 80, readMs = 120, meMs = 100 } = c;
   let refused = false;
   let reads = 0;
+  let reshaped = 0;
   let id: string | undefined;
   const me = () => ({
     user: { id: s.userId ?? (role === 'SALES_REP' ? 'u-eunsol' : 'u-manager'), email: 'a@example.invalid', displayName: '지' },
@@ -251,6 +296,16 @@ export async function runSave(s: Surface, c: SaveCase): Promise<SaveResult> {
       await wait(readMs);
       if (c.after === 404) return problem(404, 'NOT_FOUND');
       if (c.after === 403) return problem(403, 'FORBIDDEN');
+      if (c.shape && get) {
+        const res = await inner(input, init);
+        if (!res.ok) return res;
+        const next = reshape(await res.clone().json(), c.shape, s.read);
+        if (!next) return res;
+        reshaped += 1;
+        const headers = new Headers(res.headers);
+        if (c.shape === 'summary') headers.delete('ETag');
+        return new Response(JSON.stringify(next), { status: res.status, headers });
+      }
     }
     return inner(input, init);
   }) as typeof fetch);
@@ -286,7 +341,7 @@ export async function runSave(s: Surface, c: SaveCase): Promise<SaveResult> {
     await settle(readMs + 200);
     look('다시 읽은 뒤');
   }
-  return { kept, notices, alert, reads, back };
+  return { kept, notices, alert, reads, reshaped, back };
 }
 
 /** 창을 열고(이미 건 가짜 서버로) 필수 칸을 채워 제출할 수 있게 한다 */
@@ -362,6 +417,22 @@ async function enter(user: ReturnType<typeof userEvent.setup>, field: HTMLInputE
  * 화면마다 저장 404·403의 결과를 단언한다. 대상이 없어졌거나 볼 수 없으면 창이 내려가고 안내는 하나(입력이 없던 창은 없음),
  * 대상이 그대로면 창·입력이 남고 창에 오류가 보인다. 거절·다시 읽기·내 정보는 늦게 답한다.
  */
+/** 다시 읽은 200이 전과 다른 모양인 경우 — 창과 입력은 남고 창 안에 오류(QA2-P7-09) */
+export function describeSaveRefusedReshaped(surfaces: readonly (Surface & { noInput?: boolean })[], shapes: readonly Shape[] = ['noActions', 'closed']) {
+  const CASES: readonly (SaveCase & { name: string })[] = shapes.flatMap((shape) =>
+    ([404, 403] as const).map((status) => ({ name: `저장 ${status}, 대상 200(${shape})`, status, after: 200 as const, shape, writeMs: 150, readMs: 200 })),
+  );
+  describe.each(CASES)('$name', (c) => {
+    it.each(surfaces)('$name', async (s) => {
+      const r = await runSave(s, { ...c, noInput: s.noInput });
+      process.stdout.write(`SHAPE\t${s.name}\t${c.name}\t${r.kept ? '창 남음' : '내려감'}\t오류 ${r.alert}\t조회 ${r.reads}\t바뀜 ${r.reshaped}\n`);
+      expect(r.kept, '창과 입력이 남아야 한다').toBe(true);
+      expect(r.alert, '창 안에 오류').toBe(true);
+      expect(r.notices).toBe(0);
+    });
+  });
+}
+
 export function describeSaveRefused(surfaces: readonly (Surface & { noInput?: boolean })[]) {
   const CASES: readonly (SaveCase & { name: string })[] = [
     { name: '저장 404, 대상 조회 404', status: 404, after: 404 },

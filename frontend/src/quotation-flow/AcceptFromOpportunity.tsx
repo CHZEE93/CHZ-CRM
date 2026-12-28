@@ -5,7 +5,7 @@
  * 모달을 연 뒤 상태가 바뀌었으면 서버 거부는 모달 안에 표시된다(모달이 처리).
  */
 import { useQuery } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { describeError } from '../api/errorCatalog';
 import { AcceptModal } from '../quotation-accept/AcceptModal';
 import { findLatestRevisionRef, getRevision } from '../quotation-accept/api';
@@ -27,7 +27,11 @@ export function AcceptFromOpportunity({ opportunity, onClose, onDone, returnFocu
       return { quotationId: ref.quotationId, revision: (await getRevision(api, ref.quotationId, ref.revisionNo, signal)).data };
     },
   });
-  const failed = q.isError || (q.isSuccess && q.data === null);
+  // 한 번 연 창은 다시 읽기가 실패하거나 견적이 비어 와도 남긴다 — 입력이 있는 창을 말없이 내리지 않는다(QA2-P7-09)
+  const [opened, setOpened] = useState(q.data);
+  if (q.data && q.data !== opened) setOpened(q.data);
+  const target = q.data ?? opened;
+  const failed = !target && (q.isError || q.isSuccess);
   useEffect(() => {
     if (!failed) return;
     toast(q.isError ? describeError(q.error).message : '수락할 견적이 없습니다.', { tone: 'error' });
@@ -35,6 +39,6 @@ export function AcceptFromOpportunity({ opportunity, onClose, onDone, returnFocu
     // 토스트·닫기는 한 번만
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [failed]);
-  if (!q.data) return null;
-  return <AcceptModal quotationId={q.data.quotationId} account={opportunity.account} revision={q.data.revision} returnFocus={returnFocus} onClose={onClose} onDone={onDone} />;
+  if (!target) return null;
+  return <AcceptModal quotationId={target.quotationId} account={opportunity.account} revision={target.revision} returnFocus={returnFocus} onClose={onClose} onDone={onDone} />;
 }

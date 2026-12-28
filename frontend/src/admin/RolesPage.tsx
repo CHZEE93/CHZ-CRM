@@ -244,6 +244,8 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
   const resolved = resolveActions(SPECS, withoutRedundantToggle(role.availableActions, ['deactivate', 'reactivate']));
   const save = resolved.primary ? withReason(resolved.primary, role.assignedCount) : null;
   const canEdit = !!save?.enabled;
+  // 저장하지 않은 변경이 있으면 다시 읽은 응답에서 수정 행위가 빠져도 편집 표·저장 줄을 남긴다 — 거절을 그 자리에 보인다(QA2-P7-09)
+  const editing = canEdit || held;
   const { actions: headActions, blocked } = collapseBlockedPair(
     resolved.secondary.map((a) => withReason(a, role.assignedCount)).map((a) => (dirty && a.enabled && !ROLE_ACTIONS.includes(a.action) ? { ...a, enabled: false, reason: ROLES_TEXT.dirty } : a)),
     ['deactivate', 'reactivate'],
@@ -413,14 +415,14 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
                   </th>
                 </tr>
                 {g.map((r) => (
-                  <PermissionLine key={r.permission} row={r} rows={rows} changes={changes} picked={picked[r.permission] !== undefined} cascade={cascaded[r.permission]} editable={canEdit && r.editable} disabled={busy} error={rowErrors[r.permission]} onChange={(v) => setScope(r, v)} />
+                  <PermissionLine key={r.permission} row={r} rows={rows} changes={changes} picked={picked[r.permission] !== undefined} cascade={cascaded[r.permission]} editable={editing && r.editable} disabled={busy} error={rowErrors[r.permission]} onChange={(v) => setScope(r, v)} />
                 ))}
               </tbody>
             ))}
           </table>
         </div>
       )}
-      {save && (
+      {(save || held) && (
         <div className="c-gridbody-pad" data-slot="role-save-area">
           {display && (
             <ErrorBanner
@@ -464,25 +466,27 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
                 되돌리기
               </button>
             )}
-            <button
-              className="p-btn primary"
-              type="button"
-              data-action="update-permissions"
-              disabled={busy || (canEdit && !dirty)}
-              aria-disabled={!canEdit || undefined}
-              title={canEdit ? (dirty ? undefined : '변경한 내용이 없습니다.') : (save.reason ?? undefined)}
-              onClick={() => {
-                if (canEdit) onSave();
-              }}
-            >
-              {busy ? (
-                <>
-                  <span className="c-spin" aria-hidden="true" /> 저장 중…
-                </>
-              ) : (
-                save.label
-              )}
-            </button>
+            {save && (
+              <button
+                className="p-btn primary"
+                type="button"
+                data-action="update-permissions"
+                disabled={busy || (canEdit && !dirty)}
+                aria-disabled={!canEdit || undefined}
+                title={canEdit ? (dirty ? undefined : '변경한 내용이 없습니다.') : (save.reason ?? undefined)}
+                onClick={() => {
+                  if (canEdit) onSave();
+                }}
+              >
+                {busy ? (
+                  <>
+                    <span className="c-spin" aria-hidden="true" /> 저장 중…
+                  </>
+                ) : (
+                  save.label
+                )}
+              </button>
+            )}
           </div>
         </div>
       )}

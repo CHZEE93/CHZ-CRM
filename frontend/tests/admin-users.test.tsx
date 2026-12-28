@@ -3,7 +3,7 @@
  * V9-FE 사용자·역할 — 목록(조건 ↔ URL)·서랍·등록(필수·12자·409 중복 이메일·비밀번호 비움)·이름 수정·역할 변경(세션 폐기 안내)·
  * 비활성/재활성·availableActions 사유(자기 자신·마지막 관리자)·권한별 버튼. 데이터는 이 파일의 작은 가짜 서버(가상 값만).
  */
-import { describeLostSurvivesRecheck, describeSaveRefused, run, type Surface, type Trigger } from './helpers/lostInput';
+import { describeLostSurvivesRecheck, describeSaveRefused, describeSaveRefusedReshaped, run, type Surface, type Trigger } from './helpers/lostInput';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -838,5 +838,6 @@ describe('입력이 열린 채 대상·권한이 없어져도 입력이 남거�
     expect(kept && notice, '입력이 남았는데 저장되지 않았다고 알린다').toBe(false);
   });
   describeSaveRefused(surfaces.filter((s) => s.name !== '사용자 등록'));
+  describeSaveRefusedReshaped(surfaces.filter((s) => s.name !== '사용자 등록'));
   describeLostSurvivesRecheck(surfaces.filter((s) => s.name !== '사용자 등록'));
 });

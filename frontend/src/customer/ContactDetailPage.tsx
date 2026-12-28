@@ -19,6 +19,8 @@ import { detailQuery } from '../api/query';
 import { HeaderActions, resolveActions, type ActionSpec, type ResolvedAction } from '../detail/actions';
 import { OpenLink, RecordColumns, RelatedPanel, RelatedSection } from '../detail/parts';
 import { useModalFlow } from '../forms';
+import { Covered, useWindowHeld } from '../forms/held';
+import { noteViewNarrowed } from '../forms/unsaved';
 import { useRecordNav } from '../list/useRecordNav';
 import { RecordHeader } from '../shell/RecordHeader';
 import { ContactActionDialog } from './ContactActionDialog';
@@ -27,7 +29,7 @@ import { TransferDialog } from './TransferDialog';
 import { accountPath, useApi, type ContactDetail, type ContactSummary, type ContactView } from './api';
 import { useSettleFocus } from '../ui/useSettleFocus';
 import { Defs, DetailLoadFrame, SummaryNotice, TransferredNotice, useTransferredFocus } from './detailParts';
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { DASH, SummaryChip, contactList, dayIn } from './lists';
 
 export const CONTACT_SPECS: readonly ActionSpec[] = [
@@ -51,11 +53,28 @@ export function ContactDetailPage() {
   const r = useRecordNav(contactList, api, id);
   const d = q.data?.data;
   const [transferred, setTransferred] = useState(false);
+  /** 마지막으로 받은 전체 보기 — 저장이 거절된 창이 남아 있는 동안 그 창의 바탕이 된다(forms/held) */
+  const [full, setFull] = useState<ContactDetail | null>(null);
+  if (d?.accessLevel === 'FULL' && d !== full) setFull(d);
+  const held = useWindowHeld();
+  const narrowed = d?.accessLevel === 'SUMMARY' && !(held && full?.id === d.id);
+  useLayoutEffect(() => {
+    if (narrowed) noteViewNarrowed();
+  }, [narrowed]);
   const crumbs = [{ label: '담당자', to: r.listTo }, { label: d ? d.name : id }];
   const recordNav = { noun: '담당자', state: r.nav, notice: r.notice };
   if (!d) return <DetailLoadFrame q={q} region="contact-detail" noun="담당자" crumbs={crumbs} recordNav={recordNav} listTo={r.listTo} />;
-  if (d.accessLevel === 'SUMMARY') return <SummaryView d={d} crumbs={crumbs} recordNav={recordNav} transferred={transferred} />;
-  return <FullView d={d} crumbs={crumbs} recordNav={recordNav} onTransferred={() => setTransferred(true)} />;
+  const shown = d.accessLevel === 'FULL' ? d : narrowed ? null : full;
+  return (
+    <>
+      {d.accessLevel === 'SUMMARY' && <SummaryView d={d} crumbs={crumbs} recordNav={recordNav} transferred={transferred} />}
+      {shown && (
+        <Covered when={d.accessLevel === 'SUMMARY'}>
+          <FullView d={shown} crumbs={crumbs} recordNav={recordNav} onTransferred={() => setTransferred(true)} />
+        </Covered>
+      )}
+    </>
+  );
 }
 
 type HeaderProps = { crumbs: { label: string; to?: string }[]; recordNav: React.ComponentProps<typeof RecordHeader>['recordNav'] };

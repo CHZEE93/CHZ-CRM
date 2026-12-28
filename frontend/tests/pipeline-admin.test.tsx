@@ -3,7 +3,7 @@
  * P6 FE-B1 파이프라인 단계 관리 화면. 가짜 서버(fetch 대역)는 이 파일 안(계약 v1.0.27 기준), 값은 모두 가상 — **실서버 대조는 live 단계**.
  * 가짜 서버의 `availableActions` 판정은 시험용이다(화면은 받은 목록만 그린다 — `override`로 임의 값을 주는 시험 참고).
  */
-import { describeLostSurvivesRecheck, describeSaveRefused, run, type Surface, type Trigger } from './helpers/lostInput';
+import { describeLostSurvivesRecheck, describeSaveRefused, describeSaveRefusedReshaped, run, type Surface, type Trigger } from './helpers/lostInput';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -626,5 +626,6 @@ describe('입력이 열린 채 대상·권한이 없어져도 입력이 남거�
     expect(kept && notice, '입력이 남았는데 저장되지 않았다고 알린다').toBe(false);
   });
   describeSaveRefused(surfaces.filter((s) => s.name !== '단계 추가'));
+  describeSaveRefusedReshaped(surfaces.filter((s) => s.name !== '단계 추가'));
   describeLostSurvivesRecheck(surfaces.filter((s) => s.name !== '단계 추가'));
 });

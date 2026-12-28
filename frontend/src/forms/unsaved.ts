@@ -82,6 +82,11 @@ export function noteInputLost(): void {
 
 onForbidden(() => noteInputLost());
 
+/** 저장하지 않은 채 다시 읽힌 화면이 좁은 보기(요약 보기)로 바뀌어 창이 내려간다 — 화면은 계속 보이므로 셸이 알린다(§10) */
+export function noteViewNarrowed(): void {
+  if (unsavedHeld()) setDropped(true);
+}
+
 /** 다른 화면으로 옮겼거나 사용자가 창을 닫았다 — 지난 표시를 넘기지 않는다 */
 export function forgetInputLost(): void {
   pending = false;
