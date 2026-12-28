@@ -524,7 +524,7 @@ describe('남이 먼저 저장한 뒤(forms/basis.ts)', () => {
 describe('412 뒤 불러오고 저장 — 고치지 않은 칸', () => {
   const base = { server: () => fakeServer().fetch, role: 'ADMIN' as const };
   describeReloadUntouched([
-    { ...base, name: '기업 설정(기업명만)', path: '/admin/company', open: [], read: 'admin.company.manage', target: /company/, mine: [['[name="name"]', '내 기업명']], others: (o) => void ('timezone' in o && (o.timezone = 'Asia/Tokyo')), check: (b) => expect(b).toEqual({ name: '내 기업명' }) },
-    { ...base, name: '코드 편집(표시명만)', path: '/admin/codes', open: ['[data-action="edit-code"]'], read: 'admin.code.manage', target: /code/, mine: [['[name="label"]', '내 표시명']], others: (o) => void ('sortOrder' in o && (o.sortOrder = 55)), check: (b) => expect(b).toEqual({ label: '내 표시명' }) },
+    { ...base, name: '기업 설정', path: '/admin/company', open: [], read: 'admin.company.manage', target: /company/, mine: [['[name="name"]', '내 기업명']], others: (o) => void ('timezone' in o && (o.timezone = 'Asia/Tokyo')), check: (b) => expect(b).toEqual({ name: '내 기업명' }), field: { at: '[name="timezone"]', latest: 'Asia/Tokyo', sent: (b) => b.timezone } },
+    { ...base, name: '코드 편집', path: '/admin/codes', open: ['[data-action="edit-code"]'], read: 'admin.code.manage', target: /code/, mine: [['[name="label"]', '내 표시명']], others: (o) => void ('sortOrder' in o && (o.sortOrder = 55)), check: (b) => expect(b).toEqual({ label: '내 표시명' }), field: { at: '[name="sortOrder"]', latest: '55', sent: (b) => b.sortOrder } },
   ]);
 });

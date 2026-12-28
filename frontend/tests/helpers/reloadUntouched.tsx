@@ -1,4 +1,6 @@
-// 「412 → 최신 내용 불러오기 → 저장」에서 사용자가 고치지 않은 칸은 최신 값으로 바뀌거나 보내지 않는다(PM 규칙).
+// 「412 → 최신 내용 불러오기 → 저장」의 규칙(screen-spec §10 저장의 바탕):
+//   (1) 고치지 않은 칸은 최신 값을 보이고 비교 기준도 최신 값이다 (2) 고친 칸은 입력이 남는다
+//   (3) 불러온 뒤 적은 값은 연 때의 값과 같아도 최신 값과 다르면 보낸다 (4) 보이는 값과 저장되는 값이 다른 칸이 없다
 // 남의 저장은 다시 읽는 응답의 칸을 바꾸고 version에 OTHERS를 더해 흉내 낸다. 쓰기는 늘 412로 답하고 보낸 본문만 본다.
 import { act, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -11,6 +13,8 @@ import { SESSION } from './session';
 const OTHERS = 1000;
 const RELOAD = '최신 내용 불러오기';
 const SUBMIT = '[data-action="submit"], [data-action="save-company"], [data-action="update-permissions"], [data-action="move-confirm"]';
+/** 저장 전 확인 창 */
+const CONFIRM = '[data-action="widen-confirm"], [data-action="company-confirm"]';
 
 export type Body = Record<string, unknown>;
 
@@ -19,10 +23,13 @@ export type ReloadSurface = Surface & {
   mine: readonly (readonly [string, string?])[];
   /** 남이 바꾼 것 — 다시 읽는 응답의 객체마다 부른다 */
   others: (o: Body) => void;
-  /** 불러온 뒤의 저장 본문 */
+  /** 불러온 뒤 더 손대지 않고 저장한 본문 — 내가 고친 칸이 실리는 것까지 본다 */
   check: (body: Body) => void;
-  /** 불러온 뒤 그 칸을 원래 값으로 되돌려 놓는다(되돌린 칸은 고치지 않은 것이다) */
-  revert?: readonly [string, string];
+  /**
+   * 남이 바꾼 칸 하나. 더 손대지 않으면 `latest`가 보여야 하고, 연 때의 값을 다시 적으면 그 값이 보낸 본문에 있어야 한다.
+   * `mine`에 있는 칸이면(칸이 하나뿐인 창) 내 입력이 남고, 다시 적는 경우만 본다.
+   */
+  field?: { at: string; latest: string; sent: (body: Body) => unknown; as?: (shown: string) => unknown };
   /** 불러오기 전에 그대로 한 번 더 누른다(처음 version이어야 한다) */
   pressAgain?: boolean;
   /** 불러온 뒤에도 남아 있어야 하는 적은 값(선택자, 값) */
@@ -42,9 +49,15 @@ const apply = (v: unknown, others: (o: Body) => void): void => {
   if (typeof o.version === 'number' && o.version < OTHERS) o.version += OTHERS;
 };
 
+const shownValue = (el: HTMLInputElement) => (el.type === 'checkbox' ? String(el.checked) : el.value);
+
 export function describeReloadUntouched(surfaces: readonly ReloadSurface[]) {
-  const cases = surfaces.flatMap((s) => (['바로 옴', '늦게 옴'] as const).map((when) => [s.name, when, s] as const));
-  it.each(cases)('%s — 다시 읽은 응답이 %s: 고치지 않은 칸은 최신 값이거나 보내지 않는다', async (_name, when, s) => {
+  const cases = surfaces.flatMap((s) =>
+    (['안 적음', '다시 적음'] as const)
+      .filter((v) => (v === '다시 적음' ? !!s.field : !s.field || !s.mine.some(([at]) => at === s.field!.at)))
+      .flatMap((variant) => (['바로 옴', '늦게 옴'] as const).map((when) => [s.name, variant, when, s] as const)),
+  );
+  it.each(cases)('%s(%s) — 다시 읽은 응답이 %s: 보이는 값과 저장하는 값이 같다', async (_name, variant, when, s) => {
     window.matchMedia = vi.fn().mockReturnValue({ matches: !!s.wide, addEventListener() {}, removeEventListener() {} });
     sessionStorage.clear();
     const inner = s.server();
@@ -85,19 +98,22 @@ export function describeReloadUntouched(surfaces: readonly ReloadSurface[]) {
       const field = await find(selector);
       if (value === undefined) return user.click(field);
       if (field.tagName === 'SELECT') return user.selectOptions(field, value);
+      if (field.type === 'date' || field.type === 'datetime-local') return void fireEvent.change(field, { target: { value } });
       await user.clear(field);
       if (value) await user.type(field, value);
     };
     await find(SUBMIT);
+    await pause(30);
+    const opening = s.field ? shownValue(await find(s.field.at)) : '';
+    if (s.field) expect(opening, '연 때의 값은 남이 바꿀 값과 다르다').not.toBe(s.field.latest);
     for (const [selector, value] of s.mine) await enter(selector, value);
     await pause(30);
     const submit = async () => {
       const button = await find(SUBMIT);
       await waitFor(() => expect((button as unknown as HTMLButtonElement).disabled, '저장 버튼').toBe(false));
       fireEvent.click(button);
-      // 저장 전 확인 창(권한이 넓어짐 등)
       await pause(30);
-      const confirm = document.querySelector<HTMLButtonElement>('[data-action="widen-confirm"]');
+      const confirm = document.querySelector<HTMLButtonElement>(CONFIRM);
       if (confirm) fireEvent.click(confirm);
     };
 
@@ -125,16 +141,23 @@ export function describeReloadUntouched(surfaces: readonly ReloadSurface[]) {
     await act(async () => release());
     gate = null;
     await pause(300);
-    if (s.revert) {
-      await enter(...s.revert);
-      await pause(30);
-      const button = scope().querySelector<HTMLButtonElement>(SUBMIT)!;
-      if (button.disabled) return; // 보내지 않는다
-    }
     if (s.kept) expect((await find(s.kept[0])).value, '적은 값').toBe(s.kept[1]);
+    let typed = opening;
+    if (s.field && variant === '다시 적음') {
+      const el = await find(s.field.at);
+      if (el.type === 'checkbox') await user.click(el);
+      else await enter(s.field.at, el.tagName === 'SELECT' || el.type === 'date' ? opening : opening.replace(/,(?=\d{3})/g, ''));
+      await pause(30);
+      typed = shownValue(await find(s.field.at));
+    } else if (s.field) {
+      expect(shownValue(await find(s.field.at)), '고치지 않은 칸에 보이는 값').toBe(s.field.latest);
+    }
     await submit();
     await waitFor(() => expect(writes).toHaveLength(sentBefore + 1));
     expect(writes.at(-1)!.ifMatch, '불러온 뒤의 version').toBeGreaterThanOrEqual(OTHERS);
-    s.check(writes.at(-1)!.body);
+    if (variant === '다시 적음') {
+      const as = s.field!.as ?? ((v: string) => v);
+      expect(as(String(s.field!.sent(writes.at(-1)!.body))), '다시 적은 값을 보낸다').toEqual(as(typed));
+    } else s.check(writes.at(-1)!.body);
   }, 20000);
 }

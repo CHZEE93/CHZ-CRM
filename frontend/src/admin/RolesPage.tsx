@@ -714,21 +714,18 @@ function CopyModal({ api, source, onClose, returnFocus, onSaved }: { api: ApiCli
 function RenameModal({ api, role, latest, onClose, returnFocus, onSaved }: { api: ApiClient; role: RoleDetail; latest: () => Promise<RoleDetail>; onClose: () => void; returnFocus?: FocusTarget | null; onSaved: (res: Awaited<ReturnType<ReturnType<typeof prepareRenameRole>['send']>>) => void }) {
   // If-Match는 창을 연 때의 버전 — 412 뒤 `최신 내용 불러오기`를 눌러야 새 버전을 쓴다(입력은 그대로)
   const base = useRef(role);
-  const [current, setCurrent] = useState(role.name);
-  // 적었다가 연 때의 이름으로 되돌린 것은 고치지 않은 것이다 — 그 사이 남이 바꾼 이름을 덮지 않는다
-  const [opened] = useState(role.name);
   const form = useAppForm<{ name: string }, RoleDetail>({
     defaultValues: { name: role.name },
     prepare: (v) => prepareRenameRole(api, base.current, v.name.trim()),
     onSuccess: onSaved,
     onReload: async () => {
       base.current = await latest();
-      setCurrent(base.current.name);
+      return { name: base.current.name };
     },
   });
   const name = form.methods.watch('name');
   return (
-    <ModalForm form={form} title="역할 이름을 바꿉니다." submitLabel="저장" pendingLabel="저장 중…" onClose={onClose} returnFocus={returnFocus} blockedReason={name.trim() === current || name.trim() === opened ? '변경한 내용이 없습니다.' : null}>
+    <ModalForm form={form} title="역할 이름을 바꿉니다." submitLabel="저장" pendingLabel="저장 중…" onClose={onClose} returnFocus={returnFocus} blockedReason={name.trim() === form.baseline.name ? '변경한 내용이 없습니다.' : null}>
       <TextField name="name" label="역할 이름" required validate={nameTooLong} autoFocus />
     </ModalForm>
   );

@@ -11,7 +11,7 @@
  * 상품 코드 중복은 서버가 422 `VALIDATION_ERROR` + `errors[{field:'code', code:'INVALID_VALUE', message:'이미 사용 중인 상품 코드입니다.'}]`로
  * 준다 — 서버 문구 그대로 코드 입력 아래에 표시된다(필드 이름 `code`).
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import type { ApiClient } from '../api/client';
 import type { ProductCreateIn, ProductPatchIn } from '../api/generated';
 import { CheckboxField, DecimalField, ModalForm, SegmentField, TextField, useAppForm, useFormScope, type Option } from '../forms';
@@ -29,6 +29,16 @@ interface Values {
   uomId: string;
   defaultTaxRateId: string;
 }
+
+const valuesOf = (p: Product | null): Values => ({
+  code: p?.code ?? '',
+  name: p?.name ?? '',
+  type: p?.type ?? 'GOODS',
+  basePrice: p?.basePrice ?? '',
+  isSellable: p?.isSellable ?? true,
+  uomId: p?.uomId ?? '',
+  defaultTaxRateId: p?.defaultTaxRateId ?? '',
+});
 
 const TYPE_CHOICES: readonly Option[] = [
   { value: 'GOODS', label: TYPE_LABEL.GOODS },
@@ -54,31 +64,21 @@ export function ProductFormModal(props: Props) {
   const latest = useRef<Product | null>(product);
   const locked = product ? erpLocked(product) : false;
 
-  const [initial] = useState<Values>(() => ({
-    code: product?.code ?? '',
-    name: product?.name ?? '',
-    type: product?.type ?? 'GOODS',
-    basePrice: product?.basePrice ?? '',
-    isSellable: product?.isSellable ?? true,
-    uomId: product?.uomId ?? '',
-    defaultTaxRateId: product?.defaultTaxRateId ?? '',
-  }));
-
   const form = useAppForm<Values, Product>({
-    defaultValues: initial,
-    prepare: (v) => {
+    defaultValues: valuesOf(product),
+    prepare: (v, base) => {
       if (props.mode === 'edit') {
         const cur = latest.current!;
         const body: ProductPatchIn = {};
         if (!erpLocked(cur)) {
-          if (v.code.trim() !== initial.code) body.code = v.code.trim();
-          if (v.name.trim() !== initial.name) body.name = v.name.trim();
-          if (v.type !== initial.type) body.type = v.type;
-          if (v.basePrice !== initial.basePrice) body.basePrice = v.basePrice;
-          if (v.uomId !== initial.uomId) body.uomId = v.uomId;
+          if (v.code.trim() !== base.code) body.code = v.code.trim();
+          if (v.name.trim() !== base.name) body.name = v.name.trim();
+          if (v.type !== base.type) body.type = v.type;
+          if (v.basePrice !== base.basePrice) body.basePrice = v.basePrice;
+          if (v.uomId !== base.uomId) body.uomId = v.uomId;
         }
-        if (v.defaultTaxRateId !== initial.defaultTaxRateId) body.defaultTaxRateId = v.defaultTaxRateId || null;
-        if (v.isSellable !== initial.isSellable) body.isSellable = v.isSellable;
+        if (v.defaultTaxRateId !== base.defaultTaxRateId) body.defaultTaxRateId = v.defaultTaxRateId || null;
+        if (v.isSellable !== base.isSellable) body.isSellable = v.isSellable;
         return preparePatchProduct(api, cur, body);
       }
       const body: ProductCreateIn = {
@@ -96,7 +96,9 @@ export function ProductFormModal(props: Props) {
     onReload: async () => {
       if (props.mode !== 'edit') return;
       const fresh = await props.reload();
-      if (fresh) latest.current = fresh;
+      if (!fresh) return;
+      latest.current = fresh;
+      return valuesOf(fresh);
     },
   });
 

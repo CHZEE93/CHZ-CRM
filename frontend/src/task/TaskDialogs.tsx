@@ -196,10 +196,9 @@ export function ChangeDueDialog({ target, task, onClose, returnFocus, onDone, on
       toast(DUE_TEXT.done(target.title));
       onDone(res.data);
     },
-    // 412: 기한을 고치지 않았으면 최신 기한으로 바꾼다 — 그대로 눌러 남이 바꾼 기한을 되돌리지 않는다. 고쳤으면 적은 것을 둔다
     onReload: async () => {
       const fresh = await reload();
-      if (!form.dirty) form.methods.reset(dueValuesOf(fresh, isoToZonedLocal(fresh.dueAt, timezone)));
+      return dueValuesOf(fresh, isoToZonedLocal(fresh.dueAt, timezone));
     },
     onNextAction: (a, e) => a.effect === 'createFollowUp' && onTaskClosed?.(e, { followUp: true }),
   });

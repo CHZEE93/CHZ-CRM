@@ -179,7 +179,9 @@ export function ConvertDialog({ lead, onClose, returnFocus, onDone }: ConvertDia
     onReload: async () => {
       await qc.refetchQueries({ queryKey: ['leads', 'detail', lead.id], exact: true });
       const latest = qc.getQueryData<{ data: LeadDetail }>(['leads', 'detail', lead.id])?.data;
-      if (latest) versionRef.current = latest.version;
+      if (!latest) return;
+      versionRef.current = latest.version;
+      return defaultConvertValues(latest, user.id);
     },
     onNextAction: (a, err) => {
       // 409 DUPLICATE_ACCOUNT → 후보를 골라 EXISTING으로 바꾼다(후보가 하나뿐이면 바로)

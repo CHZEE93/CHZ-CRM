@@ -115,7 +115,7 @@ export function describeHeldTarget(surfaces: readonly HeldSurface[]) {
     if (s.closes) return;
 
     // 412 뒤 그대로 다시 눌러도 같은 version — 조용히 덮어쓰지 않는다(버튼을 잠그는 화면도 있다)
-    if (!f.button.isConnected) return;
+    expect(f.button.isConnected, '412 뒤에도 창의 저장 버튼이 있다').toBe(true);
     if (!(f.button as HTMLButtonElement).disabled) {
       await press();
       expect(writes.at(-1)!.ifMatch, '412 뒤 다시 저장').toBeLessThan(OTHERS);

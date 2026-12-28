@@ -275,23 +275,22 @@ function CodeValueModal(props: ModalProps) {
   const value = edit ? props.value : null;
   const detail = useQuery({ ...valueQuery(api, set.id, value?.id ?? ''), enabled: edit });
   const fresh = detail.data?.data;
-  // basis = 저장의 If-Match, shown = 입력의 바탕(바뀐 칸을 고르는 기준). 고친 입력이 없을 때만 다시 읽은 값을 따라간다
+  // basis = 저장의 If-Match. 고친 입력이 없을 때만 다시 읽은 값을 따라간다
   const { basis, rebase, follow } = useBasis<CodeValue | null>(fresh && value && fresh.version > value.version ? fresh : value);
-  const [shown, setShown] = useState<CodeValue | null>(value);
   const actions = resolveActions(ACTION_SPECS, withoutRedundantToggle(fresh?.availableActions, ['activate', 'deactivate']));
   const canUpdate = !edit || !fresh || fresh.availableActions.some((a) => a.action === 'update' && a.enabled);
   const locked = !!value?.isSystem;
 
   const form = useAppForm<Values, CodeValueDetail>({
     defaultValues: codeValuesOf(value),
-    prepare: (v) => {
+    prepare: (v, base) => {
       if (props.mode === 'edit') {
-        const cur = shown!;
+        const cur = basis!;
         const body: Record<string, unknown> = {};
-        if (!cur.isSystem && v.code.trim() !== cur.code) body.code = v.code.trim();
-        if (v.label.trim() !== cur.label) body.label = v.label.trim();
-        if (Number(v.sortOrder) !== cur.sortOrder) body.sortOrder = Number(v.sortOrder);
-        if (!cur.isSystem && v.requiresNote !== cur.requiresNote) body.requiresNote = v.requiresNote;
+        if (!cur.isSystem && v.code.trim() !== base.code) body.code = v.code.trim();
+        if (v.label.trim() !== base.label) body.label = v.label.trim();
+        if (Number(v.sortOrder) !== Number(base.sortOrder)) body.sortOrder = Number(v.sortOrder);
+        if (!cur.isSystem && v.requiresNote !== base.requiresNote) body.requiresNote = v.requiresNote;
         return preparePatchValue(api, basis!, body);
       }
       return prepareCreateValue(api, set.id, { code: v.code.trim(), label: v.label.trim(), sortOrder: Number(v.sortOrder), requiresNote: v.requiresNote });
@@ -299,21 +298,20 @@ function CodeValueModal(props: ModalProps) {
     onSuccess: (res) => onSaved(res.data),
     onReload: async () => {
       if (props.mode !== 'edit') return;
-      rebase(await props.reload());
+      const fresh = await props.reload();
+      rebase(fresh);
+      return codeValuesOf(fresh);
     },
   });
 
-  const { methods } = form;
-  if (!form.dirty) {
-    follow();
-    if (shown !== basis) setShown(basis);
-  }
+  if (!form.dirty) follow();
   const applied = useRef(value?.version);
+  const resync = form.rebase;
   useEffect(() => {
-    if (form.dirty || applied.current === shown?.version) return;
-    applied.current = shown?.version;
-    methods.reset(codeValuesOf(shown));
-  }, [form.dirty, shown, methods]);
+    if (form.dirty || applied.current === basis?.version) return;
+    applied.current = basis?.version;
+    resync(codeValuesOf(basis));
+  }, [form.dirty, basis, resync]);
 
   return (
     <ModalForm

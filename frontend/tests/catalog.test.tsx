@@ -572,7 +572,7 @@ describe('412 뒤 불러오고 저장 — 고치지 않은 칸', () => {
   };
   const only = (mine: Body) => (body: Body) => expect(body).toEqual(mine);
   describeReloadUntouched([
-    { ...base, name: '상품 수정(명칭만)', mine: [['[name="name"]', '내 명칭']], others: others({ basePrice: '5555.0000', code: 'OTHERS', type: 'SERVICE', isSellable: false, uomId: 'uom-others', defaultTaxRateId: 'tax-others' }), check: only({ name: '내 명칭' }) },
-    { ...base, name: '상품 수정(기준가만)', mine: [['[name="basePrice"]', '7777']], others: others({ name: '남의 명칭' }), check: (b) => expect(Object.keys(b)).toEqual(['basePrice']) },
+    { ...base, name: '상품 수정(명칭만)', mine: [['[name="name"]', '내 명칭']], others: others({ basePrice: '5555.0000', code: 'OTHERS', type: 'SERVICE', isSellable: false, uomId: 'uom-others', defaultTaxRateId: 'tax-others' }), check: only({ name: '내 명칭' }), field: { at: '[name="basePrice"]', latest: '5,555.0000', sent: (b) => b.basePrice, as: (v) => Number(v.replaceAll(',', '')) } },
+    { ...base, name: '상품 수정(기준가만)', mine: [['[name="basePrice"]', '7777']], others: others({ name: '남의 명칭' }), check: (b) => expect(Object.keys(b)).toEqual(['basePrice']), field: { at: '[name="name"]', latest: '남의 명칭', sent: (b) => b.name } },
   ]);
 });

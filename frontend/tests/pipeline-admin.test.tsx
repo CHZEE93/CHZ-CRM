@@ -643,7 +643,7 @@ describe('남이 먼저 저장한 뒤 — 입력 없는 확인 창', () => {
 describe('412 뒤 불러오고 저장 — 고치지 않은 칸', () => {
   const base = { path: '/admin/pipeline', open: ['tr[data-row-id="s1"] [data-action="update"]'], read: 'admin.pipeline.manage', target: /pipeline/, server: () => fakeServer().fetch, role: 'ADMIN' as const };
   describeReloadUntouched([
-    { ...base, name: '단계 수정(표시명만)', mine: [['[name="label"]', '내 단계']], others: (o) => void ('allowsQuoteSend' in o && (o.allowsQuoteSend = !o.allowsQuoteSend)), check: (b) => expect(b).toEqual({ label: '내 단계' }) },
-    { ...base, name: '단계 수정(발송 가능만)', mine: [['[name="allowsQuoteSend"]']], others: (o) => void ('allowsQuoteSend' in o && o.id === 's1' && (o.label = '남의 단계')), check: (b) => expect(Object.keys(b)).toEqual(['allowsQuoteSend']) },
+    { ...base, name: '단계 수정(표시명만)', mine: [['[name="label"]', '내 단계']], others: (o) => void ('allowsQuoteSend' in o && o.id === 's1' && (o.allowsQuoteSend = true)), check: (b) => expect(b).toEqual({ label: '내 단계' }), field: { at: '[name="allowsQuoteSend"]', latest: 'true', sent: (b) => b.allowsQuoteSend } },
+    { ...base, name: '단계 수정(발송 가능만)', mine: [['[name="allowsQuoteSend"]']], others: (o) => void ('allowsQuoteSend' in o && o.id === 's1' && (o.label = '남의 단계')), check: (b) => expect(b).toEqual({ allowsQuoteSend: true }), field: { at: '[name="label"]', latest: '남의 단계', sent: (b) => b.label } },
   ]);
 });

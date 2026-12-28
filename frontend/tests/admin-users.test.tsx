@@ -3,8 +3,9 @@
  * V9-FE 사용자·역할 — 목록(조건 ↔ URL)·서랍·등록(필수·12자·409 중복 이메일·비밀번호 비움)·이름 수정·역할 변경(세션 폐기 안내)·
  * 비활성/재활성·availableActions 사유(자기 자신·마지막 관리자)·권한별 버튼. 데이터는 이 파일의 작은 가짜 서버(가상 값만).
  */
-import { describeLostSurvivesRecheck, describeSaveRefused, describeSaveRefusedReshaped, run, type Surface, type Trigger } from './helpers/lostInput';
+import { describeLostSurvivesRecheck, describeSaveRefused, describeSaveRefusedReshaped, openSurface, run, type Surface, type Trigger } from './helpers/lostInput';
 import { describeHeldTarget } from './helpers/heldTarget';
+import { describeReloadUntouched } from './helpers/reloadUntouched';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -854,6 +855,32 @@ describe('남이 먼저 저장한 뒤(forms/basis.ts)', () => {
   describeHeldTarget([
     { name: '사용자 비활성(이관 대상)', path: `/admin/users?user=${ID(3)}`, open: ['[role="dialog"] [data-action="deactivate"]', '[data-action="toggle-confirm"]'], server: () => { const f = fakeServer(); f.mode.open = { counts: { openLeads: 3 } }; return f.fetch; }, read: 'admin.user.manage', target: /users/, role: 'ADMIN' as const, userId: ID(1), closes: true },
   ]);
+});
+
+describe('412 뒤 불러오고 저장(screen-spec §10 저장의 바탕)', () => {
+  const surface = { server: () => fakeServer().fetch, role: 'ADMIN' as const, userId: ID(1), read: 'admin.user.manage', target: /users/, path: `/admin/users?user=${ID(3)}` };
+  describeReloadUntouched([
+    {
+      ...surface, name: '사용자 이름', open: ['이름 수정'], mine: [['[name="displayName"]', '내 이름']],
+      others: (o) => void (o.id === ID(3) && (o.displayName = '남의 이름')),
+      check: (b) => expect(b).toEqual({ displayName: '내 이름' }),
+      field: { at: '[name="displayName"]', latest: '남의 이름', sent: (b) => b.displayName },
+    },
+  ]);
+  // 역할 목록은 한 칸이다. 고치지 않았으면 저장할 수 없어 남이 바꾼 역할을 되돌리는 길이 없다
+  it('사용자 역할 — 켰다가 끈 것은 고치지 않은 것이라 저장 버튼이 잠긴다', async () => {
+    const { user } = await openSurface({ ...surface, name: '사용자 역할', open: ['역할 변경'] });
+    const box = await waitFor(() => {
+      const found = document.querySelector<HTMLInputElement>('.c-layer [data-role="INTEGRATION_OPERATOR"] input');
+      expect(found).toBeTruthy();
+      return found!;
+    });
+    const save = () => [...document.querySelectorAll<HTMLButtonElement>('.c-layer [data-action="submit"]')].at(-1)!;
+    await user.click(box);
+    await waitFor(() => expect(save().disabled).toBe(false));
+    await user.click(box);
+    await waitFor(() => expect(save().disabled).toBe(true));
+  });
 });
 
 describe('남이 먼저 저장한 뒤 — 입력 없는 확인 창', () => {

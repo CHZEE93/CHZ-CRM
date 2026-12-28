@@ -91,11 +91,14 @@ export interface FormProblem {
 export interface AppFormOptions<V extends FieldValues, T> {
   defaultValues: V;
   /** 이 입력으로 보낼 `Submission`을 만든다(`api.prepareAction`/`prepareCreate`). 최신 버전(If-Match)을 읽도록 클로저가 매번 최신이어야 한다 */
-  prepare: (values: V) => Submission<T>;
+  prepare: (values: V, baseline: V) => Submission<T>;
   /** 성공 — 모달을 닫고 토스트·재조회를 한다 */
   onSuccess: (res: ApiResponse<T>, values: V) => void | Promise<void>;
-  /** 412 `최신 내용 불러오기` — 입력은 그대로 둔다. 불러온 뒤 `prepare`가 새 버전을 쓰게 한다 */
-  onReload?: () => void | Promise<void>;
+  /**
+   * 412 `최신 내용 불러오기` — 다시 읽고 다음 제출이 새 버전을 쓰게 한다.
+   * 수정 폼은 읽은 최신 값을 돌려준다: 고치지 않은 칸은 그 값으로 바뀌고 비교 기준도 최신이 된다. 고친 칸은 입력이 남는다(`rebase`).
+   */
+  onReload?: () => V | void | Promise<V | void>;
   /** 409 다음 조치 버튼(`openRelated`·`revise` 등 화면 이동 계열). `reload`·`retryLater`는 이 폼이 처리한다 */
   onNextAction?: (action: ErrorAction, error: unknown) => void;
   /** 서버 필드 경로 → 폼 필드 이름. null이면 필드 없음(배너). 기본: `toFormPath` */
@@ -122,6 +125,10 @@ export interface AppForm<V extends FieldValues> {
   reason: string | null;
   canSubmit: boolean;
   dirty: boolean;
+  /** 고쳤는지·무엇을 보낼지 고르는 기준 — 연 때의 값, 다시 읽은 뒤에는 최신 값. `prepare`의 둘째 인자와 같다 */
+  baseline: V;
+  /** 기준을 `latest`로 바꾼다. 고치지 않은 칸은 `latest`를 보이고, 고친 칸(기준과 다른 칸)은 입력을 남긴다. 목록은 통째로 한 칸이다 */
+  rebase: (latest: V) => void;
   /** `<form id>`·배너 `id` — 오류를 그린 뒤 초점을 옮길 때 찾는다 */
   formId: string;
   bannerId: string;
@@ -189,6 +196,19 @@ export function useAppForm<V extends FieldValues, T = unknown>(options: AppFormO
   const bannerId = `banner-${uid}`;
   const [bundle] = useState(() => ({}));
   const [busy, setBusy] = useState(false);
+  const [baseline, setBaseline] = useState<V>(options.defaultValues);
+  const baselineRef = useRef(baseline);
+  const rebase = useCallback(
+    (latest: V) => {
+      const mine = methods.getValues() as V;
+      const edited = Object.keys(latest).filter((k) => stableStringify(mine[k]) !== stableStringify(baselineRef.current[k]));
+      baselineRef.current = latest;
+      setBaseline(latest);
+      methods.reset(latest);
+      for (const k of edited) methods.setValue(k as Path<V>, mine[k], { shouldDirty: true });
+    },
+    [methods],
+  );
   const inflight = useRef(false);
   const [problem, setProblem] = useState<FormProblem | null>(null);
   const last = useRef<{ sig: string; sub: Submission<T> } | null>(null);
@@ -241,7 +261,7 @@ export function useAppForm<V extends FieldValues, T = unknown>(options: AppFormO
           const again = sub;
           res = await sendingFor(bundle, () => again.resend());
         } else {
-          sub = optsRef.current.prepare(vals); // 입력이 바뀌었거나 서버가 응답한 실패 → 새 키
+          sub = optsRef.current.prepare(vals, baselineRef.current); // 입력이 바뀌었거나 서버가 응답한 실패 → 새 키
           last.current = { sig, sub };
           const first = sub;
           res = await sendingFor(bundle, () => first.send());
@@ -255,6 +275,8 @@ export function useAppForm<V extends FieldValues, T = unknown>(options: AppFormO
       last.current = null;
       try {
         await optsRef.current.onSuccess(res, vals);
+        baselineRef.current = vals;
+        setBaseline(vals);
         methods.reset(vals); // 저장됐으므로 이 값이 새 기준 — 화면에 남는 폼(InlineForm)의 `dirty`가 풀린다. 모달은 이미 내려갔다
       } finally {
         inflight.current = false;
@@ -315,10 +337,11 @@ export function useAppForm<V extends FieldValues, T = unknown>(options: AppFormO
 
   const retry = useCallback(() => submitNow(), [submitNow]);
   const reload = useCallback(async () => {
-    await optsRef.current.onReload?.();
+    const latest = await optsRef.current.onReload?.();
+    if (latest) rebase(latest);
     last.current = null; // 최신 버전으로 새로 보낸다
     setProblem(null);
-  }, []);
+  }, [rebase]);
   const nextAction = useCallback(
     (a: ErrorAction) => {
       const err = problem?.error;
@@ -340,6 +363,8 @@ export function useAppForm<V extends FieldValues, T = unknown>(options: AppFormO
     reason: missingReason(missing),
     canSubmit: missing.length === 0 && !busy,
     dirty,
+    baseline,
+    rebase,
     formId,
     bannerId,
     retry,

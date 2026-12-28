@@ -5,7 +5,7 @@
  * 검증은 필수 입력만 화면에서 하고 ID 형식·중복(`EXTERNAL_ID_ALREADY_LINKED`)은 서버 422가 칸 아래에 나온다.
  * 412는 입력을 유지한 채 `최신 내용 불러오기` → `current`가 새 값으로 내려오면 `현재 값` 줄이 갱신된다(screen-spec §10).
  */
-import { useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import type { ApiResponse } from '../api/client';
 import { ModalForm, TextField, useAppForm, type Submission } from '../forms';
 import type { FocusTarget } from '../ui/focus';
@@ -45,21 +45,27 @@ export interface MappingFormProps<T> {
 }
 
 export function MappingForm<T>({ customer, subject, registered, current, uomRequired, fromRequest, intro, prepare, mapField, onDone, onReload, onClose, returnFocus }: MappingFormProps<T>) {
-  // 저장은 전체 교체라, 고치지 않은 칸(연 때 값 그대로)에는 지금 값(412 뒤 불러온 값)을 담는다
-  const [initial] = useState(current);
-  const toSend = (id: string, uom: string) => ({ erpId: id.trim() === initial.erpId ? current.erpId : id.trim(), erpUom: uom.trim() === initial.erpUom ? current.erpUom : uom.trim() });
+  const latest = useRef(current);
+  useLayoutEffect(() => {
+    latest.current = current;
+  });
+  const valuesOf = (c: { erpId: string; erpUom: string }): Values => ({ erpCustomerId: c.erpId, erpItemId: c.erpId, erpUom: c.erpUom });
+  // 저장은 전체 교체라 화면의 두 칸을 그대로 보낸다 — 고치지 않은 칸은 불러온 뒤 최신 값이 보인다
+  const toSend = (v: Values) => ({ erpId: (customer ? v.erpCustomerId : v.erpItemId).trim(), erpUom: v.erpUom.trim() });
   const form = useAppForm<Values, T>({
-    defaultValues: { erpCustomerId: initial.erpId, erpItemId: initial.erpId, erpUom: initial.erpUom },
-    prepare: (v) => prepare(toSend(customer ? v.erpCustomerId : v.erpItemId, v.erpUom)),
+    defaultValues: valuesOf(current),
+    prepare: (v) => prepare(toSend(v)),
     onSuccess: (res) => onDone(res),
     onReload: async () => {
       await onReload();
+      await new Promise((r) => setTimeout(r, 0)); // 다시 읽은 값이 `current`에 닿은 다음
+      return valuesOf(latest.current);
     },
     mapField,
   });
   const v = form.methods.watch();
-  const next = toSend(customer ? v.erpCustomerId : v.erpItemId, v.erpUom);
-  const unchanged = next.erpId === current.erpId && (customer || next.erpUom === current.erpUom);
+  const next = toSend(v);
+  const unchanged = next.erpId === toSend(form.baseline).erpId && (customer || next.erpUom === toSend(form.baseline).erpUom);
   const verb = registered ? '정정' : '등록';
   return (
     <ModalForm

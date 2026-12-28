@@ -156,7 +156,9 @@ export function UserRenameModal({ api, user, reload, onClose, returnFocus, onSav
     onSuccess: (res) => onSaved(res.data),
     onReload: async () => {
       const fresh = await reload();
-      if (fresh) latest.current = fresh;
+      if (!fresh) return;
+      latest.current = fresh;
+      return { displayName: fresh.displayName };
     },
   });
   return (

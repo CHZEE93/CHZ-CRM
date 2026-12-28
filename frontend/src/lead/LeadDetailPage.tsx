@@ -142,7 +142,7 @@ function LeadView({ d, crumbs, recordNav }: { d: LeadDetail; crumbs: { label: st
     try {
       await prepareMove(api, moveTarget, req.to.id as 'CONTACTING' | 'QUALIFIED').send();
       await qc.invalidateQueries({ queryKey: ['leads'] });
-      toast(LEAD_TEXT.moved(d.companyName, req.to.label));
+      toast(LEAD_TEXT.moved(moveTarget.companyName, req.to.label));
       setMove(null);
       setErr(null);
     } catch (e) {

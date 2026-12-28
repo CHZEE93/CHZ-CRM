@@ -6,7 +6,7 @@
  */
 import { useBasis } from '../forms/basis';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type { ApiClient, ApiResponse } from '../api/client';
 import { describeError } from '../api/errorCatalog';
 import type { AdminCompanyOut, CompanyPatchIn } from '../api/generated';
@@ -66,16 +66,14 @@ function Loaded({ c, api }: { c: AdminCompanyOut; api: ApiClient }) {
   const qc = useQueryClient();
   const toast = useToast();
   const flow = useModalFlow<'confirm'>();
-  // basis = 저장의 If-Match, shown = 입력의 바탕(바뀐 칸을 고르는 기준). 고친 입력이 없을 때만 다시 읽은 값을 따라간다
+  // basis = 저장의 If-Match. 고친 입력이 없을 때만 다시 읽은 값을 따라간다
   const { basis, rebase, follow } = useBasis(c);
-  const [shown, setShown] = useState(c);
   const tzOptions = useMemo(() => timezoneOptions(c.timezone), [c.timezone]);
   const canEdit = !!resolveActions(SPEC, c.availableActions).primary;
 
   const form = useAppForm<Values, AdminCompanyOut>({
     defaultValues: valuesOf(c),
-    prepare: (v) => {
-      const cur = shown;
+    prepare: (v, cur) => {
       const body: CompanyPatchIn = {};
       if (v.name.trim() !== cur.name) body.name = v.name.trim();
       if (v.timezone !== cur.timezone) body.timezone = v.timezone;
@@ -93,24 +91,23 @@ function Loaded({ c, api }: { c: AdminCompanyOut; api: ApiClient }) {
       const fresh = await qc.fetchQuery({ ...companyQuery(api), staleTime: 0 });
       rebase(fresh.data); // 내 입력은 그대로 — 저장하면 최신 버전으로 보낸다
       qc.setQueryData(companyQuery(api).queryKey, fresh);
+      return valuesOf(fresh.data);
     },
   });
 
   const { methods } = form;
-  if (!form.dirty) {
-    follow();
-    if (shown !== basis) setShown(basis);
-  }
+  if (!form.dirty) follow();
   const applied = useRef(c.version);
+  const resync = form.rebase;
   useEffect(() => {
-    if (form.dirty || applied.current === shown.version) return;
-    applied.current = shown.version;
-    methods.reset(valuesOf(shown));
-  }, [form.dirty, shown, methods]);
+    if (form.dirty || applied.current === basis.version) return;
+    applied.current = basis.version;
+    resync(valuesOf(basis));
+  }, [form.dirty, basis, resync]);
 
   const vals = methods.watch();
-  const currencyChanged = vals.baseCurrency.trim().toUpperCase() !== shown.baseCurrency;
-  const timezoneChanged = vals.timezone !== shown.timezone;
+  const currencyChanged = vals.baseCurrency.trim().toUpperCase() !== form.baseline.baseCurrency;
+  const timezoneChanged = vals.timezone !== form.baseline.timezone;
   const dirty = form.dirty;
 
   const save = () => {

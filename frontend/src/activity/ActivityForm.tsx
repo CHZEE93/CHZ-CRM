@@ -123,7 +123,7 @@ export function ActivityFormModal({ activity, target, onClose, returnFocus, onSa
 
   const form = useAppForm<ActivityValues, ActivityDetail>({
     defaultValues: initial,
-    prepare: (v) => (editing ? prepareUpdateActivity(api, { id: activity.id, version }, buildActivityPatch(initial, v, tz)) : prepareCreateActivity(api, buildActivityCreate(v, target!, tz))),
+    prepare: (v, base) => (editing ? prepareUpdateActivity(api, { id: activity.id, version }, buildActivityPatch(base, v, tz)) : prepareCreateActivity(api, buildActivityCreate(v, target!, tz))),
     onSuccess: async (res) => {
       await Promise.all(REFRESH_KEYS.map((k) => qc.invalidateQueries({ queryKey: [...k] })));
       toast(editing ? '활동을 수정했습니다.' : '활동을 기록했습니다.');
@@ -140,13 +140,14 @@ export function ActivityFormModal({ activity, target, onClose, returnFocus, onSa
       if (now.body !== initial.body) notes.push('내용');
       if (now.occurredAt !== initial.occurredAt) notes.push(`발생 시각 「${now.occurredAt.replace('T', ' ')}」`);
       setLatestNote(notes);
+      return now;
     },
   });
 
   const watched = useWatch({ control: form.methods.control }) as ActivityValues;
   const type = (editing ? activity.activityType : watched.activityType) as ActivityType;
   const isNote = type === 'NOTE';
-  const noChange = editing && Object.keys(buildActivityPatch(initial, watched, tz)).length === 0;
+  const noChange = editing && Object.keys(buildActivityPatch(form.baseline, watched, tz)).length === 0;
 
   return (
     <ModalForm
