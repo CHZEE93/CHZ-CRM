@@ -289,7 +289,7 @@ function Loaded({ d, api, crumbs, recordNav }: { d: OpportunityDetail; api: ApiC
         />
       </RecordHeader>
 
-      <StageMoveDialogs request={move} busy={moving} error={moveDialogError} onReload={() => void reloadMoveTarget(() => qc.fetchQuery({ ...detailQuery<OpportunityDetail>(api, 'opportunities', d.id), staleTime: 0 })).then(() => setMoveDialogError(null), setMoveDialogError)} onConfirm={(req, input) => void confirmMove(req, input)} onCancel={() => { setMove(null); setMoveDialogError(null); }} />
+      <StageMoveDialogs request={move} busy={moving} error={moveDialogError} onReload={() => reloadMoveTarget(() => qc.fetchQuery({ ...detailQuery<OpportunityDetail>(api, 'opportunities', d.id), staleTime: 0 })).then(() => setMoveDialogError(null), setMoveDialogError)} onConfirm={(req, input) => void confirmMove(req, input)} onCancel={() => { setMove(null); setMoveDialogError(null); }} />
       <LiveAnnouncer text={erp.announcement} />
       {flow.key === 'edit' && <OpportunityFormModal opportunity={d} returnFocus={flow.returnFocus} onClose={flow.close} onSaved={flow.close} />}
       {flow.key === 'lose' && (

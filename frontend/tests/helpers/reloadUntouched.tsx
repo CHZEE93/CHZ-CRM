@@ -1,6 +1,8 @@
 // 「412 → 최신 내용 불러오기 → 저장」의 규칙(screen-spec §10 저장의 바탕):
 //   (1) 고치지 않은 칸은 최신 값을 보이고 비교 기준도 최신 값이다 (2) 고친 칸은 입력이 남는다
 //   (3) 불러온 뒤 적은 값은 연 때의 값과 같아도 최신 값과 다르면 보낸다 (4) 보이는 값과 저장되는 값이 다른 칸이 없다
+//   (5) 불러오기를 누른 때부터 새 값이 화면에 닿을 때까지 저장이 막힌다(버튼·Enter). 그동안 적은 값은 고친 칸이다
+//   (6) 불러오기가 실패하면 값·비교 기준·version 모두 그대로다(다시 저장하면 처음 version이라 412)
 // 남의 저장은 다시 읽는 응답의 칸을 바꾸고 version에 OTHERS를 더해 흉내 낸다. 쓰기는 늘 412로 답하고 보낸 본문만 본다.
 import { act, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -52,11 +54,12 @@ const apply = (v: unknown, others: (o: Body) => void): void => {
 const shownValue = (el: HTMLInputElement) => (el.type === 'checkbox' ? String(el.checked) : el.value);
 
 export function describeReloadUntouched(surfaces: readonly ReloadSurface[]) {
-  const cases = surfaces.flatMap((s) =>
+  const cases: (readonly [string, '안 적음' | '다시 적음' | '불러오는 중' | '불러오기 실패', '바로 옴' | '늦게 옴' | '실패', ReloadSurface])[] = surfaces.flatMap((s) =>
     (['안 적음', '다시 적음'] as const)
       .filter((v) => (v === '다시 적음' ? !!s.field : !s.field || !s.mine.some(([at]) => at === s.field!.at)))
       .flatMap((variant) => (['바로 옴', '늦게 옴'] as const).map((when) => [s.name, variant, when, s] as const)),
   );
+  cases.push(...surfaces.flatMap((s) => [[s.name, '불러오는 중', '늦게 옴', s] as const, [s.name, '불러오기 실패', '실패', s] as const]));
   it.each(cases)('%s(%s) — 다시 읽은 응답이 %s: 보이는 값과 저장하는 값이 같다', async (_name, variant, when, s) => {
     window.matchMedia = vi.fn().mockReturnValue({ matches: !!s.wide, addEventListener() {}, removeEventListener() {} });
     sessionStorage.clear();
@@ -64,6 +67,7 @@ export function describeReloadUntouched(surfaces: readonly ReloadSurface[]) {
     const role = s.role ?? 'SALES_MANAGER';
     let changed = false;
     let gate: Promise<void> | null = null;
+    let broken = false;
     const writes: { body: Body; ifMatch: number }[] = [];
     vi.stubGlobal('fetch', (async (input: RequestInfo | URL, init?: RequestInit) => {
       const p = new URL(String(input), 'http://x').pathname.replace('/api/v1', '');
@@ -76,6 +80,7 @@ export function describeReloadUntouched(surfaces: readonly ReloadSurface[]) {
       const res = await inner(input, init);
       if (method !== 'GET') return res;
       if (gate) await gate;
+      if (broken) return problem(500, 'INTERNAL_ERROR');
       if (!changed || !res.ok) return res;
       const body = await res.clone().json();
       apply(body, s.others);
@@ -109,6 +114,13 @@ export function describeReloadUntouched(surfaces: readonly ReloadSurface[]) {
     for (const [selector, value] of s.mine) await enter(selector, value);
     await pause(30);
     const submit = async () => {
+      // 확인 창이 열린 채 412를 받았으면 그 창의 저장을 다시 누른다
+      const open = document.querySelector<HTMLButtonElement>(CONFIRM);
+      if (open) {
+        await waitFor(() => expect(open.disabled, '확인 창의 저장 버튼').toBe(false));
+        fireEvent.click(open);
+        return pause(30);
+      }
       const button = await find(SUBMIT);
       await waitFor(() => expect((button as unknown as HTMLButtonElement).disabled, '저장 버튼').toBe(false));
       fireEvent.click(button);
@@ -134,6 +146,64 @@ export function describeReloadUntouched(surfaces: readonly ReloadSurface[]) {
       expect(found, RELOAD).toBeTruthy();
       return found!;
     });
+    /** 입력 칸을 다른 값으로 바꾸지 않고 다시 적는다(체크는 두 번 누른다) */
+    const retype = async () => {
+      const el = await find(s.field!.at);
+      if (el.type === 'checkbox') {
+        await user.click(el);
+        await user.click(await find(s.field!.at));
+      } else if (el.type === 'date') {
+        // 날짜 고르기는 같은 값으로는 바뀌지 않는다 — 다른 날을 골랐다가 되돌린다
+        const now = el.value;
+        fireEvent.change(el, { target: { value: '2001-01-01' } });
+        fireEvent.change(el, { target: { value: now } });
+      } else await enter(s.field!.at, el.tagName === 'SELECT' ? el.value : el.value.replace(/,(?=\d{3})/g, ''));
+      await pause(30);
+      return shownValue(await find(s.field!.at));
+    };
+    /** 버튼과 Enter(폼 제출) — 둘 다 아무것도 보내지 않아야 한다 */
+    const pressBoth = async () => {
+      const button = document.querySelector<HTMLButtonElement>(CONFIRM) ?? scope().querySelector<HTMLButtonElement>(SUBMIT);
+      expect(button?.disabled, '불러오는 동안의 저장 버튼').toBe(true);
+      fireEvent.click(button!);
+      const form = button!.closest('form');
+      if (form) fireEvent.submit(form);
+      await pause(30);
+      expect(writes, '불러오는 동안 나간 저장').toHaveLength(sentBefore);
+    };
+    if (variant === '불러오기 실패') {
+      broken = true;
+      fireEvent.click(reload);
+      await pause(200);
+      broken = false;
+      if (s.field && !s.mine.some(([at]) => at === s.field!.at)) expect(shownValue(document.querySelector<HTMLInputElement>(s.field.at)!), '실패하면 연 때의 값').toBe(opening);
+      await submit();
+      await waitFor(() => expect(writes).toHaveLength(sentBefore + 1));
+      expect(writes.at(-1)!.ifMatch, '실패한 뒤의 저장은 처음 version').toBeLessThan(OTHERS);
+      return;
+    }
+    if (variant === '불러오는 중') {
+      let release = () => {};
+      gate = new Promise<void>((r) => (release = r));
+      fireEvent.click(reload);
+      await pause(60);
+      await pressBoth();
+      // 확인 창이 떠 있으면 뒤의 칸은 손댈 수 없다
+      const typing = !!s.field && !document.querySelector(CONFIRM);
+      const typed = typing ? await retype() : '';
+      await pressBoth();
+      await act(async () => release());
+      gate = null;
+      await pause(300);
+      await submit();
+      await waitFor(() => expect(writes).toHaveLength(sentBefore + 1));
+      expect(writes.at(-1)!.ifMatch, '불러온 뒤의 version').toBeGreaterThanOrEqual(OTHERS);
+      if (typing) {
+        const as = s.field!.as ?? ((v: string) => v);
+        expect(as(String(s.field!.sent(writes.at(-1)!.body))), '불러오는 동안 적은 값은 고친 칸이다').toEqual(as(typed));
+      } else s.check(writes.at(-1)!.body);
+      return;
+    }
     let release = () => {};
     if (when === '늦게 옴') gate = new Promise<void>((r) => (release = r));
     fireEvent.click(reload);

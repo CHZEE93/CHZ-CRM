@@ -19,6 +19,7 @@ import type { ApiResponse } from '../api/client';
 import { describeError, message, type ErrorAction, type ErrorDisplay, type FieldMessage } from '../api/errorCatalog';
 import { isApiError } from '../api/problem';
 import { sendingFor } from '../api/session';
+import { useReloadLock } from './reloadLock';
 
 /** 보내기 한 번 — FE-03b `Submission`(POST)과 PATCH용 대역(`catalog/products.ts`)이 같은 모양으로 맞는다 */
 export interface Submission<T> {
@@ -97,6 +98,7 @@ export interface AppFormOptions<V extends FieldValues, T> {
   /**
    * 412 `최신 내용 불러오기` — 다시 읽고 다음 제출이 새 버전을 쓰게 한다.
    * 수정 폼은 읽은 최신 값을 돌려준다: 고치지 않은 칸은 그 값으로 바뀌고 비교 기준도 최신이 된다. 고친 칸은 입력이 남는다(`rebase`).
+   * 끝날 때까지 저장이 막힌다. 실패하면 값·비교 기준·version 모두 그대로여야 한다(다 읽은 뒤에 바꾼다).
    */
   onReload?: () => V | void | Promise<V | void>;
   /** 409 다음 조치 버튼(`openRelated`·`revise` 등 화면 이동 계열). `reload`·`retryLater`는 이 폼이 처리한다 */
@@ -118,6 +120,8 @@ export interface AppForm<V extends FieldValues> {
   /** `<form onSubmit>` */
   onSubmit: (e?: { preventDefault?: () => void }) => void;
   busy: boolean;
+  /** `최신 내용 불러오기` 중 — 저장 버튼을 막는다 */
+  reloading: boolean;
   problem: FormProblem | null;
   /** 빈 필수 칸 라벨(문서 순서) */
   missing: string[];
@@ -134,8 +138,8 @@ export interface AppForm<V extends FieldValues> {
   bannerId: string;
   /** 배너 `다시 시도`(같은 키 재전송 또는, 입력이 바뀌었으면 새 요청) */
   retry: () => void;
-  /** 배너 `최신 내용 불러오기`(412) */
-  reload: () => Promise<void>;
+  /** 배너 `최신 내용 불러오기`(412). 읽지 못했으면 false */
+  reload: () => Promise<boolean>;
   /** 409 다음 조치 */
   nextAction: (a: ErrorAction) => void;
   /** 화면이 지정한 다음 조치 버튼 이름(없으면 공용 기본 문구) */
@@ -199,9 +203,9 @@ export function useAppForm<V extends FieldValues, T = unknown>(options: AppFormO
   const [baseline, setBaseline] = useState<V>(options.defaultValues);
   const baselineRef = useRef(baseline);
   const rebase = useCallback(
-    (latest: V) => {
+    (latest: V, touched?: ReadonlySet<string>) => {
       const mine = methods.getValues() as V;
-      const edited = Object.keys(latest).filter((k) => stableStringify(mine[k]) !== stableStringify(baselineRef.current[k]));
+      const edited = Object.keys(latest).filter((k) => touched?.has(k) || stableStringify(mine[k]) !== stableStringify(baselineRef.current[k]));
       baselineRef.current = latest;
       setBaseline(latest);
       methods.reset(latest);
@@ -286,7 +290,10 @@ export function useAppForm<V extends FieldValues, T = unknown>(options: AppFormO
     [fail, methods, bundle],
   );
 
+  const lock = useReloadLock();
+
   const submitNow = useCallback(() => {
+    if (lock.locked.current) return; // 불러오는 동안은 Enter도 보내지 않는다
     // 필수가 비었으면 보내지 않는다(버튼이 막고 있지만 Enter 등 다른 경로도 막는다)
     const vals = methods.getValues() as V;
     const miss: string[] = [];
@@ -309,7 +316,7 @@ export function useAppForm<V extends FieldValues, T = unknown>(options: AppFormO
       return;
     }
     void run(vals);
-  }, [methods, run]);
+  }, [methods, run, lock.locked]);
 
   const onSubmit = useCallback(
     (e?: { preventDefault?: () => void }) => {
@@ -336,12 +343,29 @@ export function useAppForm<V extends FieldValues, T = unknown>(options: AppFormO
   }, [focusTarget, formId, bannerId]);
 
   const retry = useCallback(() => submitNow(), [submitNow]);
-  const reload = useCallback(async () => {
-    const latest = await optsRef.current.onReload?.();
-    if (latest) rebase(latest);
-    last.current = null; // 최신 버전으로 새로 보낸다
-    setProblem(null);
-  }, [rebase]);
+  const lockRun = lock.run;
+  const reload = useCallback(
+    () =>
+      lockRun(async () => {
+        // 불러오는 동안 손댄 칸은 되돌려 적었어도 고친 칸이다
+        const touched = new Set<string>();
+        const stop = methods.subscribe({
+          formState: { values: true },
+          callback: ({ name, type }) => {
+            if (type === 'change' && name) touched.add(name.split('.')[0]!);
+          },
+        });
+        try {
+          const latest = await optsRef.current.onReload?.();
+          if (latest) rebase(latest, touched);
+          last.current = null; // 최신 버전으로 새로 보낸다
+          setProblem(null);
+        } finally {
+          stop();
+        }
+      }),
+    [rebase, lockRun, methods],
+  );
   const nextAction = useCallback(
     (a: ErrorAction) => {
       const err = problem?.error;
@@ -358,10 +382,11 @@ export function useAppForm<V extends FieldValues, T = unknown>(options: AppFormO
     methods,
     onSubmit,
     busy,
+    reloading: lock.reloading,
     problem,
     missing,
     reason: missingReason(missing),
-    canSubmit: missing.length === 0 && !busy,
+    canSubmit: missing.length === 0 && !busy && !lock.reloading,
     dirty,
     baseline,
     rebase,

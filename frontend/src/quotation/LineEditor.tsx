@@ -215,7 +215,7 @@ export function LineEditor({ api, quotationId, rev, ownWrite, onSaved, onReload,
   const confirmDiscard = async () => {
     setReloading(true);
     try {
-      await form.reload(); // 최신 견적을 다시 읽는다
+      if (!(await form.reload())) return; // 최신 견적을 다시 읽는다. 읽지 못하면 내 입력·기준·version 모두 그대로다
       // 확인했으므로 내 변경을 버리고 서버의 최신 행으로 바꾼다
       const latest = latestRev.current;
       applied.current = stampOf(latest);

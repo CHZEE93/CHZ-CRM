@@ -657,6 +657,44 @@ describe('저장 — 전체 교체', () => {
     expect(srv.sentPermissions()).toContain('opportunity.read:COMPANY');
   });
 
+  it.each(['다른 값', '되돌림'] as const)('412 뒤 불러오는 동안: 저장이 막히고 그사이 고른 권한(%s)은 고친 칸으로 남는다', async (how) => {
+    const srv = fakeServer();
+    let gate: Promise<void> | null = null;
+    const held: Handler = async (req) => {
+      if (req.method === 'GET' && gate) await gate;
+      return srv.handle(req);
+    };
+    const { user } = await openRole({ ...srv, handle: held });
+    await user.selectOptions(select('lead.update'), '');
+    const r = srv.role('r-custom');
+    r.version = 9;
+    r.permissions = r.permissions.map((p) => (p.permission === 'opportunity.read' ? { ...p, grants: [full('COMPANY')] } : p));
+    await user.click(saveButton());
+    const reload = await screen.findByRole('button', { name: '최신 내용 불러오기' });
+    let release = () => {};
+    gate = new Promise<void>((done) => (release = done));
+    await user.click(reload);
+    expect(saveButton().disabled, '불러오는 동안').toBe(true);
+    await user.click(saveButton());
+    expect(srv.writes()).toHaveLength(1);
+    // 되돌림: 골랐다가 연 때의 값을 다시 고른다
+    await user.selectOptions(select('lead.read'), 'COMPANY');
+    if (how === '되돌림') await user.selectOptions(select('lead.read'), 'OWN');
+    release();
+    gate = null;
+    await screen.findByText(/최신 내용을 불러왔습니다/);
+    expect(select('lead.read').value).toBe(how === '되돌림' ? 'OWN' : 'COMPANY');
+    expect(select('lead.update').value).toBe('');
+    expect(select('opportunity.read').value).toBe('COMPANY');
+    await user.click(saveButton());
+    const widen = screen.queryByRole('dialog');
+    if (widen) await user.click(widen.querySelector<HTMLButtonElement>('[data-action="widen-confirm"]')!);
+    await screen.findByText("'지원 담당' 역할의 권한을 저장했습니다.");
+    expect(srv.writes()[1]!.headers['if-match']).toBe('"9"');
+    expect(srv.sentPermissions()).toContain(how === '되돌림' ? 'lead.read:OWN' : 'lead.read:COMPANY');
+    expect(srv.sentPermissions()).toContain('opportunity.read:COMPANY');
+  });
+
   it.each([
     ['SELF_CHANGE_FORBIDDEN', '자신에게 배정된 역할은 바꿀 수 없습니다. 다른 관리자에게 요청해 주세요.'],
     ['SYSTEM_ROLE_PROTECTED', '운영 관리자 역할의 권한은 바꿀 수 없습니다.'],

@@ -171,7 +171,7 @@ function Loaded({ p, api, crumbs, recordNav }: { p: ProductDetail; api: ApiClien
           pendingLabel="처리 중…"
           busy={busy}
           error={toggleError}
-          onReload={() => void reloadAfterConflict()}
+          onReload={reloadAfterConflict}
           onConfirm={() => void toggle()}
           onCancel={() => {
             setToggleError(null);

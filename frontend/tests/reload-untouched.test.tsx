@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** 412 뒤 불러오고 저장: 보이는 값과 저장하는 값이 같고, 고치지 않은 칸은 최신 값이다. 관리·상품 화면은 각 화면 시험에 있다 */
-import { cleanup } from '@testing-library/react';
-import { afterEach, expect, vi } from 'vitest';
+import { act, cleanup, waitFor } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
 import { createMappingFake, defaultMappings } from '../scripts/mapping-fake.mjs';
 import { createIntegrationFake } from '../scripts/integration-fake.mjs';
 import { createFakeActivityServer } from '../src/dev/activity/fakeActivityServer';
@@ -10,6 +10,7 @@ import { createFakeLeadServer } from '../src/dev/lead/fakeLeadServer';
 import { createFakeOpportunityServer } from '../src/dev/opportunity/fakeOpportunityServer';
 import { createFakeTaskServer } from '../src/dev/task/fakeTaskServer';
 import { fetchOf } from './helpers/appEnv';
+import { openSurface } from './helpers/lostInput';
 import { fakeFetchOf } from './helpers/integrationEnv';
 import { createQuotationServer, QID } from './helpers/quotationEnv';
 import { describeReloadUntouched, type Body } from './helpers/reloadUntouched';
@@ -101,3 +102,27 @@ describeReloadUntouched([
     field: { at: '[name="erpCustomerId"]', latest: 'CUS-OTHER', sent: (b) => b.erpId },
   },
 ]);
+
+// 목록 칸(고객사 주소)도 아무것도 안 고쳤으면 저장이 켜지지 않는다 — 열었을 때도, 배경에서 남의 변경이 다시 읽혀도
+it('고객사 주소: 안 고친 목록은 저장이 잠겨 있고 배경 재조회로 켜지지 않는다', async () => {
+  window.matchMedia = vi.fn().mockReturnValue({ matches: false, addEventListener() {}, removeEventListener() {} });
+  let changed = false;
+  const server = () => {
+    const inner = customers();
+    return (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const res = await inner(input, init);
+      if (!changed || !res.ok) return res;
+      const body = await res.clone().json();
+      if (body.id === 'a-0031') body.addresses = [{ type: 'HEADQUARTERS', postalCode: '', line1: '남의 주소', line2: '', city: '', country: 'KR' }];
+      return new Response(JSON.stringify(body), { status: res.status, headers: res.headers });
+    }) as typeof fetch;
+  };
+  const { qc } = await openSurface({ name: '고객사 수정', path: '/accounts/a-0031', open: ['수정'], server, read: 'account.read', target: /accounts/ });
+  const save = () => document.querySelector<HTMLButtonElement>('.c-layer [data-action="submit"]')!;
+  await waitFor(() => expect(save()).toBeTruthy());
+  expect(save().disabled, '열었을 때').toBe(true);
+  changed = true;
+  await act(() => qc.invalidateQueries());
+  await waitFor(() => expect(document.querySelector('main')!.textContent).toContain('남의 주소'));
+  expect(save().disabled, '다시 읽은 뒤').toBe(true);
+});

@@ -146,7 +146,7 @@ export function AccountActionDialog({ account: live, verb, onClose, returnFocus,
       error={error}
       onReload={
         conflict412
-          ? () => void reload(() => qc.refetchQueries({ queryKey: ['accounts', 'detail', account.id], exact: true })).then(() => setError(null), setError)
+          ? () => reload(() => qc.refetchQueries({ queryKey: ['accounts', 'detail', account.id], exact: true })).then(() => setError(null), setError)
           : undefined
       }
       onConfirm={() => void run()}

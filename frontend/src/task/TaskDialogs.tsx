@@ -110,7 +110,7 @@ export function CompleteTaskDialog({ target, onClose, returnFocus, onDone, onTas
       pendingLabel={COMPLETE_TEXT.pending}
       busy={busy}
       error={error}
-      onReload={() => void reload().then(() => setError(null))}
+      onReload={() => reload().then(() => setError(null), setError)}
       onConfirm={() => void confirm()}
       onCancel={() => {
         forgetInputLost(bundle);
@@ -164,7 +164,7 @@ export function CancelTaskDialog({ target, onClose, returnFocus, onDone, onTaskC
       pendingLabel={CANCEL_TEXT.pending}
       busy={busy}
       error={error}
-      onReload={() => void reload().then(() => setError(null))}
+      onReload={() => reload().then(() => setError(null), setError)}
       onConfirm={(i) => void confirm(i)}
       onCancel={onClose}
       returnFocus={returnFocus}

@@ -82,7 +82,7 @@ export function ContactActionDialog({ contact: live, verb, onClose, returnFocus,
         conflict412
           ? () => {
               setError(null);
-              void reload(() => qc.refetchQueries({ queryKey: ['contacts', 'detail', contact.id], exact: true }));
+              return reload(() => qc.refetchQueries({ queryKey: ['contacts', 'detail', contact.id], exact: true }));
             }
           : undefined
       }

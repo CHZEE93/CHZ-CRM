@@ -134,7 +134,7 @@ function Loaded({ c, api }: { c: AdminCompanyOut; api: ApiClient }) {
             <h2 id="company-title">기업 설정</h2>
             <span className="c-spacer" />
             {canEdit && (
-              <button className="p-btn primary" type="submit" disabled={!dirty || form.busy || form.missing.length > 0} data-action="save-company" data-focus-key="save-company">
+              <button className="p-btn primary" type="submit" disabled={!dirty || form.busy || form.reloading || form.missing.length > 0} data-action="save-company" data-focus-key="save-company">
                 {form.busy ? '저장 중…' : '변경사항 저장'}
               </button>
             )}

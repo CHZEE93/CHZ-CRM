@@ -221,7 +221,7 @@ function Editor({ api, sets, current }: { api: ApiClient; sets: CodeSet[]; curre
           pendingLabel="처리 중…"
           busy={busy}
           error={err}
-          onReload={() => void latestOf(target).then((d) => setTarget({ ...target, ...d })).then(() => setErr(null))}
+          onReload={() => latestOf(target).then((d) => setTarget({ ...target, ...d })).then(() => setErr(null), setErr)}
           onConfirm={() => void run(() => prepareSetValueActive(api, target, !target.isActive).send(), target.isActive ? `'${target.label}' 코드를 사용 안 함으로 바꿨습니다.` : `'${target.label}' 코드를 사용으로 바꿨습니다.`, false)}
           onCancel={flow.close}
           returnFocus={flow.returnFocus}
@@ -237,7 +237,7 @@ function Editor({ api, sets, current }: { api: ApiClient; sets: CodeSet[]; curre
           pendingLabel="삭제 중…"
           busy={busy}
           error={err}
-          onReload={() => void latestOf(target).then((d) => setTarget({ ...target, ...d })).then(() => setErr(null))}
+          onReload={() => latestOf(target).then((d) => setTarget({ ...target, ...d })).then(() => setErr(null), setErr)}
           onConfirm={() => void run(() => deleteValue(api, target), `'${target.label}' 코드를 삭제했습니다.`, true)}
           onCancel={flow.close}
           returnFocus={flow.returnFocus}

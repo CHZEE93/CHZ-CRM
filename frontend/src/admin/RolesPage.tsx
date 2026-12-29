@@ -19,7 +19,7 @@ import { detailQuery, queryKeys } from '../api/query';
 import { useAuthOptional } from '../auth/AuthProvider';
 import { useApi } from '../customer/api';
 import { ActionButton, collapseBlockedPair, resolveActions, withoutRedundantToggle, type ActionSpec } from '../detail/actions';
-import { ConfirmDialog, DISCARD_TEXT, ErrorBanner, LeaveGuard, ModalForm, TextField, useAppForm, useModalFlow, validationSummary } from '../forms';
+import { ConfirmDialog, DISCARD_TEXT, ErrorBanner, LeaveGuard, ModalForm, TextField, useAppForm, useModalFlow, useReloadLock, validationSummary } from '../forms';
 import { lookupKeys } from '../lookups/queries';
 import { ForbiddenState } from '../pages/states';
 import { InputLostLine } from '../forms/InputLostLine';
@@ -219,6 +219,9 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
   const [bundle] = useState(() => ({}));
   const [busy, setBusy] = useState(false);
   const inflight = useRef(false);
+  const lock = useReloadLock();
+  /** 불러오는 동안 고른 권한 — 되돌려 골랐어도 고친 것으로 남긴다 */
+  const pickedMeanwhile = useRef<Record<string, string> | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [rowErrors, setRowErrors] = useState<Readonly<Record<string, string>>>({});
   const [reloaded, setReloaded] = useState(false);
@@ -278,6 +281,7 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
     const next: Record<string, string> = { ...picked };
     if (sameAsServer(row, value)) delete next[row.permission];
     else next[row.permission] = value;
+    if (pickedMeanwhile.current) pickedMeanwhile.current[row.permission] = value;
     setDraft(Object.keys(next).length ? { base: view, picked: next } : null);
     setReloaded(false);
     const after = effectiveOf(rows, next).changes;
@@ -297,17 +301,27 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
 
   /** 412: 입력은 두고 최신 값을 비교 기준·If-Match로 바꾼다 */
   const reload = () =>
-    void latest()
-      .then((fresh) => {
-        setDraft(draft ? { base: fresh, picked } : null);
+    lock.run(async () => {
+      const touched: Record<string, string> = {};
+      pickedMeanwhile.current = touched;
+      try {
+        const fresh = await latest();
+        setDraft((now) => {
+          const kept = { ...now?.picked, ...touched };
+          return Object.keys(kept).length ? { base: fresh, picked: kept } : null;
+        });
         clearErrors();
         setReloaded(true);
         flow.close();
-      })
-      .catch((e: unknown) => setError(e));
+      } catch (e) {
+        setError(e);
+      } finally {
+        pickedMeanwhile.current = null;
+      }
+    });
 
   const submit = async () => {
-    if (inflight.current || !dirty) return;
+    if (inflight.current || lock.locked.current || !dirty) return;
     inflight.current = true;
     setBusy(true);
     clearErrors();
@@ -432,7 +446,7 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
               display={display}
               summary={display.code === 'VALIDATION_ERROR' ? validationSummary(display.fieldMessages.length) : undefined}
               extra={unplaced}
-              actions={display.kind === 'versionConflict' ? [{ key: 'reload', label: '최신 내용 불러오기', onClick: reload }] : undefined}
+              actions={display.kind === 'versionConflict' ? [{ key: 'reload', label: '최신 내용 불러오기', onClick: () => void reload() }] : undefined}
             />
           )}
           {reloaded && (
@@ -474,7 +488,7 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
                 className="p-btn primary"
                 type="button"
                 data-action="update-permissions"
-                disabled={busy || (canEdit && !dirty)}
+                disabled={busy || lock.reloading || (canEdit && !dirty)}
                 aria-disabled={!canEdit || undefined}
                 title={canEdit ? (dirty ? undefined : '변경한 내용이 없습니다.') : (save.reason ?? undefined)}
                 onClick={() => {

@@ -1359,13 +1359,41 @@ async function shownAs(field, want) {
   return now;
 }
 
+/** `최신 내용 불러오기`를 누르고 다시 읽는 조회를 붙잡은 채 버튼과 Enter(폼 제출)가 아무것도 보내지 않는지 본 뒤 놓는다 */
+async function reloadHeld(p, name) {
+  let release;
+  const gate = new Promise((r) => (release = r));
+  const hold = async (route) => {
+    if (route.request().method() === 'GET') await gate;
+    await route.continue();
+  };
+  let writes = 0;
+  const count = (r) => {
+    if (r.method() !== 'GET' && r.url().includes('/api/v1/') && !r.url().endsWith('/calculate')) writes += 1;
+  };
+  await p.route('**/api/v1/**', hold);
+  p.on('request', count);
+  try {
+    await p.getByRole('button', { name: RELOAD }).last().click();
+    await sleep(500);
+    const disabled = await lastLayer(p).locator('[data-action="submit"]').isDisabled();
+    await lastLayer(p).locator('form').evaluate((f) => f.requestSubmit());
+    await sleep(500);
+    check(disabled && writes === 0, `${name}: 불러오는 동안 저장 버튼 ${disabled ? '잠김' : '켜짐'}, 제출 뒤 나간 저장 ${writes}건`);
+  } finally {
+    p.off('request', count);
+    release();
+    await p.unroute('**/api/v1/**', hold);
+  }
+}
+
 /**
  * 창을 열어 `mine`만 고치고 → 남이 `field` 칸을 바꿈 → 저장 412 → 불러오기 → (`retype`이면 연 때의 값을 다시 적고) 저장.
  * 저장한 뒤의 서버 값 `value()`가 누를 때 칸에 보인 값과 같아야 한다. 칸이 `mine`과 같은 창(칸 하나)은 `own`으로 준다.
  */
 async function rebased(p, { label, open, mine, other, field, value, own, retype }) {
   const name = `${label}(${retype ? '다시 적음' : '안 적음'})`;
-  if (process.env.CRM_FLOW_W && !new RegExp(process.env.CRM_FLOW_W).test(name)) return;
+  if (process.env.CRM_FLOW_W && !new RegExp(process.env.CRM_FLOW_W).test(name)) return note(`${name}: 건너뜀(CRM_FLOW_W)`);
   try {
     await open();
     const box = field();
@@ -1375,7 +1403,7 @@ async function rebased(p, { label, open, mine, other, field, value, own, retype 
     const theirs = await other();
     const save = () => submitAndWait(p, lastLayer(p).locator('[data-action="submit"]'), (r) => r.request().method() !== 'GET' && r.url().includes('/api/v1/'), name);
     const first = await save();
-    await p.getByRole('button', { name: RELOAD }).last().click();
+    await reloadHeld(p, name);
     // 불러오기가 끝나야 배너가 사라진다 — 내 입력이 남는 칸은 값만 봐서는 끝났는지 알 수 없다
     await p.getByRole('button', { name: RELOAD }).last().waitFor({ state: 'detached', timeout: RESPONSE_MS });
     const after = await shownAs(box, own ?? theirs);
@@ -1497,6 +1525,61 @@ async function rebasedSection({ a, a2, rep, repWindow, uom }) {
           field: () => lastLayer(ops).locator('[name="erpCustomerId"]'),
           value: async () => (await row()).erpId,
         });
+    }
+  }
+}
+
+/** 사용자 역할 창: 고치지 않은 목록은 남의 변경을 되돌리지 않는다 — A(꺼진 역할) · B(더했다 끔, 그 뒤 남의 역할을 끔) · C(배경 재조회) */
+async function userRolesRebased({ a, a2 }) {
+  if (process.env.CRM_FLOW_W && !new RegExp(process.env.CRM_FLOW_W).test('사용자 역할')) return note('사용자 역할: 건너뜀(CRM_FLOW_W)');
+  const roles = async (id) => [...(await ok(a2, 'GET', `/admin/users/${id}`)).roles].sort().join();
+  const others = (id) => ok(a2, 'PUT', `/admin/users/${id}/roles`, { roles: ['SALES_REP', 'INTEGRATION_OPERATOR'] }, `/admin/users/${id}`);
+  const theirs = 'INTEGRATION_OPERATOR,SALES_REP';
+  const box = (code) => lastLayer(a).locator(`[data-role="${code}"] input`);
+  const save = () => lastLayer(a).locator('[data-action="submit"]');
+  const open = async (id) => {
+    await a.goto(`${base}/admin/users?user=${id}`, { waitUntil: 'networkidle' });
+    await a.locator('.c-drawer').getByRole('button', { name: '역할 변경' }).click();
+    await box('SALES_MANAGER').waitFor();
+  };
+  const press = () => submitAndWait(a, save(), (r) => r.request().method() === 'PUT', '역할 변경');
+  const reloaded = () => a.getByRole('button', { name: RELOAD }).last().waitFor({ state: 'detached', timeout: RESPONSE_MS });
+  for (const which of ['A', 'B', 'C']) {
+    const name = `사용자 역할 ${which}`;
+    try {
+      const u = await makeUser(`w-roles${which}`, ['SALES_REP']);
+      if (which === 'A') {
+        const off = await customRole('W꺼질역할', 'SALES_REP');
+        await setRoles(u.id, ['SALES_REP', off.code]);
+        await deactivate(u.id);
+        await ok(a2, 'POST', `/admin/roles/${off.id}/actions/deactivate`, undefined, `/admin/roles/${off.id}`);
+      }
+      await open(u.id);
+      if (which === 'C') {
+        const idle = await save().isDisabled();
+        await others(u.id);
+        await later();
+        await backToWindow(a);
+        await sleep(4000);
+        check(idle && (await save().isDisabled()) && (await roles(u.id)) === theirs, `${name}: 배경 재조회 전후 저장 잠김(${idle} → ${await save().isDisabled()}), 서버 ${await roles(u.id)}`);
+        continue;
+      }
+      if (which === 'B') await box('SALES_MANAGER').check();
+      await others(u.id);
+      const first = await press();
+      await reloadHeld(a, name);
+      await reloaded();
+      if (which === 'B') await box('SALES_MANAGER').uncheck();
+      await sleep(500);
+      const shown = await box('INTEGRATION_OPERATOR').isChecked();
+      check(first.status() === 412 && shown && (await save().isDisabled()) && (await roles(u.id)) === theirs, `${name}: ${first.status()} → 불러온 뒤 남이 더한 역할 ${shown ? '체크' : '해제'}, 저장 ${(await save().isDisabled()) ? '잠김' : '켜짐'}, 서버 ${await roles(u.id)}`);
+      if (which === 'B') {
+        await box('INTEGRATION_OPERATOR').uncheck();
+        const res = await press();
+        check(res.status() < 300 && (await roles(u.id)) === 'SALES_REP', `${name}: 남이 더한 역할을 직접 끄고 저장 ${res.status()}, 서버 ${await roles(u.id)}`);
+      }
+    } catch (e) {
+      check(false, `${name} 중단: ${e.message.split('\n').slice(0, 3).join(' / ')}`);
     }
   }
 }
@@ -1837,6 +1920,7 @@ async function sectionWBody() {
 
   // ── 412 → 불러오기 → (안 적음 / 다시 적음) → 저장: 보이는 값과 서버 값이 같다(screen-spec §10 저장의 바탕)
   await rebasedSection({ a, a2, rep: o, repWindow: p, uom });
+  await userRolesRebased({ a, a2 });
 
   // ── 담당자·고객사: 저장 없이 창에 돌아와 요약 보기가 된 경우 — 적었으면 줄 하나, 열기만 했으면 없음, 옛 값은 DOM 어디에도 없다
   {

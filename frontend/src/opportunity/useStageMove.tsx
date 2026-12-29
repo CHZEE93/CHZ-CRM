@@ -239,7 +239,7 @@ export function useStageMove(api: ApiClient, columns: readonly PipelineStageOut[
           const cur = back;
           if (!cur) return;
           // 412: 최신 상세를 읽은 뒤에만 그 version으로 보낸다(적은 사유는 창에 남는다)
-          void qc.fetchQuery({ ...detailQuery<OpportunityDetail>(api, 'opportunities', cur.item.id), staleTime: 0 }).then(
+          return qc.fetchQuery({ ...detailQuery<OpportunityDetail>(api, 'opportunities', cur.item.id), staleTime: 0 }).then(
             (r) => {
               setBack((now) => (now?.item.id === cur.item.id ? { ...now, detail: r.data } : now));
               setBackError(null);

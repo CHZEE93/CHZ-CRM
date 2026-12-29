@@ -80,7 +80,7 @@ export function RetryDialog({ detail: live, onClose, onDone, onReload, returnFoc
       pendingLabel="요청 중…"
       busy={r.busy}
       error={r.error}
-      onReload={() => void reload(onReload)}
+      onReload={() => reload(onReload)}
       onConfirm={(input) => void r.run(input.reason ?? '')}
       onCancel={onClose}
       returnFocus={returnFocus}

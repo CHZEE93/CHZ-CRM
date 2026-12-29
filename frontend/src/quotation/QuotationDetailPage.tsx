@@ -408,7 +408,8 @@ function Loaded({
                 rev={rev}
                 api={api}
                 tz={tz}
-                onReload={reload}
+                // 읽지 못하면 던져야 한다 — 품목 표는 읽은 뒤에만 입력을 버린다
+                onReload={() => qc.invalidateQueries({ queryKey: quotationKeys.all }, { throwOnError: true })}
                 onNextAction={onNextAction}
                 onSaved={reload}
                 ownWrite={ownWrite}

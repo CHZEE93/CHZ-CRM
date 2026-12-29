@@ -15,6 +15,7 @@ import { LINE_IN_FIELDS } from '../src/quotation/api';
 import { LineEditor } from '../src/quotation/LineEditor';
 import { ToastProvider } from '../src/ui/toast';
 import { PRODUCTS, QID, callsOf, cleanupAll, createQuotationServer, makeLine, renderQuotation, setupDom, type QuotationServer } from './helpers/quotationEnv';
+import { problem } from './helpers/fakeFetch';
 
 afterEach(cleanupAll);
 
@@ -517,6 +518,39 @@ describe('품목 표 — 임시 저장(헤더)', () => {
     expect(callsOf(s, 'PUT', /lines$/)[0]!.headers.get('If-Match')).toBe('"4"');
     expect(callsOf(s, 'PUT', /lines$/)[1]!.headers.get('If-Match')).toBe('"5"'); // 서버의 새 개정 version
     expect(await screen.findByText('견적을 저장했습니다.')).toBeTruthy();
+  });
+
+  it('412 뒤 불러오는 동안 저장이 막히고, 읽지 못하면 입력·기준·version이 그대로다', async () => {
+    const s = createQuotationServer([{ revisionNo: 1, status: 'DRAFT', lines: [makeLine(1)], version: 4 }], { putFail: '412' });
+    const inner = s.fetch;
+    let gate: Promise<void> | null = null;
+    let broken = false;
+    s.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') {
+        if (gate) await gate;
+        if (broken) return problem(500, 'INTERNAL_ERROR');
+      }
+      return inner(input, init);
+    }) as typeof fetch;
+    const { user } = await open(s);
+    await setField(user, '1행 수량', '15');
+    await user.click(save());
+    await user.click(await screen.findByRole('button', { name: '최신 내용 불러오기' }));
+    let release = () => {};
+    gate = new Promise<void>((done) => (release = done));
+    broken = true;
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '변경을 버리고 불러오기' }));
+    expect(save().disabled, '불러오는 동안').toBe(true);
+    release();
+    gate = null;
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    broken = false;
+    expect(input('1행 수량').value, '읽지 못했으면 입력을 버리지 않는다').toBe('15');
+    expect(screen.getByText('다른 사용자가 먼저 수정했습니다.')).toBeTruthy();
+    await waitFor(() => expect(save().disabled).toBe(false));
+    await user.click(save());
+    await waitFor(() => expect(callsOf(s, 'PUT', /lines$/)).toHaveLength(2));
+    expect(callsOf(s, 'PUT', /lines$/)[1]!.headers.get('If-Match')).toBe('"4"');
   });
 
   it('409 NOT_LATEST_REVISION → 배너 + `최신 개정 열기`, 409 QUOTATION_NOT_EDITABLE → `개정 작성`(개정 작성 창)', async () => {

@@ -139,7 +139,7 @@ export function ApprovalConfirmDialog({ verb, revision: live, onClose, onDone, o
       pendingLabel="처리 중…"
       busy={r.busy}
       error={r.error}
-      onReload={() => void reload(onReload)}
+      onReload={() => reload(onReload)}
       onConfirm={() => void r.run()}
       onCancel={onClose}
       returnFocus={returnFocus}
@@ -175,7 +175,7 @@ export function QuotationReasonDialog({ verb, revision: live, onClose, onDone, o
       pendingLabel="처리 중…"
       busy={r.busy}
       error={r.error}
-      onReload={() => void reload(onReload)}
+      onReload={() => reload(onReload)}
       onConfirm={(input) => void r.run(input.reason ?? '')}
       onCancel={onClose}
       returnFocus={returnFocus}
@@ -263,7 +263,7 @@ export function ReviseDialog({
       pendingLabel="작성 중…"
       busy={r.busy}
       error={r.error}
-      onReload={() => void reload(onReload)}
+      onReload={() => reload(onReload)}
       onConfirm={(input) => void r.run(input.reason ?? '')}
       onCancel={onClose}
       returnFocus={returnFocus}

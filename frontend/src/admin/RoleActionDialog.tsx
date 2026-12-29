@@ -88,7 +88,7 @@ export function RoleActionDialog({ api, role: live, action, latest, onDone, onCa
       busy={busy}
       error={error}
       describe={roleErrorDisplay}
-      onReload={() => void reload(latest).then(() => setError(null), setError)}
+      onReload={() => reload(latest).then(() => setError(null), setError)}
       onConfirm={() => void run()}
       onCancel={onCancel}
       returnFocus={returnFocus}

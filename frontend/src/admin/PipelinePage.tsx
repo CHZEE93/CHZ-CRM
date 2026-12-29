@@ -361,7 +361,7 @@ function Loaded({ api, pipeline }: { api: ApiClient; pipeline: Pipeline }) {
           pendingLabel="처리 중…"
           busy={busy}
           error={err}
-          onReload={() => void held.reload(latest).then(() => setErr(null), setErr)}
+          onReload={() => held.reload(latest).then(() => setErr(null), setErr)}
           onConfirm={() => void toggle()}
           onCancel={flow.close}
           returnFocus={flow.returnFocus}

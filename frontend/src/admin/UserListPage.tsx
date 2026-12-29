@@ -395,7 +395,7 @@ function Loaded({ u, roles, timezone, onClose }: { u: AdminUserDetail; roles?: r
           pendingLabel="처리 중…"
           busy={busy}
           error={toggleError}
-          onReload={() => void reloadAfterConflict()}
+          onReload={reloadAfterConflict}
           onConfirm={() => void toggle()}
           onCancel={() => {
             setToggleError(null);
