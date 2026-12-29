@@ -953,7 +953,7 @@ async function main() {
       await R.goto(`${base}/quotes/${q.id}`, { waitUntil: 'networkidle' });
       await R.getByLabel('1행 수량').fill('4');
       await R.locator('[data-slot="unsaved-note"]').waitFor();
-      await R.locator('[data-action="logout"]').click();
+      await R.locator('[data-action="logout"]').filter({ visible: true }).first().click();
       const keep = R.getByRole('button', { name: '계속 입력' });
       await keep.waitFor();
       await snap(R, '0-logout-confirm', { keep, leave: R.getByRole('button', { name: '나가기' }) });

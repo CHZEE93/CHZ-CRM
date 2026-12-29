@@ -16,13 +16,12 @@ meta:
   title: CHZ CRM 사용자 매뉴얼
   subtitle: 영업 담당자 · 영업 관리자 · 연동 운영자 · 운영 관리자를 위한 화면 사용 안내
   version: v1.2
-  # 원고만 고친 상태다(캡처 전). 캡처하는 사람이 캡처한 코드의 커밋으로 baselineLabel·history의 baseline을 바꾼다.
-  baselineLabel: PHASE 7 · fix/p7-qa1 1245f9a (원고, 캡처 전)
-  date: 2026-12-28
+  baselineLabel: PHASE 7 · develop c2b6304
+  date: 2026-12-29
   history:
     - { version: v1.0, baseline: "MVP · main 09ef1d9 (화면 캡처: develop c4959ac)", date: "2026-12-20", note: "첫 판. 0~10장 (10장: 알려진 한계)" }
     - { version: v1.1, baseline: "PHASE 6 · develop 66444c3 + fix/qa2-p6 4b6a76e", date: "2026-12-27", note: "홈, 역할·권한, 파이프라인 단계, ERP 매핑 점검, ERP 상태 자동 확인, 다시 로그인 안내를 더함" }
-    - { version: v1.2, baseline: "PHASE 7 · fix/p7-qa1 1245f9a (원고, 캡처 전)", date: "2026-12-28", note: "단계별 로그인 잠금과 잠금 해제, 화면 자동 가림, 다른 탭의 사용자 전환, 재개 담당자 선택, 접근 권한이 없는 거래, 담당자 경고를 더함" }
+    - { version: v1.2, baseline: "PHASE 7 · develop c2b6304", date: "2026-12-29", note: "단계별 로그인 잠금과 잠금 해제, 화면 자동 가림, 다른 탭의 사용자 전환, 재개 담당자 선택, 접근 권한이 없는 거래, 담당자 경고를 더함" }
 
 nextVersion:
   - "Phase가 끝날 때마다 바뀐 화면을 다시 캡처해 이 매뉴얼을 갱신합니다(절차: docs/manual/README.md)."
@@ -63,8 +62,8 @@ chapters:
       - id: login-locked
         title: 로그인이 잠겼을 때
         roles: [모든 사용자]
-        # 새 캡처 필요: 0-login-locked (같은 계정으로 5번 틀린 뒤 한 번 더 시도해 잠금 안내가 보이는 로그인 화면)
         screenshot: 0-login-locked
+        crop: { x: 380, y: 170, w: 680, h: 560 }
         steps:
           # 출처: frontend/src/auth/loginForm.tsx(locked 문구, Countdown), owner-decisions.md §8 C-3, P7-security-usability.md §3
           - "「로그인 시도가 많아 잠시 잠겼습니다.」 안내가 나오면 남은 시간이 지날 때까지 기다립니다."
@@ -118,8 +117,8 @@ chapters:
       - id: logout-confirm
         title: 저장하지 않고 로그아웃하거나 화면을 떠날 때
         roles: [모든 사용자]
-        # 새 캡처 필요: 0-logout-confirm (견적 품목을 고친 상태에서 「로그아웃」을 누른 확인 창). marks 키: keep, leave
         screenshot: 0-logout-confirm
+        crop: { x: 480, y: 330, w: 480, h: 240 }
         marks:
           - { key: keep, step: 2 }
           - { key: leave, step: 3 }
@@ -166,7 +165,6 @@ chapters:
       - id: session-expired
         title: 화면이 가려지면 다시 로그인하기
         roles: [모든 사용자]
-        # 다시 캡처 필요: 0-session-expired (화면 가림과 새 안내 문구)
         screenshot: 0-session-expired
         crop: { x: 380, y: 270, w: 680, h: 448 }
         marks:
@@ -235,9 +233,9 @@ chapters:
       - id: version-conflict
         title: 다른 사람이 먼저 저장했을 때
         roles: [모든 사용자]
-        # 새 캡처 필요: 0-version-conflict (고객사 수정 창을 연 뒤 다른 곳에서 먼저 저장하고 「저장」을 누른 창). marks 키: reload, save
         # 출처: d9bef46의 docs/ux/screen-spec-draft.md §10(동시 수정, 저장의 바탕 v1.1.31), frontend/src/forms/core.tsx·reloadLock.ts(1245f9a)
         screenshot: 0-version-conflict
+        crop: { x: 360, y: 50, w: 720, h: 800 }
         marks:
           - { key: reload, step: 2 }
           - { key: save, step: 3 }
@@ -534,8 +532,8 @@ chapters:
       - id: lead-reopen
         title: 부적격 Lead 재개하고 새 담당자 고르기
         roles: [영업 관리자]
-        # 새 캡처 필요: 2-lead-reopen-owner (담당자가 비활성인 부적격 Lead의 재개 창). marks 키: reason, owner, submit
         screenshot: 2-lead-reopen-owner
+        crop: { x: 420, y: 260, w: 600, h: 380 }
         marks:
           - { key: reason, step: 2 }
           - { key: owner, step: 3 }
@@ -674,8 +672,8 @@ chapters:
       - id: opp-reopen
         title: 실패한 영업기회 재개하기
         roles: [영업 관리자]
-        # 새 캡처 필요: 3-opp-reopen-owner (담당자가 비활성인 실패 영업기회의 재개 창). marks 키: reason, owner, submit
         screenshot: 3-opp-reopen-owner
+        crop: { x: 420, y: 250, w: 600, h: 400 }
         marks:
           - { key: reason, step: 2 }
           - { key: owner, step: 3 }
@@ -764,8 +762,8 @@ chapters:
       - id: task-restricted
         title: 접근 권한이 없는 거래
         roles: [영업 담당자, 영업 관리자]
-        # 새 캡처 필요: 4-task-restricted (볼 수 없는 영업기회가 연결된 Task가 보이는 목록). marks 키: restricted
         screenshot: 4-task-restricted
+        crop: { x: 160, y: 60, w: 1280, h: 345 }
         marks:
           - { key: restricted, step: 1 }
         steps:
@@ -788,7 +786,7 @@ chapters:
         title: 상품 목록
         roles: [운영 관리자]
         screenshot: 5-products-list
-        crop: { x: 117, y: 11, w: 1323, h: 216 }
+        crop: { x: 117, y: 11, w: 1323, h: 300 }
         marks:
           - { key: create, step: 2 }
           - { key: search, step: 3 }
@@ -1274,8 +1272,8 @@ chapters:
       - id: user-new-rejected
         title: 등록할 수 없는 이메일
         roles: [운영 관리자]
-        # 새 캡처 필요: 9-user-new-rejected (이미 쓰는 이메일로 「등록」한 직후의 등록 창). marks 키: email
         screenshot: 9-user-new-rejected
+        crop: { x: 420, y: 160, w: 600, h: 580 }
         marks:
           - { key: email, step: 1 }
         steps:
@@ -1291,9 +1289,8 @@ chapters:
       - id: user-drawer
         title: 사용자 상세 창
         roles: [운영 관리자]
-        # 다시 캡처 필요: 9-user-drawer (「로그인 잠금 해제」 버튼이 생겼다 — crop도 다시 맞춘다)
         screenshot: 9-user-drawer
-        crop: { x: 760, y: 452, w: 680, h: 448 }
+        crop: { x: 480, y: 620, w: 960, h: 280 }
         marks:
           - { key: rename, step: 2 }
           - { key: roles, step: 3 }
@@ -1310,8 +1307,8 @@ chapters:
       - id: user-unlock
         title: 로그인 잠금 풀어 주기
         roles: [운영 관리자]
-        # 새 캡처 필요: 9-user-unlock (「로그인 잠금 해제」를 누른 직후의 상세 창과 성공 안내). marks 키: unlock
         screenshot: 9-user-unlock
+        crop: { x: 400, y: 620, w: 1040, h: 280 }
         marks:
           - { key: unlock, step: 2 }
         steps:
@@ -1343,8 +1340,9 @@ chapters:
       - id: ownership-warning
         title: 담당한 거래를 볼 수 없게 된다는 경고
         roles: [운영 관리자]
-        # 새 캡처 필요: 9-role-warning (열린 Lead·영업기회를 가진 사용자에게서 조회 권한이 빠지게 저장한 직후). marks 키: warning, close
         screenshot: 9-role-warning
+        crop: { x: 940, y: 0, w: 500, h: 300 }
+        textFrom: [9-roles]
         marks:
           - { key: warning, step: 2 }
           - { key: close, step: 4 }
@@ -1413,7 +1411,6 @@ chapters:
       - id: roles-view
         title: 역할·권한 보기
         roles: [운영 관리자]
-        # 다시 캡처 필요: 9-roles (권한 편집표에서 권한 코드가 없어졌다)
         screenshot: 9-roles
         crop: { x: 164, y: 60, w: 1048, h: 700 }
         marks:
@@ -1432,7 +1429,6 @@ chapters:
       - id: roles-copy
         title: 역할을 복사해 새 역할 만들기
         roles: [운영 관리자]
-        # 다시 캡처 필요: 9-roles-copy (권한 편집표에서 권한 코드가 없어졌다)
         screenshot: 9-roles-copy
         crop: { x: 380, y: 226, w: 680, h: 448 }
         marks:
@@ -1450,7 +1446,6 @@ chapters:
       - id: roles-edit
         title: 권한 바꾸기
         roles: [운영 관리자]
-        # 다시 캡처 필요: 9-roles-edit (권한 편집표에서 권한 코드가 없어졌다)
         screenshot: 9-roles-edit
         crop: { x: 473, y: 370, w: 740, h: 510 }
         marks:
@@ -1472,7 +1467,6 @@ chapters:
       - id: roles-state
         title: 역할 이름 변경·비활성화·기본값 복원
         roles: [운영 관리자]
-        # 다시 캡처 필요: 9-roles-state·9-roles-deactivate (권한 편집표에서 권한 코드가 없어졌다)
         screenshot: 9-roles-state
         crop: { x: 473, y: 60, w: 740, h: 440 }
         textFrom: [9-roles, 9-roles-deactivate]
@@ -1540,7 +1534,6 @@ chapters:
       - id: audit
         title: 감사 기록(Audit Log)
         roles: [운영 관리자]
-        # 다시 캡처 필요: 9-audit (행위·대상·항목 이름과 요청 참조의 종류가 한글로 바뀌었다)
         screenshot: 9-audit
         marks:
           - { key: table, step: 3 }
