@@ -1,0 +1,7 @@
+# L(잠금): 횟수 5·10·15는 그대로, 시간만 15·25·35초(tools/throttle.mjs의 LOCKS와 같아야 한다). 유휴 2분(06의 6단계). P7-QA-06·07·08
+services:
+  migrate: { image: "qa2-backend:p7" }
+  api:
+    image: qa2-backend:p7
+    environment: { CRM_LOGIN_IP_MAX_ATTEMPTS: "300", CRM_SESSION_IDLE_TIMEOUT_MINUTES: "2", CRM_LOGIN_LOCK_STEPS: "[[5,15],[10,25],[15,35]]" }
+  worker: { image: "qa2-backend:p7" }

@@ -1,0 +1,7 @@
+# N(보통): 같은 IP 로그인 제한만 올린다. 잠금 단계·유휴·절대 만료는 기본값
+services:
+  migrate: { image: "qa2-backend:p7" }
+  api:
+    image: qa2-backend:p7
+    environment: { CRM_LOGIN_IP_MAX_ATTEMPTS: "300" }
+  worker: { image: "qa2-backend:p7" }
