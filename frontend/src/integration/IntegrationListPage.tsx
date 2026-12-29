@@ -248,7 +248,7 @@ export function IntegrationListPage() {
   });
 
   const refresh = () => qc.invalidateQueries({ queryKey: [INTEGRATION_RESOURCE] }); // 목록·건수·단건 모두
-  const reload = () => void qc.refetchQueries({ queryKey: detailKey(openId ?? ''), exact: true });
+  const reload = () => qc.refetchQueries({ queryKey: detailKey(openId ?? ''), exact: true });
   const done = (next: IntegrationRequestDetail, message: string) => {
     if (openId) qc.setQueryData<ApiResponse<IntegrationRequestDetail>>(detailKey(openId), (old) => (old ? { ...old, data: next } : old));
     settle();

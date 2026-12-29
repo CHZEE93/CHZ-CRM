@@ -23,6 +23,7 @@ import { ROLE_LABEL, type RoleKey } from '../src/auth/user';
 import { createFakeCustomerServer } from '../src/dev/customer/fakeCustomerServer';
 import { createFakeTaskServer } from '../src/dev/task/fakeTaskServer';
 import { json, problem } from './helpers/fakeFetch';
+import { SESSION } from './helpers/session';
 import { grantsFor } from './helpers/permissionTable';
 
 const MARK = 'ZZA';
@@ -58,6 +59,7 @@ function server({ role = 'SALES_REP', otherRole, otherMustChange = false, mustCh
       roles: [r],
       roleRefs: [{ code: r, name: ROLE_LABEL[r] }],
       permissions: grantsFor(r),
+      session: SESSION,
       companySettings: { baseCurrency: 'KRW', currencyMinorUnit: 0, timezone: 'Asia/Seoul', locale: 'ko-KR' },
       stages: [{ stageKey: 'PROPOSAL', label: '제안', category: 'OPEN', allowsQuoteSend: true, sortOrder: 20 }],
       csrfToken: `csrf-${who}`,
@@ -84,7 +86,8 @@ function server({ role = 'SALES_REP', otherRole, otherMustChange = false, mustCh
     const reply = (body: unknown, status = 200) => json(who === 'A' && status < 400 ? tagA(body) : body, status);
     if (p === '/auth/me') return reply(me(who));
     if (p === '/probe') return state.passwordRequired ? problem(403, 'PASSWORD_CHANGE_REQUIRED') : reply({});
-    if (logins) afterLogin.push(`${who} ${method} ${p}`);
+    // 쿼리까지 적는다 — 검색어는 `?q=`로 나간다
+    if (logins) afterLogin.push(`${who} ${method} ${p}${decodeURIComponent(url.search)}`);
     if (p === '/home/summary') {
       const area = { available: false, count: null, items: null };
       return reply({ asOf: '2026-12-25T03:00:00Z', asOfDate: '2026-12-25', timezone: 'Asia/Seoul', limit: 5, today: { available: true, count: 0, items: [] }, overdue: area, pendingApproval: area, actionRequired: area });
@@ -95,7 +98,7 @@ function server({ role = 'SALES_REP', otherRole, otherMustChange = false, mustCh
     }
     if (p === '/admin/roles') return reply({ items: [{ id: 'r-1', code: 'CUSTOM_1', name: '지원', isSystem: false, isActive: true, assignedCount: 1, version: 1 }] });
     if (p === '/admin/roles/r-1') {
-      const permission = { permission: 'lead.read', grants: [], allowedScopes: ['OWN'], editable: true, lockedReason: null, lockedMessage: null, scopeBoundBy: [], scopeBoundMode: null, defaultGrants: null, notice: null };
+      const permission = { permission: 'lead.read', label: 'Lead 조회', grants: [], allowedScopes: ['OWN'], editable: true, lockedReason: null, lockedMessage: null, scopeBoundBy: [], scopeBoundMode: null, defaultGrants: null, notice: null };
       return reply({ id: 'r-1', code: 'CUSTOM_1', name: '지원', isSystem: false, isActive: true, assignedCount: 1, version: 1, permissions: [permission], availableActions: [{ action: 'update-permissions', enabled: true, reasonCode: null }] });
     }
     if (p.startsWith('/integration/')) {
@@ -202,7 +205,7 @@ describe('다른 사용자로 다시 로그인: 이전 사용자의 화면이 �
     await landed(router);
     w.stop();
     expect(w.exposed).toEqual([]);
-    expect(srv.afterLogin.filter((r) => !r.endsWith('/home/summary'))).toEqual([]);
+    expect(srv.afterLogin.filter((r) => !/\/home\/summary(\?|$)/.test(r))).toEqual([]);
   });
 
   it('입력 중인 창이 있어도 이탈 확인 없이 옛 화면을 내린다', async () => {
@@ -246,7 +249,7 @@ describe('다른 사용자로 다시 로그인: 이전 사용자의 화면이 �
     const user = userEvent.setup();
     const srv = server({ role: 'ADMIN' });
     const router = open('/admin/roles', srv);
-    await user.selectOptions(await screen.findByRole('combobox', { name: 'Lead 조회 범위' }), 'OWN');
+    await user.selectOptions(await screen.findByRole('combobox', { name: `${MARK}Lead 조회 범위` }), 'OWN');
     await expire(srv);
     const w = watch();
     await signIn(user, modal());
@@ -270,7 +273,7 @@ describe('다른 사용자로 다시 로그인: 이전 사용자의 화면이 �
     await landed(router);
     w.stop();
     expect(w.exposed).toEqual([]);
-    expect(srv.afterLogin.filter((r) => r.endsWith('/accounts'))).toEqual([]);
+    expect(srv.afterLogin.filter((r) => /\/accounts(\?|$)/.test(r))).toEqual([]);
   });
 
   it('로그아웃: 목록 복귀 위치를 지우고, 다른 사용자가 로그인해도 이전 사용자의 값이 없다', async () => {
@@ -673,6 +676,17 @@ describe('방문 기록의 사용자 표시: 빠른 이동·표시 없는 항목
     await popped;
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
+  /**
+   * 뒤로 간 항목이 남의 것이면 브라우저가 주소를 먼저 바꾸고, 앱(RequireAuth)이 다음 그리기에서 자기 기록으로 되돌린다.
+   * 그 끝을 본다: 지금 항목이 B의 것이고, 라우터가 그 주소에 있고, 셸이 있다. 한도(기본 1초) 안에 되돌아가지 않으면 실패다.
+   * 되돌아가기 전 구간의 화면은 `watch`가, 요청은 끝의 `afterLogin` 단언이 본다
+   */
+  const returnedToOwn = (router: ReturnType<typeof open>) =>
+    waitFor(() => {
+      expect((window.history.state as { crmOwner?: unknown }).crmOwner, '지금 사용자의 항목').toBe('user-b');
+      expect(router.state.location.pathname + router.state.location.search).toBe(window.location.pathname + window.location.search);
+      expect(screen.queryByRole('navigation', { name: '주 메뉴' })).toBeTruthy();
+    });
   async function openAsA(srv: ReturnType<typeof server>) {
     window.history.pushState(null, '', '/'); // 앞선 시험이 남긴 앞쪽 기록을 자른다
     const router = open('/accounts', srv, true);
@@ -706,7 +720,7 @@ describe('방문 기록의 사용자 표시: 빠른 이동·표시 없는 항목
     for (let delta = 1; delta <= window.history.length - first; delta += 1) {
       const top = window.history.state.idx as number;
       await back(delta);
-      await waitFor(() => expect(screen.queryByRole('navigation', { name: '주 메뉴' })).toBeTruthy());
+      await returnedToOwn(router);
       expect(address()).not.toContain('ZZA');
       const moved = top - (window.history.state.idx as number);
       if (moved) await back(-moved);
@@ -760,7 +774,7 @@ describe('방문 기록의 사용자 표시: 빠른 이동·표시 없는 항목
     for (let delta = 1; delta <= window.history.length - first; delta += 1) {
       const top = window.history.state.idx as number;
       await back(delta);
-      await waitFor(() => expect(screen.queryByRole('navigation', { name: '주 메뉴' })).toBeTruthy());
+      await returnedToOwn(router);
       expect(address()).not.toContain('ZZA');
       const moved = top - (window.history.state.idx as number);
       if (moved) await back(-moved);
@@ -818,7 +832,7 @@ describe('방문 기록의 사용자 표시: 빠른 이동·표시 없는 항목
     for (let delta = 1; delta <= window.history.length - first; delta += 1) {
       const top = window.history.state.idx as number;
       await back(delta);
-      await waitFor(() => expect(screen.queryByRole('navigation', { name: '주 메뉴' })).toBeTruthy());
+      await returnedToOwn(router);
       expect(address()).not.toMatch(match);
       const moved = top - (window.history.state.idx as number);
       if (moved) await back(-moved);

@@ -3,7 +3,7 @@
  * 셸(.p-app 내비·상단바) 밖의 화면이다. 루트에 `.p-app c-login-app`을 달아 .p-app 범위의 대비 보정(링크·오류 글자색 등)을 그대로 받는다
  * (`c-login-app`이 .p-app의 내비+본문 그리드 배치만 풀어 준다 — crm-ext.css).
  * 화면 테마 3선택지(FE-05, design-system-mapping §10.3 ③): 카드 아래쪽에 ThemeSetting을 둔다 — 로그인 전에도 바꿀 수 있다. 저장·OS 변경 감지는 main.tsx의 startThemeSync.
- * 세션 만료 로그인 모달(SessionExpiredModal)에는 두지 않는다.
+ * 세션 만료 로그인 모달(CoverGate)에는 두지 않는다.
  */
 import { useEffect, useId, useLayoutEffect, useMemo, useRef } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';

@@ -149,7 +149,7 @@ describe('종결 대상 — Task 등록은 막고 활동 기록은 된다', () =
   it('이미 있는 Task는 종결 대상에서도 서랍에서 완료·Task 취소를 할 수 있다', async () => {
     const u = user();
     const server = newServer({ base: 'opportunity' });
-    const t = { ...server.taskServer.tasks[0]!, id: 't-closed-opp', title: '종결 기회의 Task', opportunity: { id: 'op-0421', name: '실패한 건', opportunityNumber: 'OP-0421' } };
+    const t = { ...server.taskServer.tasks[0]!, id: 't-closed-opp', title: '종결 기회의 Task', opportunity: { id: 'op-0421', name: '실패한 건', opportunityNumber: 'OP-0421', restricted: false } };
     server.taskServer.tasks.push(t);
     await open('/opportunities/op-0421', 'opportunity', { server });
     expect(rows()).toEqual(['종결 기회의 Task']);

@@ -2,6 +2,9 @@
 /**
  * V9-FE 기업 설정 · 공통 코드 · 감사 기록 · 권한별 메뉴. 가짜 서버(fetch 대역)는 이 파일 안, 값은 모두 가상.
  */
+import { describeLostSurvivesRecheck, describeSaveRefused, describeSaveRefusedReshaped, openSurface, run, type Surface, type Trigger } from './helpers/lostInput';
+import { describeHeldTarget } from './helpers/heldTarget';
+import { describeReloadUntouched } from './helpers/reloadUntouched';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -373,7 +376,7 @@ describe('감사 기록', () => {
     expect(summarizeChanges({ roles: [null, ['SALES_REP']], status: [null, 'ACTIVE'] }, { roleNames: names }).text).toBe('역할: 없음 → 영업 담당자, 상태: 없음 → 활성');
     expect(summarizeChanges({ owner_user_id: ['u1', 'u2'], classification_code: [null, '00000000-0000-4000-8000-000000000001'] }).text).toBe('담당자: 변경됨, 분류: 지정');
     expect(summarizeChanges({ base_currency: ['KRW', 'USD'] }).text).toBe('기준 통화: KRW → USD');
-    expect(summarizeChanges({ acceptance_evidence_ref: [null, 'x'], acceptance_input_hash: [null, 'y'], contact_name: ['가', '나'] }, { max: 5 })).toEqual({ text: 'acceptance_evidence_ref: ***, acceptance_input_hash: ***, 담당자명: 가 → 나', masked: 2 });
+    expect(summarizeChanges({ acceptance_evidence_ref: [null, 'x'], acceptance_input_hash: [null, 'y'], contact_name: ['가', '나'] }, { max: 5 })).toEqual({ text: '수락 증빙: ***, 수락 입력 확인값: ***, 담당자명: 가 → 나', masked: 2 });
   });
 
   it('더 보기: nextCursor로 이어 붙이고, 끝나면 버튼이 사라진다', async () => {
@@ -464,4 +467,64 @@ describe('권한별 관리 메뉴', () => {
     const only = { ...ADMIN, permissions: [PERM.auditRead] };
     expect(labels(only)).toEqual(['Audit Log']);
   });
+});
+
+// ------------------------------------------------------------------ 입력 미저장 안내(screen-spec §10, P7-QA-15)
+// 단일 설정·코드 목록은 404가 없어 403만 본다. 관리 권한은 조회 범위가 없어 범위 축소는 해당 없다
+describe('입력이 열린 채 대상·권한이 없어져도 입력이 남거나 안내가 보인다(늦은 응답)', () => {
+  const surfaces: (Surface & { triggers: Trigger[] })[] = [
+    { name: '기업 설정', noDetail404: true, path: '/admin/company', open: [], read: 'admin.company.manage', target: /company/, triggers: ['403' as const] },
+    { name: '코드 추가', path: '/admin/codes', open: ['＋ 코드 추가'], read: 'admin.code.manage', target: /code/, triggers: ['403' as const] },
+    { name: '코드 편집', path: '/admin/codes', open: ['[data-action="edit-code"]'], read: 'admin.code.manage', target: /code/, triggers: ['404' as const, '403' as const] },
+  ].map((s) => ({ server: () => fakeServer().fetch, role: 'ADMIN' as const, ...s }));
+  it.each(surfaces.flatMap((s) => s.triggers.map((t) => [s.name, t, s] as const)))('%s — %s', async (name, trigger, s) => {
+    const { kept, notice } = await run(s, trigger);
+    process.stdout.write(`MATRIX\t${name}\t${trigger}\t${kept ? '입력 남음' : notice ? '안내' : '말없이 사라짐'}\n`);
+    expect(kept || notice, '입력이 사라졌는데 안내가 없다').toBe(true);
+    expect(kept && notice, '입력이 남았는데 저장되지 않았다고 알린다').toBe(false);
+  });
+  describeSaveRefused(surfaces.filter((s) => s.name === '기업 설정'));
+  describeSaveRefusedReshaped(surfaces.filter((s) => s.name === '기업 설정'));
+  describeLostSurvivesRecheck(surfaces.filter((s) => s.name === '기업 설정'));
+});
+
+describe('저장이 404·403이면 창 안에 보이고 입력이 남는다(창이 내려가지 않는 경우)', () => {
+  const VALUE = /\/code-sets\/[^/]+\/values\/[^/]+$/;
+  const edit: Surface = { name: '코드 편집', path: '/admin/codes', open: ['[data-action="edit-code"]'], read: 'admin.code.manage', target: VALUE, role: 'ADMIN', server: () => fakeServer().fetch };
+  it.each([404, 403] as const)('코드 편집 — %i', async (status) => {
+    const { kept, alert } = await run(edit, null, { saveStatus: status });
+    expect(kept).toBe(true);
+    expect(alert).not.toBe('');
+  });
+
+  it('코드 편집 — 창의 단건 조회가 404면 저장 전에도 창 안에 보인다', async () => {
+    const missing: Surface = {
+      ...edit,
+      server: () => {
+        const inner = fakeServer().fetch;
+        return (async (input: RequestInfo | URL, init?: RequestInit) => (VALUE.test(new URL(String(input), 'http://x').pathname) && (init?.method ?? 'GET') === 'GET' ? problem(404, 'NOT_FOUND') : inner(input, init))) as typeof fetch;
+      },
+    };
+    window.matchMedia = vi.fn().mockReturnValue({ matches: false, addEventListener() {}, removeEventListener() {} });
+
+    await openSurface(missing);
+    await waitFor(() => expect(document.querySelector('.c-layer [role="alert"]')).not.toBeNull());
+  });
+});
+
+describe('남이 먼저 저장한 뒤(forms/basis.ts)', () => {
+  describeHeldTarget(
+    [
+      { name: '기업 설정', path: '/admin/company', open: [], read: 'admin.company.manage', target: /company/ },
+      { name: '코드 편집', path: '/admin/codes', open: ['[data-action="edit-code"]'], read: 'admin.code.manage', target: /code/ },
+    ].map((s) => ({ server: () => fakeServer().fetch, role: 'ADMIN' as const, ...s })),
+  );
+});
+
+describe('412 뒤 불러오고 저장 — 고치지 않은 칸', () => {
+  const base = { server: () => fakeServer().fetch, role: 'ADMIN' as const };
+  describeReloadUntouched([
+    { ...base, name: '기업 설정', path: '/admin/company', open: [], read: 'admin.company.manage', target: /company/, mine: [['[name="name"]', '내 기업명']], others: (o) => void ('timezone' in o && (o.timezone = 'Asia/Tokyo')), check: (b) => expect(b).toEqual({ name: '내 기업명' }), field: { at: '[name="timezone"]', latest: 'Asia/Tokyo', sent: (b) => b.timezone } },
+    { ...base, name: '코드 편집', path: '/admin/codes', open: ['[data-action="edit-code"]'], read: 'admin.code.manage', target: /code/, mine: [['[name="label"]', '내 표시명']], others: (o) => void ('sortOrder' in o && (o.sortOrder = 55)), check: (b) => expect(b).toEqual({ label: '내 표시명' }), field: { at: '[name="sortOrder"]', latest: '55', sent: (b) => b.sortOrder } },
+  ]);
 });

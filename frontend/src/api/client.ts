@@ -12,6 +12,8 @@
  * - 자동 재시도는 하지 않는다. 조회 재시도는 TanStack Query 설정(query.ts `shouldRetryQuery`)이 GET에만 한다.
  * - 실패는 모두 `ApiError`(problem.ts). 401이면 세션 만료 신호(session.ts)를 낸다.
  */
+import { now, userActive } from './activity';
+import { afterReceive, beforeSend } from './tabSession';
 import { buildSearchParams, type QueryInput } from './list';
 import {
   ApiError,
@@ -21,7 +23,7 @@ import {
   nonProblem,
   type RequestInfo,
 } from './problem';
-import { notifyForbidden, notifyPasswordChangeRequired, notifySessionExpired } from './session';
+import { notifyExtended, notifyForbidden, notifyPasswordChangeRequired, notifySessionExpired, notifyWrite, notifyWriteRefused, currentSender } from './session';
 
 export const API_BASE = '/api/v1';
 export const IF_MATCH = 'If-Match';
@@ -30,6 +32,12 @@ export const CSRF_HEADER = 'X-CSRF-Token';
 /** 화면이 스스로 보내는 조회 표시 — 서버는 이 GET으로 유휴 만료를 연장하지 않는다(screen-spec §7.4) */
 export const BACKGROUND_REQUEST_HEADER = 'X-Background-Request';
 export const BACKGROUND_REQUEST_VALUE = '1';
+/** 이 시간 안에 사용자 입력이 없었던 GET은 백그라운드다(P7 §2-8) */
+export const ACTIVE_INPUT_MS = 10_000;
+/** 지금 사용자를 알아내는 경로 — 다른 탭의 전환 검사를 받지 않는다(P7 §1-3). 로그아웃은 검사를 받는다 */
+const TAB_CHECK_EXEMPT = new Set(['/auth/login', '/auth/me']);
+/** 사용자가 바뀌어 보내지 않았거나 버린 요청 — 취소와 같이 화면에 오류를 내지 않는다 */
+const dropped = () => new DOMException('다른 탭에서 사용자가 바뀌었습니다.', 'AbortError');
 
 /** 낙관적 잠금 버전을 가진 것: 단건 응답 본문, 목록 항목(api §4 목록 항목에도 version) */
 export interface Versioned {
@@ -44,7 +52,7 @@ export interface RequestOptions {
   query?: QueryInput;
   signal?: AbortSignal;
   headers?: SafeHeaders;
-  /** 사용자 조작 없이 보내는 자동 조회. GET에만 적용한다(그 밖의 요청은 무시) */
+  /** 사용자 조작 없이 보내는 자동 조회. GET에만 적용한다(그 밖의 요청은 무시). 지정하지 않으면 최근 입력으로 판정한다(P7 §2-8) */
   background?: boolean;
 }
 
@@ -270,13 +278,20 @@ export class ApiClient {
     path: string,
     o: RequestOptions & { body?: string; ifMatch?: string | null; idempotencyKey?: string },
   ): Promise<ApiResponse<T>> {
+    const from = currentSender(); // 첫 await 전에 읽는다
+    const checked = !TAB_CHECK_EXEMPT.has(path);
+    if (checked) {
+      const gate = beforeSend();
+      if (gate !== true && !(await gate)) throw dropped();
+    }
     const url = this.url(path, o.query);
     const info: RequestInfo = { method, url };
     const headers = new Headers(o.headers as Record<string, string> | undefined);
     for (const h of [IF_MATCH, IDEMPOTENCY_KEY, CSRF_HEADER]) headers.delete(h); // 타입을 우회해 넣은 값도 버린다
     headers.set('Accept', 'application/json, application/problem+json');
     if (o.body !== undefined) headers.set('Content-Type', 'application/json');
-    if (method === 'GET' && o.background) headers.set(BACKGROUND_REQUEST_HEADER, BACKGROUND_REQUEST_VALUE);
+    const background = method === 'GET' && (o.background ?? !userActive(ACTIVE_INPUT_MS));
+    if (background) headers.set(BACKGROUND_REQUEST_HEADER, BACKGROUND_REQUEST_VALUE);
     if (method !== 'GET') {
       const csrf = this.getCsrfToken();
       if (csrf) headers.set(CSRF_HEADER, csrf);
@@ -284,25 +299,36 @@ export class ApiClient {
     if (o.ifMatch) headers.set(IF_MATCH, o.ifMatch);
     if (o.idempotencyKey) headers.set(IDEMPOTENCY_KEY, o.idempotencyKey);
 
+    const startedAt = now();
     let res: Response;
+    const written = method === 'GET' ? null : notifyWrite(path, from);
     try {
       res = await this.fetchImpl(url, { method, headers, body: o.body, credentials: 'same-origin', signal: o.signal });
+      written?.(res.ok); // 2xx면 서버에 저장된 것 — 본문을 읽기 전이라 화면이 창을 닫기 전이다
     } catch (e) {
+      written?.(false);
       // 호출부가 취소한 요청(TanStack Query 취소 포함)은 오류로 바꾸지 않고 그대로 던진다
       if (o.signal?.aborted || (e instanceof DOMException && e.name === 'AbortError')) throw e;
       throw new ApiError(networkProblem(e), info);
     }
+
+    if (checked && !afterReceive()) throw dropped();
 
     if (!res.ok) {
       const err = await errorFromResponse(res, info);
       if (err.problem.kind === 'unauthenticated') this.onUnauthenticated(err);
       else if (err.problem.kind === 'forbidden' && err.problem.code === 'PASSWORD_CHANGE_REQUIRED') this.onPasswordChangeRequired(err);
       else if (err.problem.kind === 'forbidden' && err.problem.code === 'FORBIDDEN') this.onForbidden(err);
+      if (method !== 'GET' && (err.problem.kind === 'notFound' || (err.problem.kind === 'forbidden' && err.problem.code === 'FORBIDDEN'))) notifyWriteRefused(method, path);
       throw err;
     }
 
+    // 유휴 만료를 늘린 요청 — 응답이 아니라 시작 시각부터 센다(서버보다 늦게 끝나지 않게)
+    if (!background) notifyExtended(startedAt);
+
     let data: unknown = null;
     const text = res.status === 204 ? '' : await res.text();
+    if (checked && !afterReceive()) throw dropped();
     if (text) {
       try {
         data = JSON.parse(text);

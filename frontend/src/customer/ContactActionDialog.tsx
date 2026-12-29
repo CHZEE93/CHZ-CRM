@@ -8,6 +8,7 @@
  */
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { useBasis } from '../forms/basis';
 import { describeError } from '../api/errorCatalog';
 import { ConfirmDialog } from '../forms';
 import type { FocusTarget } from '../ui/focus';
@@ -42,12 +43,13 @@ interface Props {
   onDone?: (contact: ContactDetail) => void;
 }
 
-export function ContactActionDialog({ contact, verb, onClose, returnFocus, onDone }: Props) {
+export function ContactActionDialog({ contact: live, verb, onClose, returnFocus, onDone }: Props) {
   const api = useApi();
   const qc = useQueryClient();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const { basis: contact, reload } = useBasis(live);
   const text = CONTACT_ACTION_TEXT[verb];
 
   const run = async ({ reason }: { reason?: string }) => {
@@ -80,7 +82,7 @@ export function ContactActionDialog({ contact, verb, onClose, returnFocus, onDon
         conflict412
           ? () => {
               setError(null);
-              void qc.refetchQueries({ queryKey: ['contacts', 'detail', contact.id], exact: true });
+              return reload(() => qc.refetchQueries({ queryKey: ['contacts', 'detail', contact.id], exact: true }));
             }
           : undefined
       }

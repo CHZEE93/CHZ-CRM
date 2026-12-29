@@ -47,6 +47,7 @@
     "home-mapping-check": "node scripts/home-mapping-check.mjs",
     "live-admin-flow": "node scripts/live-admin-flow.mjs",
     "live-pipeline-flow": "node scripts/live-pipeline-flow.mjs",
+    "live-p7-flow": "node scripts/live-p7-flow.mjs",
     "live-roles-flow": "node scripts/live-roles-flow.mjs",
     "accept-check": "node scripts/accept-check.mjs",
     "quotation-check": "node scripts/quotation-check.mjs",

@@ -12,6 +12,8 @@ import { describeError } from '../api/errorCatalog';
 import { isApiErrorOf } from '../api/problem';
 import { isGone } from '../api/query';
 import { Drawer } from '../detail/Drawer';
+import { InputLostLine } from '../forms/InputLostLine';
+import { useInputLost } from '../forms/unsaved';
 import { ForbiddenState } from '../pages/states';
 import { RecordHeader } from '../shell/RecordHeader';
 import { ErrorContent, LoadingBox, stateAttrs } from '../ui/states';
@@ -66,7 +68,8 @@ export function DetailLoadFrame({
   recordNav: RecordNav;
   listTo: string;
 }) {
-  if (isApiErrorOf(q.error, 'forbidden')) return <ForbiddenState traceId={describeError(q.error).traceId ?? undefined} />;
+  const inputLost = useInputLost();
+  if (isApiErrorOf(q.error, 'forbidden')) return <ForbiddenState traceId={describeError(q.error).traceId ?? undefined} inputLost={inputLost} />;
   const notFound = isApiErrorOf(q.error, 'notFound');
   const kind = q.isError ? 'error' : 'loading';
   const trace = q.isError ? describeError(q.error).traceId : null;
@@ -80,6 +83,7 @@ export function DetailLoadFrame({
           <div className="p-empty">
             <b>{noun}{eulReul(noun)} 찾을 수 없습니다.</b>
             <span>삭제되었거나 접근할 수 없습니다.{trace ? ` (요청 참조 ${trace})` : ''}</span>
+            {inputLost && <InputLostLine />}
             <Link className="p-link" to={listTo}>
               목록으로
             </Link>
@@ -109,14 +113,16 @@ export function useGoneError(q: { data: unknown; error: unknown }): unknown {
 /** 없음·권한 없음만 남긴 서랍 — 상세 화면의 안내와 같은 문구(screen-spec §10) */
 export function GoneDrawer({ title, noun, region, error, onClose }: { title: string; noun: string; region: string; error: unknown; onClose: () => void }) {
   const trace = describeError(error).traceId;
+  const inputLost = useInputLost();
   return (
     <Drawer title={title} onClose={onClose} region={region}>
       {isApiErrorOf(error, 'forbidden') ? (
-        <ForbiddenState traceId={trace ?? undefined} />
+        <ForbiddenState traceId={trace ?? undefined} inputLost={inputLost} />
       ) : (
         <div className="p-empty" data-state="error" role="alert">
           <b>{noun} 찾을 수 없습니다.</b>
           <span>삭제되었거나 접근할 수 없습니다.{trace ? ` (요청 참조 ${trace})` : ''}</span>
+          {inputLost && <InputLostLine />}
         </div>
       )}
     </Drawer>

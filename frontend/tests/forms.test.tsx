@@ -741,6 +741,29 @@ function ConfirmHost({ reason, onConfirm }: { reason?: boolean; onConfirm?: (i: 
 }
 
 describe('확인 다이얼로그(360)', () => {
+  it.each(['성공', '실패'])('412 `최신 내용 불러오기`(%s): 끝날 때까지 확인 버튼·Enter가 막히고 적은 사유는 남는다', async (how) => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn();
+    let settle = () => {};
+    const onReload = vi.fn(() => new Promise<void>((done, fail) => (settle = () => (how === '성공' ? done() : fail(new Error('offline'))))));
+    const conflict = new ApiError(problemFromBody(412, { type: 't', title: 't', status: 412, code: 'VERSION_CONFLICT', detail: null, traceId: 'a'.repeat(32), errors: [], nextAction: null, related: [] } as never, null), { method: 'POST', url: '/x' });
+    render(<ConfirmDialog title="Task를 취소합니다." reason={{ label: '사유', required: true }} error={conflict} onReload={onReload} onConfirm={onConfirm} onCancel={() => {}} confirmLabel="취소 처리" />);
+    const confirm = screen.getByRole('button', { name: '취소 처리' }) as HTMLButtonElement;
+    await user.type(screen.getByLabelText('사유'), '가');
+    await user.click(screen.getByRole('button', { name: '최신 내용 불러오기' }));
+    expect(confirm.disabled).toBe(true);
+    await user.type(screen.getByLabelText('사유'), '나');
+    await user.keyboard('{Enter}');
+    fireEvent.submit(confirm.closest('form')!);
+    await user.click(screen.getByRole('button', { name: '최신 내용 불러오기' }));
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(onReload, '두 번 읽지 않는다').toHaveBeenCalledTimes(1);
+    await act(async () => settle());
+    expect(confirm.disabled).toBe(false);
+    await user.click(confirm);
+    expect(onConfirm).toHaveBeenCalledWith({ reason: '가나' });
+  });
+
   it('입력 없음: 딤 클릭·Esc로 닫히고, 열 때 `취소`에 초점(Enter가 실수로 실행하지 않게), 닫으면 연 버튼으로', async () => {
     const user = userEvent.setup();
     render(<ConfirmHost />);

@@ -138,6 +138,12 @@ class ReopenIn(ApiRequest):
     reason: str = Field(max_length=REASON_MAX)
     #: 복귀 단계. 기본은 직전 진행 단계 — 그 단계가 비활성일 때만 다른 활성 진행 단계를 지정한다
     target_stage_id: UUID | None = None
+    #: 재개 뒤 담당자(P7 §7, 선택). 없거나 null이면 지금 담당자를 둔다. 지금 담당자가 비활성이면 필수(없으면 409
+    #: `INACTIVE_ASSIGNEE`, `nextAction: CHOOSE_ASSIGNEE`). 지금 담당자와 다르면 `opportunity.transfer` 권한도
+    #: 필요(403). 새 담당자는 같은 기업의 활성 구성원(아니면 409 `INACTIVE_ASSIGNEE`)이고 `opportunity.read`를 FULL로
+    #: 가져야 한다(아니면 422 `ownerUserId`·`INVALID_CHOICE`). 재개 뒤 이관하고 감사는
+    #: `opportunity.reopen`·`opportunity.transfer` 두 건
+    owner_user_id: UUID | None = None
 
 
 class OpportunityTransferIn(ApiRequest):

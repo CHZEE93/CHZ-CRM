@@ -98,11 +98,11 @@ def _create(manager: User, account_id: str) -> Callable[[Any], UUID]:
 def _reopen(manager: User, opp_id: str) -> Callable[[Any], None]:
     auth = manager_authorization(manager)
 
+    body = ReopenIn.model_validate({"reason": "경합 재개"})
+
     def fn(s: Any) -> None:
-        target = opportunities.load_for_command(
-            s, auth, UUID(opp_id), "opportunity.reopen", lock_account=True
-        )
-        opportunities.reopen(s, target, ReopenIn.model_validate({"reason": "경합 재개"}))
+        target = opportunities.load_for_reopen(s, auth, UUID(opp_id), body)
+        opportunities.reopen(s, auth, target, body, hooks=build_hook_registry())
 
     return fn
 

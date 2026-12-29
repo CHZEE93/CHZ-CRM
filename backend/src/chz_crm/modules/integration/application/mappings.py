@@ -15,6 +15,7 @@ from typing import Any
 from uuid import UUID
 
 from sqlalchemy import and_, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from chz_crm.modules.integration.infrastructure.models import ExternalRef
@@ -157,6 +158,53 @@ def existing(session: Session, changes: Sequence[MappingChange]) -> dict[tuple[s
     return {(t, e): (x, u) for t, e, x, u in rows}
 
 
+def _lock_key(entity_type: str, entity_id: UUID) -> str:
+    return f"erp-mapping:{entity_type}:{entity_id}"
+
+
+def _select_for_update(session: Session, entity_type: str, entity_id: UUID) -> bool:
+    found = session.execute(
+        select(ExternalRef.id)
+        .where(
+            ExternalRef.system == ERP,
+            ExternalRef.target_id == DEFAULT_TARGET_ID,
+            ExternalRef.entity_type == entity_type,
+            ExternalRef.entity_id == entity_id,
+        )
+        .with_for_update()
+    ).first()
+    return found is not None
+
+
+def lock_mapping(session: Session, entity_type: str, entity_id: UUID) -> None:
+    """한 대상(기업, 종류, id)의 매핑 쓰기 잠금. 매핑을 쓰는 두 경로(마스터 단위 `master_mappings.load_for_update`,
+    요청 단위 `requests.update_mappings`)가 **이 함수 하나**를 쓴다(P7-BE-1 M2 — 첫 등록이 두 경로에서 겹쳐도 직렬화).
+
+    매핑 행이 있으면 `external_ref FOR UPDATE`. 없으면(첫 등록) 기업 + `erp-mapping:<종류>:<id>` 트랜잭션 어드바이저리
+    잠금을 잡고 행을 **다시** `FOR UPDATE`로 찾는다 — 기다리는 동안 다른 쪽이 첫 등록을 커밋했으면 그 행을 잠근다
+    (그 뒤 행을 고치는 쪽은 행 잠금으로 기다린다). 판정은 잠근 **뒤에** 다시 읽은 값으로 한다.
+    `external_ref` 행 잠금과 어드바이저리 잠금은 전역 잠금 순서(rules §3.1)·추적기 밖이다(rules §3.2 v1.0.33). 요청 단위
+    경로는 `integration_request FOR UPDATE` 뒤에 잡고, 마스터 단위 경로는 다른 행을 잠그지 않는다 — 순서가 거꾸로인
+    경로는 없다. 여러 대상은 `lock_changes`가 (종류, id) 순서로 잡는다."""
+    if _select_for_update(session, entity_type, entity_id):
+        return
+    tenant_sql(
+        session,
+        "SELECT pg_advisory_xact_lock(hashtextextended(CAST(:company_id AS text) || :key, 0))",
+        {"key": _lock_key(entity_type, entity_id)},
+    )
+    _select_for_update(session, entity_type, entity_id)
+
+
+def lock_changes(session: Session, changes: Sequence[MappingChange]) -> bool:
+    """`changes`의 대상 매핑을 (종류, id) 순서로 잠그고(`lock_mapping`) 잠그기 전·뒤 값을 비교한다. 기다리는 동안 다른
+    쪽이 같은 대상을 등록·정정해 커밋했으면 False(요청 단위 정정은 412 — 본 적 없는 값을 덮어쓰지 않는다)."""
+    before = existing(session, changes)
+    for entity_type, entity_id in sorted({(c.entity_type, c.entity_id) for c in changes}):
+        lock_mapping(session, entity_type, entity_id)
+    return existing(session, changes) == before
+
+
 _UPSERT = (
     "INSERT INTO external_ref (id, company_id, created_at, updated_at, created_by, updated_by, "
     "system, target_id, entity_type, entity_id, external_id, external_uom, linked_at, linked_by) "
@@ -166,31 +214,58 @@ _UPSERT = (
     "external_id = EXCLUDED.external_id, external_uom = EXCLUDED.external_uom, "
     "linked_at = EXCLUDED.linked_at, linked_by = EXCLUDED.linked_by, "
     "updated_at = EXCLUDED.updated_at, updated_by = EXCLUDED.updated_by, "
-    "version = external_ref.version + CASE WHEN (external_ref.external_id, external_ref.external_uom) "
-    "IS DISTINCT FROM (EXCLUDED.external_id, EXCLUDED.external_uom) THEN 1 ELSE 0 END "
+    "version = external_ref.version + 1 "
+    "WHERE (external_ref.external_id, external_ref.external_uom) "
+    "IS DISTINCT FROM (EXCLUDED.external_id, EXCLUDED.external_uom) "
     "RETURNING id"
 )
 
 
-def upsert(session: Session, change: MappingChange, *, now: datetime, actor: UUID) -> UUID:
+#: `UNIQUE(company_id, system, target_id, entity_type, external_id)` — 같은 ERP ID는 한 대상에만
+EXTERNAL_ID_CONSTRAINT = "uq_external_ref_external_id"
+
+
+class ExternalIdTaken(Exception):
+    """사전 확인(`duplicate_errors`)을 지난 뒤 `EXTERNAL_ID_CONSTRAINT` 위반 — 서로 다른 대상이 같은 ERP ID로 동시에
+    첫 등록·정정해 먼저 커밋된 쪽이 이겼다. 부르는 쪽이 기존 중복 응답과 같은 422(`error`)로 바꾼다."""
+
+    def __init__(self, error: tuple[str, str, str]) -> None:
+        super().__init__(error[2])
+        self.error = error
+
+
+def upsert(session: Session, change: MappingChange, *, now: datetime, actor: UUID) -> UUID | None:
     """한 문장으로 등록·정정하고 행 id를 돌려준다. `external_ref`를 쓰는 **유일한** 곳이다(요청 단위·마스터 단위 정정
-    공용, Worker는 읽기만). 등록은 `version` 1(열 기본값), 정정은 값(ERP ID·단위)이 바뀔 때만 +1(`If-Match` 대상, 0025 —
-    역할 version과 같이 바뀐 것이 없으면 그대로)."""
-    row_id: UUID = tenant_sql(
-        session,
-        _UPSERT,
-        {
-            "id": new_id(),
-            "now": now,
-            "actor": actor,
-            "system": ERP,
-            "target_id": DEFAULT_TARGET_ID,
-            "entity_type": change.entity_type,
-            "entity_id": change.entity_id,
-            "external_id": change.external_id,
-            "external_uom": change.external_uom,
-        },
-    ).scalar_one()
+    공용, Worker는 읽기만). 등록은 `version` 1(열 기본값), 정정은 값(ERP ID·단위)이 바뀔 때만 행을 고치고 `version` +1
+    (`If-Match` 대상, 0025). 값이 같으면 행을 쓰지 않고 None — 수정 시각·수정자·연결 시각·`version` 그대로
+    (P7-BE-1 M3).
+
+    대상 잠금(`lock_mapping`)은 대상마다라 **다른 대상**이 같은 ERP ID를 동시에 쓰면 둘 다 사전 확인을 지난다.
+    뒤쪽 삽입은 `EXTERNAL_ID_CONSTRAINT`에서 앞쪽 커밋을 기다렸다가 위반한다 — 저장점 안에서 실행해
+    `ExternalIdTaken`(기존 중복과 같은 422)으로 바꾼다. 다른 무결성 위반은 그대로 올린다."""
+    try:
+        with session.begin_nested():
+            row_id: UUID | None = tenant_sql(
+                session,
+                _UPSERT,
+                {
+                    "id": new_id(),
+                    "now": now,
+                    "actor": actor,
+                    "system": ERP,
+                    "target_id": DEFAULT_TARGET_ID,
+                    "entity_type": change.entity_type,
+                    "entity_id": change.entity_id,
+                    "external_id": change.external_id,
+                    "external_uom": change.external_uom,
+                },
+            ).scalar_one_or_none()
+    except IntegrityError as exc:
+        orig = exc.orig
+        constraint = getattr(getattr(orig, "diag", None), "constraint_name", None)
+        if getattr(orig, "sqlstate", None) == "23505" and constraint == EXTERNAL_ID_CONSTRAINT:
+            raise ExternalIdTaken(_duplicate_error(change)) from exc
+        raise
     return row_id
 
 
@@ -211,16 +286,17 @@ def duplicate_errors(
             owner = owners.get(change.external_id)
             other = claimed.setdefault(change.external_id, change.entity_id)
             if (owner is not None and owner != change.entity_id) or other != change.entity_id:
-                errors.append(
-                    (
-                        change.field,
-                        EXTERNAL_ID_ALREADY_LINKED,
-                        "이 ERP ID는 다른 "
-                        + ("고객" if entity_type == CUSTOMER else "품목")
-                        + "에 이미 연결되어 있습니다.",
-                    )
-                )
+                errors.append(_duplicate_error(change))
     return errors
+
+
+def _duplicate_error(change: MappingChange) -> tuple[str, str, str]:
+    noun = "고객" if change.entity_type == CUSTOMER else "품목"
+    return (
+        change.field,
+        EXTERNAL_ID_ALREADY_LINKED,
+        f"이 ERP ID는 다른 {noun}에 이미 연결되어 있습니다.",
+    )
 
 
 def apply_changes(
@@ -231,10 +307,19 @@ def apply_changes(
     actor: UUID,
     request_ref: str,
 ) -> None:
-    """등록·정정 + 감사 `integration.mapping.update`(바뀐 값만, 값이 같으면 감사 없음)."""
+    """등록·정정 + 감사 `integration.mapping.update`(바뀐 값만). 값이 같은 대상은 행도 감사도 쓰지 않는다(P7-BE-1 M3).
+    부르기 전에 대상을 잠가야 한다(`lock_mapping`·`lock_changes`) — 여기서 읽는 변경 전 값이 잠근 뒤의 값이다.
+
+    쓰는 순서는 본문 순서가 아니라 (종류, ERP ID)다. 다른 대상들이 같은 ERP ID 여럿을 엇갈린 순서로 쓰면 각자 첫 행을
+    쓴 뒤 `UNIQUE(…, external_id)` 삽입 대기로 서로를 기다려 교착(40P01)이 되기 때문이다. 정렬하면 같은 ID부터 써서
+    뒤쪽이 기다렸다가 `ExternalIdTaken`(기존 중복 422)이 된다. 대상 잠금((종류, id) 순, `lock_changes`)은 모두 이보다
+    먼저 잡으므로 대상 잠금을 기다리는 쪽이 삽입을 쥐고 있는 경우는 없다. 지금 다른 대상에 연결된 ID는 사전 확인
+    (`duplicate_errors`)이 막으므로 삽입이 기다리는 상대는 같은 단계(새 값 쓰기)의 다른 요청뿐이다."""
     before = existing(session, changes)
-    for change in changes:
+    for change in sorted(changes, key=lambda c: (c.entity_type, c.external_id)):
         row_id = upsert(session, change, now=now, actor=actor)
+        if row_id is None:
+            continue
         old = before.get((change.entity_type, change.entity_id))
         diff: dict[str, tuple[Any, Any]] = {}
         if old is None or old[0] != change.external_id:

@@ -107,8 +107,8 @@ export function OpportunityFormModal({ opportunity, account, onClose, returnFocu
 
   const form = useAppForm<OpportunityValues, OpportunityDetail>({
     defaultValues: initial,
-    prepare: (v) =>
-      editing ? prepareUpdateOpportunity(api, { id: opportunity.id, version }, buildOpportunityPatch(initial, v, currency)) : prepareCreateOpportunity(api, buildOpportunityCreate(v, currency, user.id)),
+    prepare: (v, base) =>
+      editing ? prepareUpdateOpportunity(api, { id: opportunity.id, version }, buildOpportunityPatch(base, v, currency)) : prepareCreateOpportunity(api, buildOpportunityCreate(v, currency, user.id)),
     onSuccess: async (res) => {
       await qc.invalidateQueries({ queryKey: ['opportunities'] });
       await qc.invalidateQueries({ queryKey: ['accounts'] }); // 고객 상세의 진행 중 영업기회
@@ -122,18 +122,19 @@ export function OpportunityFormModal({ opportunity, account, onClose, returnFocu
       // 캐시에 상세가 없어도(모달만 열린 경우) 읽어 오고, 상세 화면의 캐시도 함께 갱신한다
       const latest = (await qc.fetchQuery({ ...detailQuery<OpportunityDetail>(api, 'opportunities', opportunity.id), staleTime: 0 })).data;
       setVersion(latest.version);
-      const now = opportunityValuesOf(latest);
+      const now = opportunityValuesOf(latest, user.id);
       const notes: string[] = [];
       if (now.name !== initial.name) notes.push(`기회명 「${now.name}」`);
       if (now.amount !== initial.amount) notes.push(`예상 공급가액 「${moneyText(latest.expectedAmount)}」`);
       if (now.closeDate !== initial.closeDate) notes.push(`예상 수주일 「${now.closeDate || '없음'}」`);
       if (now.primaryContactId !== initial.primaryContactId) notes.push(`담당자 「${latest.primaryContact?.name ?? '없음'}」`);
       setLatestNote(notes);
+      return now;
     },
   });
 
   const watched = useWatch({ control: form.methods.control }) as OpportunityValues;
-  const noChange = editing && Object.keys(buildOpportunityPatch(initial, watched, currency)).length === 0;
+  const noChange = editing && Object.keys(buildOpportunityPatch(form.baseline, watched, currency)).length === 0;
 
   const searchAccounts = async (q: string, signal: AbortSignal): Promise<readonly ComboOption[]> => {
     const res = await api.get<{ items: AccountRow[] }>('/accounts', { query: { q: q.trim() || undefined, status: 'ACTIVE', pageSize: 20, sort: 'name' }, signal });

@@ -133,6 +133,8 @@ export function PasswordChangePage() {
   if (auth.status === 'unauthenticated' || !auth.session) {
     return <Navigate to="/login" replace state={auth.loggedOut ? undefined : { from }} />;
   }
+  // 만료(P7 §2): 이 화면은 가리고 로그인 창을 띄우지 않는다(PM 결정) — 가린 화면 뒤에 비밀번호 입력이 남지 않게 화면째 내리고 로그인으로
+  if (auth.expired) return <Navigate to="/login" replace state={{ from }} />;
   // 변경이 필요 없는 세션이다(이미 바꿨거나 강제 대상 아님) → 원래 경로·홈. 방금 이 화면에서 제출 중(form.busy)에는 제출 처리(finish)가 이동한다.
   if (!auth.session.mustChangePassword && !form.busy && refreshError === null) return <Navigate to={from} replace state={LANDING_STATE} />;
 

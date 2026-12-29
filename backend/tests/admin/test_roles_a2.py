@@ -298,9 +298,9 @@ def test_task_and_activity_reads_need_both_lead_and_opportunity_reads_chained() 
     assert [(v.field, v.message) for v in violations] == [
         (
             "permissions[2]",
-            "lead.read·opportunity.read 권한의 범위 중 좁은 쪽(본인(OWN))보다 넓게 줄 수 없습니다.",
+            "'Lead 조회', '영업기회 조회' 권한의 범위 중 좁은 쪽(본인)보다 넓게 줄 수 없습니다.",
         ),
-        ("permissions[3]", "task.read 권한의 범위(본인(OWN))보다 넓게 줄 수 없습니다."),
+        ("permissions[3]", "'Task 조회' 권한의 범위(본인)보다 넓게 줄 수 없습니다."),
     ]
     # 둘 중 하나가 없으면 조회와 그 행위 모두 거부
     _, violations = role_rules.check_replacement(
@@ -309,9 +309,9 @@ def test_task_and_activity_reads_need_both_lead_and_opportunity_reads_chained() 
     assert [(v.field, v.message) for v in violations] == [
         (
             "permissions[1]",
-            "lead.read·opportunity.read 권한(전체 보기)이 모두 있어야 이 권한을 줄 수 있습니다.",
+            "'Lead 조회', '영업기회 조회' 권한(전체 보기)이 모두 있어야 이 권한을 줄 수 있습니다.",
         ),
-        ("permissions[2]", "task.read 권한(전체 보기)이 없어 이 권한을 줄 수 없습니다."),
+        ("permissions[2]", "'Task 조회' 권한(전체 보기)이 없어 이 권한을 줄 수 없습니다."),
     ]
     ok, violations = role_rules.check_replacement(
         [("lead.read", "OWN"), ("opportunity.read", "OWN"), ("task.read", "OWN")], []
@@ -351,6 +351,7 @@ def test_detail_has_full_permission_table_actions_and_etag(env: Env) -> None:
     rows = {r["permission"]: r for r in rep["permissions"]}
     assert rows["account.read"] == {
         "permission": "account.read",
+        "label": "고객 조회·검색",
         "grants": [
             {"scope": "OWN", "accessLevel": "FULL"},
             {"scope": "COMPANY", "accessLevel": "SUMMARY"},
@@ -573,6 +574,9 @@ def test_replace_permissions_keeps_fixed_reads_bumps_version_and_audits_the_diff
     assert body["version"] == role["version"] + 1 and res.headers["ETag"] == f'"{body["version"]}"'
     fixed = {g for g in default_grants(RoleCode.SALES_REP) if g[0] in role_rules.FIXED}
     assert grants(body) == fixed | {(p, s, "FULL") for p, s in wanted}
+    assert (
+        body.pop("ownershipWarnings") == [] and body.pop("ownershipWarningsTotal") == 0
+    )  # 보유자 없음
     assert detail(admin, role["id"]) == body
 
     (row,) = audit_rows(admin, role["id"], "role.update_permissions")

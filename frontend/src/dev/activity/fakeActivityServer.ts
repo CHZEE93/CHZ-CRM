@@ -33,8 +33,8 @@ export interface FakeActivity {
   author: { id: string; name: string };
   account: { id: string; accountNumber: string; name: string } | null;
   contact: { id: string; name: string } | null;
-  lead: { id: string; companyName: string } | null;
-  opportunity: { id: string; name: string; opportunityNumber: string } | null;
+  lead: { id: string; companyName: string; restricted: boolean } | null;
+  opportunity: { id: string; name: string; opportunityNumber: string; restricted: boolean } | null;
   version: number;
   createdAt: string;
   updatedAt: string;
@@ -66,7 +66,7 @@ export interface FakeActivityServer {
 const SEED_BASE = { durationMin: null, version: 1, createdAt: '2026-11-20T01:00:00Z', updatedAt: '2026-11-20T01:00:00Z' };
 const ACC31 = { id: 'a-0031', accountNumber: 'A-0031', name: '세림전자' };
 const ACC77 = { id: 'a-0077', accountNumber: 'A-0077', name: '우진어패럴' };
-const OPP412 = { id: 'op-0412', name: '라인 증설', opportunityNumber: 'OP-0412' };
+const OPP412 = { id: 'op-0412', name: '라인 증설', opportunityNumber: 'OP-0412', restricted: false };
 
 /** 가상 활동(고정 시각). 세림전자·영업기회 OP-0412·Lead l-0231에 걸려 있다 */
 export function seedActivities(): FakeActivity[] {
@@ -85,7 +85,7 @@ export function seedActivities(): FakeActivity[] {
     a({ id: 'ac-01', activityType: 'MEETING', occurredAt: '2026-11-30T05:30:00Z', subject: '사양 협의 미팅', body: '라인 증설 사양을 협의했다. 다음 주까지 견적 초안을 보내기로 함.', account: ACC31, opportunity: OPP412, contact: { id: 'c-0001', name: '김서연' } }),
     a({ id: 'ac-02', activityType: 'CALL', occurredAt: '2026-11-30T01:10:00Z', subject: '일정 확인 전화', body: '현장 방문 일정 조율', account: ACC31, opportunity: OPP412 }),
     a({ id: 'ac-03', activityType: 'NOTE', occurredAt: '2026-11-26T08:00:00Z', body: '구매 담당이 11월 말 예산 확정이라고 말함. 제안서에 납기 옵션을 추가할 것.', account: ACC31, opportunity: OPP412 }),
-    a({ id: 'ac-04', activityType: 'CALL', occurredAt: '2026-11-26T02:00:00Z', subject: '최초 문의 통화', body: '설비 증설 관련 문의 접수', lead: { id: 'l-0231', companyName: '대성기계(주)' }, author: OTHER }),
+    a({ id: 'ac-04', activityType: 'CALL', occurredAt: '2026-11-26T02:00:00Z', subject: '최초 문의 통화', body: '설비 증설 관련 문의 접수', lead: { id: 'l-0231', companyName: '대성기계(주)', restricted: false }, author: OTHER }),
     a({ id: 'ac-05', activityType: 'EMAIL', occurredAt: '2026-11-20T03:00:00Z', subject: '자료 송부', body: '회사 소개서와 사례집 송부', account: ACC31, contact: { id: 'c-0001', name: '김서연' } }),
     a({ id: 'ac-06', activityType: 'VISIT', occurredAt: '2026-11-18T06:00:00Z', subject: '공장 방문', body: null, account: ACC77 }),
   ];
@@ -231,8 +231,8 @@ export function createFakeActivityServer(base: { fetch: typeof fetch }, opts: { 
       author: me(),
       account: account ? { id: String(account.id), accountNumber: String(account.accountNumber), name: String(account.name) } : null,
       contact: contact ? { id: String(contact.id), name: String(contact.name) } : null,
-      lead: lead ? { id: String(lead.id), companyName: String(lead.companyName) } : null,
-      opportunity: opp ? { id: String(opp.id), name: String(opp.name), opportunityNumber: String(opp.opportunityNumber) } : null,
+      lead: lead ? { id: String(lead.id), companyName: String(lead.companyName), restricted: false } : null,
+      opportunity: opp ? { id: String(opp.id), name: String(opp.name), opportunityNumber: String(opp.opportunityNumber), restricted: false } : null,
       version: 1,
       createdAt: NOW,
       updatedAt: NOW,

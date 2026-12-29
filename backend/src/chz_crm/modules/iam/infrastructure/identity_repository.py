@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import and_, delete, or_, select, update
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -226,8 +226,8 @@ def purge_expired_locks(
 ) -> int:
     """다른 키의 정리 대상 행을 최대 `batch`건 지운다. 잠긴 행은 건너뛴다.
 
-    대상: (1) 잠금이 끝난 행(끝난 잠금 = 횟수 0과 같다) (2) 잠기지 않은 부분 실패 행 중 마지막 실패(`updated_at`)
-    후 `stale_after`가 지난 행. 방금 실패한 행은 남겨 연속 실패 횟수를 유지한다.
+    대상(P7 §3-4): 잠겨 있지 않고(`locked_until`이 없거나 끝남) 마지막 실패(`updated_at`) 뒤 `stale_after`(24시간)가
+    지난 행만. 끝난 잠금 행도 횟수를 이어 가므로(다음 단계 잠금의 근거) 24시간 전에는 지우지 않는다.
 
     대상 키를 먼저 골라 잠근 뒤(`LIMIT … FOR UPDATE SKIP LOCKED`) 그 키로만 지운다. 한 문장
     `DELETE … WHERE key_hash IN (SELECT … LIMIT n FOR UPDATE SKIP LOCKED)`로 쓰면, 통계가 작은 테이블을
@@ -238,13 +238,8 @@ def purge_expired_locks(
         session.scalars(
             select(LoginThrottle.key_hash)
             .where(
-                or_(
-                    LoginThrottle.locked_until <= now,
-                    and_(
-                        LoginThrottle.locked_until.is_(None),
-                        LoginThrottle.updated_at <= now - stale_after,
-                    ),
-                ),
+                or_(LoginThrottle.locked_until.is_(None), LoginThrottle.locked_until <= now),
+                LoginThrottle.updated_at <= now - stale_after,
                 LoginThrottle.key_hash != keep,
             )
             .limit(batch)

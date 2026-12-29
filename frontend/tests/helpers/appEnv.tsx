@@ -25,7 +25,7 @@ export interface FakeRequest {
 }
 export type Handler = (r: FakeRequest) => { status: number; headers: Record<string, string>; body: string } | Promise<{ status: number; headers: Record<string, string>; body: string }>;
 
-function fetchOf(handle: Handler): typeof fetch {
+export function fetchOf(handle: Handler): typeof fetch {
   return (async (input: RequestInfo | URL, init?: RequestInit) => {
     const headers: Record<string, string> = {};
     new Headers(init?.headers).forEach((v, k) => {

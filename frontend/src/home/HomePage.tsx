@@ -3,6 +3,7 @@
  * 영역의 표시 여부는 서버의 `available`만 따른다(화면에 권한 규칙을 다시 만들지 않는다). 네 영역이 모두 없으면 빈 안내.
  * 카드·표는 대시보드(§9.1)의 틀을 그대로 쓴다.
  */
+import { RESTRICTED_LINK } from '../ui/restricted';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { clockIn, dayKey, stampIn } from '../activity/time';
@@ -109,13 +110,14 @@ function taskColumns(user: CurrentUser, tz: string, overdue: boolean): Column<Ta
       cell: (t) => {
         const x = t.target;
         if (!x) return DASH;
+        if (x.restricted) return RESTRICTED_LINK;
         const type = x.type as keyof typeof TARGET_PATH;
         return canAny(user, [TARGET_PERM[type]]) ? (
           <Link className="p-link" to={`${TARGET_PATH[type]}/${encodeURIComponent(x.id)}`}>
-            {x.label}
+            {x.label ?? '—'}
           </Link>
         ) : (
-          x.label
+          (x.label ?? '—')
         );
       },
     },

@@ -43,7 +43,11 @@ export function writeOwner(owner: TabOwner): void {
 }
 
 /** 문서를 다시 읽는다 — 테스트가 바꿔 끼울 수 있게 객체에 둔다(jsdom의 `location.reload`는 바꿀 수 없다) */
-export const page = { reload: (): void => window.location.reload() };
+export const page = {
+  reload: (): void => window.location.reload(),
+  /** 첫 화면 주소로 새 문서를 연다 — 화면 메모리·주소의 검색어를 이어 주지 않는다 */
+  reopen: (): void => window.location.replace('/'),
+};
 
 type State = Record<string, unknown>;
 
@@ -121,7 +125,7 @@ function watchHistory(): void {
 }
 
 /** 화면(모달 포함)을 숨기고 제목의 레코드 이름을 치운다. 내용은 지우지 않는다 */
-function cover(): void {
+export function cover(): void {
   document.documentElement.style.setProperty('display', 'none', 'important');
   document.title = 'CHZ CRM';
 }

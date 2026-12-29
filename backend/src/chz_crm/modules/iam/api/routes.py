@@ -10,7 +10,7 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 from uuid import UUID
@@ -88,6 +88,18 @@ class StageOut(ApiModel):
     sort_order: int
 
 
+class MeSessionOut(ApiModel):
+    """세션 남은 시간(P7 §2, v1.0.36). 시각이 아니라 **응답 시점 기준 남은 초**라 PC 시계 차이와 무관하다.
+    이 응답 자체가 유휴 시간을 늘렸으면(일반 요청) 늘린 뒤의 값이다."""
+
+    #: 유휴 만료까지 남은 초(0 이상). 화면 타이머는 이 값과 `absoluteRemainingSeconds` 중 작은 쪽에 가린다
+    idle_remaining_seconds: int
+    #: 절대 만료(로그인 후 12시간)까지 남은 초(0 이상). 요청으로 늘어나지 않는다
+    absolute_remaining_seconds: int
+    #: 유휴 만료 길이(초, 설정값). 사용 중인 요청이 성공할 때마다 화면 타이머를 이 길이로 다시 잡는다
+    idle_timeout_seconds: int
+
+
 class MeOut(ApiModel):
     user: MeUserOut
     company: MeCompanyOut
@@ -105,9 +117,11 @@ class MeOut(ApiModel):
     #: 비밀번호 변경 필요(관리자 생성·재설정 직후). true면 `POST /auth/password`·로그아웃·`/auth/me` 외 요청은 403
     #: `PASSWORD_CHANGE_REQUIRED` - 화면은 비밀번호 변경 화면으로 보낸다
     must_change_password: bool
+    #: 세션 남은 시간(v1.0.36, P7 §2)
+    session: MeSessionOut
 
     @classmethod
-    def of(cls, view: auth_service.MeView, csrf_token: str) -> MeOut:
+    def of(cls, view: auth_service.MeView, csrf_token: str, session: MeSessionOut) -> MeOut:
         return cls(
             user=MeUserOut(id=view.user_id, email=view.email, display_name=view.display_name),
             company=MeCompanyOut(id=view.company_id, name=view.company_name),
@@ -130,7 +144,24 @@ class MeOut(ApiModel):
             stages=[_stage(s) for s in view.stages],
             csrf_token=csrf_token,
             must_change_password=view.must_change_password,
+            session=session,
         )
+
+
+def session_out(request: Request, principal: contracts.Principal) -> MeSessionOut:
+    """세션 남은 시간(P7 §2): 이 요청에서 인증할 때 읽은(유휴는 갱신한 뒤의) 세션 행 기준, 요청 업무 시각에서 센 초.
+    시각이 아니라 남은 초로 준다(PC 시계 차이 회피). 이미 지났으면 0."""
+    settings: Settings = request.app.state.settings
+    now = request.state.business_now
+
+    def left(at: datetime | None) -> int:
+        return max(0, int((at - now).total_seconds())) if at is not None else 0
+
+    return MeSessionOut(
+        idle_remaining_seconds=left(principal.idle_expires_at),
+        absolute_remaining_seconds=left(principal.absolute_expires_at),
+        idle_timeout_seconds=settings.session_idle_timeout_minutes * 60,
+    )
 
 
 def _stage(s: contracts.StageSummary) -> StageOut:
@@ -248,7 +279,7 @@ def login(body: LoginIn, request: Request, response: Response) -> MeOut:
     request.state.tenant = issued.principal.tenant
     view = auth_service.current_user(database, hooks, issued.principal, now=now)
     _set_session_cookie(response, settings, issued.token)
-    return MeOut.of(view, issued.csrf_token)
+    return MeOut.of(view, issued.csrf_token, session_out(request, issued.principal))
 
 
 @router.post("/logout", status_code=204, responses=problem_responses(401, 403))
@@ -274,7 +305,9 @@ def me(_: AuthenticatedTenant, request: Request) -> MeOut:
         request.state.principal,
         now=request.state.business_now,
     )
-    return MeOut.of(view, tokens.csrf_token_for(token))
+    return MeOut.of(
+        view, tokens.csrf_token_for(token), session_out(request, request.state.principal)
+    )
 
 
 CHANGE_BLOCKED_DETAIL = (
@@ -352,5 +385,10 @@ def install_auth(app: FastAPI, *, prefix: str) -> None:
     app.state.login_rate_limiter = LoginRateLimiter(
         max_attempts=settings.login_ip_max_attempts,
         window=timedelta(seconds=settings.login_ip_window_seconds),
+    )
+    # 관리자별 사용자 등록 거절 제한(P7 §4·C-6) — 거절만 센다(`retry_after` + `add`, admin_routes.create_user)
+    app.state.user_create_reject_limiter = LoginRateLimiter(
+        max_attempts=settings.user_create_reject_max,
+        window=timedelta(seconds=settings.user_create_reject_window_seconds),
     )
     app.include_router(router, prefix=prefix)

@@ -6,11 +6,11 @@
  * 안내 줄의 `후속 Task 만들기`(원본의 연결을 그대로 붙인 등록 폼).
  * 실패(409 TASK_CLOSED·412·403 등)는 서랍을 그대로 두고 창 안 배너(412는 `최신 내용 불러오기`)나 서랍 안 오류 줄로 알린다.
  */
+import { RESTRICTED_LINK } from '../ui/restricted';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { describeError } from '../api/errorCatalog';
-import { isApiErrorOf } from '../api/problem';
 import { detailQuery } from '../api/query';
 import { useCompanySettings, useCurrentUser } from '../auth/UserContext';
 import { PERM, canAny } from '../auth/user';
@@ -19,6 +19,8 @@ import { Drawer } from '../detail/Drawer';
 import { HeaderError, InfoBanner } from '../detail/parts';
 import { useApi } from '../customer/api';
 import { useModalFlow } from '../forms';
+import { useNarrowedView } from '../forms/narrowed';
+import { GoneDrawer, useGoneError } from '../customer/detailParts';
 import { focusableIn } from '../ui/focus';
 import { useSettleFocus } from '../ui/useSettleFocus';
 import { ErrorContent, LoadingBox } from '../ui/states';
@@ -27,7 +29,6 @@ import { CancelTaskDialog, ChangeDueDialog, CompleteTaskDialog, ReassignTaskDial
 import { TaskFormModal, type FollowUp } from './TaskForm';
 import { DASH, LINK_KIND_LABEL, TASK_REFRESH_KEYS, TASK_RESOURCE, dayIn, formatDue, taskLinks, type TaskDetail } from './tasks';
 import { DueChip, StatusChip } from './chips';
-import { ForbiddenState } from '../pages/states';
 
 const SPECS: readonly ActionSpec[] = [
   { action: 'change-due', label: '기한 변경', placement: 'secondary' },
@@ -40,36 +41,19 @@ const SPECS: readonly ActionSpec[] = [
 type Flow = 'edit' | 'complete' | 'cancel' | 'due' | 'reassign' | 'follow';
 
 export function followUpOf(t: Pick<TaskDetail, 'id' | 'title' | 'opportunity' | 'lead' | 'account'>): FollowUp {
-  return { taskId: t.id, title: t.title, opportunity: t.opportunity && { id: t.opportunity.id, name: t.opportunity.name }, lead: t.lead && { id: t.lead.id, companyName: t.lead.companyName }, account: t.account && { id: t.account.id, name: t.account.name } };
+  return { taskId: t.id, title: t.title, opportunity: t.opportunity && { id: t.opportunity.id, name: t.opportunity.restricted ? RESTRICTED_LINK : (t.opportunity.name ?? '—') }, lead: t.lead && { id: t.lead.id, companyName: t.lead.restricted ? RESTRICTED_LINK : (t.lead.companyName ?? '—') }, account: t.account && { id: t.account.id, name: t.account.name } };
 }
 
 export function TaskDrawer({ id, onClose, onOpenTask }: { id: string; onClose: () => void; /** 원본 Task 등 다른 Task를 연다 */ onOpenTask: (id: string) => void }) {
   const api = useApi();
   const q = useQuery({ ...detailQuery<TaskDetail>(api, TASK_RESOURCE, id) });
   const t = q.data?.data;
+  const gone = useGoneError(q);
+  if (gone) return <GoneDrawer title="Task" noun="Task를" region="task-detail" error={gone} onClose={onClose} />;
   if (!t) {
-    if (isApiErrorOf(q.error, 'forbidden')) {
-      return (
-        <Drawer title="Task" onClose={onClose} region="task-detail">
-          <ForbiddenState traceId={describeError(q.error).traceId ?? undefined} />
-        </Drawer>
-      );
-    }
-    const notFound = isApiErrorOf(q.error, 'notFound');
     return (
       <Drawer title="Task" onClose={onClose} region="task-detail">
-        {q.isError ? (
-          notFound ? (
-            <div className="p-empty" data-state="error" role="alert">
-              <b>Task를 찾을 수 없습니다.</b>
-              <span>삭제되었거나 접근할 수 없습니다.{describeError(q.error).traceId ? ` (요청 참조 ${describeError(q.error).traceId})` : ''}</span>
-            </div>
-          ) : (
-            <ErrorContent error={q.error} title="Task를 불러오지 못했습니다." onRetry={() => void q.refetch()} />
-          )
-        ) : (
-          <LoadingBox text="Task를 불러오고 있습니다…" />
-        )}
+        {q.isError ? <ErrorContent error={q.error} title="Task를 불러오지 못했습니다." onRetry={() => void q.refetch()} /> : <LoadingBox text="Task를 불러오고 있습니다…" />}
       </Drawer>
     );
   }
@@ -98,6 +82,7 @@ function Loaded({ t, onClose, onOpenTask }: { t: TaskDetail; onClose: () => void
   const user = useCurrentUser();
   const timezone = useCompanySettings()?.timezone;
   const flow = useModalFlow<Flow>();
+  useNarrowedView(t, flow.close);
   const settle = useSettleFocus({ open: flow.key !== null, version: t.version, find: drawerNextTarget });
   const [headerError, setHeaderError] = useState<unknown>(null);
 
@@ -182,7 +167,7 @@ function Loaded({ t, onClose, onOpenTask }: { t: TaskDetail; onClose: () => void
                   <span key={l.kind} className="c-link-item">
                     {i > 0 && ' · '}
                     <span className="c-sub">{LINK_KIND_LABEL[l.kind]} </span>
-                    {linkOk[l.kind] ? (
+                    {l.to && linkOk[l.kind] ? (
                       <Link className="p-link" to={l.to}>
                         {l.label}
                       </Link>

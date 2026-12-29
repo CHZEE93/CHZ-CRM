@@ -8,6 +8,7 @@
  *   409    `CONTACT_NOT_IN_ACCOUNT`·`ACCOUNT_ARCHIVED` — 공통 배너(요청 참조 포함). 저장 뒤 `활동을 기록했습니다.`/`활동을 수정했습니다.` 토스트
  * 발생 시각은 기업 시간대의 `datetime-local` 값 ↔ UTC ISO(`time.ts`). 비우면 요청에 넣지 않는다(서버 현재 시각).
  */
+import { RESTRICTED_LINK } from '../ui/restricted';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useWatch } from 'react-hook-form';
@@ -122,7 +123,7 @@ export function ActivityFormModal({ activity, target, onClose, returnFocus, onSa
 
   const form = useAppForm<ActivityValues, ActivityDetail>({
     defaultValues: initial,
-    prepare: (v) => (editing ? prepareUpdateActivity(api, { id: activity.id, version }, buildActivityPatch(initial, v, tz)) : prepareCreateActivity(api, buildActivityCreate(v, target!, tz))),
+    prepare: (v, base) => (editing ? prepareUpdateActivity(api, { id: activity.id, version }, buildActivityPatch(base, v, tz)) : prepareCreateActivity(api, buildActivityCreate(v, target!, tz))),
     onSuccess: async (res) => {
       await Promise.all(REFRESH_KEYS.map((k) => qc.invalidateQueries({ queryKey: [...k] })));
       toast(editing ? '활동을 수정했습니다.' : '활동을 기록했습니다.');
@@ -139,13 +140,14 @@ export function ActivityFormModal({ activity, target, onClose, returnFocus, onSa
       if (now.body !== initial.body) notes.push('내용');
       if (now.occurredAt !== initial.occurredAt) notes.push(`발생 시각 「${now.occurredAt.replace('T', ' ')}」`);
       setLatestNote(notes);
+      return now;
     },
   });
 
   const watched = useWatch({ control: form.methods.control }) as ActivityValues;
   const type = (editing ? activity.activityType : watched.activityType) as ActivityType;
   const isNote = type === 'NOTE';
-  const noChange = editing && Object.keys(buildActivityPatch(initial, watched, tz)).length === 0;
+  const noChange = editing && Object.keys(buildActivityPatch(form.baseline, watched, tz)).length === 0;
 
   return (
     <ModalForm
@@ -210,8 +212,8 @@ function LinkedRefs({ a }: { a: ActivityDetail }) {
   const parts = [
     a.account && `${LINK_NOUN.account} ${a.account.name}`,
     a.contact && `${LINK_NOUN.contact} ${a.contact.name}`,
-    a.lead && `${LINK_NOUN.lead} ${a.lead.companyName}`,
-    a.opportunity && `${LINK_NOUN.opportunity} ${a.opportunity.name}`,
+    a.lead && `${LINK_NOUN.lead} ${a.lead.restricted ? RESTRICTED_LINK : (a.lead.companyName ?? '—')}`,
+    a.opportunity && `${LINK_NOUN.opportunity} ${a.opportunity.restricted ? RESTRICTED_LINK : (a.opportunity.name ?? '—')}`,
   ].filter(Boolean);
   return <span data-slot="link-fixed">{parts.join(' · ') || '—'}</span>;
 }

@@ -17,7 +17,9 @@ import type { MeOut } from '../src/api/generated';
 import { buildRoutes } from '../src/app/routes';
 import { AuthProvider } from '../src/auth/AuthProvider';
 import { PASSWORD_CHANGE_TEXT } from '../src/auth/PasswordChangePage';
+import { MIN, advance, fakeClock } from './helpers/expiryEnv';
 import { fakeFetch, json, problem, type Recorded } from './helpers/fakeFetch';
+import { SESSION } from './helpers/session';
 import { grantsFor } from './helpers/permissionTable';
 
 const OLD_PW = 'old-virtual-pw-0001';
@@ -30,6 +32,7 @@ function meOf(mustChangePassword: boolean): MeOut {
     roles: ['SALES_REP'],
     roleRefs: [{ code: 'SALES_REP', name: '영업 담당자' }],
     permissions: grantsFor('SALES_REP'),
+    session: SESSION,
     companySettings: { baseCurrency: 'KRW', currencyMinorUnit: 0, timezone: 'Asia/Seoul', locale: 'ko-KR' },
     stages: [{ stageKey: 'PROSPECT', label: '발굴', category: 'OPEN', allowsQuoteSend: false, sortOrder: 10 }],
     csrfToken: 'csrf-pw',
@@ -39,7 +42,7 @@ function meOf(mustChangePassword: boolean): MeOut {
 
 /** 서버 대역: 상태(mustChange·로그인 여부)를 들고 있고, 플래그가 켜져 있으면 허용 경로 밖은 403 PASSWORD_CHANGE_REQUIRED */
 function fakeServer(opts: { mustChange: boolean; authenticated?: boolean }) {
-  const s = { mustChange: opts.mustChange, authenticated: opts.authenticated ?? true, passwordReply: null as null | (() => Response) };
+  const s = { mustChange: opts.mustChange, authenticated: opts.authenticated ?? true, passwordReply: null as null | (() => Response), remaining: SESSION.idleRemainingSeconds };
   const handler = (req: Recorded): Response => {
     const p = new URL(req.url, 'http://x').pathname;
     if (p.endsWith('/auth/login')) {
@@ -47,7 +50,7 @@ function fakeServer(opts: { mustChange: boolean; authenticated?: boolean }) {
       return json(meOf(s.mustChange));
     }
     if (!s.authenticated && !p.endsWith('/auth/logout')) return problem(401, 'UNAUTHENTICATED', { detail: '인증이 필요합니다.' });
-    if (p.endsWith('/auth/me')) return json(meOf(s.mustChange));
+    if (p.endsWith('/auth/me')) return json({ ...meOf(s.mustChange), session: { ...SESSION, idleRemainingSeconds: s.remaining } });
     if (p.endsWith('/auth/logout')) {
       s.authenticated = false;
       return new Response(null, { status: 204 });
@@ -493,5 +496,41 @@ describe('비밀번호가 남지 않는다', () => {
       for (const s of spies) expect(JSON.stringify(s.mock.calls)).not.toContain(pw);
       expect(document.body.innerHTML).not.toContain(pw);
     }
+  });
+});
+
+describe('자동 만료 (P7 §2) — 이 화면은 가리고 로그인 창을 띄우는 대상이 아니다', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('남은 시간이 끝나면 제출 없이 /login으로(replace), 입력한 비밀번호는 어디에도 남지 않는다', async () => {
+    fakeClock();
+    const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+    const srv = fakeServer({ mustChange: true });
+    srv.s.remaining = 600;
+    const { router, calls } = setup('/', srv);
+    await screen.findByRole('heading', { name: PASSWORD_CHANGE_TEXT.title });
+    await fillAll(user);
+    await advance(9 * MIN);
+    expect(router.state.location.pathname).toBe('/password-change');
+    srv.s.authenticated = false; // 서버에서도 유휴 만료
+    await advance(MIN + 5_000);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
+    expect(router.state.historyAction).toBe('REPLACE');
+    expect(changeCalls(calls)).toHaveLength(0);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect([...document.querySelectorAll('input')].map((i) => i.value).filter((v) => v === OLD_PW || v === NEW_PW)).toEqual([]);
+    expect(document.body.innerHTML).not.toContain(OLD_PW);
+    expect(JSON.stringify([router.state.location, { ...localStorage }, { ...sessionStorage }])).not.toContain('virtual-pw');
+    await act(async () => {
+      await router.navigate(-1);
+    });
+    expect(router.state.location.pathname).toBe('/login');
+
+    // 다시 로그인하면 변경 화면은 빈 칸으로 새로 열린다
+    await user.type(screen.getByLabelText(/^이메일/), 'new.user@example.invalid');
+    await user.type(screen.getByLabelText(/^비밀번호/), OLD_PW);
+    await user.click(screen.getByRole('button', { name: '로그인' }));
+    await screen.findByRole('heading', { name: PASSWORD_CHANGE_TEXT.title });
+    expect([field(/^현재 비밀번호/).value, field(/^새 비밀번호(?! 확인)/).value, field(/새 비밀번호 확인/).value]).toEqual(['', '', '']);
   });
 });

@@ -23,6 +23,7 @@ export function meFor(role = 'SALES_REP', csrfToken = 'check-csrf-1', mustChange
     roles: [role],
     roleRefs: [{ code: role, name: ROLE_NAME[role] }],
     permissions: FULL[role].map((permission) => ({ permission, scope: 'COMPANY', accessLevel: 'FULL' })),
+    session: { idleRemainingSeconds: 1800, absoluteRemainingSeconds: 43200, idleTimeoutSeconds: 1800 },
     companySettings: { baseCurrency: 'KRW', currencyMinorUnit: 0, timezone: 'Asia/Seoul', locale: 'ko-KR' },
     stages: [
       { stageKey: 'PROSPECT', label: '발굴', category: 'OPEN', allowsQuoteSend: false, sortOrder: 10 },

@@ -16,6 +16,7 @@ import { HeaderActions, resolveActions, type ActionSpec, type ResolvedAction } f
 import { HeaderError, OpenLink, RecordColumns, RelatedPanel, RelatedSection } from '../detail/parts';
 import { TabPanel, Tabs, useTabIds, useTabParam, type TabDef } from '../detail/Tabs';
 import { useModalFlow } from '../forms';
+import { useNarrowedView } from '../forms/narrowed';
 import { useRecordNav } from '../list/useRecordNav';
 import type { ListPage } from '../list/useListQuery';
 import { RecordHeader } from '../shell/RecordHeader';
@@ -61,6 +62,7 @@ export function AccountDetailPage() {
   const label = d ? `${d.accountNumber} ${d.name}` : id;
   /** 이 화면에서 소유자를 이관했다 — 이관 뒤 요약 보기로 바뀌면 그 사실을 알리고 초점을 제목으로 */
   const [transferred, setTransferred] = useState(false);
+  useNarrowedView(d); // 요약 보기로 줄면 아래에서 전체 보기가 창째 내려간다
   const crumbs = [{ label: '고객사', to: r.listTo }, { label }];
   const recordNav = { noun: '고객사', state: r.nav, notice: r.notice };
   if (!d) return <DetailLoadFrame q={q} region="account-detail" noun="고객사" crumbs={crumbs} recordNav={recordNav} listTo={r.listTo} />;

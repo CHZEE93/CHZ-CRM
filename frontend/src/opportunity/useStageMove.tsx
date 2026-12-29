@@ -57,6 +57,9 @@ export interface RowMoveOptions {
   region: string;
 }
 
+/** 사유 창을 닫지 않는 거절 — 사유 거부(422)와, 적은 사유를 말없이 버리면 안 되는 version 충돌(412)·권한 없음(403)·대상 없음(404) */
+const staysInDialog = (e: unknown) => isApiErrorOf(e, 'validation') || isApiErrorOf(e, 'versionConflict') || isApiErrorOf(e, 'forbidden') || isApiErrorOf(e, 'notFound');
+
 export function useStageMove(api: ApiClient, columns: readonly PipelineStageOut[], rows?: RowMoveOptions): KanbanMove {
   const keyPrefix = rows ? 'more-' : 'card-menu-';
   const qc = useQueryClient();
@@ -159,7 +162,7 @@ export function useStageMove(api: ApiClient, columns: readonly PipelineStageOut[
       if (isApiErrorOf(e, 'versionConflict') || isApiErrorOf(e, 'conflict')) void qc.invalidateQueries({ queryKey: ['opportunities'] });
       // 다른 관리자가 끈 단계 — 단계 목록을 다시 읽고(열·메뉴가 맞춰진다) 그 사실을 알린다
       if (refreshIfStageRejected(qc, e)) toast(MOVE_TEXT_KANBAN.failed(item.name, STAGE_REJECTED_TEXT), { tone: 'error' });
-      else if (!isApiErrorOf(e, 'validation') || !reason) fail(item, e);
+      else if (!reason || !staysInDialog(e)) fail(item, e);
     } finally {
       commit(() => {
         setOptimistic((o) => {
@@ -232,6 +235,18 @@ export function useStageMove(api: ApiClient, columns: readonly PipelineStageOut[
         request={back?.req ?? null}
         busy={!!back && busy.has(back.item.id)}
         error={backError}
+        onReload={() => {
+          const cur = back;
+          if (!cur) return;
+          // 412: 최신 상세를 읽은 뒤에만 그 version으로 보낸다(적은 사유는 창에 남는다)
+          return qc.fetchQuery({ ...detailQuery<OpportunityDetail>(api, 'opportunities', cur.item.id), staleTime: 0 }).then(
+            (r) => {
+              setBack((now) => (now?.item.id === cur.item.id ? { ...now, detail: r.data } : now));
+              setBackError(null);
+            },
+            setBackError,
+          );
+        }}
         returnFocus={back?.returnFocus}
         onCancel={() => {
           setBack(null);
@@ -241,8 +256,8 @@ export function useStageMove(api: ApiClient, columns: readonly PipelineStageOut[
           const cur = back;
           if (!cur) return;
           void run(cur.item, cur.detail, columns.find((c) => c.id === req.to.id)!, input.reason).then((err) => {
-            if (err && isApiErrorOf(err, 'validation') && !isStageRejected(err)) {
-              setBackError(err); // 사유 거부 — 창을 연 채 사유 칸 아래에 표시(카드는 원위치로 돌아갔다)
+            if (err && staysInDialog(err) && !isStageRejected(err)) {
+              setBackError(err); // 사유 거부·권한 없음 — 창을 연 채 적은 사유와 함께 표시(카드는 원위치로 돌아갔다)
               return;
             }
             if (rows) releaseFocus(cur.returnFocus); // 행 초점은 위 정리가 정한다(창 닫힘의 자동 복귀를 끈다)

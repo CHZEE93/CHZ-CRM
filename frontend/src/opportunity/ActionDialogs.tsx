@@ -13,6 +13,7 @@ import { useEffect, useState } from 'react';
 import { useWatch } from 'react-hook-form';
 import { detailQuery } from '../api/query';
 import { ModalForm, SelectField, TextAreaField, toFormPath, useAppForm } from '../forms';
+import { useReopenOwner } from '../customer/ReopenOwner';
 import { LookupSelect, useCodeValues } from '../lookups';
 import { mapWithdrawField, useAskWithdraw, withdrawBody, WithdrawReasonField } from '../quotation-flow/WithdrawOnLose';
 import type { FocusTarget } from '../ui/focus';
@@ -128,6 +129,7 @@ export function LoseDialog({ opportunity, onClose, returnFocus, onDone }: BasePr
 interface ReopenValues {
   reason: string;
   targetStageId: string;
+  ownerUserId: string;
 }
 
 export function ReopenDialog({ opportunity, onClose, returnFocus, onDone }: BaseProps) {
@@ -143,18 +145,23 @@ export function ReopenDialog({ opportunity, onClose, returnFocus, onDone }: Base
   const choices = open.filter((s) => s.isActive);
 
   const [rejected, setRejected] = useState(false);
+  const owner = useReopenOwner(api, 'opportunity', opportunity.owner.id);
 
   const form = useAppForm<ReopenValues, OpportunityDetail>({
-    defaultValues: { reason: '', targetStageId: '' },
+    defaultValues: { reason: '', targetStageId: '', ownerUserId: '' },
     // 그사이 다른 관리자가 끈 단계로 거부되면 단계 목록을 다시 읽는다(선택지가 맞춰진다)
-    prepare: (v) => watchStageRejection(qc, prepareOpportunityAction(api, { id: opportunity.id, version }, 'reopen', { reason: v.reason.trim(), ...(!lastUsable && v.targetStageId ? { targetStageId: v.targetStageId } : {}) }), () => setRejected(true)),
+    prepare: (v) => watchStageRejection(qc, prepareOpportunityAction(api, { id: opportunity.id, version }, 'reopen', { reason: v.reason.trim(), ...(!lastUsable && v.targetStageId ? { targetStageId: v.targetStageId } : {}), ...owner.body(v.ownerUserId) }), () => setRejected(true)),
     onSuccess: async (res) => {
       await Promise.all([qc.invalidateQueries({ queryKey: ['opportunities'] }), qc.invalidateQueries({ queryKey: ['accounts'] })]);
       toast(REOPEN_TEXT.done(opportunity.name));
       onDone?.(res.data);
     },
-    onReload: reload,
+    onReload: async () => {
+      await reload();
+      owner.refresh();
+    },
   });
+  owner.useRejection(form.problem?.error);
 
   // 고른 단계가 선택지에서 사라졌으면 비운다(다시 골라야 보낼 수 있다)
   const picked = useWatch({ control: form.methods.control, name: 'targetStageId' });
@@ -171,7 +178,7 @@ export function ReopenDialog({ opportunity, onClose, returnFocus, onDone }: Base
       title={REOPEN_TEXT.title(opportunity.name)}
       submitLabel={REOPEN_TEXT.submit}
       pendingLabel={REOPEN_TEXT.pending}
-      blockedReason={stages.isPending || stages.isError ? REOPEN_TEXT.loading : null}
+      blockedReason={stages.isPending || stages.isError ? REOPEN_TEXT.loading : owner.blockedReason}
       onClose={onClose}
       returnFocus={returnFocus}
       intro={
@@ -183,6 +190,7 @@ export function ReopenDialog({ opportunity, onClose, returnFocus, onDone }: Base
     >
       <TextAreaField name="reason" label={REOPEN_TEXT.reason} required maxLength={500} autoFocus hint="변경 이력에 남습니다." />
       {!lastUsable && !stages.isPending && !stages.isError && <SelectField name="targetStageId" label={REOPEN_TEXT.stage} required options={choices.map((s) => ({ value: s.id, label: s.label }))} placeholder="단계 선택" hint={lastNow ? REOPEN_TEXT.pick(stageName(lastNow)) : REOPEN_TEXT.pickNone} />}
+      {owner.field}
     </ModalForm>
   );
 }

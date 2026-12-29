@@ -60,6 +60,14 @@ export const scopeLabel = (scope: string) => (scope === '' ? NONE_LABEL : (SCOPE
 /** 넓고 좁음의 순서. 모르는 범위 값은 순서가 없다 */
 const RANK: Readonly<Record<string, number>> = { OWN: 0, COMPANY: 1 };
 
+export type LabelOf = (permission: string) => string;
+
+/** 권한 이름은 서버가 행마다 준 `label`이다. 표에 없는 코드는 코드 그대로 */
+export function labelsOf(rows: readonly PermissionRow[]): LabelOf {
+  const byCode = new Map(rows.map((r) => [r.permission, r.label]));
+  return (permission) => byCode.get(permission) ?? permission;
+}
+
 export const grantsText = (row: PermissionRow) =>
   row.grants.length === 0 ? NONE_LABEL : row.grants.map((g) => `${scopeLabel(g.scope)}${g.accessLevel === 'SUMMARY' ? '(요약만)' : ''}`).join(', ');
 

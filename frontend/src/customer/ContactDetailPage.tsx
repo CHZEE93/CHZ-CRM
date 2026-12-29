@@ -19,6 +19,7 @@ import { detailQuery } from '../api/query';
 import { HeaderActions, resolveActions, type ActionSpec, type ResolvedAction } from '../detail/actions';
 import { OpenLink, RecordColumns, RelatedPanel, RelatedSection } from '../detail/parts';
 import { useModalFlow } from '../forms';
+import { useNarrowedView } from '../forms/narrowed';
 import { useRecordNav } from '../list/useRecordNav';
 import { RecordHeader } from '../shell/RecordHeader';
 import { ContactActionDialog } from './ContactActionDialog';
@@ -51,6 +52,7 @@ export function ContactDetailPage() {
   const r = useRecordNav(contactList, api, id);
   const d = q.data?.data;
   const [transferred, setTransferred] = useState(false);
+  useNarrowedView(d); // 요약 보기로 줄면 아래에서 전체 보기가 창째 내려간다
   const crumbs = [{ label: '담당자', to: r.listTo }, { label: d ? d.name : id }];
   const recordNav = { noun: '담당자', state: r.nav, notice: r.notice };
   if (!d) return <DetailLoadFrame q={q} region="contact-detail" noun="담당자" crumbs={crumbs} recordNav={recordNav} listTo={r.listTo} />;

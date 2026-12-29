@@ -79,7 +79,7 @@ describe('항목 표시 보조', () => {
   });
 
   it('연결 링크는 그 화면의 레코드 자신을 뺀다', () => {
-    const a = item({ id: 'x', occurredAt: '2026-11-30T00:00:00Z', account: { id: 'a-1', accountNumber: 'A-1', name: '세림전자' }, opportunity: { id: 'op-1', name: '라인 증설', opportunityNumber: 'OP-1' } });
+    const a = item({ id: 'x', occurredAt: '2026-11-30T00:00:00Z', account: { id: 'a-1', accountNumber: 'A-1', name: '세림전자' }, opportunity: { id: 'op-1', name: '라인 증설', opportunityNumber: 'OP-1', restricted: false } });
     expect(linksOf(a).map((l) => l.key)).toEqual(['account', 'opportunity']);
     expect(linksOf(a, { kind: 'opportunity', id: 'op-1' }).map((l) => l.key)).toEqual(['account']);
   });

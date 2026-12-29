@@ -220,3 +220,63 @@ describe('수정 중에 404·403', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
+
+// ---------------------------------------------------------------- QA2-P6-05: 입력하던 것이 사라졌음을 알린다
+
+const LOST = '입력하던 내용은 저장되지 않았습니다.';
+const EDITABLE = CASES.filter((c) => ['고객사', '담당자', 'Lead', '영업기회', '상품', 'Task 서랍'].includes(c.name));
+const INPUT = 'QA-저장안된입력';
+
+async function openEdit(env: Awaited<ReturnType<typeof open>>) {
+  // Task 서랍의 `수정`은 `⋯` 안에 있다
+  const more = within(env.area()).queryByRole('button', { name: '더보기' });
+  if (!within(env.area()).queryByRole('button', { name: '수정' }) && more) await userEvent.click(more);
+  await userEvent.click(within(document.body).getByRole(more && !within(env.area()).queryByRole('button', { name: '수정' }) ? 'menuitem' : 'button', { name: '수정' }));
+  return waitFor(() => {
+    // 첫 글자 칸(이름류) — 금액·날짜 칸은 글자를 받지 않아 바꾼 것이 생기지 않는다
+    const box = [...document.querySelectorAll<HTMLInputElement>('[data-slot="modal-form"] input[type="text"]:not([role="combobox"]):not([inputmode]):not(:disabled)')].at(0);
+    expect(box).toBeTruthy();
+    return box!;
+  });
+}
+
+describe.each(EDITABLE)('$name: 수정 중 대상이 사라지면 저장되지 않았다고 알린다', (c) => {
+  it.each([404, 403] as const)('입력하던 창이 내려간 %i — 안내를 보이고 옛 내용·입력값은 다시 보이지 않는다', async (status) => {
+    const env = await open(c);
+    const box = await openEdit(env);
+    await userEvent.type(box, INPUT);
+    expect(box.value).toContain(INPUT); // 입력이 실제로 들어갔다
+    env.srv.state.fail = status;
+    await focusAgain();
+    await expectGone(c, env, status);
+    await waitFor(() => expect(env.area().textContent).toContain(LOST));
+    expect(document.body.textContent).not.toContain(INPUT);
+    expect([...document.querySelectorAll('input, textarea')].some((el) => (el as HTMLInputElement).value.includes(INPUT))).toBe(false);
+  });
+
+  it('바꾼 것 없이 열어 둔 창이 내려가면 알리지 않는다', async () => {
+    const env = await open(c);
+    await openEdit(env);
+    env.srv.state.fail = 404;
+    await focusAgain();
+    await expectGone(c, env, 404);
+    expect(env.area().textContent).not.toContain(LOST);
+  });
+});
+
+describe('저장 안 됨 안내는 그 자리에서만', () => {
+  const c = CASES.find((x) => x.name === '영업기회')!;
+
+  it('다른 화면에 갔다가 돌아와 다시 본 없음 화면에는 남지 않는다', async () => {
+    const env = await open(c);
+    await userEvent.type(await openEdit(env), INPUT);
+    env.srv.state.fail = 404;
+    await focusAgain();
+    await waitFor(() => expect(env.area().textContent).toContain(LOST));
+    await act(() => env.router.navigate('/settings'));
+    offset += 16_000;
+    await act(() => env.router.navigate(-1));
+    await expectGone(c, env, 404);
+    expect(env.area().textContent).not.toContain(LOST);
+  });
+});

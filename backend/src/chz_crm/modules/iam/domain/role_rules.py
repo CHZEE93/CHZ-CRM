@@ -29,10 +29,12 @@ from chz_crm.modules.iam.domain.rbac import (
     PERMISSION_ORDER,
     PERMISSIONS,
     ROLE_GRANTS,
+    SCOPE_LABELS,
     AccessLevel,
     Grant,
     RoleCode,
     Scope,
+    permission_label,
 )
 
 PERMISSION_NOT_ASSIGNABLE = "PERMISSION_NOT_ASSIGNABLE"
@@ -57,7 +59,6 @@ _COMPANY_ONLY_RESOURCES: frozenset[str] = frozenset({"catalog", "integration"})
 _SAME_SCOPE_PAIR: Mapping[str, str] = {"report.read": "opportunity.read"}
 
 _RANK: Mapping[Scope, int] = {Scope.OWN: 0, Scope.COMPANY: 1}
-_SCOPE_LABEL: Mapping[Scope, str] = {Scope.OWN: "본인(OWN)", Scope.COMPANY: "회사 전체(COMPANY)"}
 
 
 def is_editable(permission: str) -> bool:
@@ -111,7 +112,9 @@ def locked_violation_message(permission: str) -> str | None:
 
 #: 편집표 `notice`(P6 BE-A3, PM 결정): 묶지 않았지만 부여 전에 알아야 할 노출 범위 안내. 화면이 권한 이름으로 문구를
 #: 고르지 않게 서버가 행마다 내린다.
-INTEGRATION_READ_NOTICE = "회사 전체 연동 요청의 견적 내용(고객, 금액, 단가)이 보입니다."
+INTEGRATION_READ_NOTICE = (
+    f"{SCOPE_LABELS[Scope.COMPANY]} 연동 요청의 견적 내용(고객, 금액, 단가)이 보입니다."
+)
 _NOTICES: Mapping[str, str] = {"integration.read": INTEGRATION_READ_NOTICE}
 
 
@@ -286,6 +289,16 @@ def effective_scope(grants: Sequence[Grant], permission: str) -> Scope | None:
     return scope
 
 
+#: COMPANY만 줄 수 있는 권한(A-5-5)에 OWN을 보냈을 때 422 문구
+COMPANY_ONLY_MESSAGE = f"이 권한은 {SCOPE_LABELS[Scope.COMPANY]} 범위로만 줄 수 있습니다."
+
+
+def permission_names(permissions: Iterable[str]) -> str:
+    """사람이 읽는 문구 안의 권한 나열(P7-BE-1): 표시 이름을 작은따옴표로 감싸 `, `로 잇는다 — 화면
+    (`roleText.ts` `names`)과 같은 모양. 권한 코드는 문구에 넣지 않는다(코드는 `field`·편집표에 있다)."""
+    return ", ".join(f"'{permission_label(p)}'" for p in permissions)
+
+
 def _bound_violation(after: Sequence[Grant], grant: Grant) -> str | None:
     """A-5-4: 묶는 조회(들)의 실제 범위로 판정한 위반 문구. 묶는 조회 자신이 위반이면(연쇄) 그 줄어든 범위로 본다 —
     한 요청에서 조회와 그 행위가 함께 넓으면 **둘 다** 위반으로 나온다(모든 위반 한 번에)."""
@@ -293,14 +306,14 @@ def _bound_violation(after: Sequence[Grant], grant: Grant) -> str | None:
     if bound is None:
         return None
     pairs, mode = bound
-    names = "·".join(pairs)
+    names = permission_names(pairs)
     limits = [effective_scope(after, p) for p in pairs]
     if any(limit is None for limit in limits):
         if len(pairs) > 1:
             return f"{names} 권한(전체 보기)이 모두 있어야 이 권한을 줄 수 있습니다."
         return f"{names} 권한(전체 보기)이 없어 이 권한을 줄 수 없습니다."
     limit = min((s for s in limits if s is not None), key=lambda s: _RANK[s])
-    label = _SCOPE_LABEL[limit]
+    label = SCOPE_LABELS[limit]
     if mode == "SAME":
         if grant.scope is not limit:
             return f"{names} 권한과 같은 범위({label})로만 줄 수 있습니다."
@@ -321,7 +334,7 @@ def _item_violation(permission: str, scope: str) -> tuple[str, str] | None:
     if scope == Scope.TEAM.value:
         return (PERMISSION_NOT_ASSIGNABLE, "팀 범위(TEAM)는 아직 지원하지 않습니다.")
     if Scope(scope) not in allowed_scopes(permission):
-        return (PERMISSION_NOT_ASSIGNABLE, "이 권한은 회사 전체(COMPANY) 범위로만 줄 수 있습니다.")
+        return (PERMISSION_NOT_ASSIGNABLE, COMPANY_ONLY_MESSAGE)
     return None
 
 

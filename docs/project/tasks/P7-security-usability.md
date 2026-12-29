@@ -2,6 +2,7 @@
 
 - 상태: **오너 승인** · 2026-12-27 (결정 9개 — §C, owner-decisions.md §8)
 - 작성: 2026-12-27 · 기준 커밋 develop bc04edc · 설계 문서(코드·마이그레이션은 바꾸지 않았다. 구현은 §D의 작업 묶음으로 한다)
+- 2026-12-28 · P7 문서 묶음 — 구현(eba55f2)과 PM 판정에 맞춤: §2-4(비밀번호 변경 화면의 만료), §3(잠금 해제 기록), §4(등록 거절 이벤트), §6-1(경고 건수 기준), §7-5(412, 고객 잠금 방식), §E(반영 표시), §H(후속) 추가.
 - 근거: P6-roles-stages.md §E(PHASE 7 backlog), docs/qa/reports/QA-P6-roles-stages.md §6·§7, P6-BE-A3-leak-survey.md 항목 3.
 - 표기: **[사실]** 코드·문서로 확인 · **[제안]** 이 설계의 권장안(오너 승인으로 확정, 범위는 §C의 결정을 따른다) · **미확인** 코드 읽기만으로 확인하지 못한 것. 테스트·ci·Docker는 실행하지 않았다.
 - 줄임: api = api-conventions.md, dm = data-model.md, rules = transaction-and-consistency-rules.md. 경로는 백엔드 `backend/src/chz_crm/`(`iam/`·`sales/`·`activity/`·`reporting/`는 그 아래 `modules/`), 프런트 `frontend/src/` 기준.
@@ -124,6 +125,7 @@ FE 1개(M). §2의 화면 작업과 같은 파일을 쓰므로 이어서 한다.
 2. **화면 타이머.** 유휴를 늘리는 요청이 성공할 때마다 `요청 시작 시각 + idleTimeout`으로 미룬다. 응답 시각이 아니라 시작 시각을 써서 서버보다 늦게 끝나지 않게 한다. 절대 만료를 넘지 않는다.
 3. **시간이 됐을 때.** 먼저 가리고 백그라운드 `/auth/me`로 확인한다. 다른 탭이 세션을 늘렸으면 가림을 풀고 타이머를 다시 잡는다. 401이면 로그인 창을 띄운다. 연결이 안 되면 가린 채 "로그인 상태를 확인하지 못했습니다"와 `다시 확인`을 보인다.
 4. **어떤 401이든** 같은 처리를 한다(위 쿠키 삭제 때문에 코드로 나누지 않는다). 로그인 요청 자체의 401은 제외한다.
+   - **예외 — 비밀번호 변경 [PM 결정 2026-12-27]**: 비밀번호 변경이 필요한 세션과 비밀번호 변경 화면에서는 401이면 가리고 로그인 창을 띄우는 대신 `/login`으로 보낸다. 지킬 업무 입력이 없고, 비밀번호 입력을 가린 화면 뒤에 남기지 않기 위해서다. 제출을 기다리지 않고 만료를 안 즉시 옮긴다.
 5. **가리는 방법.** 앱 루트를 `visibility: hidden` + `inert`로 만들고 문서 제목을 제품 이름으로 되돌린다. 화면을 떼지 않으므로 입력·스크롤이 메모리에 남는다. 열린 창과 알림은 `.p-app` 안에 그려지므로(`ui/Layer.tsx:125-139`) 함께 가려지고, 로그인 창은 **그 밖에** 그린다. 자식이 `visibility: visible`을 따로 준 곳이 있으면 보일 수 있어(미확인) 구현 때 점검한다.
 6. **다시 로그인.** 같은 사용자·기업이면 가림을 풀고 입력을 유지한다. 다르면 가린 채 다시 연다(§1). 입력은 저장소에 쓰지 않는다.
 7. 가려진 동안 모든 자동 재조회를 멈춘다. 숨은 탭의 타이머는 늦을 수 있으므로 창이 보이는 순간 **가장 먼저** 만료를 검사한다.
@@ -193,7 +195,7 @@ BE `/auth/me` 필드(S). FE 만료 타이머·가림·백그라운드 판정(M).
 
 ### 변화
 - **화면**: 로그인·비밀번호 변경의 남은 시간 표시는 이미 분·초를 다룬다(`auth/loginForm.tsx:39-58, 112-125`). 문구 확인만 한다. 사용자 관리 상세에 `로그인 잠금 해제` 버튼이 생긴다.
-- **API**: 오류 코드·모양 변화 없음(`ACCOUNT_LOCKED`·`Retry-After`). `Retry-After` 최댓값이 60에서 900으로 커진다. 잠금 해제 경로 `POST /admin/users/{id}/actions/unlock-login`(권한 `admin.user.manage`, 자기 기업 구성원만, 잠겨 있지 않아도 204)을 더한다. 사용자 응답에 잠김 여부를 넣지는 않는다.
+- **API**: 오류 코드·모양 변화 없음(`ACCOUNT_LOCKED`·`Retry-After`). `Retry-After` 최댓값이 60에서 900으로 커진다. 잠금 해제 경로 `POST /admin/users/{id}/actions/unlock-login`(권한 `admin.user.manage`, 자기 기업 구성원만, 잠겨 있지 않아도 204)을 더한다. 기록은 기존 보안 이벤트 `ACCOUNT_UNLOCKED`(사유 `MANUAL`)만 쓰고 새 감사 행위는 없다. 잠겨 있지 않으면 이벤트를 기록하지 않고 횟수만 0으로 한다. 비밀번호 변경 잠금(다른 키)은 풀지 않는다. 사용자 응답에 잠김 여부를 넣지는 않는다.
 - **DB**: 없음. `failed_count`·`locked_until`·`updated_at`으로 충분하고 CHECK는 `failed_count >= 0`뿐이다.
 
 ### 시험할 것
@@ -225,8 +227,8 @@ BE 단계·횟수 보존·정리·설정·시험(M). 잠금 해제 API(S)와 버
 
 ### 권장안 [제안]
 1. 문구를 **"이 이메일로는 등록할 수 없습니다. 이메일을 확인해 주세요."**로 바꾼다. 서버 `detail`과 화면 문구를 함께 바꾼다. 같은 기업·다른 기업의 본문·머리글이 완전히 같아야 한다.
-2. **거절만 센다**: 관리자 한 명당 1시간에 10건 거절 → 429 `RATE_LIMITED`. 정상 등록은 세지 않는다. 한도에 닿은 동안은 등록 요청을 조회 전에 거절한다. 기존 `LoginRateLimiter`를 다시 쓴다. 프로세스 메모리라 재시작하면 0이 되고 여러 프로세스면 각각 센다.
-3. **기록**: 거절마다 `security_event`를 남긴다(행위자·기업·이메일 HMAC·가린 이메일). 등록 트랜잭션은 되돌아가므로 보조 풀의 독립 트랜잭션으로 쓴다. 기업 관리자에게 "다른 기업에 있음"을 알려 주는 필드는 넣지 않는다.
+2. **거절만 센다**: 관리자 한 명당 1시간에 10건 거절 → 429 `RATE_LIMITED`. 정상 등록은 세지 않는다. 한도에 닿은 동안은 등록 요청을 조회 전에 거절한다. 기존 `LoginRateLimiter`를 다시 쓴다. 프로세스 메모리라 재시작하면 0이 되고 여러 프로세스면 각각 센다. 한도 판단과 1회 예약을 한 잠금 안에서 하고, 이메일 거절이 아닌 끝(성공·다른 422·예외)이면 예약을 되돌린다. 그래서 동시 요청도 한도를 넘지 못한다(0e0fc05).
+3. **기록**: 거절마다 `security_event` **`USER_CREATE_REJECTED`**를 남긴다. 409는 사유 `EMAIL_ALREADY_REGISTERED`, **429로 끝난 요청도** 사유 `RATE_LIMITED`로 남긴다. 저장 필드는 `company_id`, `actor_user_id`, `email_hmac`(로그인 제한 키와 같은 HMAC), `email_masked`(로컬부 앞 2자 + `***` + `@도메인`), 클라이언트 IP, `reason`이다(dm §3.1). 이메일 원문과 기존 사용자의 id는 저장하지 않는다. 등록 트랜잭션은 되돌아가므로 보조 풀의 독립 트랜잭션으로 쓴다. 기업 관리자에게 "다른 기업에 있음"을 알려 주는 필드는 넣지 않는다.
 4. OpenAPI에 409와 429를 선언한다.
 
 코드 이름 `EMAIL_ALREADY_REGISTERED`는 응답 본문에 남는다. 화면에는 나오지 않지만 개발자 도구로는 보인다. 이름을 바꾸면 계약이 바뀌는데 숨기는 효과는 거의 없어 그대로 둔다.
@@ -362,7 +364,7 @@ BE 일괄 범위 확인·멱등 재응답·DTO·OpenAPI(M). FE 표시 7곳(S). B
 
 ### 권장안 [제안]
 1. **막지 않고 경고한다.** 세 응답(역할 배정·권한 변경·기본값 복원)에 `ownershipWarnings: [{ userId, displayName, openLeads, openOpportunities }]`와 `ownershipWarningsTotal`을 더한다. **거래명은 넣지 않는다.** 운영 관리자가 볼 수 없는 정보이고, 건수는 비활성화 때 이미 보여 준다. 필드 규칙은 다음과 같다(Architect 판정, 2026-12-27).
-   - `openLeads`·`openOpportunities`: 정수이며 null이 될 수 없다. 뜻은 "이 변경 뒤 그 사람이 읽을 수 없게 된 종류의 열린 건수"다. 계속 읽을 수 있는 종류는 0이다. 배열에는 둘 중 하나라도 1 이상인 사람만 넣는다.
+   - `openLeads`·`openOpportunities`: 정수이며 null이 될 수 없다. **변경 뒤 상태 기준**이다: 이번 변경의 영향을 받는 사람(역할 배정은 그 사용자, 역할 권한 교체·기본값 복원은 그 역할을 가진 활성 구성원)마다, 변경 뒤 읽을 수 없는 **모든** 종류의 실제 열린 건수를 센다. 변경 전후의 차이가 아니므로 앞선 변경에서 이미 잃은 종류도 센다. 읽을 수 있는 종류는 0이다. 배열에는 둘 중 하나라도 1 이상인 사람만 넣는다.
    - `ownershipWarningsTotal`: `ownershipWarnings`와 같은 높이에 둔다. 정수이며 null이 될 수 없다. 언제나 내려 보내고 대상이 없으면 0이다. 50명 상한을 적용하기 전의 전체 사람 수이며, 배열 길이는 min(전체, 50)이다.
    - 배열 순서: `displayName` 오름차순, 같으면 `userId` 오름차순.
 2. **새로 생기는 것 막기 [Architect 채택]**: Lead·영업기회 이관을 받는 사람은 활성이고, 그 리소스의 조회 권한(Lead는 `lead.read`, 영업기회는 `opportunity.read`)을 FULL로 가져야 한다. 권한이 없는 사람에게 넘기면 이 항목의 문제가 다시 생기기 때문이다.
@@ -423,7 +425,7 @@ BE 경고(S), BE 이관 대상 검사(S). FE 경고 표시·후보 제한(S).
 2. 담당자가 비활성인데 `ownerUserId`가 없으면 409 `INACTIVE_ASSIGNEE`(`nextAction: CHOOSE_ASSIGNEE`). 새 담당자가 비활성이어도 같은 코드다. 기존 코드의 뜻(고른 담당자가 활성이 아님)과 맞아 새 코드를 만들지 않는다.
 3. **담당자를 바꾸면 이관 권한도 필요하다**(`lead.transfer`·`opportunity.transfer`, 그 행에 대해). 없으면 403. 재개로 이관 권한을 돌아가지 못하게 한다. 현재 담당자와 같은 값이면 바꾸지 않는 것으로 보고 요구하지 않는다. 새 담당자에게는 §6-2의 조회 권한 검사도 적용한다(422 `ownerUserId` / `INVALID_CHOICE`).
 4. **확인 순서**: 권한 → 범위(404) → `If-Match` → 상태 → 담당자. 구성원은 먼저 잠그되 오류는 뒤에 낸다(`sales/application/lead_conversion.py:129-148`과 같은 방식). 그래야 옛 화면의 요청이 담당자 오류로 잘못 답하지 않는다.
-5. **잠금 순서**: 최종 담당자의 `company_membership` FOR SHARE → `lead`(Lead) 또는 `account` → `opportunity` FOR UPDATE → `pipeline` FOR SHARE. 잠그기 전에 읽은 담당자가 행을 잠근 뒤 달라졌으면 409 `VERSION_CONFLICT`로 끝낸다.
+5. **잠금 순서**: 최종 담당자의 `company_membership` FOR SHARE → `lead` FOR UPDATE(Lead) 또는 `account` FOR SHARE → `opportunity` FOR UPDATE → `pipeline` FOR SHARE(영업기회). 잠그기 전에 읽은 담당자가 행을 잠근 뒤 달라졌으면 412 `VERSION_CONFLICT`로 끝낸다(PM 판정).
 6. 영업기회는 한 트랜잭션에서 **재개를 먼저, 이관을 나중에** 한다. 이관은 견적 담당자 동기화로 `quotation`을 잠그므로, 먼저 하면 뒤의 `pipeline` 잠금이 전역 순서를 어긴다.
 7. 이력에 재개와 이관을 각각 남기고 감사도 `*.reopen`과 `*.transfer` 두 건을 같은 추적 id로 남긴다. 과거 종료 실적은 종료 당시 담당자에게 남는다(기존 규칙).
 
@@ -569,22 +571,24 @@ ROLLBACK;
 
 ## E. 변경 예정 문서 (구현 뒤)
 
-| 문서 | 바꿀 내용 |
-|---|---|
-| api-conventions.md §3.3 | 재개 `ownerUserId`, 잠금 해제 경로, 역할 응답의 `ownershipWarnings`·`ownershipWarningsTotal`, 이관 대상 자격 변경(활성 + 해당 조회 권한 FULL, 422 `INVALID_CHOICE`, :197의 "그대로" 문장 대체) |
-| 〃 §6.1·§6.2 | 429 값, `EMAIL_ALREADY_REGISTERED` 문구와 P1 주석, `INACTIVE_ASSIGNEE` 사용처 |
-| 〃 인증 절(:452-461) | 단계별 잠금, `/auth/me` 남은 시간, 화면의 백그라운드 판정 |
-| 〃 Task·활동·홈 응답 절 | `restricted`와 null 가능 이름 |
-| data-model.md §3.1 | `login_throttle` 횟수 보존·정리 조건, 새 보안 이벤트 종류 |
-| transaction-and-consistency-rules.md §3.1·§3.2 | 재개의 잠금 순서, 비활성 담당자 규칙에 재개 추가 |
-| adr/ADR-012 | 단계별 잠금 |
-| adr/ADR-013 | 이관 대상은 활성이고 해당 리소스 조회 권한(FULL)을 가져야 함(기존 "단건은 역할을 보지 않음" 대체), 연결 이름의 범위 확인 |
-| owner-decisions.md | §8은 반영함(2026-12-27). 구현 뒤 §6 로그인 실패 제한 행의 "구현 전까지" 문구를 지운다 |
-| functional-requirements.md, mvp-acceptance.md | 재개 담당자, 잠금 기준, Task의 거래명 표시 |
-| docs/ux/screen-spec-draft.md §9.6·§10 | 만료 가림, 다른 탭 전환, 담당자 경고, 잠금 해제 버튼, 재개 창, 제한된 연결 표시 |
-| P6-roles-stages.md §E | 이 설계로 옮긴 backlog 표시 |
-| docs/qa/ | 두 탭·만료·잠금·소유권 시나리오 |
-| docs/manual/, `.env.example` | 바뀐 화면 / 잠금 단계 설정 |
+반영 상태는 2026-12-28 P7 문서 묶음 기준이다.
+
+| 문서 | 바꿀 내용 | 상태 |
+|---|---|---|
+| api-conventions.md §3.3 | 재개 `ownerUserId`, 잠금 해제 경로, 역할 응답의 `ownershipWarnings`·`ownershipWarningsTotal`, 이관 대상 자격 변경(활성 + 해당 조회 권한 FULL, 422 `INVALID_CHOICE`, :197의 "그대로" 문장 대체) | 완료 (v1.0.36·37) |
+| 〃 §6.1·§6.2 | 429 값, `EMAIL_ALREADY_REGISTERED` 문구와 P1 주석, `INACTIVE_ASSIGNEE` 사용처 | 완료 (v1.0.36) |
+| 〃 인증 절(:452-461) | 단계별 잠금, `/auth/me` 남은 시간, 화면의 백그라운드 판정 | 완료 (v1.0.36·37) |
+| 〃 Task·활동·홈 응답 절 | `restricted`와 null 가능 이름 | 완료 (v1.0.36, §5·§8·§10.1) |
+| data-model.md §3.1 | `login_throttle` 횟수 보존·정리 조건, 새 보안 이벤트 종류 | 완료 (v1.0.37) |
+| transaction-and-consistency-rules.md §3.1·§3.2 | 재개의 잠금 순서, 비활성 담당자 규칙에 재개 추가 | 완료 (v1.0.37, §3.2) |
+| adr/ADR-012 | 단계별 잠금 | 완료 (v1.0.37) |
+| adr/ADR-013 | 이관 대상은 활성이고 해당 리소스 조회 권한(FULL)을 가져야 함(기존 "단건은 역할을 보지 않음" 대체), 연결 이름의 범위 확인 | 완료 (v1.0.37) |
+| owner-decisions.md | §8은 반영함(2026-12-27). 구현 뒤 §6 로그인 실패 제한 행의 "구현 전까지" 문구를 지운다 | 완료 (v1.0.37) |
+| functional-requirements.md, mvp-acceptance.md | 재개 담당자, 잠금 기준, Task의 거래명 표시 | 완료 |
+| docs/ux/screen-spec-draft.md §9.6·§10 | 만료 가림, 다른 탭 전환, 담당자 경고, 잠금 해제 버튼, 재개 창, 제한된 연결 표시 | Frontend 담당 — 이 묶음에서 다루지 않음 |
+| P6-roles-stages.md §E | 이 설계로 옮긴 backlog 표시 | 완료 |
+| docs/qa/ | 두 탭·만료·잠금·소유권 시나리오 | 일부 완료 — test-plan·test-scenarios의 잠금 기준. P7 시나리오 문서는 QA 브랜치(`qa/p7-scenarios`)에 있고 병합 전 |
+| docs/manual/, `.env.example` | 바뀐 화면 / 잠금 단계 설정 | `.env.example`은 구현에서 완료. docs/manual은 Frontend 담당 — 이 묶음에서 다루지 않음 |
 
 ## F. 미확인 사항
 
@@ -603,3 +607,24 @@ ROLLBACK;
 | 1 | 담당자 정리 목록 | `GET /admin/ownership-issues`(`admin.user.manage`). 볼 수 없는 담당자와 비활성 담당자를 사람별 건수로 보여 준다. 거래명은 넣지 않는다 | S |
 | 2 | 활성 사용자의 일괄 이관 | `POST /admin/users/{id}/actions/transfer-open-records`. 비활성화의 이관 함수·잠금 순서·500건 상한을 다시 쓰고, 읽을 수 없는 종류만 옮긴다. 대상 검사는 §6-2와 같다 | M |
 | 3 | 담당자 정리 화면 | 1번 목록과 넘기기 창. 역할 저장 뒤 경고에서 연결한다 | M |
+
+## H. 후속 (구현·검수에서 나온 것)
+
+docs/project에 따로 둔 백로그 문서가 없어 여기에 둔다. 기준 구현 eba55f2.
+
+### H-1. 남은 항목
+
+| # | 항목 | 지금 동작 | 할 일 |
+|---|---|---|---|
+| 1 | 고객·연락처 멱등 재응답 | 같은 사용자·같은 키에만 처음 받은 본문을 그대로 돌려주므로 새로 드러나는 것은 없다. 그 사이 접근 수준이 FULL보다 낮아져도 처음 본문이 나온다 | 재응답 때 접근 수준이 FULL보다 낮으면 404로 할지 요약 모양으로 줄일지 **결정 필요** |
+| 2 | `ownershipWarnings` 건수 계산 | 조회 권한이 빠진 사람마다 건수를 따로 센다(N+1, `iam/application/admin_users.py` `ownership_warnings`) | 한 번에 묶어 센다 |
+| 3 | 미저장 안내가 잘못 뜨는 경우 | 조회 범위가 줄어 다시 읽는 사이에 저장이 성공해 창이 닫히면 "입력하던 내용은 저장되지 않았습니다."가 뜰 수 있다(Frontend 보고, 재현 여부 미확인) | 저장 성공으로 닫힌 창은 안내에서 뺀다 |
+| 4 | 담당자 자격 판정과 역할 권한 변경의 경합 | `role_permission`을 잠그지 않는다(rules §3.2의 알려진 한계) | §6의 "경고만" 범위로 받아들임. 문제가 되면 다시 검토 |
+
+### H-2. 해결됨
+
+| 항목 | 처리 |
+|---|---|
+| 서로 다른 대상에 ERP ID를 엇갈려 동시에 첫 등록할 때의 교착(40P01) | 해결됨(45b3b3d) — 대상 잠금을 모두 쓰기 전에 잡고 (종류, `external_id`) 순으로 쓴다. rules §3.2 |
+| 동시 요청에서 등록 거절 한도를 넘는 조회 | 해결됨(0e0fc05) — 판단과 예약을 한 잠금 안에서 한다. §4-2 |
+| `ACCOUNT_UNLOCKED`에 `company_id`·`email_hmac` 없음 | 해결됨(ad4e9b3) — dm §3.1. 보안 이벤트를 조회하는 API는 아직 없으므로, 만들 때 기업 조건을 강제한다(rules §5) |

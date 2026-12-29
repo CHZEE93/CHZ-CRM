@@ -40,7 +40,7 @@ def test_account_lock_and_ip_limit_use_different_codes(
     make_auth_app: AuthAppFactory, account: Account
 ) -> None:
     app = make_auth_app()
-    for i in range(20):
+    for i in range(5):  # P7: 5회째 1분 잠금
         assert login(app.client, account, f"bad-{i}").status_code == 401
     locked = login(app.client, account)  # 맞는 비밀번호도 잠금
     assert locked.status_code == 429 and locked.json()["code"] == "ACCOUNT_LOCKED"

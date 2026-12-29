@@ -157,12 +157,14 @@ def lose(ctx: ScenarioContext, opp_id: UUID) -> None:
 
 
 def reopen(ctx: ScenarioContext, opp_id: UUID) -> None:
-    _command(
-        ctx,
-        opp_id,
-        "opportunity.reopen",
-        lambda s, o: opportunities.reopen(s, o, ReopenIn.model_validate({"reason": "재검토"})),
-    )
+    auth = customer_audit.authorization(ctx)
+    body = ReopenIn.model_validate({"reason": "재검토"})
+
+    def run(s: Any) -> None:
+        target = opportunities.load_for_reopen(s, auth, opp_id, body)
+        opportunities.reopen(s, auth, target, body, hooks=build_hook_registry())
+
+    ctx.uow().run(run)
 
 
 def win(ctx: ScenarioContext, opp_id: UUID) -> None:

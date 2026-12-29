@@ -75,15 +75,17 @@ describe.skipIf(!base || !adminEmail || !adminPassword || !devPassword)('실제 
   });
 
   // ------------------------------------------------------------ 조회
-  it('assignable-members: 4개 역할 모두 로그인만으로 200, {userId, displayName, roles:[{code,name}], transferEligible}, 시드 사용자와 역할이 보인다', async () => {
+  it('assignable-members: 4개 역할 모두 로그인만으로 200, {userId, displayName, roles:[{code,name}], transferEligible, leadTransferEligible, opportunityTransferEligible}, 시드 사용자와 역할이 보인다', async () => {
     for (const s of [admin, rep, manager, operator]) {
       const res = await s.api.get<AssignableMemberList>('/lookups/assignable-members');
       expect(res.status).toBe(200);
       expect(Object.keys(res.data)).toEqual(['items']);
       for (const m of res.data.items) {
-        expect(Object.keys(m).sort()).toEqual(['displayName', 'roles', 'transferEligible', 'userId']);
+        expect(Object.keys(m).sort()).toEqual(['displayName', 'leadTransferEligible', 'opportunityTransferEligible', 'roles', 'transferEligible', 'userId']);
         expect(typeof m.displayName).toBe('string');
         expect(typeof m.transferEligible).toBe('boolean');
+        expect(typeof m.leadTransferEligible).toBe('boolean');
+        expect(typeof m.opportunityTransferEligible).toBe('boolean');
         for (const r of m.roles) expect(Object.keys(r).sort()).toEqual(['code', 'name']);
       }
     }
@@ -93,6 +95,11 @@ describe.skipIf(!base || !adminEmail || !adminPassword || !devPassword)('실제 
     expect(byId.get(manager.me.user.id)!.roles.map((r) => r.code)).toContain('SALES_MANAGER');
     expect(byId.get(admin.me.user.id)!.roles.map((r) => r.code)).toContain('ADMIN');
     expect(byId.get(rep.me.user.id)!.roles[0]!.name.length).toBeGreaterThan(0); // 역할 표시 이름
+    // 종류별 이관 자격 (P7 §6-2): 영업 담당자·관리자는 Lead·영업기회를 읽고, 연동 운영자는 읽지 못한다
+    const eligibility = (id: string) => [byId.get(id)!.leadTransferEligible, byId.get(id)!.opportunityTransferEligible, byId.get(id)!.transferEligible];
+    expect(eligibility(rep.me.user.id)).toEqual([true, true, true]);
+    expect(eligibility(manager.me.user.id)).toEqual([true, true, true]);
+    expect(eligibility(operator.me.user.id)).toEqual([false, false, false]);
   });
 
   it('code-sets/ACCOUNT_CLASS: 실제 값·정렬 순서·requiresNote, 없는 코드셋은 404', async () => {

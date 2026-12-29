@@ -7,8 +7,9 @@
   `mappings.apply_changes`: 중복 ERP ID 422 `EXTERNAL_ID_ALREADY_LINKED`, 감사 `integration.mapping.update`)를 쓴다.
   요청 행·상업 스냅샷은 건드리지 않는다. 대기·조치 필요 요청의 다음 전달은 매핑을 새로 읽는다(`mappings.resolve`).
 - 낙관적 동시성: `If-Match` = `external_ref.version`(0025, 등록 1·값이 바뀐 정정마다 +1,
-  `mappings.upsert`), 매핑 없음(행 없음) = 0. 변경은 대상 행 `FOR UPDATE`(없으면 (기업, 대상) 어드바이저리 잠금)
-  아래에서 비교·쓰므로 동시 정정은 412다.
+  `mappings.upsert`), 매핑 없음(행 없음) = 0. 변경은 대상 행 `FOR UPDATE`(없으면 (기업, 대상) 어드바이저리 잠금,
+  `mappings.lock_mapping` — 요청 단위 정정과 같은 함수) 아래에서 비교·쓰므로 동시 정정·첫 등록 경합은 412다.
+  값이 같은 저장은 행을 쓰지 않는다(`version`·수정 시각·수정자 그대로, P7-BE-1 M3).
 """
 
 from __future__ import annotations
@@ -38,7 +39,6 @@ from chz_crm.modules.integration.infrastructure.models import ExternalRef
 from chz_crm.shared.api_model import AvailableAction, UserRef
 from chz_crm.shared.errors import ApiError, FieldError
 from chz_crm.shared.listing import FieldType, FilterField, ListQuery, ListSpec, SortField
-from chz_crm.shared.sql import tenant_sql
 
 CUSTOMER = mappings.CUSTOMER
 PRODUCT = mappings.PRODUCT
@@ -244,34 +244,16 @@ def _company(session: Session) -> UUID:
 # ---------------------------------------------------------------- 정정
 
 
-def _lock_key(entity_type: str, entity_id: UUID) -> str:
-    return f"erp-mapping:{entity_type}:{entity_id}"
-
-
 def load_for_update(session: Session, entity_type: str, entity_id: UUID) -> MappingItem:
-    """대상 마스터(없음·다른 기업 = 404)와 현재 매핑을 읽고 잠근다(행이 있으면 `FOR UPDATE`, 없으면 어드바이저리)."""
+    """대상 마스터(없음·다른 기업 = 404)를 확인하고 매핑을 잠근 **뒤에** 현재 매핑을 읽는다(`mappings.lock_mapping` —
+    요청 단위 정정과 같은 잠금). 명령 실행기가 이 값의 `version`으로 `If-Match`를 비교한다."""
     target = _TARGETS[entity_type]
     if (
         session.execute(select(target.targets.c.id).where(target.targets.c.id == entity_id)).first()
         is None
     ):
         raise ApiError(404, "NOT_FOUND", "Not Found")
-    locked = session.execute(
-        select(ExternalRef.id)
-        .where(
-            ExternalRef.system == mappings.ERP,
-            ExternalRef.target_id == mappings.DEFAULT_TARGET_ID,
-            ExternalRef.entity_type == entity_type,
-            ExternalRef.entity_id == entity_id,
-        )
-        .with_for_update()
-    ).first()
-    if locked is None:
-        tenant_sql(
-            session,
-            "SELECT pg_advisory_xact_lock(hashtextextended(CAST(:company_id AS text) || :key, 0))",
-            {"key": _lock_key(entity_type, entity_id)},
-        )
+    mappings.lock_mapping(session, entity_type, entity_id)
     return get_item(session, entity_type, entity_id)
 
 
@@ -303,13 +285,18 @@ def update_mapping(
     errors = mappings.duplicate_errors(session, [change])
     if errors:
         raise validation_errors(errors)
-    mappings.apply_changes(
-        session,
-        [change],
-        now=now,
-        actor=actor,
-        request_ref=f"integration_mapping:{entity_type}:{entity_id}",
-    )
+    try:
+        mappings.apply_changes(
+            session,
+            [change],
+            now=now,
+            actor=actor,
+            request_ref=f"integration_mapping:{entity_type}:{entity_id}",
+        )
+    except (
+        mappings.ExternalIdTaken
+    ) as exc:  # 다른 대상의 동시 첫 등록이 먼저 커밋됨 — 기존 중복과 같은 422
+        raise validation_errors([exc.error]) from exc
     session.flush()
     return get_item(session, entity_type, entity_id)
 

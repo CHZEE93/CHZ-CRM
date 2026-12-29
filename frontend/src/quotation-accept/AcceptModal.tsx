@@ -9,12 +9,13 @@
  * 증빙 문자열·수락 정보는 콘솔·로그·URL·저장소에 남기지 않는다. 파일 선택·업로드 UI는 없다(오너 결정 B-2).
  */
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { formatMoney } from '../api/decimal';
 import type { ErrorAction } from '../api/errorCatalog';
 import { useCompanySettings, useCurrentUser } from '../auth/UserContext';
 import { DateField, ModalForm, SegmentField, TextAreaField, TextField, useAppForm, useFormScope } from '../forms';
 import { LookupSelect } from '../lookups';
+import { useBasis } from '../forms/basis';
 import type { FocusTarget } from '../ui/focus';
 import { useToast } from '../ui/toast';
 import { useApi } from '../customer/api';
@@ -133,19 +134,19 @@ export interface AcceptModalProps {
 
 const won = (amount: string, currency: string) => `${formatMoney(amount, currency)}${currency === 'KRW' ? '원' : ` ${currency}`}`;
 
-export function AcceptModal({ quotationId, account, revision, onDone, onClose, returnFocus, onNextAction, onReloaded, now = () => new Date(), timezone }: AcceptModalProps) {
+export function AcceptModal({ quotationId, account, revision: live, onDone, onClose, returnFocus, onNextAction, onReloaded, now = () => new Date(), timezone }: AcceptModalProps) {
   const api = useApi();
   const qc = useQueryClient();
   const toast = useToast();
   const user = useCurrentUser();
   const companyTz = useCompanySettings()?.timezone;
   const tz = timezone ?? companyTz ?? DEFAULT_TZ;
-  const [version, setVersion] = useState(revision.version);
+  const { basis: revision, rebase } = useBasis(live);
   const contacts = useAcceptContacts(api, account.id);
 
   const form = useAppForm<AcceptValues, QuotationRevisionDetail>({
     defaultValues: EMPTY_ACCEPT_VALUES,
-    prepare: (v) => prepareAcceptQuotation(api, { quotationId, revisionNo: revision.revisionNo, version }, buildAcceptBody(v, tz)),
+    prepare: (v) => prepareAcceptQuotation(api, { quotationId, revisionNo: revision.revisionNo, version: revision.version }, buildAcceptBody(v, tz)),
     onSuccess: async (res) => {
       await Promise.all(ACCEPT_REFRESH_KEYS.map((k) => qc.invalidateQueries({ queryKey: [...k] })));
       toast(ACCEPT_TEXT.done);
@@ -153,7 +154,7 @@ export function AcceptModal({ quotationId, account, revision, onDone, onClose, r
     },
     onReload: async () => {
       const latest = (await qc.fetchQuery({ queryKey: ['quotations', quotationId, 'revisions', revision.revisionNo], queryFn: () => getRevision(api, quotationId, revision.revisionNo), staleTime: 0 })).data;
-      setVersion(latest.version);
+      rebase(latest);
       await Promise.all(ACCEPT_REFRESH_KEYS.map((k) => qc.invalidateQueries({ queryKey: [...k] })));
       onReloaded?.(latest);
     },

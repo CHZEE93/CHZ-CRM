@@ -15,7 +15,7 @@ from tests.admin.conftest import INITIAL_PASSWORD, PASSWORD_URL, create_user, lo
 from tests.customer.conftest import Env
 
 NEW_PASSWORD = "brand-new-pw-987654"
-LIMIT = 20  # 설정 기본값(login_max_failures)
+LIMIT = 5  # 설정 기본값 첫 단계(login_lock_steps, P7 §3: 5회 1분)
 
 
 def _change(client: Any, csrf: str, current: str, new: str = NEW_PASSWORD) -> Any:

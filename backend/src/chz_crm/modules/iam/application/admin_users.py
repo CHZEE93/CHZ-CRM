@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
 from chz_crm.modules.iam.application import auth_service, rbac_admin
+from chz_crm.modules.iam.application.authorization import owner_read_permissions
 from chz_crm.modules.iam.domain.auth import mask_email, normalize_email
 from chz_crm.modules.iam.domain.owned_records import TRANSFER_LIMIT, OwnedRecordKind, TransferPhase
 from chz_crm.modules.iam.domain.rbac import Authorization, RoleCode, role_sort_key
@@ -88,12 +89,16 @@ def invalid_many(errors: Sequence[tuple[str, str, str]]) -> ApiError:
     )
 
 
+#: 등록할 수 없는 이메일의 중립 문구(P7 §4·C-6): 같은 기업·다른 기업·비활성·시스템 사용자를 구분하지 않는다
+EMAIL_REJECTED_DETAIL = "이 이메일로는 등록할 수 없습니다. 이메일을 확인해 주세요."
+
+
 def _email_taken() -> ApiError:
     return ApiError(
         409,
         "EMAIL_ALREADY_REGISTERED",
         "Conflict",
-        detail="이미 등록된 이메일입니다. 다른 이메일을 입력해 주세요.",
+        detail=EMAIL_REJECTED_DETAIL,
     )
 
 
@@ -483,6 +488,79 @@ def count_open_records(
         for kind, n in counter.count_open(session, company_id=company_id, user_id=user_id).items():
             counts[kind] += n
     return counts
+
+
+@dataclass(frozen=True)
+class OwnershipWarning:
+    """변경 뒤 읽을 수 없는 종류의 열린 거래를 담당한 사람(P7 §6-1). 계속 읽을 수 있는 종류는 0."""
+
+    user_id: UUID
+    display_name: str
+    open_leads: int
+    open_opportunities: int
+
+
+@dataclass(frozen=True)
+class OwnershipWarnings:
+    #: 표시명 오름차순(같으면 userId 오름차순), 최대 `limit`명
+    items: list[OwnershipWarning]
+    #: 기준을 만족하는 전체 사람 수(상한 전)
+    total: int
+
+
+#: 종류별 조회 권한과 그 열린 건수의 종류(판정 원천은 `owner_read_permissions`)
+_WARNED_KINDS = (
+    ("lead.read", OwnedRecordKind.LEADS),
+    ("opportunity.read", OwnedRecordKind.OPPORTUNITIES),
+)
+
+
+def ownership_warnings(
+    session: Session,
+    hooks: HookRegistry | None,
+    *,
+    company_id: UUID,
+    membership_ids: Sequence[UUID],
+    limit: int,
+) -> OwnershipWarnings:
+    """역할 배정·권한 교체·기본값 복원 **뒤 상태**의 담당자 경고(P7 §6-1, 오너 C-8 — 막지 않고 경고만).
+
+    대상은 `membership_ids` 중 그 기업의 활성 구성원(`repo.active_member_rows` — 다른 기업·비활성은 빠진다).
+    사람마다 지금 읽을 수 없는 종류(`owner_read_permissions`에 없는 `lead.read`·`opportunity.read`)의 열린 건수를
+    실제로 센다(변경 전후의 차이가 아니다 — 앞선 변경에서 이미 잃은 종류도 센다). 두 종류를 모두 읽을 수 있는 사람은
+    세지 않는다. 읽기만 하고 잠그지 않는다. 거래명은 싣지 않는다."""
+    wanted = set(membership_ids)
+    members = [r for r in repo.active_member_rows(session, company_id=company_id) if r[0] in wanted]
+    held = owner_read_permissions(
+        session, company_id=company_id, membership_ids=[m for m, _, _ in members]
+    )
+    found: list[OwnershipWarning] = []
+    for membership_id, user_id, display_name in members:
+        missing = {
+            kind for permission, kind in _WARNED_KINDS if permission not in held[membership_id]
+        }
+        if not missing:
+            continue
+        counts = count_open_records(session, hooks, company_id=company_id, user_id=user_id)
+        leads = counts[OwnedRecordKind.LEADS] if OwnedRecordKind.LEADS in missing else 0
+        opportunities = (
+            counts[OwnedRecordKind.OPPORTUNITIES] if OwnedRecordKind.OPPORTUNITIES in missing else 0
+        )
+        if leads or opportunities:
+            found.append(OwnershipWarning(user_id, display_name, leads, opportunities))
+    found.sort(key=lambda w: (w.display_name, w.user_id))
+    return OwnershipWarnings(found[:limit], len(found))
+
+
+def role_holder_membership_ids(session: Session, *, company_id: UUID, role_id: UUID) -> list[UUID]:
+    """그 역할을 배정받은 membership(상태 무관 — 활성 여부는 `ownership_warnings`가 거른다)."""
+    return list(
+        session.scalars(
+            select(MembershipRole.membership_id).where(
+                MembershipRole.company_id == company_id, MembershipRole.role_id == role_id
+            )
+        )
+    )
 
 
 def _open_records_owned(counts: Mapping[OwnedRecordKind, int], *, over_limit: bool) -> ApiError:

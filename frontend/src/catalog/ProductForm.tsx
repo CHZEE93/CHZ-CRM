@@ -30,6 +30,16 @@ interface Values {
   defaultTaxRateId: string;
 }
 
+const valuesOf = (p: Product | null): Values => ({
+  code: p?.code ?? '',
+  name: p?.name ?? '',
+  type: p?.type ?? 'GOODS',
+  basePrice: p?.basePrice ?? '',
+  isSellable: p?.isSellable ?? true,
+  uomId: p?.uomId ?? '',
+  defaultTaxRateId: p?.defaultTaxRateId ?? '',
+});
+
 const TYPE_CHOICES: readonly Option[] = [
   { value: 'GOODS', label: TYPE_LABEL.GOODS },
   { value: 'SERVICE', label: TYPE_LABEL.SERVICE },
@@ -50,33 +60,25 @@ export function ProductFormModal(props: Props) {
   const { api, onClose, returnFocus, onSaved } = props;
   const edit = props.mode === 'edit';
   const product = edit ? props.product : null;
-  // prepare는 매번 최신 버전(If-Match)을 읽어야 한다 — 412 뒤 최신 내용을 불러오면 이 ref가 새 상품을 가리킨다
+  // If-Match·잠금은 latest(412 뒤 불러오면 새 상품), 바뀐 칸은 창을 연 때의 값(initial)과 비교해 고른다 — 고치지 않은 칸은 보내지 않는다
   const latest = useRef<Product | null>(product);
   const locked = product ? erpLocked(product) : false;
 
   const form = useAppForm<Values, Product>({
-    defaultValues: {
-      code: product?.code ?? '',
-      name: product?.name ?? '',
-      type: product?.type ?? 'GOODS',
-      basePrice: product?.basePrice ?? '',
-      isSellable: product?.isSellable ?? true,
-      uomId: product?.uomId ?? '',
-      defaultTaxRateId: product?.defaultTaxRateId ?? '',
-    },
-    prepare: (v) => {
+    defaultValues: valuesOf(product),
+    prepare: (v, base) => {
       if (props.mode === 'edit') {
         const cur = latest.current!;
         const body: ProductPatchIn = {};
         if (!erpLocked(cur)) {
-          if (v.code.trim() !== cur.code) body.code = v.code.trim();
-          if (v.name.trim() !== cur.name) body.name = v.name.trim();
-          if (v.type !== cur.type) body.type = v.type;
-          if (v.basePrice !== cur.basePrice) body.basePrice = v.basePrice;
-          if (v.uomId !== cur.uomId) body.uomId = v.uomId;
+          if (v.code.trim() !== base.code) body.code = v.code.trim();
+          if (v.name.trim() !== base.name) body.name = v.name.trim();
+          if (v.type !== base.type) body.type = v.type;
+          if (v.basePrice !== base.basePrice) body.basePrice = v.basePrice;
+          if (v.uomId !== base.uomId) body.uomId = v.uomId;
         }
-        if (v.defaultTaxRateId !== (cur.defaultTaxRateId ?? '')) body.defaultTaxRateId = v.defaultTaxRateId || null;
-        if (v.isSellable !== cur.isSellable) body.isSellable = v.isSellable;
+        if (v.defaultTaxRateId !== base.defaultTaxRateId) body.defaultTaxRateId = v.defaultTaxRateId || null;
+        if (v.isSellable !== base.isSellable) body.isSellable = v.isSellable;
         return preparePatchProduct(api, cur, body);
       }
       const body: ProductCreateIn = {
@@ -94,7 +96,9 @@ export function ProductFormModal(props: Props) {
     onReload: async () => {
       if (props.mode !== 'edit') return;
       const fresh = await props.reload();
-      if (fresh) latest.current = fresh;
+      if (!fresh) return;
+      latest.current = fresh;
+      return valuesOf(fresh);
     },
   });
 

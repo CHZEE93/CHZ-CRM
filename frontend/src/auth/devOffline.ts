@@ -9,6 +9,7 @@ import { DEFAULT_FAKE_ROLE, FAKE_USERS } from './fakeUsers';
 
 export function offlineSession(): AuthSession {
   return {
+    companyId: 'offline-company',
     user: FAKE_USERS[DEFAULT_FAKE_ROLE],
     settings: { baseCurrency: 'KRW', currencyMinorUnit: 0, timezone: 'Asia/Seoul', locale: 'ko-KR' },
     stages: [],

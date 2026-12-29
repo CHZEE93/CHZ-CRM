@@ -9,6 +9,7 @@
 import { useRef, useState } from 'react';
 import type { ApiResponse, Submission as PostSubmission } from '../api/client';
 import { ConfirmDialog } from '../forms';
+import { useBasis } from '../forms/basis';
 import type { FocusTarget } from '../ui/focus';
 import { MappingForm } from './MappingForm';
 import { INTEGRATION_TEXT, requestLabel, prepareMappings, prepareRetry, useApi, type IntegrationRequestDetail } from './api';
@@ -20,7 +21,7 @@ interface DialogBase {
   onClose: () => void;
   onDone: (result: IntegrationRequestDetail) => void;
   /** 412 `최신 내용 불러오기` — 부모가 단건을 다시 읽어 `detail`(새 version)을 내려 준다 */
-  onReload: () => void;
+  onReload: () => unknown;
   returnFocus?: FocusTarget | null;
 }
 
@@ -56,8 +57,9 @@ function useRetryRunner(prepare: (reason: string) => PostSubmission<IntegrationR
   return { busy, error, run };
 }
 
-export function RetryDialog({ detail, onClose, onDone, onReload, returnFocus }: DialogBase) {
+export function RetryDialog({ detail: live, onClose, onDone, onReload, returnFocus }: DialogBase) {
   const api = useApi();
+  const { basis: detail, reload } = useBasis(live);
   const r = useRetryRunner(
     (reason) => prepareRetry(api, detail, { reason }),
     (res) => onDone(res.data),
@@ -78,7 +80,7 @@ export function RetryDialog({ detail, onClose, onDone, onReload, returnFocus }: 
       pendingLabel="요청 중…"
       busy={r.busy}
       error={r.error}
-      onReload={onReload}
+      onReload={() => reload(onReload)}
       onConfirm={(input) => void r.run(input.reason ?? '')}
       onCancel={onClose}
       returnFocus={returnFocus}
@@ -98,8 +100,9 @@ function mapMappingField(path: string): string | null {
   return m ? m[1]! : null;
 }
 
-export function MappingDialog({ detail, target, onClose, onDone, onReload, returnFocus }: DialogBase & { target: MappingTarget }) {
+export function MappingDialog({ detail: live, target, onClose, onDone, onReload, returnFocus }: DialogBase & { target: MappingTarget }) {
   const api = useApi();
+  const { basis: detail, reload } = useBasis(live);
   const customer = target.kind === 'customer';
   const line = target.kind === 'line' ? target.line : null;
   const current = customer ? (detail.customerMapping.erpCustomerId ?? '') : (line?.mapping.erpItemId ?? '');
@@ -117,7 +120,11 @@ export function MappingDialog({ detail, target, onClose, onDone, onReload, retur
       }
       mapField={mapMappingField}
       onDone={(res) => onDone(res.data)}
-      onReload={onReload}
+      onReload={async () => {
+        const fresh = await reload(onReload);
+        const mapping = line && fresh.lines.find((l) => l.lineNo === line.lineNo)?.mapping;
+        return { erpId: (customer ? fresh.customerMapping.erpCustomerId : mapping?.erpItemId) ?? '', erpUom: mapping?.erpUom ?? '' };
+      }}
       onClose={onClose}
       returnFocus={returnFocus}
     />

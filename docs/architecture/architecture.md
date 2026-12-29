@@ -1,6 +1,7 @@
 # CHZ CRM — Architecture Document
 
 - **버전 1.0 · 2026-11-30 · 오너 결정 반영** (작성: Architect, 초안 2026-11-29)
+- v1.0.37 · 2026-12-28 · P7 문서 묶음 — §6.1(로그인 실패 제한 = 단계별 잠금). 근거: owner-decisions §8 C-3 — 구현된 내용 기재.
 - v1.0.34 · 2026-12-27 · P6 문서 묶음 — §6.2(역할 권한 수정·복사로 새 역할, 관리자 API의 `role`·`role_permission` 쓰기). 근거: [P6-roles-stages.md](../project/tasks/P6-roles-stages.md) A, ADR-013 v1.0.33 — 구현된 내용 기재.
 - v1.0.14 · 2026-12-09 · 문서 묶음 p3-batch-2 — §6.3(활동 조회 근거에 조회자가 보는 영업기회의 원본 Lead 활동 추가, 목록·상세·`relatedCounts`가 같은 스코프 함수). 근거: V4-BE 설계 이탈 수용(계약 de45e33).
 - v1.0.8 · 2026-12-02 · PHASE 2 검수 판단 일괄 반영(DOC-P2) — §4.3(`security_event` 기록 = iam 선언·audit 구현 훅, audit는 조회만), §6.1(로그인 실패 제한·CSRF·요청마다 활성 재확인), §6.2(`role_permission.access_level`), §7(live-contract CI 필수, 운영 문서 경로 비활성). 근거: F-04, F-05, F-06.
@@ -159,7 +160,7 @@ flowchart TD
 - **[제안]** 이메일+비밀번호 로컬 인증, 비밀번호는 Argon2id 해시. 로그인 시 서버 세션 생성, `HttpOnly; Secure; SameSite=Lax` 쿠키. SPA와 API는 같은 출처(리버스 프록시)로 제공.
 - 상태 변경 요청(POST/PUT/PATCH/DELETE)은 CSRF 토큰 헤더(`X-CSRF-Token`) 필수.
 - 로그인 실패 횟수 제한, 로그인/로그아웃/권한 변경은 Audit(보안 이벤트)로 기록.
-  - (v1.0.8, F-04) 실패 제한은 **정규화 입력 이메일 기준 `login_throttle`**(24시간 창 안 연속 20회 실패 → 1분 잠금, 없는 계정도 같은 응답), IP당 분당 제한은 프로세스 메모리. CSRF 토큰은 세션 토큰에서 단방향 유도, 로그인 요청은 CSRF 대신 `Origin`(없으면 `Referer`) 확인. 요청마다 사용자·membership 활성 재확인. 상세는 [ADR-012](adr/ADR-012-authentication.md) v1.0.8, api-conventions §9.
+  - (v1.0.8, F-04) 실패 제한은 **정규화 입력 이메일 기준 `login_throttle`**(연속 5회 1분, 10회 5분, 15회부터 5회마다 15분 — v1.0.37, P7. 없는 계정도 같은 응답), IP당 분당 제한은 프로세스 메모리. CSRF 토큰은 세션 토큰에서 단방향 유도, 로그인 요청은 CSRF 대신 `Origin`(없으면 `Referer`) 확인. 요청마다 사용자·membership 활성 재확인. 상세는 [ADR-012](adr/ADR-012-authentication.md) v1.0.8·v1.0.37, api-conventions §9.
 - JWT를 택하지 않는 이유: 같은 출처 SPA에서는 쿠키 세션이 단순하고 즉시 폐기(로그아웃·권한 회수)가 쉽다. ERP·MES와 SSO가 필요해지면 **OIDC(IdP 도입)** 로 옮기며, 앱 내부의 "현재 사용자 컨텍스트" 인터페이스는 그대로 둔다 → [ADR-012](adr/ADR-012-authentication.md), 오너 결정 D-6.
 
 ### 6.2 RBAC
