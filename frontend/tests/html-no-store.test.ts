@@ -16,7 +16,12 @@ const open: (() => Promise<unknown>)[] = [];
 const bases: Record<string, string> = {};
 let dist = '';
 
-const at = (address: unknown) => `http://localhost:${(address as AddressInfo).port}`;
+// `localhost`가 아니라 서버가 실제로 붙은 주소로 접속한다. 한쪽(`::1`)에만 붙는데 `localhost`로 접속하면, 부하로 그 시도가
+// 자동 선택 시간(250ms)을 넘길 때 다른 쪽(`127.0.0.1`)으로 넘어가 거절된다
+const at = (address: unknown) => {
+  const { address: host, family, port } = address as AddressInfo;
+  return `http://${family === 'IPv6' ? `[${host}]` : host}:${port}`;
+};
 
 beforeAll(async () => {
   dist = mkdtempSync(path.join(tmpdir(), 'chz-no-store-'));

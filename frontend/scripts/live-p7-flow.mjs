@@ -1380,7 +1380,10 @@ async function reloadHeld(p, name) {
   p.on('request', count);
   try {
     await p.getByRole('button', { name: RELOAD }).last().click();
-    await reading; // 다시 읽는 조회가 나가 붙잡혔다
+    // 다시 읽는 조회가 나가 붙잡혔다. 조회가 나가지 않으면 멈춰 있지 않고 실패한다
+    let limit;
+    const none = new Promise((_, fail) => (limit = setTimeout(() => fail(new Error('불러오기를 눌렀는데 조회가 나가지 않았다')), RESPONSE_MS)));
+    await Promise.race([reading, none]).finally(() => clearTimeout(limit));
     const disabled = await lastLayer(p).locator('[data-action="submit"]').isDisabled();
     await lastLayer(p).locator('form').evaluate((f) => f.requestSubmit());
     // 저장이 나간다면 제출 처리 안에서 바로 나간다 — 화면이 두 번 그려질 때까지 왕복하면 요청 알림이 먼저 닿아 있다
