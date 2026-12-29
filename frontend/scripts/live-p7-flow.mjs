@@ -1392,7 +1392,8 @@ async function reloadHeld(p, name) {
   } finally {
     p.off('request', count);
     release();
-    await p.unroute('**/api/v1/**', hold);
+    // 놓아준 조회를 처리하는 중에 풀면 `route.continue`가 예외를 낸다 — 끝나기를 기다려 푼다
+    await p.unrouteAll({ behavior: 'wait' });
   }
 }
 
