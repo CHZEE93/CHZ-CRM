@@ -335,10 +335,10 @@ chapters:
         title: 고객사 상세 보기
         roles: [영업 담당자, 영업 관리자]
         screenshot: 1-account-detail
-        crop: { x: 760, y: 0, w: 680, h: 448 }
+        crop: { x: 160, y: 56, w: 1280, h: 710 }
         marks:
-          - { key: edit, step: 1 }
-          - { key: more, step: 2 }
+          - { key: edit, step: 1, badge: [1320, 184] }
+          - { key: more, step: 2, badge: [1404, 184] }
         steps:
           - "위쪽 「수정」 버튼으로 고객사 정보를 고칩니다."
           - "「더보기」 메뉴에서 담당자 추가·보관 같은 작업을 합니다."
@@ -487,11 +487,11 @@ chapters:
         title: Lead를 고객·담당자·영업기회로 전환하기
         roles: [영업 담당자, 영업 관리자]
         screenshot: 2-lead-convert
-        crop: { x: 500, y: 0, w: 700, h: 900 }
+        crop: { x: 290, y: 16, w: 860, h: 868 }
         marks:
-          - { key: account, step: 2 }
-          - { key: opportunity, step: 3 }
-          - { key: submit, step: 4 }
+          - { key: account, step: 2, badge: [535, 200] }
+          - { key: opportunity, step: 3, badge: [535, 640] }
+          - { key: submit, step: 4, badge: [985, 850] }
         steps:
           - "「적격」 상태의 Lead 상세에서 위쪽 「▶ 전환」 버튼을 누릅니다."
           - "고객사는 「새 고객 등록」과 「기존 고객 연결」 중에서, 담당자는 「새 담당자」와 「기존 담당자」 중에서 고릅니다."
@@ -1143,7 +1143,7 @@ chapters:
         screenshot: 7-integration-success
         crop: { x: 760, y: 0, w: 680, h: 448 }
         marks:
-          - { key: summary, step: 1 }
+          - { key: summary, step: 1, badge: [940, 100] }
         steps:
           - "성공하면 「ERP 성공」 표시와 함께 외부 주문 참조(예: SO-MOCK-000001)와 「모의 주문」 표시가 붙습니다."
           - "성공한 요청에는 「지금은 재시도할 수 없는 요청입니다.」라고 나오며 매핑도 고칠 수 없습니다."
@@ -1198,12 +1198,12 @@ chapters:
         title: 대시보드 기간 고르기
         roles: [영업 담당자, 영업 관리자]
         screenshot: 8-dashboard-month
-        crop: { x: 150, y: 56, w: 1290, h: 560 }
+        crop: { x: 0, y: 0, w: 1440, h: 900 }
         textFrom: [8-dashboard]
         marks:
-          - { key: period, step: 2 }
-          - { key: prev, step: 2 }
-          - { key: next, step: 2 }
+          - { key: period, step: 2, badge: [145, 95] }
+          - { key: prev, step: 2, badge: false }
+          - { key: next, step: 2, badge: false }
         steps:
           - "왼쪽 메뉴에서 「대시보드」를 누릅니다."
           - "기간 종류를 「월별」·「분기별」·「직접 입력」 중에서 고르고 「이전 기간」·「다음 기간」으로 옮깁니다."
@@ -1237,9 +1237,9 @@ chapters:
         title: 사용자 목록
         roles: [운영 관리자]
         screenshot: 9-users-list
-        crop: { x: 760, y: 0, w: 680, h: 448 }
+        crop: { x: 160, y: 56, w: 1280, h: 310 }
         marks:
-          - { key: create, step: 2 }
+          - { key: create, step: 2, badge: [1270, 97] }
         steps:
           - "왼쪽 메뉴에서 「관리」를 열고 「사용자」를 누릅니다."
           - "새 구성원은 「＋ 사용자 등록」 버튼으로 만듭니다."
@@ -1292,9 +1292,9 @@ chapters:
         screenshot: 9-user-drawer
         crop: { x: 480, y: 620, w: 960, h: 280 }
         marks:
-          - { key: rename, step: 2 }
-          - { key: roles, step: 3 }
-          - { key: deactivate, step: 4 }
+          - { key: rename, step: 2, badge: [1100, 814] }
+          - { key: roles, step: 3, badge: [1311, 814] }
+          - { key: deactivate, step: 4, badge: [1389, 814] }
         steps:
           - "사용자를 등록하면 상세 창이 열립니다. 아직 로그인하지 않았으면 「비밀번호 변경 필요」로 표시됩니다."
           - "「이름 수정」으로 표시명을 고칩니다."
