@@ -553,6 +553,50 @@ describe('품목 표 — 임시 저장(헤더)', () => {
     expect(callsOf(s, 'PUT', /lines$/)[1]!.headers.get('If-Match')).toBe('"4"');
   });
 
+  // 품목 표는 확인 뒤 내 변경을 버린다. 줄 수가 달라도 보이는 행 = 다음에 보내는 행이어야 한다
+  it.each([
+    ['내가 수량을 고치고 남이 행을 더함', 2, [makeLine(1), makeLine(2), makeLine(3)], 'edit'],
+    ['내가 수량을 고치고 남이 행을 지움', 2, [makeLine(1)], 'edit'],
+    ['내가 행을 지우고 남이 행을 더함', 2, [makeLine(1), makeLine(2), makeLine(3)], 'delete'],
+    ['내가 행을 지우고 남이 행을 지움', 3, [makeLine(1)], 'delete'],
+  ] as const)('412 뒤 불러오기(%s): 최신 행만 보이고 보낸다', async (_n, count, others, mine) => {
+    const s = createQuotationServer([{ revisionNo: 1, status: 'DRAFT', lines: Array.from({ length: count }, (_, i) => makeLine(i + 1)), version: 4 }], { putFail: '412' });
+    const inner = s.fetch;
+    let changed = false;
+    const rewrite = (v: unknown): void => {
+      if (!v || typeof v !== 'object') return;
+      const o = v as Record<string, unknown>;
+      Object.values(o).forEach(rewrite);
+      if (Array.isArray(o.lines)) {
+        o.lines = others;
+        o.version = 9;
+      }
+    };
+    s.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const res = await inner(input, init);
+      if (!changed || (init?.method ?? 'GET') !== 'GET' || !res.ok) return res;
+      const body = await res.json();
+      rewrite(body);
+      return new Response(JSON.stringify(body), { status: res.status, headers: res.headers });
+    }) as typeof fetch;
+    const { user } = await open(s);
+    if (mine === 'edit') await setField(user, '1행 수량', '15');
+    else await user.click(rowsEl()[1]!.querySelector<HTMLElement>('[data-action="delete-line"]')!);
+    changed = true;
+    await user.click(save());
+    await user.click(await screen.findByRole('button', { name: '최신 내용 불러오기' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '변경을 버리고 불러오기' }));
+    await waitFor(() => expect(rowsEl()).toHaveLength(others.length));
+    expect(input('1행 수량').value).toBe('10');
+    expect(document.querySelector('[data-slot="unsaved-note"]')).toBeNull();
+    await setField(user, '1행 수량', '16');
+    await user.click(save());
+    await waitFor(() => expect(callsOf(s, 'PUT', /lines$/)).toHaveLength(2));
+    const sent = callsOf(s, 'PUT', /lines$/)[1]!;
+    expect((sent.body as { lines: unknown[] }).lines).toHaveLength(others.length);
+    expect(sent.headers.get('If-Match')).toBe('"9"');
+  });
+
   it('409 NOT_LATEST_REVISION → 배너 + `최신 개정 열기`, 409 QUOTATION_NOT_EDITABLE → `개정 작성`(개정 작성 창)', async () => {
     const s = createQuotationServer(undefined, { putFail: '409-latest' });
     const { user } = await open(s);

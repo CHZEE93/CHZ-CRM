@@ -209,7 +209,8 @@ export function useAppForm<V extends FieldValues, T = unknown>(options: AppFormO
       baselineRef.current = latest;
       setBaseline(latest);
       methods.reset(latest);
-      for (const k of edited) methods.setValue(k as Path<V>, mine[k], { shouldDirty: true });
+      // 입력은 `reset`으로 되돌려 놓는다. `reset` 직후의 `setValue`는 목록 칸(useFieldArray)의 줄 수를 화면에 알리지 못한다
+      if (edited.length) methods.reset({ ...latest, ...Object.fromEntries(edited.map((k) => [k, mine[k]])) }, { keepDefaultValues: true });
     },
     [methods],
   );

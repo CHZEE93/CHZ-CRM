@@ -739,6 +739,25 @@ describe('서버 역할 목록 (P6 FE-A1)', () => {
       await waitFor(() => expect(within(dlg).queryByRole('button', { name: '최신 내용 불러오기' })).toBeNull());
     };
 
+    // 고친 목록은 한 칸이다(QA2-P7-14와 같은 모양) — 줄 수가 달라도 보이는 체크와 보내는 값이 내 목록이다
+    it.each([
+      ['내가 더하고 남이 뺌', ['SALES_REP'], '영업 관리자', [], ['SALES_MANAGER', 'SALES_REP']],
+      ['내가 빼고 남이 더함', ['SALES_REP', 'SALES_MANAGER'], '영업 관리자', ['SALES_REP', 'SALES_MANAGER', 'INTEGRATION_OPERATOR'], ['SALES_REP']],
+    ] as const)('고친 목록(%s): 내 목록이 보이고 그대로 나간다', async (_n, opening, toggled, others, expected) => {
+      server.rows[2]!.roles = [...opening];
+      const { user, dlg } = await openRoles(3);
+      await waitFor(() => expect(box(dlg, toggled)).toBeTruthy());
+      await user.click(box(dlg, toggled));
+      server.rows[2]!.roles = [...others];
+      server.rows[2]!.version += 1;
+      await saveAndReload(user, dlg);
+      const names = { SALES_REP: '영업 담당자', SALES_MANAGER: '영업 관리자', INTEGRATION_OPERATOR: '연동 운영자' } as const;
+      for (const [code, name] of Object.entries(names)) expect(box(dlg, name).checked, name).toBe((expected as readonly string[]).includes(code));
+      await user.click(submitRoles(dlg));
+      await waitFor(() => expect(sent()).toHaveLength(2));
+      expect([...sent()[1]!].sort()).toEqual([...expected].sort());
+    });
+
     it('A. 꺼진 역할을 가진 사용자: 불러오면 최신 목록을 보이고, 꺼진 역할만 빼서 보낸다', async () => {
       server.mode.roles = [...ROLES, OFF];
       server.rows[2]!.roles = ['SALES_REP', 'CUSTOM_2'];
