@@ -20,6 +20,7 @@ import { useApi } from '../customer/api';
 import { ActionButton, collapseBlockedPair, resolveActions, withoutRedundantToggle, type ActionSpec } from '../detail/actions';
 import { CheckboxField, ConfirmDialog, ErrorBanner, ModalForm, TextField, useAppForm, useModalFlow } from '../forms';
 import { useBasis } from '../forms/basis';
+import { useReloadLock } from '../forms/reloadLock';
 import { refreshStageData } from '../opportunity/api';
 import { ForbiddenState } from '../pages/states';
 import type { FocusTarget } from '../ui/focus';
@@ -98,6 +99,7 @@ function Loaded({ api, pipeline }: { api: ApiClient; pipeline: Pipeline }) {
   const [order, setOrder] = useState<readonly string[] | null>(null); // 저장 중인 순서(낙관적)
   const [orderError, setOrderError] = useState<unknown>(null);
   const saving = useRef(false); // 같은 틱의 두 번째 이동도 막는다
+  const orderLock = useReloadLock(); // `최신 내용 불러오기` 동안은 옮기지 않는다(옛 version이라 412가 나고 그 안내가 지워진다)
   const refocus = useRef<string | null>(null);
   const dragId = useRef<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
@@ -114,7 +116,7 @@ function Loaded({ api, pipeline }: { api: ApiClient; pipeline: Pipeline }) {
 
   const move = async (stageId: string, to: number) => {
     const from = shown.findIndex((s) => s.id === stageId);
-    if (saving.current || from < 0 || to < 0 || to >= shown.length || from === to) return;
+    if (saving.current || orderLock.locked.current || from < 0 || to < 0 || to >= shown.length || from === to) return;
     saving.current = true;
     const stageIds = moved(shown.map((s) => s.id), from, to);
     const label = shown[from]!.label;
@@ -133,12 +135,18 @@ function Loaded({ api, pipeline }: { api: ApiClient; pipeline: Pipeline }) {
   };
 
   const reloadOrder = () =>
-    void latest()
-      .then(() => setOrderError(null))
-      .catch((e: unknown) => setOrderError(e));
+    void orderLock.run(async () => {
+      try {
+        await latest();
+        await new Promise((r) => setTimeout(r, 0)); // 다시 읽은 순서·version이 화면에 닿은 다음에 푼다(forms/basis.ts와 같다)
+        setOrderError(null);
+      } catch (e) {
+        setOrderError(e);
+      }
+    });
 
   const dragProps = (s: AdminStage, index: number) => ({
-    draggable: !order,
+    draggable: !order && !orderLock.reloading,
     onDragStart: (e: DragEvent) => {
       dragId.current = s.id;
       e.dataTransfer.setData('text/plain', s.id);
@@ -256,8 +264,8 @@ function Loaded({ api, pipeline }: { api: ApiClient; pipeline: Pipeline }) {
                   alignEnd
                   data-focus-key={`move-${s.id}`}
                   items={[
-                    { label: '위로 이동', disabled: !!order || i === 0, onSelect: () => void move(s.id, i - 1) },
-                    { label: '아래로 이동', disabled: !!order || i === stages.length - 1, onSelect: () => void move(s.id, i + 1) },
+                    { label: '위로 이동', disabled: !!order || orderLock.reloading || i === 0, onSelect: () => void move(s.id, i - 1) },
+                    { label: '아래로 이동', disabled: !!order || orderLock.reloading || i === stages.length - 1, onSelect: () => void move(s.id, i + 1) },
                   ]}
                 >
                   ⋯

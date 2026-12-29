@@ -7,7 +7,7 @@ import { describeLostSurvivesRecheck, describeSaveRefused, describeSaveRefusedRe
 import { describeHeldTarget } from './helpers/heldTarget';
 import { describeReloadUntouched } from './helpers/reloadUntouched';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
@@ -518,6 +518,52 @@ describe('순서', () => {
     await moveMenu(user, '제안', '위로 이동');
     await waitFor(() => expect(openOrder()).toEqual(['s2', 's1', 's3', 's4', 's5']));
     expect(writes()[1]!.headers.get('If-Match')).toBe('"8"');
+  });
+
+  // 불러오는 동안 옮기면 옛 version이라 412가 나고, 불러오기가 끝나며 그 안내를 지워 옮긴 순서가 말없이 돌아간다(M1 잠금)
+  it.each(['읽음', '실패'])('412 뒤 불러오는 동안(결과: %s)은 ⋯ 이동도 끌어 놓기도 보내지 않는다', async (outcome) => {
+    const inner = server.fetch;
+    let gate: Promise<void> | null = null;
+    let broken = false;
+    server.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') {
+        if (gate) await gate;
+        if (broken) return problem(500, 'INTERNAL_ERROR');
+      }
+      return inner(input, init);
+    }) as typeof fetch;
+    const user = userEvent.setup();
+    renderPage();
+    await loaded();
+    server.mode.bumpBeforeNext = true;
+    await moveMenu(user, '제안', '위로 이동');
+    await screen.findByText('다른 사용자가 먼저 수정했습니다.');
+    let release = () => {};
+    gate = new Promise<void>((r) => (release = r));
+    broken = outcome === '실패';
+    await user.click(screen.getByRole('button', { name: '최신 내용 불러오기' }));
+
+    await user.click(screen.getByRole('button', { name: '협상 순서 바꾸기' }));
+    const item = within(screen.getByRole('menu')).getByRole('menuitem', { name: '위로 이동' }) as HTMLButtonElement;
+    expect(item.disabled, '메뉴 항목').toBe(true);
+    await user.keyboard('{Escape}');
+    const dataTransfer = { setData() {}, effectAllowed: '' };
+    fireEvent.dragStart(row('s3'), { dataTransfer });
+    fireEvent.dragOver(row('s1'), { dataTransfer });
+    fireEvent.drop(row('s1'), { dataTransfer });
+    expect(writes(), '불러오는 동안 보낸 이동').toHaveLength(1);
+
+    gate = null;
+    await act(async () => release());
+    if (outcome === '읽음') await waitFor(() => expect(screen.queryByText('다른 사용자가 먼저 수정했습니다.')).toBeNull());
+    else await waitFor(() => expect(screen.getByRole('alert').getAttribute('data-error-code')).toBe('INTERNAL_ERROR'));
+    broken = false;
+    // 끝나면 다시 옮길 수 있다. 읽었으면 새 version, 못 읽었으면 옛 version(412)
+    await moveMenu(user, '제안', '위로 이동');
+    await waitFor(() => expect(writes()).toHaveLength(2));
+    expect(writes()[1]!.headers.get('If-Match')).toBe(outcome === '읽음' ? '"8"' : '"7"');
+    if (outcome === '읽음') await waitFor(() => expect(openOrder()).toEqual(['s2', 's1', 's3', 's4', 's5']));
+    else await screen.findByText('다른 사용자가 먼저 수정했습니다.');
   });
 
   it('422 stageIds는 배너', async () => {
