@@ -9,7 +9,7 @@
 import type { ApiClient } from '../api/client';
 import type { AuditLogItem, CursorPageAuditLogItem } from '../api/generated';
 import { PERM, canAny, type CurrentUser } from '../auth/user';
-import { ACTION_LABEL, ENTITY_LABEL, FIELD_LABEL, VALUE_LABEL } from './auditTerms';
+import { ACTION_LABEL, ENTITY_LABEL, FIELD_LABEL, MAPPING_TARGET_LABEL, REQUEST_REF_LABEL, VALUE_LABEL } from './auditTerms';
 import { zonedDayStartIso } from './format';
 import { permissionLabel } from './permissionLabels';
 import { scopeLabel } from './roles';
@@ -72,6 +72,15 @@ const norm = (k: string) => k.replace(/_/g, '').toLowerCase();
 
 export function actionLabel(action: string): string {
   return ACTION_LABEL[action] ?? action;
+}
+
+/** 요청 참조의 표시 — 종류(와 매핑 대상 종류)를 화면 용어로. 모르는 모양은 원문. 복사는 원문을 쓴다 */
+export function requestRefLabel(ref: string): string {
+  const [kind, ...rest] = ref.split(':');
+  const label = REQUEST_REF_LABEL[kind!];
+  if (!label || rest.length === 0) return ref;
+  const id = rest.pop()!;
+  return [label, ...rest.map((t) => MAPPING_TARGET_LABEL[t] ?? t), id].join(' · ');
 }
 
 export interface SummaryOptions {

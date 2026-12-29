@@ -269,3 +269,66 @@ describe('만료 시각은 요청을 시작한 시각 기준(§2-2) — 응답�
     expect(covered()).toBe(true);
   });
 });
+
+describe('남은 초가 0·1이어도 잇따라 확인하지 않는다 (QA2-P7-02)', () => {
+  const meCount = (srv: ReturnType<typeof expiryServer>) => srv.state.calls.filter((c) => c.path === '/auth/me').length;
+
+  /** 화면 갱신이 요청 사이에 그려지도록 잘게 흘린다 */
+  const run = async (ms: number) => {
+    for (let i = 0; i < ms; i += 10) await advance(10);
+  };
+  /** 입력 칸에 초점을 둔 채 만료를 맞는다(가림 창이 초점을 옮겼다 돌려놓는다). 확인 응답은 20ms 뒤에 온다 */
+  async function atBoundary(seconds: number) {
+    const srv = expiryServer();
+    srv.state.absolute = 600;
+    const { user } = await openCompany(srv);
+    await user.click(nameInput());
+    srv.state.absolute = seconds;
+    srv.state.idle = seconds;
+    srv.state.delayMe = 20;
+    await advance(10 * MIN - 1000);
+    return srv;
+  }
+  /** 가림이 한 번이라도 풀린 횟수 */
+  function uncovers() {
+    let n = 0;
+    const seen = new MutationObserver((list) => {
+      for (const m of list) if (!(m.target as Element).hasAttribute('data-covered')) n += 1;
+    });
+    seen.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['data-covered'] });
+    return () => n;
+  }
+
+  it('0초라고 하며 살아 있다고 하면 가린 채 1초에 한 번만 묻고, 401이 오면 로그인 창', async () => {
+    const srv = await atBoundary(0);
+    await run(1100);
+    await waitCovered();
+    const count = uncovers();
+    const before = meCount(srv);
+    await run(5000);
+    expect(meCount(srv) - before).toBeLessThanOrEqual(5);
+    expect(covered()).toBe(true);
+    expect(count()).toBe(0);
+    srv.state.expired = true;
+    await run(1100);
+    await waitFor(() => expect(coverDialog()?.querySelector('input[type="password"]')).toBeTruthy());
+  });
+
+  it('1초라고 하면 제때 가리되 확인은 1초 넘게 띄운다', async () => {
+    const srv = await atBoundary(1);
+    await run(1100);
+    const before = meCount(srv);
+    await run(5000);
+    expect(meCount(srv) - before).toBeGreaterThan(0);
+    expect(meCount(srv) - before).toBeLessThanOrEqual(5);
+  });
+
+  it('만료 확인 직후에 남은 시간이 다시 0이 돼도 가림은 늦지 않는다', async () => {
+    const srv = await atBoundary(2);
+    await run(2100);
+    await waitFor(() => expect(covered()).toBe(false));
+    srv.state.expired = true;
+    await run(2100);
+    expect(covered()).toBe(true);
+  });
+});

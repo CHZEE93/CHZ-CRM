@@ -18,7 +18,7 @@ const PASTE_NOTE = {
   DECIMAL_PRECISION_EXCEEDED: (i: number) => `정수부는 최대 ${i}자리까지 입력할 수 있어 붙여넣지 않았습니다.`,
 } as const;
 
-export function UnderlineDecimal({ name, label, scale, integerDigits, required, field }: { name: string; label: string; scale: number; integerDigits: number; required?: boolean; field: string }) {
+export function UnderlineDecimal({ name, label, scale, integerDigits, required, field, readOnly }: { name: string; label: string; scale: number; integerDigits: number; required?: boolean; field: string; readOnly?: boolean }) {
   const f = useField({ name, label, required });
   /** 초점이 있는 동안 입력 칸에 보이는 글자(사용자가 친 그대로). null = 초점 없음 */
   const [draft, setDraft] = useState<string | null>(null);
@@ -30,6 +30,7 @@ export function UnderlineDecimal({ name, label, scale, integerDigits, required, 
   const describedBy = [message ? msgId : null].filter(Boolean).join(' ') || undefined;
 
   const onPaste = (e: ClipboardEvent<HTMLInputElement>) => {
+    if (readOnly) return;
     const text = e.clipboardData.getData('text');
     const el = e.currentTarget;
     const cur = draft ?? trimZeros(value);
@@ -65,6 +66,7 @@ export function UnderlineDecimal({ name, label, scale, integerDigits, required, 
         aria-describedby={describedBy}
         aria-required={required ? true : undefined}
         value={shown}
+        readOnly={readOnly}
         onFocus={() => setDraft(trimZeros(value))}
         onChange={(e) => {
           const r = checkTypedDecimal(e.target.value, scale, integerDigits);
@@ -81,7 +83,7 @@ export function UnderlineDecimal({ name, label, scale, integerDigits, required, 
           setDraft(null);
           setNote(null);
           const n = normalizeDecimal(value);
-          if (n !== value) f.onChange(n);
+          if (!readOnly && n !== value) f.onChange(n);
           f.onBlur();
         }}
       />

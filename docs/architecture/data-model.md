@@ -1,6 +1,7 @@
 # CHZ CRM — Data Model / ERD
 
 - **버전 1.0 · 2026-11-30 · 오너 결정 반영** (작성: Architect)
+- v1.0.37 · 2026-12-28 · P7 문서 묶음 — §3.1(`login_throttle` 단계별 잠금·횟수 보존·정리 조건, 보안 이벤트 `USER_CREATE_REJECTED`와 저장 필드, `ACCOUNT_UNLOCKED`의 기업·이메일 키). 마이그레이션 없음. 근거: docs/project/tasks/P7-security-usability.md §3·§4, 구현 eba55f2 — 구현된 내용 기재.
 - v1.0.33 · 2026-12-27 · P6 문서 묶음 — §3.1(`role.version`·`is_active`, 이름 유일, 역할 테이블 런타임 쓰기 범위 — 마이그레이션 0023·0025), §3.2(`pipeline.version`, 단계 키 `CUSTOM_<n>`, 종결 단계 CHECK, 단계 테이블 런타임 쓰기 범위, 단계 관리 범위 — 0024), §3.4(`external_ref.version` — 0025). 근거: docs/project/tasks/P6-roles-stages.md A-10·A-13·B-9 — 구현된 내용 기재.
 - v1.0.23 · 2026-12-13 · §3.2(목록 정렬 인덱스 3개 추가 — `contact(company_id, name, id)`·`account(company_id, name, id)`·`opportunity(company_id, expected_close_date, id)`, 마이그레이션 0022; 컬럼 변경 없음). 근거: 성능 점검 P4(docs/qa/reports/perf-p4.md §4.2·§4.3).
 - v1.0.22 · 2026-12-13 · §3.1(`app_user.must_change_password` boolean NOT NULL DEFAULT false 추가 — 첫 로그인 비밀번호 변경 강제, 마이그레이션 0020; 기존 사용자 false). 근거: P4 오너 결정 ②. `company.updated_at`·`updated_by`(NULL 허용, 마이그레이션 0021 — 기업 설정 변경이 채움, API 응답에는 아직 없음; 기존 행은 NULL = 생성·시드 이후 변경 없음).
@@ -146,11 +147,14 @@ erDiagram
 - **로그인 실패 제한 `login_throttle`** (v1.0.8, F-04·F-04b 검수 판단):
   - 키 = **정규화 입력 이메일의 HMAC**(`key_hash`). 이메일 원문은 저장하지 않는다. 계정이 **없는 이메일도 같은 기준으로 세고 잠근다** — 응답은 계정 유무와 관계없이 같은 429 + `Retry-After`이고, 없는 계정에도 **더미 Argon2 검증**을 돌려 응답 시간을 맞춘다(계정 존재 비노출).
   - **잠금 상태의 원천은 이 테이블 하나**다. `app_user`에 실패 횟수·잠금 컬럼을 두지 않는다.
-  - 잠금 기준: **24시간 창 안 연속 20회 실패 → 1분 잠금**(오너 결정 수치, ADR-012). 성공하면 행을 지운다.
-  - 정리: 잠기지 않은 실패 행은 **마지막 실패 후 24시간이 지나면 로그인 처리 중에 정리**한다(잠금 중인 행 제외, 시각은 앱 Clock, 작은 묶음 `LIMIT`) — F-04b.
+  - 잠금 기준 (v1.0.37, P7 §3 — 이전 "24시간 창 안 연속 20회 → 1분"을 대체): **연속 5회 → 1분, 10회 → 5분, 15회와 그 뒤 5회마다 → 15분**(오너 결정 C-3, ADR-012, 설정 `login_lock_steps`). 비밀번호 변경의 현재 비밀번호 오입력도 별도 키로 같은 단계를 쓴다.
+  - 횟수 보존 (v1.0.37): 잠금이 끝나면 `locked_until`만 비우고 `failed_count`는 둔다(다음 단계의 근거). 로그인 성공, 비밀번호 초기화, 관리자 수동 해제는 행을 지운다.
+  - 정리 (v1.0.37): **잠겨 있지 않고 마지막 실패(`updated_at`) 뒤 24시간이 지난 행만** 로그인·비밀번호 변경 처리 중에 지운다(방금 끝난 잠금 행은 지우지 않는다. 시각은 앱 Clock, 작은 묶음 `LIMIT`). 자기 키는 지우는 대신 24시간이 지났으면 0에서 다시 센다.
   - 기업 이전 단계라 기업 컬럼 없음, **RLS 제외**(규칙 문서 §1). 횟수 기록 실패는 요청 실패다(규칙 문서 §5).
   - IP당 분당 20회 초과 429는 이 테이블이 아니라 **프로세스 메모리**로 센다(MVP API 인스턴스 1개 전제, 재시작 시 초기화). 다중 인스턴스가 되면 공유 저장소로 옮긴다.
 - **보안 이벤트**: `security_event`(Audit 모듈, 규칙 문서 §5). 로그인 실패 등 기업 컨텍스트가 없을 수 있으므로 `company_id` NULL 허용. 컬럼·기록 규칙은 §3.4 (v1.0.8).
+  - (v1.0.37, P7 §4) **`USER_CREATE_REJECTED`** — 사용자 등록 거절. 저장 필드: `company_id`(요청한 관리자의 기업), `actor_user_id`(관리자), `email_hmac`(로그인 제한 키와 같은 HMAC), `email_masked`(로컬부 앞 2자 + `***` + `@도메인`, 로컬부가 2자 이하면 앞 1자), 클라이언트 IP(`ip`), `reason`(`EMAIL_ALREADY_REGISTERED` = 409, `RATE_LIMITED` = 429). `outcome`은 `FAILED`. **이메일 원문과 기존 사용자의 id는 저장하지 않는다**(`user_id`는 NULL — 다른 기업의 사용자일 수 있다). 등록 트랜잭션이 되돌아간 뒤 보조 풀의 독립 트랜잭션으로 쓰고, 기록이 실패해도 응답은 바뀌지 않는다. 종류가 CHECK 없는 문자열이라 마이그레이션이 없다.
+  - (v1.0.37, P7 §3) **`ACCOUNT_UNLOCKED`** — 사유 `MANUAL`(관리자 해제)은 해제한 관리 행위의 기업을 `company_id`에, 그 사용자의 로그인 키를 `email_hmac`·`email_masked`에 남긴다. 사유 `LOCK_EXPIRED`(만료 뒤 첫 로그인)는 계정이 있으면 기본 소속 기업을 남기고, 없는 계정은 `company_id`가 NULL이다.
 - **역할·권한** (v1.0.8, F-05 검수 판단):
   - `role_permission.access_level` `FULL|SUMMARY` — api §3.2 표의 **S**(COMPANY 요약)를 데이터로 표현한다. `/auth/me`의 permissions 항목에 `accessLevel`로 나간다(api §9).
   - `role_permission.scope` CHECK는 **`OWN`·`COMPANY`만**. TEAM은 P1에서 마이그레이션으로 CHECK에 추가한다.

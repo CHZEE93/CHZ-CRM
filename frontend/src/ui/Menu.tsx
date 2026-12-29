@@ -32,12 +32,13 @@ export interface MenuButtonProps {
   alignEnd?: boolean;
   /** 선택형(menuitemradio) */
   selectable?: boolean;
+  disabled?: boolean;
   'data-focus-key'?: string;
   /** 열림·닫힘 알림 — 항목이 열릴 때 늦게 정해지는 메뉴(카드 `⋯`의 단건 조회)가 시작 신호로 쓴다 */
   onOpenChange?: (open: boolean) => void;
 }
 
-export function MenuButton({ items, menuLabel, buttonLabel, className, children, alignEnd, selectable, onOpenChange, ...rest }: MenuButtonProps) {
+export function MenuButton({ items, menuLabel, buttonLabel, className, children, alignEnd, selectable, onOpenChange, disabled, ...rest }: MenuButtonProps) {
   const [open, setOpenState] = useState(false);
   const setOpen = (v: boolean) => {
     setOpenState(v);
@@ -147,6 +148,7 @@ export function MenuButton({ items, menuLabel, buttonLabel, className, children,
       <button
         ref={btnRef}
         type="button"
+        disabled={disabled}
         className={className}
         aria-haspopup="menu"
         aria-expanded={open}

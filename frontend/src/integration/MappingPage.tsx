@@ -137,8 +137,9 @@ export function MappingPage() {
         query: buildListParams({ q: current.number, pageSize: 200, filters: { targetType: current.targetType } }),
       });
       const latest = res.data.items.find((m) => m.id === current.id);
-      if (latest) setEditing(latest);
       await invalidate();
+      if (latest) setEditing(latest);
+      return latest && { erpId: latest.erpId ?? '', erpUom: latest.erpUom ?? '' };
     } catch (e) {
       toast(describeError(e).message, { tone: 'error' });
     }

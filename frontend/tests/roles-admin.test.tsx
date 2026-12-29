@@ -3,7 +3,9 @@
  * P6 FE-A2 역할·권한 화면. 가짜 서버(fetch 대역)는 이 파일 안(계약 v1.0.31, 182c9dc), 값은 모두 가상 — **실서버 대조는 live 단계**. 가짜 서버는 권한 규칙을 판정하지 않는다:
  * 화면이 응답의 값만 따르는지 보려고 값을 바꿔 가며 준다.
  */
-import { run, type Surface, type Trigger } from './helpers/lostInput';
+import { describeLostSurvivesRecheck, describeSaveRefused, describeSaveRefusedReshaped, run, type Surface, type Trigger } from './helpers/lostInput';
+import { describeHeldTarget } from './helpers/heldTarget';
+import { describeReloadUntouched, type Body } from './helpers/reloadUntouched';
 import { fetchOf } from './helpers/appEnv';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -181,6 +183,8 @@ describe('목록과 편집표는 서버 응답대로', () => {
     expect(within(list).getAllByRole('link').map((a) => a.textContent)).toEqual(['운영 관리자 (1명) · 기본 역할', '영업 담당자 (3명) · 기본 역할', '지원 담당 (3명)', '단기 지원 (0명) · 비활성']);
     expect(srv.calls[0]!.path).toBe('/admin/roles?includeInactive=true');
     expect([...document.querySelectorAll('tr[data-permission]')].map((e) => e.getAttribute('data-permission'))).toEqual(table().map((r) => r.permission));
+    // 행은 이름만 보인다 — 권한 코드는 data 속성에만 있다(QA2-P7-07)
+    expect(document.querySelector('[data-slot="role-permissions"]')!.textContent).not.toMatch(/[a-z]+\.[a-z_]+/);
     expect(line('account.read').querySelector('select')).toBeNull();
     expect(line('account.read').querySelector('[data-slot="granted"]')!.textContent).toBe('본인, 기업 전체(요약만)');
     expect(line('account.read').querySelector('[data-slot="locked"]')!.textContent).toBe('고객 조회 범위는 고정입니다(가상 문구).');
@@ -650,6 +654,44 @@ describe('저장 — 전체 교체', () => {
     await user.click(saveButton());
     await screen.findByText("'지원 담당' 역할의 권한을 저장했습니다.");
     expect(srv.writes()[1]!.headers['if-match']).toBe('"9"');
+    expect(srv.sentPermissions()).toContain('opportunity.read:COMPANY');
+  });
+
+  it.each(['다른 값', '되돌림'] as const)('412 뒤 불러오는 동안: 저장이 막히고 그사이 고른 권한(%s)은 고친 칸으로 남는다', async (how) => {
+    const srv = fakeServer();
+    let gate: Promise<void> | null = null;
+    const held: Handler = async (req) => {
+      if (req.method === 'GET' && gate) await gate;
+      return srv.handle(req);
+    };
+    const { user } = await openRole({ ...srv, handle: held });
+    await user.selectOptions(select('lead.update'), '');
+    const r = srv.role('r-custom');
+    r.version = 9;
+    r.permissions = r.permissions.map((p) => (p.permission === 'opportunity.read' ? { ...p, grants: [full('COMPANY')] } : p));
+    await user.click(saveButton());
+    const reload = await screen.findByRole('button', { name: '최신 내용 불러오기' });
+    let release = () => {};
+    gate = new Promise<void>((done) => (release = done));
+    await user.click(reload);
+    expect(saveButton().disabled, '불러오는 동안').toBe(true);
+    await user.click(saveButton());
+    expect(srv.writes()).toHaveLength(1);
+    // 되돌림: 골랐다가 연 때의 값을 다시 고른다
+    await user.selectOptions(select('lead.read'), 'COMPANY');
+    if (how === '되돌림') await user.selectOptions(select('lead.read'), 'OWN');
+    release();
+    gate = null;
+    await screen.findByText(/최신 내용을 불러왔습니다/);
+    expect(select('lead.read').value).toBe(how === '되돌림' ? 'OWN' : 'COMPANY');
+    expect(select('lead.update').value).toBe('');
+    expect(select('opportunity.read').value).toBe('COMPANY');
+    await user.click(saveButton());
+    const widen = screen.queryByRole('dialog');
+    if (widen) await user.click(widen.querySelector<HTMLButtonElement>('[data-action="widen-confirm"]')!);
+    await screen.findByText("'지원 담당' 역할의 권한을 저장했습니다.");
+    expect(srv.writes()[1]!.headers['if-match']).toBe('"9"');
+    expect(srv.sentPermissions()).toContain(how === '되돌림' ? 'lead.read:OWN' : 'lead.read:COMPANY');
     expect(srv.sentPermissions()).toContain('opportunity.read:COMPANY');
   });
 
@@ -1209,4 +1251,47 @@ describe('입력이 열린 채 대상·권한이 없어져도 입력이 남거�
     expect(kept || notice, '입력이 사라졌는데 안내가 없다').toBe(true);
     expect(kept && notice, '입력이 남았는데 저장되지 않았다고 알린다').toBe(false);
   });
+  describeSaveRefused(surfaces.filter((s) => s.name !== '역할 복사'));
+  describeSaveRefusedReshaped(surfaces.filter((s) => s.name !== '역할 복사'));
+  describeLostSurvivesRecheck(surfaces.filter((s) => s.name !== '역할 복사'));
+});
+
+describe('저장이 404·403이면 창 안에 보이고 입력이 남는다(창이 내려가지 않는 경우)', () => {
+  const copy: Surface = { name: '역할 복사', path: '/admin/roles?role=r-custom', open: ['이 역할 복사'], read: 'admin.role.manage', target: /\/admin\/roles\/r-custom$/, role: 'ADMIN', server: () => fetchOf(fakeServer().handle) };
+  it.each([404, 403] as const)('역할 복사 — %i', async (status) => {
+    const { kept, alert } = await run(copy, null, { saveStatus: status });
+    expect(kept).toBe(true);
+    expect(alert).not.toBe('');
+  });
+});
+
+describe('남이 먼저 저장한 뒤(forms/basis.ts)', () => {
+  describeHeldTarget(
+    [
+      { name: '역할 이름 변경', path: '/admin/roles?role=r-custom', open: ['이름 변경'], read: 'admin.role.manage', target: /roles/ },
+      { name: '역할 권한 편집(화면 안)', path: '/admin/roles?role=r-custom', open: [], read: 'admin.role.manage', target: /roles/ },
+    ].map((s) => ({ server: () => fetchOf(fakeServer().handle), role: 'ADMIN' as const, ...s })),
+  );
+});
+
+describe('남이 먼저 저장한 뒤 — 입력 없는 확인 창', () => {
+  describeHeldTarget([{ name: '역할 비활성', path: '/admin/roles?role=r-custom', open: ['[data-action="deactivate"]'], read: 'admin.role.manage', target: /roles/, server: () => { const srv = fakeServer(); srv.role('r-custom').availableActions = [{ action: 'deactivate', enabled: true, reasonCode: null }]; return fetchOf(srv.handle); }, role: 'ADMIN' as const, noInput: true }]);
+});
+
+describe('412 뒤 불러오고 저장 — 고치지 않은 칸', () => {
+  const base = { path: '/admin/roles?role=r-custom', read: 'admin.role.manage', target: /roles/, server: () => fetchOf(fakeServer().handle), role: 'ADMIN' as const };
+  describeReloadUntouched([
+    {
+      ...base, name: '역할 이름', open: ['이름 변경'], mine: [['[name="name"]', '내 이름']],
+      others: (o) => void (o.id === 'r-custom' && (o.name = '남의 이름')),
+      check: (b) => expect(b.name).toBe('내 이름'),
+      field: { at: '[name="name"]', latest: '남의 이름', sent: (b) => b.name },
+    },
+    {
+      ...base, name: '역할 권한 편집표', open: [], mine: [['tr[data-permission="lead.read"] select', 'COMPANY']],
+      others: (o) => void (o.permission === 'opportunity.read' && 'grants' in o && (o.grants = [{ scope: 'COMPANY', accessLevel: 'FULL' }])),
+      check: (b) => expect(b.permissions).toEqual(expect.arrayContaining([{ permission: 'lead.read', scope: 'COMPANY' }, { permission: 'opportunity.read', scope: 'COMPANY' }])),
+      field: { at: 'tr[data-permission="opportunity.read"] select', latest: 'COMPANY', sent: (b) => (b.permissions as Body[]).find((p) => p.permission === 'opportunity.read')?.scope },
+    },
+  ]);
 });

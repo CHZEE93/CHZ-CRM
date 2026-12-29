@@ -3,9 +3,11 @@
  * V9-FE 사용자·역할 — 목록(조건 ↔ URL)·서랍·등록(필수·12자·409 중복 이메일·비밀번호 비움)·이름 수정·역할 변경(세션 폐기 안내)·
  * 비활성/재활성·availableActions 사유(자기 자신·마지막 관리자)·권한별 버튼. 데이터는 이 파일의 작은 가짜 서버(가상 값만).
  */
-import { run, type Surface, type Trigger } from './helpers/lostInput';
+import { describeLostSurvivesRecheck, describeSaveRefused, describeSaveRefusedReshaped, openSurface, run, type Surface, type Trigger } from './helpers/lostInput';
+import { describeHeldTarget } from './helpers/heldTarget';
+import { describeReloadUntouched } from './helpers/reloadUntouched';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
@@ -192,11 +194,11 @@ function fakeServer() {
 
 let server: ReturnType<typeof fakeServer>;
 
-function renderAt(path: string, user: CurrentUser = ADMIN) {
+function renderAt(path: string, user: CurrentUser = ADMIN, client = createQueryClient()) {
   vi.stubGlobal('fetch', server.fetch);
   const router = createMemoryRouter(buildRoutes([], [], { auth: false }), { initialEntries: [path] });
   const utils = render(
-    <QueryClientProvider client={createQueryClient()}>
+    <QueryClientProvider client={client}>
       <UserProvider initialUser={user}>
         <RouterProvider router={router} />
       </UserProvider>
@@ -724,6 +726,181 @@ describe('서버 역할 목록 (P6 FE-A1)', () => {
     expect(server.calls.filter((c) => c.method !== 'GET')).toHaveLength(0);
   });
 
+  describe('남이 역할을 더한 뒤 — 내가 고치지 않은 목록은 남의 변경을 되돌리지 않는다', () => {
+    const othersAdd = () => {
+      server.rows[2]!.roles = [...server.rows[2]!.roles, 'INTEGRATION_OPERATOR'];
+      server.rows[2]!.version += 1;
+    };
+    const box = (dlg: HTMLElement, name: string) => within(dlg).getByRole('checkbox', { name }) as HTMLInputElement;
+    const sent = () => calls('PUT', /roles/).map((c) => (c.body as { roles: string[] }).roles);
+    const saveAndReload = async (user: ReturnType<typeof userEvent.setup>, dlg: HTMLElement) => {
+      await user.click(submitRoles(dlg));
+      await user.click(await within(dlg).findByRole('button', { name: '최신 내용 불러오기' }));
+      await waitFor(() => expect(within(dlg).queryByRole('button', { name: '최신 내용 불러오기' })).toBeNull());
+    };
+
+    // 고친 목록은 한 칸이다(QA2-P7-14와 같은 모양) — 줄 수가 달라도 보이는 체크와 보내는 값이 내 목록이다
+    it.each([
+      ['내가 더하고 남이 뺌', ['SALES_REP'], '영업 관리자', [], ['SALES_MANAGER', 'SALES_REP']],
+      ['내가 빼고 남이 더함', ['SALES_REP', 'SALES_MANAGER'], '영업 관리자', ['SALES_REP', 'SALES_MANAGER', 'INTEGRATION_OPERATOR'], ['SALES_REP']],
+    ] as const)('고친 목록(%s): 내 목록이 보이고 그대로 나간다', async (_n, opening, toggled, others, expected) => {
+      server.rows[2]!.roles = [...opening];
+      const { user, dlg } = await openRoles(3);
+      await waitFor(() => expect(box(dlg, toggled)).toBeTruthy());
+      await user.click(box(dlg, toggled));
+      server.rows[2]!.roles = [...others];
+      server.rows[2]!.version += 1;
+      await saveAndReload(user, dlg);
+      const names = { SALES_REP: '영업 담당자', SALES_MANAGER: '영업 관리자', INTEGRATION_OPERATOR: '연동 운영자' } as const;
+      for (const [code, name] of Object.entries(names)) expect(box(dlg, name).checked, name).toBe((expected as readonly string[]).includes(code));
+      await user.click(submitRoles(dlg));
+      await waitFor(() => expect(sent()).toHaveLength(2));
+      expect([...sent()[1]!].sort()).toEqual([...expected].sort());
+    });
+
+    it('A. 꺼진 역할을 가진 사용자: 불러오면 최신 목록을 보이고, 꺼진 역할만 빼서 보낸다', async () => {
+      server.mode.roles = [...ROLES, OFF];
+      server.rows[2]!.roles = ['SALES_REP', 'CUSTOM_2'];
+      const { user, dlg } = await openRoles(3);
+      await waitFor(() => expect(dlg.querySelector('[data-slot="inactive-roles-notice"]')).toBeTruthy());
+      othersAdd();
+      await saveAndReload(user, dlg);
+      expect(box(dlg, '연동 운영자').checked, '남이 더한 역할이 보인다').toBe(true);
+      await user.click(submitRoles(dlg));
+      await waitFor(() => expect(sent()).toHaveLength(2));
+      expect([...sent()[1]!].sort()).toEqual(['INTEGRATION_OPERATOR', 'SALES_REP']);
+    });
+
+    it.each(['불러온 뒤에 끔', '불러오기 전에 끔'])('B. 더한 체크를 도로 끄면(%s) 고치지 않은 목록이다: 최신을 보이고 저장이 잠긴다', async (when) => {
+      const { user, dlg } = await openRoles(3);
+      await waitFor(() => expect(box(dlg, '영업 관리자')).toBeTruthy());
+      await user.click(box(dlg, '영업 관리자'));
+      othersAdd();
+      await user.click(submitRoles(dlg));
+      const reload = await within(dlg).findByRole('button', { name: '최신 내용 불러오기' });
+      if (when === '불러오기 전에 끔') await user.click(box(dlg, '영업 관리자'));
+      await user.click(reload);
+      await waitFor(() => expect(within(dlg).queryByRole('button', { name: '최신 내용 불러오기' })).toBeNull());
+      if (when === '불러온 뒤에 끔') await user.click(box(dlg, '영업 관리자'));
+      await waitFor(() => expect(box(dlg, '연동 운영자').checked, '남이 더한 역할이 보인다').toBe(true));
+      expect(box(dlg, '영업 관리자').checked).toBe(false);
+      expect(submitRoles(dlg).disabled, '보낼 것이 없다').toBe(true);
+    });
+
+    it('B. 불러온 뒤 남이 더한 역할을 내가 끄면 고친 것이라 보낸다', async () => {
+      const { user, dlg } = await openRoles(3);
+      await waitFor(() => expect(box(dlg, '영업 관리자')).toBeTruthy());
+      await user.click(box(dlg, '영업 관리자'));
+      othersAdd();
+      await saveAndReload(user, dlg);
+      await user.click(box(dlg, '영업 관리자'));
+      await waitFor(() => expect(box(dlg, '연동 운영자').checked).toBe(true));
+      await user.click(box(dlg, '연동 운영자'));
+      await user.click(submitRoles(dlg));
+      await waitFor(() => expect(sent()).toHaveLength(2));
+      expect(sent()[1]).toEqual(['SALES_REP']);
+    });
+
+    // 선택지(꺼짐 여부·새 역할)도 불러올 때 다시 읽는다 — 체크 목록과 보내는 값이 같아야 한다
+    it('G. 열 때 꺼져 있던 역할을 남이 다시 켜면, 불러온 뒤 체크에 보이고 빠지지 않는다', async () => {
+      server.mode.roles = [...ROLES, OFF];
+      server.rows[2]!.roles = ['SALES_REP', 'CUSTOM_2'];
+      const { user, dlg } = await openRoles(3);
+      await waitFor(() => expect(dlg.querySelector('[data-slot="inactive-roles-notice"]')).toBeTruthy());
+      server.mode.roles = [...ROLES, { ...OFF, isActive: true }];
+      othersAdd();
+      await saveAndReload(user, dlg);
+      expect(box(dlg, '단기 지원').checked).toBe(true);
+      expect(box(dlg, '연동 운영자').checked).toBe(true);
+      expect(dlg.querySelector('[data-slot="inactive-roles-notice"]'), '빠진다는 안내가 없다').toBeNull();
+      expect(submitRoles(dlg).disabled, '보낼 것이 없다').toBe(true);
+      await user.click(box(dlg, '영업 관리자'));
+      await user.click(submitRoles(dlg));
+      await waitFor(() => expect(sent()).toHaveLength(2));
+      expect([...sent()[1]!].sort()).toEqual(['CUSTOM_2', 'INTEGRATION_OPERATOR', 'SALES_MANAGER', 'SALES_REP']);
+    });
+
+    it('H. 창을 연 뒤 새로 만든 역할을 남이 배정하면, 불러온 뒤 체크 칸에 보인다', async () => {
+      const { user, dlg } = await openRoles(3);
+      await waitFor(() => expect(box(dlg, '영업 관리자')).toBeTruthy());
+      await user.click(box(dlg, '영업 관리자'));
+      server.mode.roles = [...ROLES, CUSTOM];
+      server.rows[2]!.roles = ['SALES_REP', 'CUSTOM_1'];
+      server.rows[2]!.version += 1;
+      await saveAndReload(user, dlg);
+      // 내가 고친 목록이라 내 목록이 남는다. 새 역할은 선택지에 보인다
+      expect(box(dlg, '지역 영업').checked).toBe(false);
+      await user.click(box(dlg, '영업 관리자'));
+      await waitFor(() => expect(box(dlg, '지역 영업').checked, '고친 것을 되돌리면 최신 목록').toBe(true));
+      expect(submitRoles(dlg).disabled).toBe(true);
+    });
+
+    it('선택지를 읽지 못하면 불러오기 실패다: 목록·version이 그대로라 다시 저장하면 412', async () => {
+      const { user, dlg } = await openRoles(3);
+      await waitFor(() => expect(box(dlg, '영업 관리자')).toBeTruthy());
+      await user.click(box(dlg, '영업 관리자'));
+      othersAdd();
+      await user.click(submitRoles(dlg));
+      const reload = await within(dlg).findByRole('button', { name: '최신 내용 불러오기' });
+      server.mode.rolesFail = true;
+      await user.click(reload);
+      await waitFor(() => expect(submitRoles(dlg).disabled).toBe(false), { timeout: 4000 });
+      expect(within(dlg).getByRole('button', { name: '최신 내용 불러오기' }), '412 안내가 남는다').toBeTruthy();
+      expect(dlg.textContent).toContain('현재 역할: ');
+      server.mode.rolesFail = false;
+      await user.click(submitRoles(dlg));
+      await waitFor(() => expect(sent()).toHaveLength(2));
+      expect(calls('PUT', /roles/)[1]!.headers.get('If-Match')).toBe('"1"');
+    });
+
+    it('불러오는 동안의 잠금은 선택지를 다 읽을 때까지다', async () => {
+      const inner = server.fetch;
+      let gate: Promise<void> | null = null;
+      server.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (gate && String(input).includes('/admin/roles')) await gate;
+        return inner(input, init);
+      }) as typeof fetch;
+      const { user, dlg } = await openRoles(3);
+      await waitFor(() => expect(box(dlg, '영업 관리자')).toBeTruthy());
+      await user.click(box(dlg, '영업 관리자'));
+      othersAdd();
+      await user.click(submitRoles(dlg));
+      const reload = await within(dlg).findByRole('button', { name: '최신 내용 불러오기' });
+      let release = () => {};
+      gate = new Promise<void>((done) => (release = done));
+      const before = calls('GET', new RegExp(`/admin/users/${ID(3)}$`)).length;
+      await user.click(reload);
+      await waitFor(() => expect(calls('GET', new RegExp(`/admin/users/${ID(3)}$`)).length).toBeGreaterThan(before));
+      await act(() => new Promise<void>((r) => setTimeout(r, 0)));
+      expect(submitRoles(dlg).disabled, '선택지를 읽는 중').toBe(true);
+      release();
+      gate = null;
+      await waitFor(() => expect(submitRoles(dlg).disabled).toBe(false));
+      await user.click(submitRoles(dlg));
+      await waitFor(() => expect(sent()).toHaveLength(2));
+      expect(calls('PUT', /roles/)[1]!.headers.get('If-Match')).toBe('"2"');
+    });
+
+    it('C. 배경 재조회로 사용자의 역할이 바뀌어도 저장이 저절로 켜지지 않는다. 그 뒤 고쳐 저장하면 412', async () => {
+      const client = createQueryClient();
+      const user = userEvent.setup();
+      renderAt(`/admin/users?user=${ID(3)}`, ADMIN, client);
+      await waitFor(() => expect(drawer()?.querySelector('[data-slot="roles"]')?.textContent).toBe('영업 담당자'));
+      await user.click(within(drawer()).getByRole('button', { name: '역할 변경' }));
+      const dlg = await screen.findByRole('dialog', { name: /역할을 변경/ });
+      await waitFor(() => expect(box(dlg, '영업 관리자')).toBeTruthy());
+      expect(submitRoles(dlg).disabled).toBe(true);
+      othersAdd();
+      await act(() => client.invalidateQueries());
+      await waitFor(() => expect(dlg.textContent).toContain('연동 운영자'));
+      await waitFor(() => expect(drawer().querySelector('[data-slot="roles"]')!.textContent).toContain('연동 운영자'));
+      expect(submitRoles(dlg).disabled, '아무것도 안 고쳤다').toBe(true);
+      await user.click(box(dlg, '영업 관리자'));
+      await user.click(submitRoles(dlg));
+      expect(await within(dlg).findByRole('button', { name: '최신 내용 불러오기' })).toBeTruthy();
+    });
+  });
+
   it('가진 역할이 모두 꺼졌으면 켜진 역할을 고를 때까지 저장이 막힌다', async () => {
     server.mode.roles = [...ROLES, OFF];
     server.rows[2]!.roles = ['CUSTOM_2'];
@@ -837,4 +1014,56 @@ describe('입력이 열린 채 대상·권한이 없어져도 입력이 남거�
     expect(kept || notice, '입력이 사라졌는데 안내가 없다').toBe(true);
     expect(kept && notice, '입력이 남았는데 저장되지 않았다고 알린다').toBe(false);
   });
+  describeSaveRefused(surfaces.filter((s) => s.name !== '사용자 등록'));
+  describeSaveRefusedReshaped(surfaces.filter((s) => s.name !== '사용자 등록'));
+  describeLostSurvivesRecheck(surfaces.filter((s) => s.name !== '사용자 등록'));
+});
+
+describe('남이 먼저 저장한 뒤(forms/basis.ts)', () => {
+  describeHeldTarget(
+    [
+      { name: '사용자 이름 수정', path: `/admin/users?user=${ID(3)}`, open: ['이름 수정'], read: 'admin.user.manage', target: /users/ },
+      { name: '사용자 역할 변경', path: `/admin/users?user=${ID(3)}`, open: ['역할 변경'], read: 'admin.user.manage', target: /users/ },
+    ].map((s) => ({ server: () => fakeServer().fetch, role: 'ADMIN' as const, userId: ID(1), ...s })),
+  );
+  // 비활성(이관)은 먼저 거절(이관 대상 있음)을 받아야 창이 열린다. 412 뒤에는 창이 닫히고 처음부터 다시 한다
+  describeHeldTarget([
+    { name: '사용자 비활성(이관 대상)', path: `/admin/users?user=${ID(3)}`, open: ['[role="dialog"] [data-action="deactivate"]', '[data-action="toggle-confirm"]'], server: () => { const f = fakeServer(); f.mode.open = { counts: { openLeads: 3 } }; return f.fetch; }, read: 'admin.user.manage', target: /users/, role: 'ADMIN' as const, userId: ID(1), closes: true },
+  ]);
+});
+
+describe('412 뒤 불러오고 저장(screen-spec §10 저장의 바탕)', () => {
+  const surface = { server: () => fakeServer().fetch, role: 'ADMIN' as const, userId: ID(1), read: 'admin.user.manage', target: /users/, path: `/admin/users?user=${ID(3)}` };
+  describeReloadUntouched([
+    {
+      ...surface, name: '사용자 이름', open: ['이름 수정'], mine: [['[name="displayName"]', '내 이름']],
+      others: (o) => void (o.id === ID(3) && (o.displayName = '남의 이름')),
+      check: (b) => expect(b).toEqual({ displayName: '내 이름' }),
+      field: { at: '[name="displayName"]', latest: '남의 이름', sent: (b) => b.displayName },
+    },
+    {
+      // 목록은 한 칸이다. 고친 목록은 내 목록 전체가 나간다
+      ...surface, name: '사용자 역할', open: ['역할 변경'], mine: [['[data-role="INTEGRATION_OPERATOR"] input']],
+      others: (o) => void (o.id === ID(3) && Array.isArray(o.roles) && (o.roles = ['SALES_REP', 'SALES_MANAGER'])),
+      check: (b) => expect(b).toEqual({ roles: ['SALES_REP', 'INTEGRATION_OPERATOR'] }),
+    },
+  ]);
+  // 역할 목록은 한 칸이다. 고치지 않았으면 저장할 수 없어 남이 바꾼 역할을 되돌리는 길이 없다
+  it('사용자 역할 — 켰다가 끈 것은 고치지 않은 것이라 저장 버튼이 잠긴다', async () => {
+    const { user } = await openSurface({ ...surface, name: '사용자 역할', open: ['역할 변경'] });
+    const box = await waitFor(() => {
+      const found = document.querySelector<HTMLInputElement>('.c-layer [data-role="INTEGRATION_OPERATOR"] input');
+      expect(found).toBeTruthy();
+      return found!;
+    });
+    const save = () => [...document.querySelectorAll<HTMLButtonElement>('.c-layer [data-action="submit"]')].at(-1)!;
+    await user.click(box);
+    await waitFor(() => expect(save().disabled).toBe(false));
+    await user.click(box);
+    await waitFor(() => expect(save().disabled).toBe(true));
+  });
+});
+
+describe('남이 먼저 저장한 뒤 — 입력 없는 확인 창', () => {
+  describeHeldTarget([{ name: '사용자 비활성 전환', path: `/admin/users?user=${ID(3)}`, open: ['[role="dialog"] [data-action="deactivate"]'], read: 'admin.user.manage', target: /users/, server: () => fakeServer().fetch, role: 'ADMIN' as const, userId: ID(1), noInput: true }]);
 });

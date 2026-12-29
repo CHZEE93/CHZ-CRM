@@ -7,6 +7,7 @@
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { useBasis } from '../forms/basis';
 import { useNavigate } from 'react-router';
 import { listQuery } from '../api/query';
 import type { ListPage } from '../list/useListQuery';
@@ -65,17 +66,17 @@ export function ConditionsEditDialog({ detail, rev, onClose, returnFocus, onDone
   const qc = useQueryClient();
   const toast = useToast();
   const [initial] = useState<EditValues>(() => ({ validUntil: rev.validUntil, contactId: detail.contact?.id ?? '', terms: rev.terms ?? '' }));
-  const [version, setVersion] = useState(rev.version);
+  const { basis: target, rebase } = useBasis(rev);
 
-  const patchOf = (v: EditValues) => ({
-    ...(v.validUntil !== initial.validUntil ? { validUntil: v.validUntil } : {}),
-    ...(v.contactId !== initial.contactId ? { contactId: v.contactId || null } : {}),
-    ...(v.terms !== initial.terms ? { terms: v.terms.trim() || null } : {}),
+  const patchOf = (v: EditValues, base: EditValues) => ({
+    ...(v.validUntil !== base.validUntil ? { validUntil: v.validUntil } : {}),
+    ...(v.contactId !== base.contactId ? { contactId: v.contactId || null } : {}),
+    ...(v.terms !== base.terms ? { terms: v.terms.trim() || null } : {}),
   });
 
   const form = useAppForm<EditValues, QuotationRevisionDetail>({
     defaultValues: initial,
-    prepare: (v) => prepareUpdateRevision(api, revisionRef(detail.id, { revisionNo: rev.revisionNo, version }), patchOf(v)),
+    prepare: (v, base) => prepareUpdateRevision(api, revisionRef(detail.id, target), patchOf(v, base)),
     onSuccess: async (res) => {
       await qc.invalidateQueries({ queryKey: quotationKeys.all });
       toast(EDIT_TEXT.done);
@@ -84,11 +85,13 @@ export function ConditionsEditDialog({ detail, rev, onClose, returnFocus, onDone
     // 412: 입력은 그대로 두고 최신 견적을 읽어 다음 제출부터 새 개정 version으로
     onReload: async () => {
       const latest = (await qc.fetchQuery({ ...quotationQuery(api, detail.id), staleTime: 0 })).data;
-      if (rev.isLatest) setVersion(latest.latestRevision.version);
+      if (!target.isLatest) return;
+      rebase(latest.latestRevision);
+      return { validUntil: latest.latestRevision.validUntil, contactId: latest.contact?.id ?? '', terms: latest.latestRevision.terms ?? '' };
     },
   });
   const watched = form.methods.watch();
-  const noChange = Object.keys(patchOf(watched)).length === 0;
+  const noChange = Object.keys(patchOf(watched, form.baseline)).length === 0;
 
   return (
     <ModalForm form={form} title={EDIT_TEXT.title(detail.quoteNumber, rev.revisionNo)} submitLabel="저장" pendingLabel="저장 중…" blockedReason={noChange ? '변경한 내용이 없습니다.' : null} onClose={onClose} returnFocus={returnFocus}>

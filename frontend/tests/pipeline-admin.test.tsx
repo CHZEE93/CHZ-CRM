@@ -3,9 +3,11 @@
  * P6 FE-B1 파이프라인 단계 관리 화면. 가짜 서버(fetch 대역)는 이 파일 안(계약 v1.0.27 기준), 값은 모두 가상 — **실서버 대조는 live 단계**.
  * 가짜 서버의 `availableActions` 판정은 시험용이다(화면은 받은 목록만 그린다 — `override`로 임의 값을 주는 시험 참고).
  */
-import { run, type Surface, type Trigger } from './helpers/lostInput';
+import { describeLostSurvivesRecheck, describeSaveRefused, describeSaveRefusedReshaped, run, type Surface, type Trigger } from './helpers/lostInput';
+import { describeHeldTarget } from './helpers/heldTarget';
+import { describeReloadUntouched } from './helpers/reloadUntouched';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
@@ -518,6 +520,52 @@ describe('순서', () => {
     expect(writes()[1]!.headers.get('If-Match')).toBe('"8"');
   });
 
+  // 불러오는 동안 옮기면 옛 version이라 412가 나고, 불러오기가 끝나며 그 안내를 지워 옮긴 순서가 말없이 돌아간다(M1 잠금)
+  it.each(['읽음', '실패'])('412 뒤 불러오는 동안(결과: %s)은 ⋯ 이동도 끌어 놓기도 보내지 않는다', async (outcome) => {
+    const inner = server.fetch;
+    let gate: Promise<void> | null = null;
+    let broken = false;
+    server.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') {
+        if (gate) await gate;
+        if (broken) return problem(500, 'INTERNAL_ERROR');
+      }
+      return inner(input, init);
+    }) as typeof fetch;
+    const user = userEvent.setup();
+    renderPage();
+    await loaded();
+    server.mode.bumpBeforeNext = true;
+    await moveMenu(user, '제안', '위로 이동');
+    await screen.findByText('다른 사용자가 먼저 수정했습니다.');
+    let release = () => {};
+    gate = new Promise<void>((r) => (release = r));
+    broken = outcome === '실패';
+    await user.click(screen.getByRole('button', { name: '최신 내용 불러오기' }));
+
+    await user.click(screen.getByRole('button', { name: '협상 순서 바꾸기' }));
+    const item = within(screen.getByRole('menu')).getByRole('menuitem', { name: '위로 이동' }) as HTMLButtonElement;
+    expect(item.disabled, '메뉴 항목').toBe(true);
+    await user.keyboard('{Escape}');
+    const dataTransfer = { setData() {}, effectAllowed: '' };
+    fireEvent.dragStart(row('s3'), { dataTransfer });
+    fireEvent.dragOver(row('s1'), { dataTransfer });
+    fireEvent.drop(row('s1'), { dataTransfer });
+    expect(writes(), '불러오는 동안 보낸 이동').toHaveLength(1);
+
+    gate = null;
+    await act(async () => release());
+    if (outcome === '읽음') await waitFor(() => expect(screen.queryByText('다른 사용자가 먼저 수정했습니다.')).toBeNull());
+    else await waitFor(() => expect(screen.getByRole('alert').getAttribute('data-error-code')).toBe('INTERNAL_ERROR'));
+    broken = false;
+    // 끝나면 다시 옮길 수 있다. 읽었으면 새 version, 못 읽었으면 옛 version(412)
+    await moveMenu(user, '제안', '위로 이동');
+    await waitFor(() => expect(writes()).toHaveLength(2));
+    expect(writes()[1]!.headers.get('If-Match')).toBe(outcome === '읽음' ? '"8"' : '"7"');
+    if (outcome === '읽음') await waitFor(() => expect(openOrder()).toEqual(['s2', 's1', 's3', 's4', 's5']));
+    else await screen.findByText('다른 사용자가 먼저 수정했습니다.');
+  });
+
   it('422 stageIds는 배너', async () => {
     const user = userEvent.setup();
     renderPage();
@@ -617,7 +665,7 @@ describe('비활성화·재활성화', () => {
 describe('입력이 열린 채 대상·권한이 없어져도 입력이 남거나 안내가 보인다(늦은 응답)', () => {
   const surfaces: (Surface & { triggers: Trigger[] })[] = [
     { name: '단계 추가', path: '/admin/pipeline', open: ['＋ 단계 추가'], read: 'admin.pipeline.manage', target: /pipeline/, triggers: ['403' as const] },
-    { name: '단계 이름 수정', path: '/admin/pipeline', open: ['tr[data-row-id="s1"] [data-action="update"]'], read: 'admin.pipeline.manage', target: /pipeline/, triggers: ['403' as const] },
+    { name: '단계 이름 수정', noDetail404: true, path: '/admin/pipeline', open: ['tr[data-row-id="s1"] [data-action="update"]'], read: 'admin.pipeline.manage', target: /pipeline/, triggers: ['403' as const] },
   ].map((s) => ({ server: () => fakeServer().fetch, role: 'ADMIN' as const, ...s }));
   it.each(surfaces.flatMap((s) => s.triggers.map((t) => [s.name, t, s] as const)))('%s — %s', async (name, trigger, s) => {
     const { kept, notice } = await run(s, trigger);
@@ -625,4 +673,23 @@ describe('입력이 열린 채 대상·권한이 없어져도 입력이 남거�
     expect(kept || notice, '입력이 사라졌는데 안내가 없다').toBe(true);
     expect(kept && notice, '입력이 남았는데 저장되지 않았다고 알린다').toBe(false);
   });
+  describeSaveRefused(surfaces.filter((s) => s.name !== '단계 추가'));
+  describeSaveRefusedReshaped(surfaces.filter((s) => s.name !== '단계 추가'));
+  describeLostSurvivesRecheck(surfaces.filter((s) => s.name !== '단계 추가'));
+});
+
+describe('남이 먼저 저장한 뒤(forms/basis.ts)', () => {
+  describeHeldTarget([{ name: '단계 이름 수정', path: '/admin/pipeline', open: ['tr[data-row-id="s1"] [data-action="update"]'], read: 'admin.pipeline.manage', target: /pipeline/, server: () => fakeServer().fetch, role: 'ADMIN' as const }]);
+});
+
+describe('남이 먼저 저장한 뒤 — 입력 없는 확인 창', () => {
+  describeHeldTarget([{ name: '단계 비활성', path: '/admin/pipeline', open: ['tr[data-row-id="s2"] [data-action="deactivate"]'], read: 'admin.pipeline.manage', target: /pipeline/, server: () => fakeServer().fetch, role: 'ADMIN' as const, noInput: true }]);
+});
+
+describe('412 뒤 불러오고 저장 — 고치지 않은 칸', () => {
+  const base = { path: '/admin/pipeline', open: ['tr[data-row-id="s1"] [data-action="update"]'], read: 'admin.pipeline.manage', target: /pipeline/, server: () => fakeServer().fetch, role: 'ADMIN' as const };
+  describeReloadUntouched([
+    { ...base, name: '단계 수정(표시명만)', mine: [['[name="label"]', '내 단계']], others: (o) => void ('allowsQuoteSend' in o && o.id === 's1' && (o.allowsQuoteSend = true)), check: (b) => expect(b).toEqual({ label: '내 단계' }), field: { at: '[name="allowsQuoteSend"]', latest: 'true', sent: (b) => b.allowsQuoteSend } },
+    { ...base, name: '단계 수정(발송 가능만)', mine: [['[name="allowsQuoteSend"]']], others: (o) => void ('allowsQuoteSend' in o && o.id === 's1' && (o.label = '남의 단계')), check: (b) => expect(b).toEqual({ allowsQuoteSend: true }), field: { at: '[name="label"]', latest: '남의 단계', sent: (b) => b.label } },
+  ]);
 });

@@ -39,7 +39,7 @@ function DroppedInputNotice() {
       {dropped && (
         <div className="c-input-lost" data-slot="input-lost">
           <span>{INPUT_LOST_TEXT}</span>
-          <button className="p-btn ghost icon" type="button" aria-label="안내 닫기" onClick={forgetInputLost}>
+          <button className="p-btn ghost icon" type="button" aria-label="안내 닫기" onClick={() => forgetInputLost()}>
             ✕
           </button>
         </div>

@@ -11,7 +11,7 @@ import { useCompanySettings, useCurrentUser } from '../auth/UserContext';
 import { useApi } from '../customer/api';
 import { DropFilter, FilterBar, ListHead, RefreshButton } from '../list/ListParts';
 import { EmptyContent, ErrorContent, LiveAnnouncer, LoadingRow, NoResultsContent } from '../ui/states';
-import { AUDIT_RESOURCE, EMPTY_FILTERS, actionLabel, ENTITY_FILTER_OPTIONS, entityLabel, entityLink, fetchAuditPage, summarizeChanges, type AuditEntry, type AuditFilters } from './audit';
+import { AUDIT_RESOURCE, EMPTY_FILTERS, actionLabel, ENTITY_FILTER_OPTIONS, entityLabel, entityLink, fetchAuditPage, requestRefLabel, summarizeChanges, type AuditEntry, type AuditFilters } from './audit';
 import { DASH, formatInstant } from './format';
 import { useRoleChoices } from './UserForm';
 import { USER_RESOURCE } from './users';
@@ -30,10 +30,11 @@ function readFilters(sp: URLSearchParams): AuditFilters {
 
 function RequestRef({ value }: { value: string }) {
   const [copied, setCopied] = useState(false);
+  const shown = requestRefLabel(value);
   return (
     <span className="c-ref">
-      <code className="c-ref-code">{value}</code>{' '}
-      <button className="p-link" type="button" aria-label={`요청 참조 복사: ${value}`} onClick={() => void navigator.clipboard?.writeText(value).then(() => setCopied(true))}>
+      <code className="c-ref-code">{shown}</code>{' '}
+      <button className="p-link" type="button" aria-label={`요청 참조 복사: ${shown}`} onClick={() => void navigator.clipboard?.writeText(value).then(() => setCopied(true))}>
         {copied ? '복사됨' : '복사'}
       </button>
     </span>

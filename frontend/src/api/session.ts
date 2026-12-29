@@ -82,6 +82,67 @@ export function notifyForbidden(error: ApiError): void {
   }
 }
 
+/**
+ * 저장·상태 변경이 404 또는 403 `FORBIDDEN`으로 거절됐다(QA2-P7-04, screen-spec §10). 대상이 없어졌거나 볼 수 없게 됐는지는 상세를
+ * 다시 읽어야 안다 — AuthProvider가 구독한다. 원 요청은 그대로 실패한다.
+ */
+const writeRefusedListeners = new Set<(path: string) => void>();
+
+export function onWriteRefused(listener: (path: string) => void): () => void {
+  writeRefusedListeners.add(listener);
+  return () => {
+    writeRefusedListeners.delete(listener);
+  };
+}
+
+/** PM 예외: 활동 수정·코드 편집·역할 복사는 거절을 창 안에 보이고 입력을 둔다 — 다시 읽지 않는다 */
+const KEEPS_WINDOW: readonly (readonly [string, RegExp])[] = [
+  ['PATCH', /^\/activities\/[^/]+$/],
+  ['PATCH', /^\/admin\/code-sets\/[^/]+\/values\/[^/]+$/],
+  ['POST', /^\/admin\/roles$/],
+];
+
+export function notifyWriteRefused(method: string, path: string): void {
+  if (path.startsWith('/auth/') || KEEPS_WINDOW.some(([m, p]) => m === method && p.test(path))) return;
+  for (const l of [...writeRefusedListeners]) l(path);
+}
+
+/**
+ * 저장·상태 변경 하나의 시작과 결과(QA2-P7-08, forms/unsaved). 계산·로그인처럼 저장이 아닌 POST는 넣지 않는다.
+ * 구독자는 시작 때 끝을 받을 함수를 돌려주고, 끝에는 저장이 성공했는지를 받는다.
+ */
+type WriteListener = (from: object | null) => (saved: boolean) => void;
+const writeListeners = new Set<WriteListener>();
+
+export function onWrite(listener: WriteListener): () => void {
+  writeListeners.add(listener);
+  return () => {
+    writeListeners.delete(listener);
+  };
+}
+
+/**
+ * 저장이 어느 입력 묶음에서 나갔는가(forms/unsaved). `send`가 요청을 **첫 await 전에** 시작해야 그 저장에 붙는다 —
+ * 그러지 않으면 묶음 없는 저장이 되고, 그 입력은 저장되지 않은 것으로 남는다.
+ */
+let sender: object | null = null;
+export function sendingFor<T>(bundle: object | null, send: () => T): T {
+  const before = sender;
+  sender = bundle;
+  try {
+    return send();
+  } finally {
+    sender = before;
+  }
+}
+export const currentSender = (): object | null => sender;
+
+export function notifyWrite(path: string, from: object | null = null): (saved: boolean) => void {
+  if (path.startsWith('/auth/') || path === '/quotations/calculate') return () => {};
+  const ends = [...writeListeners].map((l) => l(from));
+  return (saved) => ends.forEach((end) => end(saved));
+}
+
 /** 유휴 만료를 늘리는 요청이 성공했다(P7 §2-2). 인자는 그 요청을 보낸 시각 */
 const extendedListeners = new Set<(startedAt: Moment) => void>();
 

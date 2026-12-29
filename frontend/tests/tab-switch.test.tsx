@@ -12,7 +12,7 @@ import { createQueryClient, setCsrfToken } from '../src/api';
 import { buildRoutes } from '../src/app/routes';
 import { AuthProvider } from '../src/auth/AuthProvider';
 import { page } from '../src/auth/owner';
-import { MIN, advance, coverDialog, expiryServer, fakeClock, nameInput, openCompany, type ExpiryServer } from './helpers/expiryEnv';
+import { MIN, advance, coverDialog, expiryServer, fakeClock, nameInput, openCompany, renderCompany, type ExpiryServer } from './helpers/expiryEnv';
 
 const KEY = 'chz-crm-session';
 const stored = () => JSON.parse(localStorage.getItem(KEY) ?? 'null') as { userId: string; companyId: string; mark: string } | null;
@@ -210,5 +210,147 @@ describe('시작할 때 (P7 §1-5)', () => {
     await save(user);
     await waitFor(() => expect(sent(srv, 'PATCH', '/admin/company')).toHaveLength(1));
     expect(reopened).not.toHaveBeenCalled();
+  });
+});
+
+describe('로그인 화면이 된 탭도 다른 탭의 새 로그인을 따라간다 (QA2-P7-01)', () => {
+  const me = (srv: ExpiryServer) => sent(srv, 'GET', '/auth/me').length;
+  const visible = () => document.dispatchEvent(new Event('visibilitychange'));
+
+  async function loginScreen(srv = expiryServer()) {
+    srv.state.expired = true;
+    const utils = renderCompany(srv);
+    await screen.findByRole('button', { name: '로그인' });
+    return { srv, ...utils };
+  }
+  /** 다른 탭에서 로그인했다: 쿠키(가짜 서버)와 표시가 함께 바뀐다 */
+  function signedInElsewhere(srv: ExpiryServer, userId: string, companyId: string, silent = false, mark = 'm-new') {
+    Object.assign(srv.state, { expired: false, userId, companyId });
+    otherTab({ userId, companyId, mark }, silent);
+  }
+
+  it.each([
+    ['같은 사용자', 'u-admin', 'c-1'],
+    ['같은 기업의 다른 사용자', 'user-b', 'c-1'],
+    ['다른 기업', 'user-c', 'c-2'],
+  ])('%s: /auth/me로 확인하고 한 번만 다시 연다 — 입력하던 값이 있어도, 표시는 다시 쓰지 않는다', async (_name, userId, companyId) => {
+    const { srv, user } = await loginScreen();
+    await user.type(screen.getByLabelText(/이메일/), 'a@example.invalid');
+    const before = me(srv);
+    signedInElsewhere(srv, userId, companyId);
+    await waitFor(() => expect(reopened).toHaveBeenCalledTimes(1));
+    expect(me(srv)).toBe(before + 1);
+    expect(stored()).toEqual({ userId, companyId, mark: 'm-new' });
+    visible();
+    otherTab({ userId, companyId, mark: 'm-newer' });
+    await advance(100);
+    expect(reopened).toHaveBeenCalledTimes(1);
+
+    // 다시 연 문서: 저장된 표시를 그대로 받아들인다 — 새로 쓰면 저쪽 탭이 다시 열려 서로 번갈아 연다
+    cleanup();
+    renderCompany(srv);
+    await screen.findByDisplayValue('데모 기업');
+    expect(stored()!.mark).toBe('m-newer');
+    expect(reopened).toHaveBeenCalledTimes(1);
+  });
+
+  it('storage 이벤트를 놓쳐도 창이 다시 보일 때 따라간다', async () => {
+    const { srv } = await loginScreen();
+    signedInElsewhere(srv, 'user-b', 'c-1', true);
+    visible();
+    await waitFor(() => expect(reopened).toHaveBeenCalledTimes(1));
+  });
+
+  it('사용자는 표시가 아니라 /auth/me가 정한다: 401이면 그대로 있고 같은 표시로 다시 묻지 않는다', async () => {
+    const { srv } = await loginScreen();
+    const before = me(srv);
+    otherTab(OTHER);
+    await advance(100);
+    visible();
+    await advance(100);
+    expect(me(srv)).toBe(before + 1);
+    expect(reopened).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: '로그인' })).toBeTruthy();
+  });
+
+  it('표시가 없으면(로그아웃) 묻지 않는다', async () => {
+    const { srv } = await loginScreen();
+    const before = me(srv);
+    otherTab(null);
+    visible();
+    await advance(100);
+    expect(me(srv)).toBe(before);
+    expect(reopened).not.toHaveBeenCalled();
+  });
+
+  it('확인이 늦는 동안 또 전환돼도 한 번만 다시 연다', async () => {
+    const { srv } = await loginScreen();
+    srv.state.delayMe = 3000;
+    signedInElsewhere(srv, 'user-b', 'c-1');
+    await advance(500);
+    signedInElsewhere(srv, 'user-c', 'c-2', false, 'm-c');
+    visible();
+    await advance(5000);
+    expect(reopened).toHaveBeenCalledTimes(1);
+    expect(stored()!.userId).toBe('user-c');
+  });
+
+  it('확인이 늦는 동안 로그아웃되면 다시 열지 않는다', async () => {
+    const { srv } = await loginScreen();
+    srv.state.delayMe = 3000;
+    signedInElsewhere(srv, 'user-b', 'c-1');
+    await advance(500);
+    otherTab(null);
+    await advance(5000);
+    expect(reopened).not.toHaveBeenCalled();
+  });
+
+  /** 첫 번째 `/auth/me`(또는 `nth`번째)의 401을 붙든다 */
+  function heldUnauthorized(srv: ExpiryServer, nth: number) {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const inner = srv.fetch;
+    let n = 0;
+    srv.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const held = String(input instanceof Request ? input.url : input).endsWith('/auth/me') && (n += 1) === nth;
+      const res = await inner(input, init);
+      if (held) await gate;
+      return res;
+    }) as typeof fetch;
+    return release;
+  }
+
+  it('시작할 때의 확인이 늦게 401로 오는 사이에 다른 탭이 로그인해도 따라간다', async () => {
+    const srv = expiryServer();
+    srv.state.expired = true;
+    const release = heldUnauthorized(srv, 1);
+    renderCompany(srv);
+    await advance(100);
+    signedInElsewhere(srv, 'user-b', 'c-1');
+    release();
+    await waitFor(() => expect(reopened).toHaveBeenCalledTimes(1));
+  });
+
+  it('따라가는 확인이 늦게 401로 오는 사이에 새로 로그인하면 다시 묻고 따라간다', async () => {
+    const srv = expiryServer();
+    const release = heldUnauthorized(srv, 2);
+    await loginScreen(srv);
+    otherTab(OTHER);
+    await advance(100);
+    signedInElsewhere(srv, 'user-c', 'c-2', false, 'm-c');
+    release();
+    await waitFor(() => expect(reopened).toHaveBeenCalledTimes(1));
+  });
+
+  it('비밀번호를 바꿔야 하는 계정이면 다시 연 문서가 변경 화면이 되고, 그 화면도 다음 전환에 다시 연다', async () => {
+    const { srv } = await loginScreen();
+    srv.state.mustChange = true;
+    signedInElsewhere(srv, 'user-b', 'c-1');
+    await waitFor(() => expect(reopened).toHaveBeenCalledTimes(1));
+    cleanup();
+    renderCompany(srv);
+    await screen.findByLabelText(/현재 비밀번호/);
+    otherTab({ userId: 'user-c', companyId: 'c-2', mark: 'm-c' });
+    expect(reopened).toHaveBeenCalledTimes(2);
   });
 });

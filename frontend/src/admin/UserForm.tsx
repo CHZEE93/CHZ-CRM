@@ -12,7 +12,7 @@ import { isApiError } from '../api/problem';
 import { Countdown, errorId } from '../auth/loginForm';
 import { describeError } from '../api/errorCatalog';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import type { ApiClient } from '../api/client';
 import { FieldShell, ModalForm, TextField, useAppForm, useField, type AppForm } from '../forms';
 import type { FocusTarget } from '../ui/focus';
@@ -33,6 +33,8 @@ export function useRoleChoices(api: ApiClient, options?: { fresh?: boolean }) {
 function sendableRoles(selected: readonly string[], choices: readonly RoleChoice[] | undefined): string[] {
   return selected.filter((code) => choices?.find((c) => c.code === code)?.isActive !== false);
 }
+
+const sameSet = (a: readonly string[], b: readonly string[]) => [...a].sort().join() === [...b].sort().join();
 
 /** 서버가 `roles`를 거부하면(422 — 그사이 꺼진 역할 등) 선택지를 다시 읽는다. 입력은 그대로 */
 function useRefetchRolesOnReject<V extends { roles: string[] }>(form: AppForm<V>, refetch: () => unknown) {
@@ -156,7 +158,9 @@ export function UserRenameModal({ api, user, reload, onClose, returnFocus, onSav
     onSuccess: (res) => onSaved(res.data),
     onReload: async () => {
       const fresh = await reload();
-      if (fresh) latest.current = fresh;
+      if (!fresh) return;
+      latest.current = fresh;
+      return { displayName: fresh.displayName };
     },
   });
   return (
@@ -170,22 +174,39 @@ export function UserRenameModal({ api, user, reload, onClose, returnFocus, onSav
 
 export function UserRolesModal({ api, user, reload, onClose, returnFocus, onSaved }: CommonProps & { user: AdminUser; reload: () => Promise<AdminUser | undefined> }) {
   const latest = useRef<AdminUser>(user);
+  /** 지금 체크가 올라선 목록 — 연 때의 목록, 고치지 않고 다시 읽었으면 그 최신 목록 */
+  const from = useRef<readonly string[]>(user.roles);
   const choices = useRoleChoices(api, { fresh: true });
   const form = useAppForm<{ roles: string[] }, AdminUserDetail>({
     defaultValues: { roles: [...user.roles] },
     prepare: (v) => prepareAssignRoles(api, latest.current, sendableRoles(v.roles, choices.data)),
     onSuccess: (res) => onSaved(res.data),
     onReload: async () => {
-      const fresh = await reload();
-      if (fresh) latest.current = fresh;
+      // 선택지(꺼짐 여부·새 역할)도 함께 읽는다 — 옛 선택지로 거르면 체크 칸과 보내는 값이 갈린다. 하나라도 못 읽으면 아무것도 바꾸지 않는다
+      const [fresh] = await Promise.all([reload(), choices.refetch({ throwOnError: true })]);
+      if (!fresh) return;
+      latest.current = fresh;
+      return { roles: [...fresh.roles] };
     },
   });
   useRefetchRolesOnReject(form, choices.refetch);
   const known = choices.data ?? (choices.isError ? [] : undefined);
   const current = user.roles.map((c) => roleName(c, known)).join(', ');
-  const picked = form.methods.watch('roles') ?? [];
+  const watched = form.methods.watch('roles');
+  const picked = useMemo(() => watched ?? [], [watched]);
+  // 목록은 한 칸이고 집합으로 본다. 체크를 도로 돌려 놓았으면 고치지 않은 것이라 최신 목록을 보인다
+  const base = form.baseline.roles;
+  const { reset } = form.methods;
+  useLayoutEffect(() => {
+    if (sameSet(picked, base)) from.current = base;
+    else if (sameSet(picked, from.current)) {
+      from.current = base;
+      reset({ roles: [...base] });
+    }
+  }, [picked, base, reset]);
   const sending = sendableRoles(picked, choices.data);
-  const same = [...sending].sort().join() === [...user.roles].sort().join();
+  // 배경에서 다시 읽힌 `user`가 아니라 비교 기준과 견준다 — 아무것도 안 고쳤는데 저장이 켜지지 않게
+  const same = sameSet(sending, base);
   // 이 사용자가 가졌거나 창을 연 사이에 꺼진 역할 — 저장하면 빠진다(저장 전에 이름을 모두 알린다)
   const dropped = [...new Set([...user.roles, ...picked])].filter((c) => choices.data?.find((r) => r.code === c)?.isActive === false);
   return (

@@ -14,6 +14,7 @@ import { describeError } from '../api/errorCatalog';
 import { detailQuery } from '../api/query';
 import { useCompanySettings } from '../auth/UserContext';
 import { ConfirmDialog, ModalForm, useAppForm, useFormScope } from '../forms';
+import { sendingFor } from '../api/session';
 import { forgetInputLost, holdUnsaved } from '../forms/unsaved';
 import { LookupSelect, memberLabel, useAssignableMembers } from '../lookups';
 import type { FocusTarget } from '../ui/focus';
@@ -48,6 +49,7 @@ function useLatestVersion(target: ActionTarget) {
   const reload = async () => {
     const fresh = (await qc.fetchQuery({ ...detailQuery<TaskDetail>(api, TASK_RESOURCE, target.id), staleTime: 0 })).data;
     setVersion(fresh.version);
+    return fresh;
   };
   return { version, reload };
 }
@@ -75,7 +77,7 @@ export function CompleteTaskDialog({ target, onClose, returnFocus, onDone, onTas
     setBusy(true);
     setError(null);
     try {
-      const res = await prepareTaskAction(api, { id: target.id, version }, 'complete').send();
+      const res = await sendingFor(bundle, () => prepareTaskAction(api, { id: target.id, version }, 'complete').send());
       toast(COMPLETE_TEXT.done(target.title));
       onDone(res.data, { followUp: follow });
     } catch (e) {
@@ -88,7 +90,8 @@ export function CompleteTaskDialog({ target, onClose, returnFocus, onDone, onTas
 
   // 기본값에서 바꾼 선택도 저장하지 않은 입력이다
   const changed = follow; // 기본값은 꺼짐
-  useEffect(() => (changed ? holdUnsaved() : undefined), [changed]);
+  const [bundle] = useState(() => ({}));
+  useEffect(() => (changed ? holdUnsaved(bundle) : undefined), [changed, bundle]);
 
   return (
     <ConfirmDialog
@@ -107,10 +110,10 @@ export function CompleteTaskDialog({ target, onClose, returnFocus, onDone, onTas
       pendingLabel={COMPLETE_TEXT.pending}
       busy={busy}
       error={error}
-      onReload={() => void reload().then(() => setError(null))}
+      onReload={() => reload().then(() => setError(null), setError)}
       onConfirm={() => void confirm()}
       onCancel={() => {
-        forgetInputLost();
+        forgetInputLost(bundle);
         onClose();
       }}
       returnFocus={returnFocus}
@@ -161,7 +164,7 @@ export function CancelTaskDialog({ target, onClose, returnFocus, onDone, onTaskC
       pendingLabel={CANCEL_TEXT.pending}
       busy={busy}
       error={error}
-      onReload={() => void reload().then(() => setError(null))}
+      onReload={() => reload().then(() => setError(null), setError)}
       onConfirm={(i) => void confirm(i)}
       onCancel={onClose}
       returnFocus={returnFocus}
@@ -193,7 +196,10 @@ export function ChangeDueDialog({ target, task, onClose, returnFocus, onDone, on
       toast(DUE_TEXT.done(target.title));
       onDone(res.data);
     },
-    onReload: reload,
+    onReload: async () => {
+      const fresh = await reload();
+      return dueValuesOf(fresh, isoToZonedLocal(fresh.dueAt, timezone));
+    },
     onNextAction: (a, e) => a.effect === 'createFollowUp' && onTaskClosed?.(e, { followUp: true }),
   });
 
@@ -229,7 +235,7 @@ export function ReassignTaskDialog({ target, owner, onClose, returnFocus, onDone
       toast(REASSIGN_TEXT.done(target.title, res.data.owner.name ?? ''));
       onDone(res.data);
     },
-    onReload: reload,
+    onReload: async () => void (await reload()),
     onNextAction: (a, e) => a.effect === 'createFollowUp' && onTaskClosed?.(e, { followUp: true }),
   });
   const others = members.data?.filter((m) => m.userId !== owner.id) ?? [];

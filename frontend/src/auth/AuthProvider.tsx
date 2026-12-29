@@ -14,12 +14,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { isApiError, onPasswordChangeRequired, onSessionExpired, setCsrfToken } from '../api';
 import { markReopened } from '../api/activity';
-import { notifyPermissionRefreshFailed, onForbidden } from '../api/session';
-import { checkTab, judge, removeMark, setTabHandlers, writeMark, SESSION_MARK_KEY } from '../api/tabSession';
+import { notifyPermissionRefreshFailed, onForbidden, onWriteRefused } from '../api/session';
+import { checkTab, judge, readMark, removeMark, sameMark, setTabHandlers, writeMark, SESSION_MARK_KEY, type SessionMark } from '../api/tabSession';
 import { allowUnload } from '../forms/leave';
 import { beginDiscard } from '../forms/unsaved';
 import { clearListPositions } from '../list/listContext';
-import { UnsettledSession, postLogin, postLogout, readSession, type AuthSession } from './me';
+import { UnsettledSession, fetchMe, postLogin, postLogout, readSession, type AuthSession } from './me';
 import { cover as coverNow, page, readOwner, setHistoryUser, writeOwner } from './owner';
 import { useExpiry, type Cover } from './useExpiry';
 import { WRITE_ACTIONS, endWord } from './writeActions';
@@ -122,8 +122,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // 이 앱이 내려가면 방문 기록에 더 적지 않는다
   useEffect(() => () => setHistoryUser(null), []);
 
+  /** 이 표시로는 로그인돼 있지 않다(시작할 때 읽었거나 401을 받은 것) */
+  const deadMark = useRef<SessionMark | null | undefined>(null);
+
   // 부트스트랩
   useEffect(() => {
+    deadMark.current = readMark();
     const ctl = new AbortController();
     void (async () => {
       try {
@@ -156,7 +160,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // 백그라운드 확인·연장. 401이면 만료 신호(위)가 창을 띄우고, 화면은 그대로다
   const probe = useCallback(async () => {
-    accept(await readSession(undefined, true));
+    const s = await readSession(undefined, true);
+    accept(s);
+    return s.expiry;
   }, [accept]);
   const extend = useCallback(async () => {
     accept(await readSession(undefined, false));
@@ -199,6 +205,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }),
     [refresh],
   );
+
+  // 저장이 404·403(QA2-P7-04): 상세를 다시 읽는다. 상세도 404·403이면 조회 오류의 공통 처리(api/query)가 내용과 창을 내리고,
+  // 200이면 하위 자료나 수정 권한만 없는 것이라 창과 입력이 남는다
+  useEffect(() => onWriteRefused(() => void qc.invalidateQueries({ predicate: (q) => q.queryKey[1] === 'detail' })), [qc]);
 
   // 로그인 뒤 권한이 바뀐 경우(P6 A-6): 403 FORBIDDEN이면 다시 읽어 메뉴·버튼을 맞춘다
   const forbiddenAt = useRef(-Infinity);
@@ -253,6 +263,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [accept, reset],
   );
 
+  // 로그인 화면이 된 탭(QA2-P7-01): 다른 탭이 새 표시를 쓰면 `/auth/me`로 확인하고 첫 화면으로 다시 연다. 사용자는 새 문서가 `/auth/me`로
+  // 정하고, 여기서는 표시를 쓰지 않는다 — 쓰면 저쪽 탭이 다시 열려 서로 번갈아 연다. 이 화면에 입력하던 값은 버린다.
+  const following = useRef(false);
+  const followed = useRef(false);
+  const follow = useCallback(async () => {
+    if (following.current || followed.current) return;
+    following.current = true;
+    try {
+      for (;;) {
+        if (statusRef.current !== 'unauthenticated') return;
+        const mark = readMark();
+        if (!mark || sameMark(mark, deadMark.current)) return;
+        try {
+          await fetchMe(undefined, true);
+        } catch (e) {
+          if (!isApiError(e) || e.kind !== 'unauthenticated') return; // 다음에 다시 보일 때
+          deadMark.current = mark;
+          continue; // 그 사이에 표시가 또 바뀌었을 수 있다
+        }
+        // 기다리는 동안 이 탭에서 로그인했거나 저쪽이 로그아웃했으면 그대로 둔다
+        if (statusRef.current !== 'unauthenticated' || !readMark()) return;
+        followed.current = true;
+        clearListPositions();
+        markReopened();
+        allowUnload();
+        page.reopen();
+        return;
+      }
+    } finally {
+      following.current = false;
+    }
+  }, []);
+  // 시작할 때의 확인이 401로 오는 사이에 다른 탭이 로그인했을 수 있다
+  useEffect(() => {
+    if (status === 'unauthenticated') void follow();
+  }, [status, follow]);
+
   // 다른 탭의 사용자 전환(P7 §1, C-1): 사용자·기업이 바뀌면 바로 가리고 첫 화면으로 다시 연다. 같은 사용자의 새 로그인이면 CSRF 토큰만 바꾼다
   const relogging = useRef<Promise<void> | null>(null);
   useEffect(() => {
@@ -277,11 +324,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
         })()),
     });
+    const check = () => {
+      if (statusRef.current === 'unauthenticated') void follow();
+      else checkTab();
+    };
     const onStorage = (e: StorageEvent) => {
-      if (e.key === null || e.key === SESSION_MARK_KEY) checkTab();
+      if (e.key === null || e.key === SESSION_MARK_KEY) check();
     };
     const onShow = () => {
-      if (document.visibilityState !== 'hidden') checkTab();
+      if (document.visibilityState !== 'hidden') check();
     };
     window.addEventListener('storage', onStorage);
     document.addEventListener('visibilitychange', onShow);
@@ -291,7 +342,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('storage', onStorage);
       document.removeEventListener('visibilitychange', onShow);
     };
-  }, [probe, reset]);
+  }, [probe, reset, follow]);
 
   const logout = useCallback(async () => {
     // 옛 탭의 로그아웃은 보내지 않는다(새 사용자의 세션을 끊게 된다) — 다시 연다

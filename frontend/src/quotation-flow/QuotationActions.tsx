@@ -67,7 +67,15 @@ export function useQuotationActions({ revision, lineage, opportunityId, account,
   const settle = useSettleFocus({ open: flow.key !== null, version: revision.version, find: primaryOrFirst });
 
   const refresh = () => Promise.all(QUOTATION_REFRESH_KEYS.map((k) => qc.invalidateQueries({ queryKey: [...k] })));
-  const reload = () => void refresh();
+  const reload = () => refresh();
+  // 상태를 다시 읽은 다음에 개정 작성 창을 연다 — 창은 연 때의 값을 붙든다(forms/basis)
+  const reviseAfterRefresh = () =>
+    void refresh()
+      .then(() => new Promise((r) => setTimeout(r, 0)))
+      .then(() => {
+        setExpired(true);
+        flow.replace('revise');
+      });
 
   const onAction = (a: ResolvedAction) => {
     if (!isFlowAction(a.action)) return;
@@ -84,9 +92,7 @@ export function useQuotationActions({ revision, lineage, opportunityId, account,
   };
   const base = { revision, onClose: flow.close, onReload: reload, returnFocus: flow.returnFocus, onExpired: () => {
     // 409 QUOTATION_EXPIRED — 상태를 다시 읽고 개정 작성 안내로(원인 + 다음 조치)
-    void refresh();
-    setExpired(true);
-    flow.replace('revise');
+    reviseAfterRefresh();
   } };
 
   const key = flow.key;
@@ -110,8 +116,7 @@ export function useQuotationActions({ revision, lineage, opportunityId, account,
           }}
           onNextAction={(a) => {
             if (a.nextAction === 'REVISE') {
-              setExpired(true);
-              flow.replace('revise');
+              reviseAfterRefresh();
             } else if (a.nextAction === 'OPEN_LATEST') {
               flow.close();
               onOpenLatest?.();

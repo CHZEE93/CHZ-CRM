@@ -7,6 +7,7 @@
  *   오류        409 INACTIVE_ASSIGNEE·422(`transferToUserId`)는 선택 칸 아래(입력·건수 유지). 412는 `최신 내용 불러오기` → 호출부가 사용자 정보를 다시 읽고 처음 확인 창부터.
  * 제출은 공통 폼 경로(`useAppForm`)라 이중 제출 방지(누르는 즉시 비활성 + 진행 표시)와 키 규칙(같은 제출 재전송 = 같은 키, 선택을 바꾸면 새 키)을 그대로 따른다.
  */
+import { useBasis } from '../forms/basis';
 import { useQuery } from '@tanstack/react-query';
 import { Fragment, useCallback, useId } from 'react';
 import type { ApiClient } from '../api/client';
@@ -69,9 +70,10 @@ function TransferForm({ api, user, owned, returnFocus, onClose, onDone, onStale 
   const select = useCallback((items: AssignableMemberOut[]) => items.filter((m) => m.userId !== user.id && m.transferEligible), [user.id]);
   // 역할·권한이 바뀌었을 수 있어 열 때마다 다시 읽는다
   const members = useQuery({ ...assignableMembersQuery(api), select, refetchOnMount: 'always' });
+  const { basis: target } = useBasis(user);
   const form = useAppForm<{ transferToUserId: string }, AdminUserDetail>({
     defaultValues: { transferToUserId: '' },
-    prepare: (v) => prepareDeactivateWithTransfer(api, user, v.transferToUserId),
+    prepare: (v) => prepareDeactivateWithTransfer(api, target, v.transferToUserId),
     onSuccess: async (res, v) => {
       const to = members.data?.find((m) => m.userId === v.transferToUserId)?.displayName ?? '';
       await onDone(res.data, to);

@@ -39,23 +39,29 @@ export interface MappingFormProps<T> {
   /** 서버 필드 경로 → 폼 칸(`erpCustomerId` · `erpItemId` · `erpUom`) */
   mapField: (path: string) => string | null;
   onDone: (res: ApiResponse<T>) => void | Promise<void>;
-  onReload: () => void | Promise<void>;
+  /** 다시 읽고 지금의 ERP 값을 돌려준다(읽지 못했으면 없음) */
+  onReload: () => Promise<{ erpId: string; erpUom: string } | void>;
   onClose: () => void;
   returnFocus?: FocusTarget | null;
 }
 
 export function MappingForm<T>({ customer, subject, registered, current, uomRequired, fromRequest, intro, prepare, mapField, onDone, onReload, onClose, returnFocus }: MappingFormProps<T>) {
+  const valuesOf = (c: { erpId: string; erpUom: string }): Values => ({ erpCustomerId: c.erpId, erpItemId: c.erpId, erpUom: c.erpUom });
+  // 저장은 전체 교체라 화면의 두 칸을 그대로 보낸다 — 고치지 않은 칸은 불러온 뒤 최신 값이 보인다
+  const toSend = (v: Values) => ({ erpId: (customer ? v.erpCustomerId : v.erpItemId).trim(), erpUom: v.erpUom.trim() });
   const form = useAppForm<Values, T>({
-    defaultValues: { erpCustomerId: current.erpId, erpItemId: current.erpId, erpUom: current.erpUom },
-    prepare: (v) => prepare({ erpId: (customer ? v.erpCustomerId : v.erpItemId).trim(), erpUom: v.erpUom.trim() }),
+    defaultValues: valuesOf(current),
+    prepare: (v) => prepare(toSend(v)),
     onSuccess: (res) => onDone(res),
     onReload: async () => {
-      await onReload();
+      const fresh = await onReload();
+      return fresh && valuesOf(fresh);
     },
     mapField,
   });
   const v = form.methods.watch();
-  const unchanged = customer ? v.erpCustomerId.trim() === current.erpId : v.erpItemId.trim() === current.erpId && v.erpUom.trim() === current.erpUom;
+  const next = toSend(v);
+  const unchanged = next.erpId === toSend(form.baseline).erpId && (customer || next.erpUom === toSend(form.baseline).erpUom);
   const verb = registered ? '정정' : '등록';
   return (
     <ModalForm

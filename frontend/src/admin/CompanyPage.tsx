@@ -4,8 +4,9 @@
  * 영향이 큰 변경(기준 통화·시간대)은 확인 다이얼로그를 거친다. 409 BASE_CURRENCY_LOCKED · 422 INVALID_CHOICE(칸 아래) · 412(최신 내용 불러오기).
  * 기본 정보를 바꿔도 다른 화면의 기업 설정(`/auth/me`)은 새로 고침한 뒤 반영된다 — 저장 토스트에 알린다.
  */
+import { useBasis } from '../forms/basis';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type { ApiClient, ApiResponse } from '../api/client';
 import { describeError } from '../api/errorCatalog';
 import type { AdminCompanyOut, CompanyPatchIn } from '../api/generated';
@@ -59,43 +60,54 @@ export function CompanyPage() {
   return <Loaded c={c} api={api} />;
 }
 
+const valuesOf = (c: AdminCompanyOut): Values => ({ name: c.name, timezone: c.timezone, baseCurrency: c.baseCurrency });
+
 function Loaded({ c, api }: { c: AdminCompanyOut; api: ApiClient }) {
   const qc = useQueryClient();
   const toast = useToast();
   const flow = useModalFlow<'confirm'>();
-  const latest = useRef(c);
-  useLayoutEffect(() => {
-    latest.current = c;
-  });
+  // basis = 저장의 If-Match. 고친 입력이 없을 때만 다시 읽은 값을 따라간다
+  const { basis, rebase, follow } = useBasis(c);
   const tzOptions = useMemo(() => timezoneOptions(c.timezone), [c.timezone]);
   const canEdit = !!resolveActions(SPEC, c.availableActions).primary;
 
   const form = useAppForm<Values, AdminCompanyOut>({
-    defaultValues: { name: c.name, timezone: c.timezone, baseCurrency: c.baseCurrency },
-    prepare: (v) => {
-      const cur = latest.current;
+    defaultValues: valuesOf(c),
+    prepare: (v, cur) => {
       const body: CompanyPatchIn = {};
       if (v.name.trim() !== cur.name) body.name = v.name.trim();
       if (v.timezone !== cur.timezone) body.timezone = v.timezone;
       const currency = v.baseCurrency.trim().toUpperCase();
       if (currency !== cur.baseCurrency) body.baseCurrency = currency;
-      const send = (): Promise<ApiResponse<AdminCompanyOut>> => api.patch<AdminCompanyOut>(`/${RESOURCE}`, cur, body);
+      const send = (): Promise<ApiResponse<AdminCompanyOut>> => api.patch<AdminCompanyOut>(`/${RESOURCE}`, basis, body);
       return { send, resend: send, canResend: false };
     },
     onSuccess: (res) => {
+      rebase(res.data);
       qc.setQueryData(companyQuery(api).queryKey, res);
       toast('기업 설정을 저장했습니다. 다른 화면에는 새로 고침한 뒤 반영됩니다.');
     },
     onReload: async () => {
       const fresh = await qc.fetchQuery({ ...companyQuery(api), staleTime: 0 });
-      latest.current = fresh.data;
-      qc.setQueryData(companyQuery(api).queryKey, fresh); // 내 입력은 그대로 — 저장하면 최신 버전으로 보낸다
+      rebase(fresh.data); // 내 입력은 그대로 — 저장하면 최신 버전으로 보낸다
+      qc.setQueryData(companyQuery(api).queryKey, fresh);
+      return valuesOf(fresh.data);
     },
   });
 
-  const vals = form.methods.watch();
-  const currencyChanged = vals.baseCurrency.trim().toUpperCase() !== c.baseCurrency;
-  const timezoneChanged = vals.timezone !== c.timezone;
+  const { methods } = form;
+  if (!form.dirty) follow();
+  const applied = useRef(c.version);
+  const resync = form.rebase;
+  useEffect(() => {
+    if (form.dirty || applied.current === basis.version) return;
+    applied.current = basis.version;
+    resync(valuesOf(basis));
+  }, [form.dirty, basis, resync]);
+
+  const vals = methods.watch();
+  const currencyChanged = vals.baseCurrency.trim().toUpperCase() !== form.baseline.baseCurrency;
+  const timezoneChanged = vals.timezone !== form.baseline.timezone;
   const dirty = form.dirty;
 
   const save = () => {
@@ -122,7 +134,7 @@ function Loaded({ c, api }: { c: AdminCompanyOut; api: ApiClient }) {
             <h2 id="company-title">기업 설정</h2>
             <span className="c-spacer" />
             {canEdit && (
-              <button className="p-btn primary" type="submit" disabled={!dirty || form.busy || form.missing.length > 0} data-action="save-company" data-focus-key="save-company">
+              <button className="p-btn primary" type="submit" disabled={!dirty || form.busy || form.reloading || form.missing.length > 0} data-action="save-company" data-focus-key="save-company">
                 {form.busy ? '저장 중…' : '변경사항 저장'}
               </button>
             )}
@@ -141,7 +153,7 @@ function Loaded({ c, api }: { c: AdminCompanyOut; api: ApiClient }) {
           </dl>
           {!canEdit && <span className="p-hint">이 설정을 바꿀 권한이 없습니다.</span>}
         </form>
-        <LeaveGuard when={dirty && !form.busy} unsaved={dirty} />
+        <LeaveGuard when={dirty && !form.busy} unsaved={dirty} bundle={form.bundle} />
       </FormScope>
       {flow.key === 'confirm' && (
         <ConfirmDialog

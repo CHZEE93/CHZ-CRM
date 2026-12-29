@@ -23,7 +23,8 @@ export interface Call {
   csrf: string | null;
 }
 
-export function expiryServer() {
+/** `inner`를 주면 로그인·세션 밖의 요청은 그 가짜 서버가 답한다(다른 화면을 열 때) */
+export function expiryServer(inner?: typeof globalThis.fetch) {
   const state = {
     userId: 'u-admin',
     companyId: 'c-1',
@@ -33,6 +34,10 @@ export function expiryServer() {
     idle: 1800,
     absolute: 43_200,
     csrf: 1,
+    mustChange: false,
+    role: 'ADMIN' as 'ADMIN' | 'SALES_MANAGER',
+    /** `/auth/me`의 응답 지연(ms) — 남은 초는 요청을 받은 때의 값이다 */
+    delayMe: 0,
     calls: [] as Call[],
     /** 이 경로의 응답을 붙든다 */
     hold: null as null | { path: string; release: Promise<void> },
@@ -40,14 +45,14 @@ export function expiryServer() {
   const me = (): MeOut => ({
     user: { id: state.userId, email: `${state.userId}@example.invalid`, displayName: state.userId === 'u-admin' ? '서하린' : '나새로' },
     company: { id: state.companyId, name: '테스트 기업' },
-    roles: ['ADMIN'],
-    roleRefs: [{ code: 'ADMIN', name: '운영 관리자' }],
-    permissions: grantsFor('ADMIN'),
+    roles: [state.role],
+    roleRefs: [{ code: state.role, name: state.role === 'ADMIN' ? '운영 관리자' : '영업 관리자' }],
+    permissions: grantsFor(state.role),
     session: { idleRemainingSeconds: state.idle, absoluteRemainingSeconds: state.absolute, idleTimeoutSeconds: 1800 },
     companySettings: { baseCurrency: 'KRW', currencyMinorUnit: 0, timezone: 'Asia/Seoul', locale: 'ko-KR' },
     stages: [],
     csrfToken: `csrf-${state.csrf}`,
-    mustChangePassword: false,
+    mustChangePassword: state.mustChange,
   });
   const company = { id: 'c1', name: '데모 기업', baseCurrency: 'KRW', baseCurrencyMinorUnit: 0, timezone: 'Asia/Seoul', locale: 'ko-KR', settings: {}, version: 1, availableActions: [{ action: 'update', enabled: true, reasonCode: null }] };
   const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -65,7 +70,12 @@ export function expiryServer() {
     if (path === '/auth/logout') return new Response(null, { status: 204 });
     if (state.expired) return problem(401, 'SESSION_EXPIRED');
     if (state.hold?.path === path) await state.hold.release;
-    if (path === '/auth/me') return json(me());
+    if (path === '/auth/me') {
+      const body = me();
+      if (state.delayMe) await new Promise((r) => setTimeout(r, state.delayMe));
+      return json(body);
+    }
+    if (inner) return inner(input, init);
     if (path === '/admin/company') {
       if (method === 'GET') return json(company);
       if (state.forbidSave) return problem(403, 'FORBIDDEN');
@@ -84,10 +94,10 @@ export function fakeClock() {
 export const advance = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 /** 화면이 뜨기를 기다리지 않고 연다 */
-export function renderCompany(srv: ExpiryServer) {
+export function renderCompany(srv: ExpiryServer, at = '/admin/company') {
   window.matchMedia = vi.fn().mockReturnValue({ matches: false, addEventListener() {}, removeEventListener() {} });
   vi.stubGlobal('fetch', srv.fetch);
-  const router = createMemoryRouter(buildRoutes(), { initialEntries: ['/admin/company'] });
+  const router = createMemoryRouter(buildRoutes(), { initialEntries: [at] });
   const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
   const qc = createQueryClient();
   const utils = render(

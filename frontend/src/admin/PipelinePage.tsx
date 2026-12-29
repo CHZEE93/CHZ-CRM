@@ -19,6 +19,8 @@ import { useCurrentUser } from '../auth/UserContext';
 import { useApi } from '../customer/api';
 import { ActionButton, collapseBlockedPair, resolveActions, withoutRedundantToggle, type ActionSpec } from '../detail/actions';
 import { CheckboxField, ConfirmDialog, ErrorBanner, ModalForm, TextField, useAppForm, useModalFlow } from '../forms';
+import { useBasis } from '../forms/basis';
+import { useReloadLock } from '../forms/reloadLock';
 import { refreshStageData } from '../opportunity/api';
 import { ForbiddenState } from '../pages/states';
 import type { FocusTarget } from '../ui/focus';
@@ -77,6 +79,10 @@ function Loaded({ api, pipeline }: { api: ApiClient; pipeline: Pipeline }) {
   const flow = useModalFlow<Flow>();
   const [targetId, setTargetId] = useState<string | null>(null);
   const target = pipeline.stages.find((s) => s.id === targetId) ?? null;
+  // 비활성화·재활성화 확인 창은 연 때의 파이프라인 version과 단계 상태로만 보낸다
+  const held = useBasis(pipeline);
+  if (flow.key !== 'toggle') held.follow();
+  const toggling = held.basis.stages.find((s) => s.id === targetId) ?? null;
   const canOpenList = canAny(user, [PERM.opportunityRead]);
 
   const open = pipeline.stages.filter((s) => s.category === 'OPEN');
@@ -93,6 +99,7 @@ function Loaded({ api, pipeline }: { api: ApiClient; pipeline: Pipeline }) {
   const [order, setOrder] = useState<readonly string[] | null>(null); // 저장 중인 순서(낙관적)
   const [orderError, setOrderError] = useState<unknown>(null);
   const saving = useRef(false); // 같은 틱의 두 번째 이동도 막는다
+  const orderLock = useReloadLock(); // `최신 내용 불러오기` 동안은 옮기지 않는다(옛 version이라 412가 나고 그 안내가 지워진다)
   const refocus = useRef<string | null>(null);
   const dragId = useRef<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
@@ -109,7 +116,7 @@ function Loaded({ api, pipeline }: { api: ApiClient; pipeline: Pipeline }) {
 
   const move = async (stageId: string, to: number) => {
     const from = shown.findIndex((s) => s.id === stageId);
-    if (saving.current || from < 0 || to < 0 || to >= shown.length || from === to) return;
+    if (saving.current || orderLock.locked.current || from < 0 || to < 0 || to >= shown.length || from === to) return;
     saving.current = true;
     const stageIds = moved(shown.map((s) => s.id), from, to);
     const label = shown[from]!.label;
@@ -128,12 +135,18 @@ function Loaded({ api, pipeline }: { api: ApiClient; pipeline: Pipeline }) {
   };
 
   const reloadOrder = () =>
-    void latest()
-      .then(() => setOrderError(null))
-      .catch((e: unknown) => setOrderError(e));
+    void orderLock.run(async () => {
+      try {
+        await latest();
+        await new Promise((r) => setTimeout(r, 0)); // 다시 읽은 순서·version이 화면에 닿은 다음에 푼다(forms/basis.ts와 같다)
+        setOrderError(null);
+      } catch (e) {
+        setOrderError(e);
+      }
+    });
 
   const dragProps = (s: AdminStage, index: number) => ({
-    draggable: !order,
+    draggable: !order && !orderLock.reloading,
     onDragStart: (e: DragEvent) => {
       dragId.current = s.id;
       e.dataTransfer.setData('text/plain', s.id);
@@ -177,12 +190,12 @@ function Loaded({ api, pipeline }: { api: ApiClient; pipeline: Pipeline }) {
   };
 
   const toggle = async () => {
-    if (!target || inflight.current) return;
+    if (!toggling || inflight.current) return;
     inflight.current = true;
-    const activate = !target.isActive;
-    const sig = `${target.id}:${activate}:${pipeline.version}`;
+    const activate = !toggling.isActive;
+    const sig = `${toggling.id}:${activate}:${held.basis.version}`;
     const prev = pending.current;
-    const sub = prev && prev.sig === sig && prev.sub.canResend ? prev.sub : prepareStageActive(api, pipeline, target.id, activate);
+    const sub = prev && prev.sig === sig && prev.sub.canResend ? prev.sub : prepareStageActive(api, held.basis, toggling.id, activate);
     pending.current = { sig, sub };
     setBusy(true);
     setErr(null);
@@ -191,7 +204,7 @@ function Loaded({ api, pipeline }: { api: ApiClient; pipeline: Pipeline }) {
       pending.current = null;
       settle();
       flow.closeSettled();
-      toast(activate ? `'${target.label}' 단계를 다시 사용합니다.` : `'${target.label}' 단계를 비활성화했습니다.`);
+      toast(activate ? `'${toggling.label}' 단계를 다시 사용합니다.` : `'${toggling.label}' 단계를 비활성화했습니다.`);
     } catch (e) {
       setErr(e);
       // 409는 화면의 건수·사유가 낡았다는 뜻 — 창은 그대로 두고 행을 다시 읽는다
@@ -251,8 +264,8 @@ function Loaded({ api, pipeline }: { api: ApiClient; pipeline: Pipeline }) {
                   alignEnd
                   data-focus-key={`move-${s.id}`}
                   items={[
-                    { label: '위로 이동', disabled: !!order || i === 0, onSelect: () => void move(s.id, i - 1) },
-                    { label: '아래로 이동', disabled: !!order || i === stages.length - 1, onSelect: () => void move(s.id, i + 1) },
+                    { label: '위로 이동', disabled: !!order || orderLock.reloading || i === 0, onSelect: () => void move(s.id, i - 1) },
+                    { label: '아래로 이동', disabled: !!order || orderLock.reloading || i === stages.length - 1, onSelect: () => void move(s.id, i + 1) },
                   ]}
                 >
                   ⋯
@@ -342,21 +355,21 @@ function Loaded({ api, pipeline }: { api: ApiClient; pipeline: Pipeline }) {
           }}
         />
       )}
-      {flow.key === 'toggle' && target && (
+      {flow.key === 'toggle' && target && toggling && (
         <ConfirmDialog
-          title={target.isActive ? `'${target.label}' 단계를 비활성화합니다.` : `'${target.label}' 단계를 다시 사용합니다.`}
-          icon={target.isActive}
+          title={toggling.isActive ? `'${toggling.label}' 단계를 비활성화합니다.` : `'${toggling.label}' 단계를 다시 사용합니다.`}
+          icon={toggling.isActive}
           body={
             <>
-              <p>{target.isActive ? '영업기회의 단계 선택지와 Kanban에서 빠집니다. 과거 단계 이력에는 (비활성) 표시와 함께 남고, 언제든 다시 사용할 수 있습니다.' : '영업기회의 단계 선택지와 Kanban에 다시 나타납니다.'}</p>
-              {typeof inUseCount === 'number' && <p data-slot="in-use">{inUseNote(target, inUseCount)}</p>}
+              <p>{toggling.isActive ? '영업기회의 단계 선택지와 Kanban에서 빠집니다. 과거 단계 이력에는 (비활성) 표시와 함께 남고, 언제든 다시 사용할 수 있습니다.' : '영업기회의 단계 선택지와 Kanban에 다시 나타납니다.'}</p>
+              {typeof inUseCount === 'number' && <p data-slot="in-use">{inUseNote(toggling, inUseCount)}</p>}
             </>
           }
-          confirmLabel={target.isActive ? '비활성화' : '재활성화'}
+          confirmLabel={toggling.isActive ? '비활성화' : '재활성화'}
           pendingLabel="처리 중…"
           busy={busy}
           error={err}
-          onReload={() => void latest().then(() => setErr(null))}
+          onReload={() => held.reload(latest).then(() => setErr(null), setErr)}
           onConfirm={() => void toggle()}
           onCancel={flow.close}
           returnFocus={flow.returnFocus}
@@ -395,30 +408,30 @@ function StageModal({
 }) {
   // If-Match는 창을 연 때의 버전 — 그사이 다른 관리자가 고치면 412가 나고, `최신 내용 불러오기` 뒤에만 새 버전을 쓴다(입력은 그대로)
   const base = useRef(pipeline);
-  const sent = useRef(stage);
   // 성공·실패처럼 보호된 단계인지는 서버가 준 사유 코드로만 안다
   const locked = !!stage?.availableActions.some((a) => a.reasonCode === 'STAGE_PROTECTED');
 
   const form = useAppForm<Values, Pipeline>({
     defaultValues: { label: stage?.label ?? '', allowsQuoteSend: stage?.allowsQuoteSend ?? false },
-    prepare: (v) => {
-      const cur = sent.current;
-      if (!cur) return prepareCreateStage(api, base.current, { label: v.label.trim(), allowsQuoteSend: v.allowsQuoteSend });
-      return preparePatchStage(api, base.current, cur.id, {
-        ...(v.label.trim() !== cur.label ? { label: v.label.trim() } : {}),
-        ...(v.allowsQuoteSend !== cur.allowsQuoteSend ? { allowsQuoteSend: v.allowsQuoteSend } : {}),
+    // 고치지 않은 칸은 보내지 않는다
+    prepare: (v, base_) => {
+      if (!stage) return prepareCreateStage(api, base.current, { label: v.label.trim(), allowsQuoteSend: v.allowsQuoteSend });
+      return preparePatchStage(api, base.current, stage.id, {
+        ...(v.label.trim() !== base_.label ? { label: v.label.trim() } : {}),
+        ...(v.allowsQuoteSend !== base_.allowsQuoteSend ? { allowsQuoteSend: v.allowsQuoteSend } : {}),
       });
     },
     onSuccess: (res, v) => onSaved(res, v.label.trim()),
     onReload: async () => {
       base.current = await latest();
-      if (stage) sent.current = base.current.stages.find((s) => s.id === stage.id) ?? sent.current;
+      const now = base.current.stages.find((s) => s.id === stage?.id);
+      return now && { label: now.label, allowsQuoteSend: now.allowsQuoteSend };
     },
   });
 
   // 앞뒤 공백만 더한 것은 바뀐 것이 아니다(서버가 자른다)
   const [label, quoteSend] = useWatch({ control: form.methods.control, name: ['label', 'allowsQuoteSend'] });
-  const unchanged = !!stage && (!form.dirty || (label.trim() === stage.label && quoteSend === stage.allowsQuoteSend));
+  const unchanged = !!stage && (!form.dirty || (label.trim() === form.baseline.label && quoteSend === form.baseline.allowsQuoteSend));
 
   return (
     <ModalForm

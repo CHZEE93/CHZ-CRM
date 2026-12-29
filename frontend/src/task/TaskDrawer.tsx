@@ -19,6 +19,7 @@ import { Drawer } from '../detail/Drawer';
 import { HeaderError, InfoBanner } from '../detail/parts';
 import { useApi } from '../customer/api';
 import { useModalFlow } from '../forms';
+import { useNarrowedView } from '../forms/narrowed';
 import { GoneDrawer, useGoneError } from '../customer/detailParts';
 import { focusableIn } from '../ui/focus';
 import { useSettleFocus } from '../ui/useSettleFocus';
@@ -81,6 +82,7 @@ function Loaded({ t, onClose, onOpenTask }: { t: TaskDetail; onClose: () => void
   const user = useCurrentUser();
   const timezone = useCompanySettings()?.timezone;
   const flow = useModalFlow<Flow>();
+  useNarrowedView(t, flow.close);
   const settle = useSettleFocus({ open: flow.key !== null, version: t.version, find: drawerNextTarget });
   const [headerError, setHeaderError] = useState<unknown>(null);
 

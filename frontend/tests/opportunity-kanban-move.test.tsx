@@ -144,6 +144,24 @@ describe('오류 — 카드 원위치 + 오류 토스트', () => {
     expect(inCol('s-prop')).toContain('op-0412');
   });
 
+  it.each([
+    [403, 'FORBIDDEN'],
+    [404, 'NOT_FOUND'],
+  ])('역행 사유를 적고 %i 거부: 창과 적은 사유가 남고 창 안에 오류, 카드는 원위치', async (status, code) => {
+    const u = user();
+    const env = render();
+    await boardLoaded();
+    env.server.failNext({ match: /actions\/change-stage$/, status, code });
+    drag('op-0412', 's-qual');
+    const dialog = await screen.findByRole('dialog');
+    await u.type(within(dialog).getByRole('textbox'), '적던 사유');
+    await u.click(within(dialog).getByRole('button', { name: '이동' }));
+    await waitFor(() => expect(within(screen.getByRole('dialog')).getByRole('alert')).toBeTruthy());
+    expect((within(screen.getByRole('dialog')).getByRole('textbox') as HTMLTextAreaElement).value).toBe('적던 사유');
+    expect(changeStage(env.server)).toHaveLength(1);
+    await waitFor(() => expect(inCol('s-prop')).toContain('op-0412'));
+  });
+
   it('availableActions에 change-stage가 없으면(이미 성공·실패 등) 이동하지 않고 사유를 알린다', async () => {
     const env = render();
     await boardLoaded();
