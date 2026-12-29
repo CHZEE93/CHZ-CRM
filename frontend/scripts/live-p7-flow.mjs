@@ -1563,6 +1563,8 @@ async function userRolesRebased({ a, a2 }) {
         await setRoles(u.id, ['SALES_REP', off.code]);
         await deactivate(u.id);
         await ok(a2, 'POST', `/admin/roles/${off.id}/actions/deactivate`, undefined, `/admin/roles/${off.id}`);
+        // 활성 구성원의 역할은 끌 수 없다 — 끈 뒤 다시 활성화한다(비활성 사용자는 역할을 바꿀 수 없다)
+        await ok(a2, 'POST', `/admin/users/${u.id}/actions/reactivate`, undefined, `/admin/users/${u.id}`);
       }
       await open(u.id);
       if (which === 'C') {
