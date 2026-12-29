@@ -1,0 +1,6 @@
+# D(기본값 확인): 덮어쓰는 값 없음. q00.mjs 전용
+services:
+  migrate: { image: "qa2-backend:p7" }
+  api:
+    image: qa2-backend:p7
+  worker: { image: "qa2-backend:p7" }
