@@ -416,7 +416,11 @@ async function main() {
         });
         await page.keyboard.type('키보드고객');
         await page.keyboard.press('Enter');
-        await page.waitForSelector('tr[data-row-id]');
+        // 검색 전 목록에도 행이 있다 — 걸러진 결과가 그려진 뒤에 Tab을 시작한다(응답이 늦으면 옛 목록의 행 사이를 돌아 닿지 못했다)
+        await page.waitForFunction(() => {
+          const rows = [...document.querySelectorAll('.c-gridbody tr[data-row-id]')];
+          return rows.length > 0 && rows.every((r) => r.textContent.includes('키보드고객'));
+        });
         await tabTo(page, (a) => a.desc.startsWith('a:') && a.desc.includes('키보드고객'), 30);
         await page.keyboard.press('Enter');
         await page.waitForSelector('.c-rh-title h2');

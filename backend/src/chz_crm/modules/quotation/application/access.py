@@ -10,9 +10,13 @@
 from __future__ import annotations
 
 from typing import Any
+from uuid import UUID
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from chz_crm.modules.iam import public as iam
-from chz_crm.modules.quotation.infrastructure.models import Quotation
+from chz_crm.modules.quotation.infrastructure.models import Quotation, QuotationRevision
 
 QUOTATION_READ = iam.Permission("quotation.read")
 #: 계보·개정 생성, DRAFT 머리 정보·라인 저장, revise, 계산 미리보기 (api §3.2)
@@ -45,3 +49,22 @@ def row_level(authorization: iam.Authorization, permission: str, owner_user_id: 
         if grant.scope is iam.Scope.COMPANY or owner_user_id == authorization.user_id:
             return True
     return False
+
+
+def ensure_readable(
+    session: Session,
+    authorization: iam.Authorization,
+    *,
+    quotation_id: UUID | None = None,
+    revision_id: UUID | None = None,
+) -> None:
+    """멱등 재응답(P7 §5-7)의 주 리소스 확인: 지금 `quotation.read` 범위 안의 견적(개정이면 그 견적)인지. 밖·없음 =
+    없는 견적과 같은 404(`iam.not_found`). 잠그지 않는다. 견적 본문의 영업기회 참조는 가리지 않는다(견적이 보이면
+    영업기회도 보인다 — `quotation.read` ≤ `opportunity.read`, P7 §5-7)."""
+    if revision_id is not None:
+        quotation_id = session.scalar(
+            select(QuotationRevision.quotation_id).where(QuotationRevision.id == revision_id)
+        )
+    if quotation_id is None:
+        raise iam.not_found()
+    QUOTATION_SCOPE.get(session, quotation_id, authorization)

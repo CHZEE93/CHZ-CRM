@@ -1,0 +1,4 @@
+# WSL의 bash와 psql이 읽는 파일은 체크아웃 OS와 무관하게 LF
+*.sh text eol=lf
+*.sql text eol=lf
+*.yaml text eol=lf

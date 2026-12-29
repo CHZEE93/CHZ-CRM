@@ -261,7 +261,7 @@ async function main() {
             const banner = (await page.locator('[data-slot="form-banner"]').innerText()).replace(/\s+/g, ' ');
             if (!banner.includes(text)) fail(`${label} ${mode}: 안내 문구가 다름 — ${banner}`);
             if (mode !== 'bad' && !(await page.locator('[data-slot="login-retry"]').innerText()).includes('45초')) fail(`${label} ${mode}: 남은 시간 표시 없음`);
-            if (/20회|1분/.test(banner)) fail(`${label} ${mode}: 문구에 수치 고정`);
+            if (/(5|10|15|20)회|(?<!\d)(1|5|15)분/.test(banner)) fail(`${label} ${mode}: 문구에 수치 고정`);
             if ((await page.getByLabel('비밀번호').inputValue()) !== '') fail(`${label} ${mode}: 실패 뒤 비밀번호가 비워지지 않음`);
             if ((await page.getByLabel('이메일').inputValue()) !== 'rep@example.invalid') fail(`${label} ${mode}: 이메일이 유지되지 않음`);
             const f = await active(page);
@@ -423,7 +423,7 @@ async function main() {
           await page.waitForSelector('[data-slot="form-banner"]');
           const lockBanner = (await page.locator('[data-slot="form-banner"]').innerText()).replace(/\s+/g, ' ');
           if (!lockBanner.includes('비밀번호를 변경할 수 없습니다')) fail(`${lbl} 429 안내 문구가 다름 — ${lockBanner}`);
-          if (/로그인|요청이 많습니다|20회|1분/.test(lockBanner)) fail(`${lbl} 429 안내에 로그인·전역 문구·수치가 섞임 — ${lockBanner}`);
+          if (/로그인|요청이 많습니다|(5|10|15|20)회|(?<!\d)(1|5|15)분/.test(lockBanner)) fail(`${lbl} 429 안내에 로그인·전역 문구·수치가 섞임 — ${lockBanner}`);
           if ((await page.locator('[data-slot="form-banner"]').count()) !== 1) fail(`${lbl} 429 안내가 둘 이상`);
           if (!(await page.locator('[data-slot="login-retry"]').innerText()).includes('45초')) fail(`${lbl} 429 남은 시간 표시 없음`);
           if (new URL(page.url()).pathname !== '/password-change') fail(`${lbl} 429 뒤 화면이 바뀜: ${page.url()}`);

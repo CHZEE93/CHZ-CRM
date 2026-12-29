@@ -45,7 +45,7 @@ export const FAKE_USERS: Record<RoleKey, CurrentUser> = {
     initials: '도윤',
     companyName: COMPANY,
     roles: ['SALES_MANAGER'],
-    permissions: [...SALES_COMMON, PERM.quotationApprove, PERM.taskReassign],
+    permissions: [...SALES_COMMON, PERM.quotationApprove, PERM.taskReassign, PERM.leadTransfer, PERM.opportunityTransfer],
   },
   ADMIN: {
     id: 'fake-admin',

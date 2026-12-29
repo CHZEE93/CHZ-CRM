@@ -16,7 +16,11 @@ import { message, type ErrorAction, type ErrorDisplay, type FieldMessage } from 
 import { describeError } from '../api/errorCatalog';
 import { captureFocus, releaseFocus, type FocusTarget } from '../ui/focus';
 import { Layer } from '../ui/Layer';
+import { registerLeaveAsk, unloadAllowed } from './leave';
+import { forgetInputLost, holdUnsaved } from './unsaved';
+import { sendingFor } from '../api/session';
 import { FormScope, validationSummary, type AppForm, type FormProblem } from './core';
+import { useReloadLock } from './reloadLock';
 import type { FieldValues } from 'react-hook-form';
 
 // ---------------------------------------------------------------- 요청 참조
@@ -141,41 +145,58 @@ export const DISCARD_TEXT = {
 } as const;
 
 function LeaveGuardInner({ when }: { when: boolean }) {
-  const blocker = useBlocker(when);
+  // 로그아웃 확인에 답한 뒤의 이동(→ /login)은 다시 묻지 않는다
+  const answered = useRef(false);
+  const blocker = useBlocker(useCallback(() => when && !answered.current, [when]));
+  const [pending, setPending] = useState<(() => void) | null>(null);
+  useEffect(() => {
+    if (!when) return;
+    return registerLeaveAsk((proceed) => setPending(() => proceed));
+  }, [when]);
   useEffect(() => {
     if (!when) return;
     const h = (e: BeforeUnloadEvent) => {
+      if (unloadAllowed()) return;
       e.preventDefault();
       e.returnValue = '';
     };
     window.addEventListener('beforeunload', h);
     return () => window.removeEventListener('beforeunload', h);
   }, [when]);
-  if (blocker.state !== 'blocked') return null;
+  if (blocker.state !== 'blocked' && !pending) return null;
   return (
     <ConfirmDialog
       icon
+      // 화면이 가려진 채 `로그인 화면으로`를 누른 경우 — 가림 위에 떠야 누를 수 있다
+      outside={document.querySelector('[data-covered]') !== null}
       title={DISCARD_TEXT.leaveTitle}
       confirmLabel={DISCARD_TEXT.leave}
       cancelLabel={DISCARD_TEXT.keep}
-      onConfirm={() => blocker.proceed()}
-      onCancel={() => blocker.reset()}
+      onConfirm={() => {
+        if (!pending) return blocker.proceed?.();
+        answered.current = true;
+        setPending(null);
+        pending();
+      }}
+      onCancel={() => (pending ? setPending(null) : blocker.reset?.())}
     />
   );
 }
 
-/** 저장되지 않은 변경이 있으면 라우터 이동·새로고침·탭 닫기 전에 확인한다. 데이터 라우터 밖(일부 테스트)에서는 새로고침 확인만 건다 */
-export function LeaveGuard({ when }: { when: boolean }) {
+/** 저장되지 않은 변경이 있으면 라우터 이동·새로고침·탭 닫기 전에 확인한다. 셸의 로그아웃도 여기서 함께 확인한다(forms/leave) — 화면마다 따로 켜지 않는다. 데이터 라우터 밖(일부 테스트)에서는 새로고침 확인만 건다 */
+export function LeaveGuard({ when, unsaved = when, bundle }: { when: boolean; /** 저장하지 않은 입력이 있는가 — 전송 중에는 `when`을 꺼도 입력은 남아 있다 */ unsaved?: boolean; /** 그 입력의 묶음 — 폼은 `form.bundle` */ bundle: object }) {
   const router = useContext(UNSAFE_DataRouterContext);
   useEffect(() => {
     if (router || !when) return;
     const h = (e: BeforeUnloadEvent) => {
+      if (unloadAllowed()) return;
       e.preventDefault();
       e.returnValue = '';
     };
     window.addEventListener('beforeunload', h);
     return () => window.removeEventListener('beforeunload', h);
   }, [router, when]);
+  useEffect(() => (unsaved ? holdUnsaved(bundle) : undefined), [unsaved, bundle]);
   return router ? <LeaveGuardInner when={when} /> : null;
 }
 
@@ -207,11 +228,13 @@ export interface ConfirmDialogProps {
   busy?: boolean;
   /** 서버 오류: 422는 사유 칸 아래, 그 밖은 창 안 배너 */
   error?: unknown;
-  /** 412 배너의 `최신 내용 불러오기` */
-  onReload?: () => void;
+  /** 412 배너의 `최신 내용 불러오기`. 약속을 돌려주면 끝날 때까지 확인 버튼·Enter가 막힌다 */
+  onReload?: () => unknown;
   onConfirm: (input: { reason?: string }) => void;
   onCancel: () => void;
   returnFocus?: FocusTarget | null;
+  /** 화면 가림 위에 띄운다 */
+  outside?: boolean;
   /** 버튼 식별자(테스트·자동 확인용) */
   actions?: { confirm?: string; cancel?: string };
 }
@@ -220,7 +243,7 @@ export interface ConfirmDialogProps {
  * 확인 다이얼로그(폭 360). 입력 없음 → 딤 클릭·`Esc`·`취소`로 닫힌다. 사유 입력 있음 → 딤 클릭으로는 닫히지 않는다(`Esc`·`취소`는 닫는다 — 사유 한 줄은 변경 확인을 두지 않는다).
  * 첫 초점: 사유 칸이 있으면 그 칸, 없으면 `취소`(실수로 Enter가 실행하지 않게).
  */
-export function ConfirmDialog({ title, icon, body, confirmLabel = '확인', cancelLabel = '취소', pendingLabel, reason, busy, error, onReload, onConfirm, onCancel, returnFocus, actions, describe = describeError }: ConfirmDialogProps) {
+export function ConfirmDialog({ title, icon, body, confirmLabel = '확인', cancelLabel = '취소', pendingLabel, reason, busy, error, onReload, onConfirm, onCancel, returnFocus, outside, actions, describe = describeError }: ConfirmDialogProps) {
   const titleId = useId();
   const fieldId = useId();
   const [text, setText] = useState('');
@@ -231,6 +254,14 @@ export function ConfirmDialog({ title, icon, body, confirmLabel = '확인', canc
   const otherErrors = d ? d.fieldMessages.filter((m) => !(m.display === 'field' && m.field === reasonField)) : [];
   const reasonError = fieldErrors[0]?.message ?? null;
   const ok = !reason?.required || text.trim().length > 0;
+  // 적은 사유도 저장하지 않은 입력이다 — 대상이 없어지거나 권한이 줄어 창이 내려가면 알린다
+  const typed = text !== '';
+  const [bundle] = useState(() => ({}));
+  useEffect(() => (typed ? holdUnsaved(bundle) : undefined), [typed, bundle]);
+  const cancel = () => {
+    if (reason) forgetInputLost(bundle); // 사용자가 닫는 입력은 "사라진" 것이 아니다
+    onCancel();
+  };
   const showBanner = !!d && (d.fieldMessages.length === 0 || otherErrors.length > 0);
 
   useEffect(() => {
@@ -239,15 +270,20 @@ export function ConfirmDialog({ title, icon, body, confirmLabel = '확인', canc
     else document.getElementById(bannerId)?.focus();
   }, [error, reasonError, fieldId, bannerId]);
 
+  const lock = useReloadLock();
+  const reloadNow = onReload ? () => void lock.run(onReload) : undefined;
+
   const submit = () => {
-    if (!ok || busy) return;
-    onConfirm(reason ? { reason: text.trim() } : {});
+    if (!ok || busy || lock.locked.current) return;
+    // 사유를 받는 창의 저장은 그 사유의 저장이다 — `onConfirm`이 첫 await 전에 보내야 한다(api/session `sendingFor`)
+    if (reason) sendingFor(bundle, () => onConfirm({ reason: text.trim() }));
+    else onConfirm({});
   };
   const errId = `${fieldId}-err`;
   const hintId = `${fieldId}-hint`;
 
   return (
-    <Layer kind="confirm" labelledBy={titleId} onClose={onCancel} busy={busy} dismissOnBackdrop={reason ? false : undefined} returnFocus={returnFocus}>
+    <Layer kind="confirm" labelledBy={titleId} onClose={cancel} busy={busy} dismissOnBackdrop={reason ? false : undefined} returnFocus={returnFocus} outside={outside}>
       <form
         className="c-modal-form"
         noValidate
@@ -263,7 +299,7 @@ export function ConfirmDialog({ title, icon, body, confirmLabel = '확인', canc
           </div>
           {(body || reason || showBanner) && (
             <div className="p-modal-b">
-              {showBanner && d && <ErrorBanner display={d} summary={d.kind === 'validation' && d.code === 'VALIDATION_ERROR' ? validationSummary(d.fieldMessages.length) : undefined} extra={otherErrors} bannerId={bannerId} actions={d.kind === 'versionConflict' && onReload ? [{ key: 'reload', label: message('action.reload'), onClick: onReload }] : undefined} />}
+              {showBanner && d && <ErrorBanner display={d} summary={d.kind === 'validation' && d.code === 'VALIDATION_ERROR' ? validationSummary(d.fieldMessages.length) : undefined} extra={otherErrors} bannerId={bannerId} actions={d.kind === 'versionConflict' && reloadNow ? [{ key: 'reload', label: message('action.reload'), onClick: reloadNow }] : undefined} />}
               {body && <div className="c-confirm-body">{body}</div>}
               {reason && (
                 <div className="p-field">
@@ -291,10 +327,10 @@ export function ConfirmDialog({ title, icon, body, confirmLabel = '확인', canc
           )}
           <div className="p-modal-f">
             <span className="p-spacer" />
-            <button className="p-btn ghost" type="button" onClick={onCancel} data-action={actions?.cancel}>
+            <button className="p-btn ghost" type="button" onClick={cancel} data-action={actions?.cancel}>
               {cancelLabel}
             </button>
-            <button className="p-btn strong" type="submit" disabled={!ok || busy} data-action={actions?.confirm}>
+            <button className="p-btn strong" type="submit" disabled={!ok || busy || lock.reloading} data-action={actions?.confirm}>
               {busy ? (
                 <>
                   <span className="c-spin" aria-hidden="true" /> {pendingLabel ?? confirmLabel}
@@ -377,12 +413,13 @@ export function ModalForm<V extends FieldValues>({ title, form, size = 'modal', 
 
   const requestClose = useCallback(() => {
     if (form.busy) return;
+    forgetInputLost(form.bundle); // 창이 남아 있는 채 받은 403의 표시 — 사용자가 닫는 입력은 "사라진" 것이 아니다
     if (form.dirty) setDiscard(true);
     else onClose();
-  }, [form.busy, form.dirty, onClose]);
+  }, [form.busy, form.dirty, form.bundle, onClose]);
 
   const hint = blockedReason ?? form.reason;
-  const disabled = !!blockedReason || form.missing.length > 0 || form.busy;
+  const disabled = !!blockedReason || form.missing.length > 0 || form.busy || form.reloading;
   const body = (
     <>
       <FormBanner form={form} />
@@ -464,7 +501,7 @@ export function ModalForm<V extends FieldValues>({ title, form, size = 'modal', 
           actions={{ confirm: 'discard', cancel: 'keep-editing' }}
         />
       )}
-      <LeaveGuard when={form.dirty && !form.busy} />
+      <LeaveGuard when={form.dirty && !form.busy} unsaved={form.dirty} bundle={form.bundle} />
     </>
   );
 }
@@ -481,7 +518,7 @@ export function InlineForm<V extends FieldValues>({ form, submitLabel, pendingLa
           <FormBanner form={form} />
           {children}
           <div className="c-inline-f">
-            <button className="p-btn strong" type="submit" disabled={form.missing.length > 0 || form.busy} aria-describedby={form.reason ? reasonId : undefined} data-action="submit">
+            <button className="p-btn strong" type="submit" disabled={form.missing.length > 0 || form.busy || form.reloading} aria-describedby={form.reason ? reasonId : undefined} data-action="submit">
               {form.busy ? (
                 <>
                   <span className="c-spin" aria-hidden="true" /> {pendingLabel ?? submitLabel}
@@ -496,7 +533,7 @@ export function InlineForm<V extends FieldValues>({ form, submitLabel, pendingLa
           </div>
         </fieldset>
       </form>
-      <LeaveGuard when={form.dirty && !form.busy} />
+      <LeaveGuard when={form.dirty && !form.busy} unsaved={form.dirty} bundle={form.bundle} />
     </FormScope>
   );
 }

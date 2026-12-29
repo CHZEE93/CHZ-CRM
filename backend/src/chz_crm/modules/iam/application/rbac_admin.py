@@ -23,7 +23,11 @@ from sqlalchemy import Connection, delete, func, select
 from sqlalchemy.orm import Session
 
 from chz_crm.modules.iam.application import role_admin
-from chz_crm.modules.iam.application.authorization import transfer_eligible_membership_ids
+from chz_crm.modules.iam.application.authorization import (
+    TRANSFER_TARGET_PERMISSIONS,
+    owner_read_permissions,
+    transfer_eligible_membership_ids,
+)
 from chz_crm.modules.iam.domain.rbac import (
     ROLE_GRANTS,
     ROLE_NAMES,
@@ -319,3 +323,18 @@ def can_take_ownership(session: Session, *, company_id: UUID, membership_id: UUI
     return membership_id in transfer_eligible_membership_ids(
         session, company_id=company_id, membership_ids=[membership_id]
     )
+
+
+def can_own_kind(
+    session: Session, *, company_id: UUID, user_id: UUID, read_permission: str
+) -> bool:
+    """Lead·영업기회 단건 이관·재개 담당자의 종류별 판정(P7 §6-2): 같은 기업의 **활성** 구성원이고 활성 역할로
+    `read_permission`(`lead.read` 또는 `opportunity.read`)을 FULL로 가졌는가. 활성 여부(409)는 호출자가
+    `lock_assignable_member`로 먼저 잠그고 확인한다 — 이 함수는 잠근 뒤에 부른다."""
+    if read_permission not in TRANSFER_TARGET_PERMISSIONS:
+        raise ValueError(f"소유 판정 대상 권한이 아니다: {read_permission}")
+    membership = repo.get_membership(session, company_id=company_id, user_id=user_id)
+    if membership is None or membership.status != ACTIVE:
+        return False
+    held = owner_read_permissions(session, company_id=company_id, membership_ids=[membership.id])
+    return read_permission in held.get(membership.id, frozenset())

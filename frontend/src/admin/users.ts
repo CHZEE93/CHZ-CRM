@@ -109,6 +109,11 @@ export function prepareAssignRoles(api: ApiClient, target: Pick<AdminUser, 'id' 
   return once(() => api.put<AdminUserDetail>(`${userPath(target.id)}/roles`, target, { roles }));
 }
 
+/** 로그인 잠금 해제(P7 §3) — 본문·If-Match 없음, 204. 잠겨 있지 않아도 204 */
+export function unlockLogin(api: ApiClient, userId: string): Promise<unknown> {
+  return api.post(`${userPath(userId)}/actions/unlock-login`, undefined);
+}
+
 export function prepareSetUserActive(api: ApiClient, target: Pick<AdminUser, 'id' | 'version'>, active: boolean): PostSubmission<AdminUserDetail> {
   return api.prepareAction<AdminUserDetail>(`${userPath(target.id)}/actions/${active ? 'reactivate' : 'deactivate'}`, target);
 }

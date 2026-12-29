@@ -87,15 +87,18 @@ def load_authorization(session: Session, *, company_id: UUID, user_id: UUID) -> 
 TRANSFER_TARGET_PERMISSIONS: frozenset[str] = frozenset({"lead.read", "opportunity.read"})
 
 
-def transfer_eligible_membership_ids(
+def owner_read_permissions(
     session: Session, *, company_id: UUID, membership_ids: Sequence[UUID]
-) -> set[UUID]:
-    """**활성 역할**들의 합으로 `lead.read`·`opportunity.read`를 FULL로 모두 가진 membership(일괄, 쿼리 1회).
+) -> dict[UUID, frozenset[str]]:
+    """membership마다 **활성 역할**들의 합으로 FULL로 가진 `lead.read`·`opportunity.read`(일괄, 쿼리 1회).
 
-    비활성화 일괄 이관의 대상 검사와 `GET /lookups/assignable-members`의 `transferEligible`이 함께 쓰는
-    유일한 판정 함수다. 범위(OWN·COMPANY)는 묻지 않는다."""
-    if not membership_ids:
-        return set()
+    소유 레코드를 받을 수 있는지의 **유일한 판정 원천**이다(P7 §6-2): 비활성화 일괄 이관(두 권한 모두),
+    Lead·영업기회 단건 이관과 재개 담당자(그 종류의 조회 권한), `GET /lookups/assignable-members`의
+    `transferEligible`·종류별 값, 담당자 경고(BE-7)가 모두 이 결과를 쓴다. 범위(OWN·COMPANY)는 묻지 않는다.
+    둘 다 없는 membership도 빈 집합으로 들어간다."""
+    held: dict[UUID, set[str]] = {m: set() for m in membership_ids}
+    if not held:
+        return {}
     rows = session.execute(
         select(MembershipRole.membership_id, RolePermission.permission)
         .join(
@@ -114,9 +117,17 @@ def transfer_eligible_membership_ids(
             RolePermission.permission.in_(sorted(TRANSFER_TARGET_PERMISSIONS)),
         )
     ).all()
-    held: dict[UUID, set[str]] = {}
     for membership_id, permission in rows:
-        held.setdefault(membership_id, set()).add(permission)
+        held[membership_id].add(permission)
+    return {m: frozenset(perms) for m, perms in held.items()}
+
+
+def transfer_eligible_membership_ids(
+    session: Session, *, company_id: UUID, membership_ids: Sequence[UUID]
+) -> set[UUID]:
+    """`lead.read`·`opportunity.read`를 FULL로 **모두** 가진 membership — 비활성화 일괄 이관 대상·`transferEligible`.
+    판정 원천은 `owner_read_permissions`."""
+    held = owner_read_permissions(session, company_id=company_id, membership_ids=membership_ids)
     return {m for m, perms in held.items() if perms >= TRANSFER_TARGET_PERMISSIONS}
 
 

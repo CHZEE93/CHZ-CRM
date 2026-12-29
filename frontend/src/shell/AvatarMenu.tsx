@@ -7,12 +7,12 @@
  * 없다(서버 권한과 어긋나 403이 되므로) — UserContext.setUser가 null이라 전환을 그리지 않고, 개발 빌드에서는 안내 한 줄만 보인다.
  */
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
-import { useAuthOptional } from '../auth/AuthProvider';
+import { Link, useLocation } from 'react-router';
 import { useUserContext } from '../auth/UserContext';
 import { FAKE_USERS } from '../auth/fakeUsers';
 import { ROLE_LABEL, roleNamesOf, type CurrentUser, type RoleKey } from '../auth/user';
 import { ThemeSetting } from '../theme/ThemeChoice';
+import { useLogout } from './useLogout';
 
 const SHOW_DEV_TOOLS = import.meta.env.DEV || import.meta.env.MODE === 'devtools';
 
@@ -38,8 +38,7 @@ function DevUserSwitch({ setUser }: { setUser: (u: CurrentUser) => void }) {
 
 export function AvatarMenu() {
   const { user, setUser } = useUserContext();
-  const auth = useAuthOptional();
-  const navigate = useNavigate();
+  const logout = useLogout();
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; right: number }>({ top: 0, right: 0 });
   const btnRef = useRef<HTMLButtonElement>(null);
@@ -127,7 +126,12 @@ export function AvatarMenu() {
         <Link className="p-menu-item" to="/settings" onClick={() => close(true)}>
           개인 환경설정
         </Link>
-        <button className="p-menu-item" type="button" data-action="logout" disabled={!auth} onClick={() => void auth?.logout().then(() => navigate('/login', { replace: true }))}>
+        <button className="p-menu-item" type="button" data-action="logout" disabled={!logout}
+          onClick={() => {
+            close(true); // 확인 창이 뜨면 메뉴는 닫고, 취소한 초점은 아바타 버튼으로 돌아온다
+            logout?.();
+          }}
+        >
           로그아웃
         </button>
         {SHOW_DEV_TOOLS && (

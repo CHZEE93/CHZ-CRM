@@ -23,6 +23,7 @@ import { accessLevelOf, ROLE_LABEL, type RoleKey } from '../src/auth/user';
 import { HOME_LIMIT, HOME_RESOURCE } from '../src/home/api';
 import { PERMISSION_REFRESH_FAILED } from '../src/shell/AppShell';
 import { fakeFetch, json, problem, type Recorded } from './helpers/fakeFetch';
+import { SESSION } from './helpers/session';
 import { ROLES, grantsFor } from './helpers/permissionTable';
 
 // ---------------------------------------------------------------- 응답 만들기
@@ -37,6 +38,7 @@ function meFor(role: RoleKey, csrf = 'csrf-1', userId = `user-${role}`): MeOut {
     roles: [role],
     roleRefs: [{ code: role, name: ROLE_LABEL[role] }],
     permissions: grantsFor(role),
+    session: SESSION,
     companySettings: { baseCurrency: 'KRW', currencyMinorUnit: 0, timezone: 'Asia/Seoul', locale: 'ko-KR' },
     stages: [
       { stageKey: 'PROPOSAL', label: '제안', category: 'OPEN', allowsQuoteSend: true, sortOrder: 20 },
@@ -177,11 +179,11 @@ describe('로그인 안내 문구', () => {
   it('401은 이유를 구분하지 않는 한 문장', async () => {
     expect(loginNotice(await err(unauth())).message).toBe(LOGIN_TEXT.badCredentials);
   });
-  it('429 잠금: 잠금 문구 + 서버가 준 남은 초(수치 20회·1분은 문구에 없다)', async () => {
+  it('429 잠금: 잠금 문구 + 서버가 준 남은 초(단계의 횟수·시간은 문구에 없다)', async () => {
     const n = loginNotice(await err(problem(429, 'ACCOUNT_LOCKED', { detail: LOCK_DETAIL }, { 'Retry-After': '45' })));
     expect(n).toMatchObject({ kind: 'locked', retryAfterSeconds: 45 });
     expect(n.message).toBe(LOGIN_TEXT.locked);
-    expect(LOGIN_TEXT.locked + LOGIN_TEXT.tooManyRequests).not.toMatch(/20회|1분/);
+    expect(LOGIN_TEXT.locked + LOGIN_TEXT.tooManyRequests).not.toMatch(/(5|10|15|20)회|(?<!\d)(1|5|15)분/);
   });
   it('429 IP 제한: 요청이 많습니다', async () => {
     const n = loginNotice(await err(problem(429, 'RATE_LIMITED', { detail: '로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.' }, { 'Retry-After': '7' })));
@@ -377,7 +379,7 @@ describe('로그인 화면', () => {
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain(LOGIN_TEXT.locked);
     expect(document.querySelector('[data-slot="login-retry"]')!.textContent).toBe('45초 후 다시 시도할 수 있습니다.');
-    expect(document.body.textContent).not.toMatch(/20회/);
+    expect(document.body.textContent).not.toMatch(/(5|10|15|20)회/);
   });
 
   it('IP 제한(429): 요청이 많습니다 + 남은 시간', async () => {
@@ -878,12 +880,12 @@ describe('403 뒤 다시 읽기의 결과별 동작', () => {
     expect(count('/home/summary')).toBe(1);
   });
 
-  it('401: 화면을 내리고 로그인 화면으로', async () => {
+  it('401: 다른 401과 같이 화면을 가리고 로그인 창 — 화면은 떼지 않는다(PM 결정 2026-12-27)', async () => {
     const { router } = await start(server(() => unauth('SESSION_EXPIRED')));
-    expect(await screen.findByRole('heading', { name: '로그인' })).toBeTruthy();
-    expect(router.state.location.pathname).toBe('/login');
-    expect(memo()).toBeNull();
-    expect(document.querySelector('[data-slot="session-expired-form"]')).toBeNull();
+    await waitFor(() => expect(document.querySelector('[data-slot="session-expired-form"]')).toBeTruthy());
+    expect(router.state.location.pathname).not.toBe('/login');
+    expect(memo()).not.toBeNull();
+    expect(document.querySelector('[data-covered]')).toBeTruthy();
   });
 
   it.each([

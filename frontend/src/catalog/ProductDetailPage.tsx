@@ -6,20 +6,19 @@
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { api as defaultApi, type ApiClient } from '../api';
 import { formatDecimal } from '../api/decimal';
 import { formatTaxRate } from '../lookups/catalog';
-import { describeError } from '../api/errorCatalog';
 import { isApiErrorOf } from '../api/problem';
 import { detailQuery, refetchAfterVersionConflict } from '../api/query';
+import { DetailLoadFrame } from '../customer/detailParts';
 import { HeaderActions, resolveActions, withoutRedundantToggle, type ActionSpec } from '../detail/actions';
 import { HeaderError, InfoBanner } from '../detail/parts';
 import { ConfirmDialog, useModalFlow } from '../forms';
+import { useBasis } from '../forms/basis';
 import { useRecordNav } from '../list/useRecordNav';
 import { RecordHeader } from '../shell/RecordHeader';
-import { ForbiddenState } from '../pages/states';
-import { ErrorContent, LoadingBox, stateAttrs } from '../ui/states';
 import { useToast } from '../ui/toast';
 import { ProductFormModal } from './ProductForm';
 import { ERP_LOCK_REASON, PRODUCT_RESOURCE, TYPE_LABEL, erpLocked, prepareSetActive, productList, type ProductDetail } from './products';
@@ -38,31 +37,7 @@ export function ProductDetailPage({ api = defaultApi }: { api?: ApiClient }) {
   const crumbs = [{ label: '상품', to: r.listTo }, { label: p ? `${p.code} ${p.name}` : id }];
   const recordNav = { noun: '상품', state: r.nav, notice: r.notice };
 
-  if (!p) {
-    if (isApiErrorOf(q.error, 'forbidden')) return <ForbiddenState traceId={describeError(q.error).traceId ?? undefined} />;
-    const notFound = isApiErrorOf(q.error, 'notFound');
-    const kind = q.isError ? 'error' : 'loading';
-    return (
-      <div className="c-page" {...stateAttrs(kind, 'product-detail')}>
-        <RecordHeader crumbs={crumbs} recordNav={recordNav} />
-        <section className="p-card">
-          {kind === 'loading' ? (
-            <LoadingBox text="상품을 불러오고 있습니다…" />
-          ) : notFound ? (
-            <div className="p-empty">
-              <b>상품을 찾을 수 없습니다.</b>
-              <span>삭제되었거나 접근할 수 없습니다.{describeError(q.error).traceId ? ` (요청 참조 ${describeError(q.error).traceId})` : ''}</span>
-              <Link className="p-link" to={r.listTo}>
-                목록으로
-              </Link>
-            </div>
-          ) : (
-            <ErrorContent error={q.error} title="상품을 불러오지 못했습니다." onRetry={() => void q.refetch()} />
-          )}
-        </section>
-      </div>
-    );
-  }
+  if (!p) return <DetailLoadFrame q={q} region="product-detail" noun="상품" crumbs={crumbs} recordNav={recordNav} listTo={r.listTo} />;
   return <Loaded p={p} api={api} crumbs={crumbs} recordNav={recordNav} />;
 }
 
@@ -75,17 +50,21 @@ function Loaded({ p, api, crumbs, recordNav }: { p: ProductDetail; api: ApiClien
   const [busy, setBusy] = useState(false);
   const [toggleError, setToggleError] = useState<unknown>(null);
   const [headerError, setHeaderError] = useState<unknown>(null);
+  // 확인 창은 연 때의 상품과 version으로만 보낸다
+  const held = useBasis(p);
+  if (flow.key !== 'toggle') held.follow();
+  const target = held.basis;
 
   const actions = resolveActions(SPECS, withoutRedundantToggle(p.availableActions, ['activate', 'deactivate']));
   const refetchDetail = async () => (await qc.fetchQuery({ ...detailQuery<ProductDetail>(api, PRODUCT_RESOURCE, p.id), staleTime: 0 })).data;
   const refresh = () => qc.invalidateQueries({ queryKey: [PRODUCT_RESOURCE] });
 
   const toggle = async () => {
-    const next = !p.isActive;
+    const next = !target.isActive;
     setBusy(true);
     setToggleError(null);
     try {
-      await prepareSetActive(api, p, next).send();
+      await prepareSetActive(api, target, next).send();
       await refresh();
       flow.close();
       toast(next ? `'${p.name}' 상품을 활성으로 바꿨습니다.` : `'${p.name}' 상품을 비활성으로 바꿨습니다.`);
@@ -102,7 +81,7 @@ function Loaded({ p, api, crumbs, recordNav }: { p: ProductDetail; api: ApiClien
   };
 
   const reloadAfterConflict = async () => {
-    await refetchAfterVersionConflict<ProductDetail>(qc, toggleError, PRODUCT_RESOURCE, p.id);
+    await held.reload(() => refetchAfterVersionConflict<ProductDetail>(qc, toggleError, PRODUCT_RESOURCE, p.id));
     setToggleError(null);
   };
 
@@ -185,14 +164,14 @@ function Loaded({ p, api, crumbs, recordNav }: { p: ProductDetail; api: ApiClien
       )}
       {flow.key === 'toggle' && (
         <ConfirmDialog
-          title={p.isActive ? `'${p.name}' 상품을 비활성으로 바꿉니다.` : `'${p.name}' 상품을 활성으로 바꿉니다.`}
-          icon={p.isActive}
-          body={p.isActive ? '비활성 상품은 새 견적 행에서 선택할 수 없습니다. 이전 견적의 값은 그대로입니다. 언제든 다시 활성으로 바꿀 수 있습니다.' : '활성으로 바꾸면 새 견적 행에서 선택할 수 있습니다.'}
-          confirmLabel={p.isActive ? '비활성으로 바꾸기' : '활성으로 바꾸기'}
+          title={target.isActive ? `'${target.name}' 상품을 비활성으로 바꿉니다.` : `'${target.name}' 상품을 활성으로 바꿉니다.`}
+          icon={target.isActive}
+          body={target.isActive ? '비활성 상품은 새 견적 행에서 선택할 수 없습니다. 이전 견적의 값은 그대로입니다. 언제든 다시 활성으로 바꿀 수 있습니다.' : '활성으로 바꾸면 새 견적 행에서 선택할 수 있습니다.'}
+          confirmLabel={target.isActive ? '비활성으로 바꾸기' : '활성으로 바꾸기'}
           pendingLabel="처리 중…"
           busy={busy}
           error={toggleError}
-          onReload={() => void reloadAfterConflict()}
+          onReload={reloadAfterConflict}
           onConfirm={() => void toggle()}
           onCancel={() => {
             setToggleError(null);

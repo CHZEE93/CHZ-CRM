@@ -86,12 +86,12 @@ export function TaskFormModal(props: TaskFormModalProps) {
 
   const form = useAppForm<Values, TaskDetail>({
     defaultValues: initial,
-    prepare: (v) => {
+    prepare: (v, base) => {
       if (edit) {
         const cur = latest.current!;
         const body: { title?: string; description?: string | null } = {};
-        if (t(v.title) !== t(initial.title)) body.title = t(v.title);
-        if (t(v.description) !== t(initial.description)) body.description = t(v.description) || null;
+        if (t(v.title) !== t(base.title)) body.title = t(v.title);
+        if (t(v.description) !== t(base.description)) body.description = t(v.description) || null;
         return preparePatchTask(api, cur, body);
       }
       const body: TaskCreateIn = { title: t(v.title), ...dueBody(v, timezone) };
@@ -124,11 +124,12 @@ export function TaskFormModal(props: TaskFormModalProps) {
       if (fresh.title !== initial.title) notes.push(`제목 「${fresh.title}」`);
       if ((fresh.description ?? '') !== initial.description) notes.push(`메모 「${fresh.description ?? '없음'}」`);
       setLatestNote(notes.length ? `다른 사용자가 바꾼 최신 값: ${notes.join(', ')}. 입력한 내용은 그대로 남아 있습니다.` : null);
+      return { ...initial, title: fresh.title, description: fresh.description ?? '' };
     },
   });
 
   const watched = useWatch({ control: form.methods.control }) as Values;
-  const noChange = edit && t(watched.title) === t(initial.title) && t(watched.description) === t(initial.description);
+  const noChange = edit && t(watched.title) === t(form.baseline.title) && t(watched.description) === t(form.baseline.description);
   const noMembers = !edit && canAssign && members.isSuccess && members.data.length === 0;
 
   return (

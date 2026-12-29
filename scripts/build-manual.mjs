@@ -210,8 +210,10 @@ function addScreenshot(slide, sl, box) {
     const by = y0 + (b.y - crop.y) * scale;
     slide.addShape('rect', { x: bx - 0.03, y: by - 0.03, w: b.w * scale + 0.06, h: b.h * scale + 0.06, fill: { color: C.mark, transparency: 100 }, line: { color: C.mark, width: 2 } });
     const r = 0.17;
-    const cx = Math.max(x0 + 0.02, bx - r * 1.1);
-    const cy = Math.max(y0 + 0.02, by - r * 1.1);
+    if (mk.badge === false) continue; // 같은 단계의 번호표는 하나만 두고 나머지는 테두리만
+    // badge: [x, y] = 번호표 중심(캡처 CSS px). 버튼 글자를 가릴 때만 지정한다.
+    const cx = mk.badge ? x0 + (mk.badge[0] - crop.x) * scale - r : Math.max(x0 + 0.02, bx - r * 1.1);
+    const cy = mk.badge ? y0 + (mk.badge[1] - crop.y) * scale - r : Math.max(y0 + 0.02, by - r * 1.1);
     slide.addShape('ellipse', { x: cx, y: cy, w: r * 2, h: r * 2, fill: { color: C.mark }, line: { color: C.surface, width: 1.5 } });
     slide.addText(String(mk.step), { x: cx, y: cy, w: r * 2, h: r * 2, fontFace: FONT, fontSize: 14, bold: true, color: 'FFFFFF', align: 'center', valign: 'middle', margin: 0 });
   }

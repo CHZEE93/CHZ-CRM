@@ -77,6 +77,9 @@ class Principal:
     csrf_token_hash: str
     #: 비밀번호 변경 강제(`app_user.must_change_password`). 켜져 있으면 요청 가드가 허용 경로 밖을 403으로 막는다
     must_change_password: bool = False
+    #: 이 요청 기준 세션 만료 시각(P7 §2, `/auth/me`·로그인 응답의 `session`). 유휴는 갱신 뒤 값
+    idle_expires_at: datetime | None = None
+    absolute_expires_at: datetime | None = None
 
     @property
     def tenant(self) -> TenantContext:
@@ -112,6 +115,9 @@ class SecurityEventType(enum.StrEnum):
     PASSWORD_CHANGED = "PASSWORD_CHANGED"  # noqa: S105 - 이벤트 유형(비밀값 아님)
     #: 현재 비밀번호가 틀려 거부된 변경 시도
     PASSWORD_CHANGE_FAILED = "PASSWORD_CHANGE_FAILED"  # noqa: S105 - 이벤트 유형(비밀값 아님)
+    #: 관리자의 사용자 등록 거절(P7 §4·C-6, PM 판정): 이메일 거절(409)과 거절 한도 초과(429)를 사유로 나눈다.
+    #: 이메일 원문은 남기지 않는다(HMAC·가린 이메일). 다른 기업 사용자를 가리킬 수 있어 `user_id`도 비운다
+    USER_CREATE_REJECTED = "USER_CREATE_REJECTED"
 
 
 class SecurityEventReason(enum.StrEnum):
@@ -128,6 +134,9 @@ class SecurityEventReason(enum.StrEnum):
     # ACCOUNT_UNLOCKED
     LOCK_EXPIRED = "LOCK_EXPIRED"
     MANUAL = "MANUAL"
+    # USER_CREATE_REJECTED — 응답 코드와 같은 이름
+    EMAIL_ALREADY_REGISTERED = "EMAIL_ALREADY_REGISTERED"
+    RATE_LIMITED = "RATE_LIMITED"
 
 
 @dataclass(frozen=True)
@@ -317,6 +326,19 @@ def lock_assignable_members(
     rbac_admin.lock_assignable_members(session, company_id=company_id, user_ids=user_ids)
 
 
+def can_own_kind(
+    session: Session, *, company_id: UUID, user_id: UUID, read_permission: str
+) -> bool:
+    """Lead·영업기회를 받을 수 있는가(P7 §6-2, 단건 이관·재개 담당자): 활성 구성원 + 활성 역할로 `read_permission`
+    (`lead.read`·`opportunity.read`) FULL. 거짓이면 호출자가 422 `ownerUserId`·`INVALID_CHOICE`를 낸다.
+    `lock_assignable_member`로 받는 사람을 잠근 뒤에 부른다. 판정 원천은 `transferEligible`과 같은 함수다."""
+    from chz_crm.modules.iam.application import rbac_admin
+
+    return rbac_admin.can_own_kind(
+        session, company_id=company_id, user_id=user_id, read_permission=read_permission
+    )
+
+
 # ---------------------------------------------------------------- 기준 정보 (F-08)
 
 
@@ -399,12 +421,20 @@ def unlock_account(
     now: datetime,
     actor_user_id: UUID,
     settings: Settings,
+    company_id: UUID | None = None,
 ) -> bool:
-    """운영 관리자의 수동 잠금 해제(owner-decisions §6). 잠겨 있지 않으면 False."""
+    """운영 관리자의 수동 잠금 해제(owner-decisions §6). 잠겨 있지 않으면 False. `company_id`는 해제한 관리 행위의
+    기업(보안 이벤트에 남긴다)."""
     from chz_crm.modules.iam.application import auth_service
 
     return auth_service.unlock_account(
-        session, hooks, user_id=user_id, now=now, actor_user_id=actor_user_id, settings=settings
+        session,
+        hooks,
+        user_id=user_id,
+        now=now,
+        actor_user_id=actor_user_id,
+        settings=settings,
+        company_id=company_id,
     )
 
 
@@ -822,6 +852,7 @@ __all__ = [
     "allocate_gapless_number",
     "assign_roles",
     "business_year",
+    "can_own_kind",
     "check_route_access",
     "code_values",
     "company_base_currency",

@@ -4,9 +4,10 @@
  * 성공 토스트(화면 상태 5종의 success)의 라이브 영역은 셸에 하나 둔다(FE-03c, src/ui/toast.tsx — useToast()).
  */
 import { useEffect, useState, type MouseEvent } from 'react';
-import { Outlet } from 'react-router';
+import { Outlet, useLocation } from 'react-router';
 import { onPermissionRefreshFailed } from '../api/session';
 import { takeFlashToast } from '../auth/flash';
+import { forgetInputLost, INPUT_LOST_TEXT, useDroppedNotice } from '../forms/unsaved';
 import { ToastProvider, useToast } from '../ui/toast';
 import { Nav } from './Nav';
 import { TopBar } from './TopBar';
@@ -30,6 +31,23 @@ function PermissionRefreshNotice() {
   return null;
 }
 
+/** 권한이 줄어 다시 읽으며 창이 내려갔지만 화면은 계속 보일 때의 안내(screen-spec §10의 한 줄). 서랍에 가리지 않게 토스트 층에 띄운다 */
+function DroppedInputNotice() {
+  const dropped = useDroppedNotice();
+  return (
+    <div className="c-input-lost-live" role="status">
+      {dropped && (
+        <div className="c-input-lost" data-slot="input-lost">
+          <span>{INPUT_LOST_TEXT}</span>
+          <button className="p-btn ghost icon" type="button" aria-label="안내 닫기" onClick={() => forgetInputLost()}>
+            ✕
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** 본문 바로가기(WCAG 2.4.1, P5-06) — 첫 Tab에서 보이고, 누르면 본문(main)으로 초점을 옮긴다. 주소(hash)는 바꾸지 않는다 */
 function SkipLink() {
   const go = (e: MouseEvent<HTMLAnchorElement>) => {
@@ -49,6 +67,8 @@ function SkipLink() {
 export function AppShell() {
   // `메뉴 접기`(1281 이상에서만 의미 있음 — 1280 이하는 스킬 CSS가 늘 접는다). 저장은 하지 않는다.
   const [collapsed, setCollapsed] = useState(false);
+  const { key } = useLocation();
+  useEffect(() => forgetInputLost, [key]);
   return (
     <>
       <SkipLink />
@@ -64,6 +84,7 @@ export function AppShell() {
             </main>
           </div>
         </ToastProvider>
+        <DroppedInputNotice />
       </div>
     </>
   );

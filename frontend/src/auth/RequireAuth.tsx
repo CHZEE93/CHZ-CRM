@@ -3,7 +3,7 @@
  *  - 세션 확인 중 → 로딩, 확인 실패(서버·네트워크) → 오류 + 다시 시도, 미인증 → `/login`(원래 경로를 state.from으로 넘김)
  *  - 사용자가 바뀜(handover) → 옛 화면(목록·서랍·창·입력 전체)을 그리지 않고 `/`로 옮긴다. 뒤로 가기로 이전 사용자의 기록에 닿아도 그리지 않고 앞으로 되돌린다(owner.ts)
  *  - 인증됨 + 비밀번호 변경 필요(mustChangePassword) → 셸·업무 조회 없이 `/password-change`(원래 경로를 state.from으로). 어떤 주소로 들어와도 같다
- *  - 인증됨 → `/auth/me` 값을 UserProvider로 공급하고 셸(Outlet)과 세션 만료 모달을 그린다
+ *  - 인증됨 → `/auth/me` 값을 UserProvider로 공급하고 셸(Outlet)과 화면 가림(세션 만료 창)을 그린다
  * 이 게이트는 화면 편의다. 최종 판단은 서버(401/403/404)이며 그 처리는 ScreenErrorBoundary가 한다.
  */
 import { useEffect, useLayoutEffect, useRef } from 'react';
@@ -11,9 +11,9 @@ import { Navigate, Outlet, useLocation, useNavigate } from 'react-router';
 import { describeError } from '../api';
 import { LoadingBox } from '../ui/states';
 import { useAuth } from './AuthProvider';
-import { isForeignEntry, markEntry, markEntryStale } from './owner';
+import { CoverGate } from './CoverGate';
+import { isForeignEntry, markEntry, markEntryStale, page } from './owner';
 import { LANDING_STATE, PASSWORD_CHANGE_PATH } from './paths';
-import { SessionExpiredModal } from './SessionExpiredModal';
 import { UserProvider } from './UserContext';
 
 const Blank = () => (
@@ -80,6 +80,21 @@ export function RequireAuth() {
       </main>
     );
   }
+  if (auth.status === 'unsettled') {
+    return (
+      <main className="p-body" id="main">
+        <section className="p-card c-page-state" data-state="error" data-state-region="session" role="alert">
+          <div className="p-empty">
+            <b>다른 창에서 로그인이 계속 바뀌고 있습니다.</b>
+            <span>새로 고침해 주세요.</span>
+            <button className="p-btn" type="button" onClick={() => page.reload()}>
+              새로 고침
+            </button>
+          </div>
+        </section>
+      </main>
+    );
+  }
   if (auth.status === 'error') {
     const d = describeError(auth.error);
     return (
@@ -108,7 +123,7 @@ export function RequireAuth() {
   return (
     <UserProvider initialUser={user} settings={settings} stages={stages} allowSwitch={offline === true}>
       <Outlet />
-      <SessionExpiredModal />
+      <CoverGate />
     </UserProvider>
   );
 }

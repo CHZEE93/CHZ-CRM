@@ -326,6 +326,9 @@ a.p-btn { text-decoration: none; }
 /* 성공 토스트의 라이브 영역(늘 DOM에 있음) — 흐름에서 빼서 셸 그리드 칸을 차지하지 않게. 토스트 자체는 스킬 .p-toast(fixed) */
 /* z-index는 .p-toast와 같은 값(팝 40 < 창·서랍 가림막 50 < 알림 60 < 건너뛰기 100) — fixed 컨테이너가 쌓임 맥락을 만들어, 없으면 안의 60이 갇혀 표의 고정 열(1)·가림막 아래로 간다 */
 .c-toast-live { position: fixed; left: 0; bottom: 0; width: 0; height: 0; z-index: 60; }
+/* 입력 미저장 안내 — 토스트 위 자리, 사라지지 않고 닫거나 화면을 옮길 때까지 남는다 */
+.c-input-lost-live { position: fixed; left: 50%; bottom: 72px; transform: translateX(-50%); z-index: 60; }
+.c-input-lost { display: flex; align-items: center; gap: 8px; width: max-content; max-width: 90vw; padding: 8px 12px; background: var(--p-surface); color: var(--p-text); border: 1px solid var(--p-line); border-radius: var(--p-r-ctl); box-shadow: var(--p-shadow-float); }
 
 /* 대비(design-system-mapping §11.2, 목업 §2와 같은 규칙을 .p-app 범위로) */
 .p-app .p-table tbody tr:not([aria-selected="true"]):hover { background: var(--p-surface-box); }   /* 스킬 hover(--p-surface-sub) 위 보조 글자 4.46 */

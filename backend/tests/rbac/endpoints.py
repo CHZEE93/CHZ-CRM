@@ -1136,6 +1136,14 @@ ADMIN_ENDPOINTS: list[Endpoint] = [
         build=_json_if_match(),
         record_status="INACTIVE",
     ),
+    Endpoint(
+        "POST",
+        f"{ADMIN}/users/{{user_id}}/actions/unlock-login",
+        "admin.user.manage",
+        Kind.COMMAND,
+        ADMIN_USER,
+        ok=204,  # If-Match 없음. 잠겨 있지 않아도 204(P7 §3)
+    ),
     Endpoint("GET", f"{ADMIN}/company", "admin.company.manage", Kind.OTHER),
     Endpoint(
         "PATCH",

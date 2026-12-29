@@ -25,6 +25,7 @@ from chz_crm.modules.sales.application.opportunity_access import (
     OPPORTUNITY_LOSE,
     OPPORTUNITY_READ,
     OPPORTUNITY_REOPEN,
+    OPPORTUNITY_SCOPE,
     OPPORTUNITY_TRANSFER,
     OPPORTUNITY_UPDATE,
 )
@@ -48,6 +49,7 @@ from chz_crm.shared.command import (
     CommandResult,
     CommandRunnerDep,
     VersionedCommandRunnerDep,
+    register_replay_guard,
 )
 from chz_crm.shared.concurrency import versioned_response
 from chz_crm.shared.listing import ListQuery, Page
@@ -61,6 +63,16 @@ PIPELINE_STAGES = "/pipeline-stages"
 def _auth(ctx: CommandContext) -> iam.Authorization:
     authorization: iam.Authorization = ctx.data[iam.AUTHORIZATION_CONTEXT_KEY]
     return authorization
+
+
+def _replay_opportunity(ctx: CommandContext, opportunity_id: UUID, body: Any) -> Any:
+    """멱등 재응답(P7 §5-7): 지금도 `opportunity.read` 범위 안의 영업기회인지(밖이면 없는 기회와 같은 404).
+    본문에 Lead·영업기회 이름 참조가 없어(원본 Lead는 id만) 가릴 것은 없다."""
+    OPPORTUNITY_SCOPE.get(ctx.session, opportunity_id, _auth(ctx))
+    return body
+
+
+register_replay_guard("opportunity", _replay_opportunity)
 
 
 def _result(ctx: CommandContext, opportunity: Any, *, status: int = 200) -> CommandResult:
@@ -328,21 +340,28 @@ def build_router() -> APIRouter:
     def reopen(opportunity_id: UUID, body: ReopenIn, runner: VersionedCommandRunnerDep) -> Response:
         """실패 기회 재개(영업 관리자, 사유 필수). 직전 진행 단계로 돌아가고 종료 기록을 되돌린다.
 
-        직전 단계가 비활성이면 `targetStageId`(활성 진행 단계) 필수. 보관 고객의 기회는 409 `ACCOUNT_ARCHIVED`."""
+        직전 단계가 비활성이면 `targetStageId`(활성 진행 단계) 필수. 보관 고객의 기회는 409 `ACCOUNT_ARCHIVED`.
+
+        `ownerUserId`(선택, v1.0.36 P7 §7): 재개 뒤 담당자. 지금 담당자가 비활성이면 필수(없으면 409
+        `INACTIVE_ASSIGNEE`, `nextAction: CHOOSE_ASSIGNEE`), 지금 담당자와 다르면 `opportunity.transfer`도
+        필요(403). 새 담당자가 비활성·다른 기업이면 409 `INACTIVE_ASSIGNEE`, `opportunity.read` FULL이 없으면 422
+        `ownerUserId`·`INVALID_CHOICE`. 재개를 먼저, 이관을 나중에 한 트랜잭션에서 하고 감사
+        `opportunity.reopen`·`opportunity.transfer` 두 건. 잠근 뒤 담당자가 달라졌으면 412 `VERSION_CONFLICT`."""
 
         def scope(ctx: CommandContext) -> None:
-            ctx.target = service.load_for_command(
-                ctx.session, _auth(ctx), opportunity_id, "opportunity.reopen", lock_account=True
-            )
+            ctx.target = service.load_for_reopen(ctx.session, _auth(ctx), opportunity_id, body)
 
         def execute(ctx: CommandContext) -> CommandResult:
-            return _result(ctx, service.reopen(ctx.session, ctx.target, body))
+            return _result(
+                ctx,
+                service.reopen(ctx.session, _auth(ctx), ctx.target, body, hooks=ctx.hooks),
+            )
 
         return runner.run(
             Command(
                 authorize=OPPORTUNITY_REOPEN.authorize,
                 scope=scope,
-                current_version=lambda ctx: ctx.target.version,
+                current_version=lambda ctx: ctx.target.opportunity.version,
                 execute=execute,
             )
         )
@@ -358,8 +377,8 @@ def build_router() -> APIRouter:
     ) -> Response:
         """소유자 이관(영업 관리자). 종료 기회도 가능 — 종료 실적은 종료 시 담당자에 남는다.
 
-        새 소유자는 같은 기업의 활성 사용자(아니면 409 `INACTIVE_ASSIGNEE`).
-        견적 소유자도 같은 트랜잭션에서 따라간다."""
+        새 소유자는 같은 기업의 활성 사용자(아니면 409 `INACTIVE_ASSIGNEE`)이고 `opportunity.read`를 FULL로 가져야 한다
+        (아니면 422 `ownerUserId`·`INVALID_CHOICE`, v1.0.36 P7 §6-2). 견적 소유자도 같은 트랜잭션에서 따라간다."""
 
         def scope(ctx: CommandContext) -> None:
             ctx.target = service.load_for_command(
@@ -373,7 +392,9 @@ def build_router() -> APIRouter:
         def execute(ctx: CommandContext) -> CommandResult:
             return _result(
                 ctx,
-                service.transfer(ctx.session, ctx.target, body.owner_user_id, hooks=ctx.hooks),
+                service.transfer_checked(
+                    ctx.session, _auth(ctx), ctx.target, body.owner_user_id, hooks=ctx.hooks
+                ),
             )
 
         return runner.run(

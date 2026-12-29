@@ -87,7 +87,7 @@ export function LeadFormModal({ lead, onClose, returnFocus, onSaved }: LeadFormM
 
   const form = useAppForm<LeadValues, LeadDetail>({
     defaultValues: initial,
-    prepare: (v) => (editing ? prepareUpdateLead(api, { id: lead.id, version }, buildLeadPatch(initial, v)) : prepareCreateLead(api, buildLeadCreate(v, user.id))),
+    prepare: (v, base) => (editing ? prepareUpdateLead(api, { id: lead.id, version }, buildLeadPatch(base, v)) : prepareCreateLead(api, buildLeadCreate(v, user.id))),
     onSuccess: async (res) => {
       await qc.invalidateQueries({ queryKey: ['leads'] });
       toast(editing ? `${res.data.companyName} Lead를 수정했습니다.` : `${res.data.companyName} Lead를 등록했습니다.`);
@@ -100,7 +100,7 @@ export function LeadFormModal({ lead, onClose, returnFocus, onSaved }: LeadFormM
       const latest = qc.getQueryData<{ data: LeadDetail }>(['leads', 'detail', lead.id])?.data;
       if (!latest) return;
       setVersion(latest.version);
-      const now = leadValues(latest);
+      const now = leadValues(latest, user.id);
       const notes: string[] = [];
       if (now.companyName !== initial.companyName) notes.push(`회사 「${now.companyName}」`);
       if (now.contactName !== initial.contactName) notes.push(`담당자 이름 「${now.contactName || '없음'}」`);
@@ -108,11 +108,12 @@ export function LeadFormModal({ lead, onClose, returnFocus, onSaved }: LeadFormM
       if (now.email !== initial.email) notes.push(`이메일 「${now.email || '없음'}」`);
       if (now.sourceId !== initial.sourceId) notes.push(`출처 「${latest.source?.label ?? '없음'}」`);
       setLatestNote(notes);
+      return now;
     },
   });
 
   const watched = useWatch({ control: form.methods.control }) as LeadValues;
-  const noChange = editing && Object.keys(buildLeadPatch(initial, watched)).length === 0;
+  const noChange = editing && Object.keys(buildLeadPatch(form.baseline, watched)).length === 0;
 
   return (
     <ModalForm

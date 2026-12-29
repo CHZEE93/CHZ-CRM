@@ -21,6 +21,7 @@ from chz_crm.modules.sales.application.lead_access import (
     LEAD_CREATE,
     LEAD_READ,
     LEAD_REOPEN,
+    LEAD_SCOPE,
     LEAD_TRANSFER,
     LEAD_TRANSITION,
     LEAD_UPDATE,
@@ -43,6 +44,7 @@ from chz_crm.shared.command import (
     IdempotencyMode,
     StageFn,
     VersionedCommandRunnerDep,
+    register_replay_guard,
 )
 from chz_crm.shared.concurrency import versioned_response
 from chz_crm.shared.listing import ListQuery, Page
@@ -77,6 +79,21 @@ _CONVERT_409 = problem_extension(
 def _auth(ctx: CommandContext) -> iam.Authorization:
     authorization: iam.Authorization = ctx.data[iam.AUTHORIZATION_CONTEXT_KEY]
     return authorization
+
+
+def _replay_lead(ctx: CommandContext, lead_id: UUID, body: Any) -> Any:
+    """멱등 재응답(P7 §5-7): 지금도 `lead.read` 범위 안의 Lead인지(밖이면 없는 Lead와 같은 404). 전환 결과의
+    `conversion.opportunity`는 기존 규칙(읽을 수 없으면 null, `lead_present.conversion_out`)을 지금 권한으로 다시
+    적용한다. 고객·담당자 참조와 나머지 본문은 저장된 그대로다."""
+    lead, _ = LEAD_SCOPE.get(ctx.session, lead_id, _auth(ctx))
+    conversion = body.get("conversion") if isinstance(body, dict) else None
+    if isinstance(conversion, dict):
+        ref = lead_conversion.readable_opportunity(ctx.session, _auth(ctx), lead)
+        conversion["opportunity"] = ref.to_json() if ref is not None else None
+    return body
+
+
+register_replay_guard("lead", _replay_lead)
 
 
 def _result(ctx: CommandContext, lead: Any, *, status: int = 200) -> CommandResult:
@@ -147,10 +164,11 @@ def build_router() -> APIRouter:
         status_code=201,
         response_model=LeadDetail,
         dependencies=[Depends(LEAD_CREATE.declared)],
-        responses=problem_responses(400, 401, 403, 409, 422),
+        responses=problem_responses(400, 401, 403, 404, 409, 422),
     )
     def create_lead(body: LeadCreateIn, runner: CommandRunnerDep) -> Response:
-        """Lead 생성(201 + `Location` + `ETag`, 상태 NEW). 소유자는 같은 기업의 활성 사용자."""
+        """Lead 생성(201 + `Location` + `ETag`, 상태 NEW). 소유자는 같은 기업의 활성 사용자. 같은 `Idempotency-Key`의
+        재요청은 만든 Lead가 지금 요청자의 조회 범위 밖이면 404 `NOT_FOUND`(v1.0.36, P7 §5-7)."""
 
         def execute(ctx: CommandContext) -> CommandResult:
             return _result(ctx, leads.create_lead(ctx.session, _auth(ctx), body), status=201)
@@ -238,13 +256,26 @@ def build_router() -> APIRouter:
         responses=problem_responses(400, 401, 403, 404, 409, 412, 422, 428),
     )
     def reopen(lead_id: UUID, body: LeadReopenIn, runner: VersionedCommandRunnerDep) -> Response:
-        """부적격 재개(DISQUALIFIED → CONTACTING, 영업 관리자). 사유 필수."""
+        """부적격 재개(DISQUALIFIED → CONTACTING, 영업 관리자). 사유 필수.
+
+        `ownerUserId`(선택, v1.0.36 P7 §7): 재개 뒤 담당자. 지금 담당자가 비활성이면 필수(없으면 409
+        `INACTIVE_ASSIGNEE`, `nextAction: CHOOSE_ASSIGNEE`), 지금 담당자와 다르면 `lead.transfer`도 필요(403).
+        새 담당자가 비활성·다른 기업이면 409 `INACTIVE_ASSIGNEE`, `lead.read` FULL이 없으면 422 `ownerUserId`·
+        `INVALID_CHOICE`. 검사 순서: 권한 → 범위(404) → `If-Match` → 상태 → 담당자. 담당자 구성원을 먼저
+        잠그고(`company_membership` FOR SHARE → `lead`) 잠근 뒤 담당자가 달라졌으면 412 `VERSION_CONFLICT`."""
+
+        def scope(ctx: CommandContext) -> None:
+            ctx.target = leads.load_for_reopen(ctx.session, _auth(ctx), lead_id, body)
+
+        def execute(ctx: CommandContext) -> CommandResult:
+            return _result(ctx, leads.reopen(ctx.session, _auth(ctx), ctx.target, body))
+
         return runner.run(
             Command(
                 authorize=LEAD_REOPEN.authorize,
-                scope=_scope(lead_id, "lead.reopen"),
-                current_version=lambda ctx: ctx.target.version,
-                execute=lambda ctx: _result(ctx, leads.reopen(ctx.session, ctx.target, body)),
+                scope=scope,
+                current_version=lambda ctx: ctx.target.lead.version,
+                execute=execute,
             )
         )
 
@@ -257,7 +288,8 @@ def build_router() -> APIRouter:
     def transfer(
         lead_id: UUID, body: LeadTransferIn, runner: VersionedCommandRunnerDep
     ) -> Response:
-        """소유자 이관(영업 관리자, 열린 Lead만). 새 소유자는 같은 기업의 활성 사용자(409 `INACTIVE_ASSIGNEE`)."""
+        """소유자 이관(영업 관리자, 열린 Lead만). 새 소유자는 같은 기업의 활성 사용자(409 `INACTIVE_ASSIGNEE`)이고
+        `lead.read`를 FULL로 가져야 한다(아니면 422 `ownerUserId`·`INVALID_CHOICE`, v1.0.36 P7 §6-2)."""
 
         def scope(ctx: CommandContext) -> None:
             ctx.target = leads.load_for_transfer(
@@ -270,7 +302,8 @@ def build_router() -> APIRouter:
                 scope=scope,
                 current_version=lambda ctx: ctx.target.version,
                 execute=lambda ctx: _result(
-                    ctx, leads.transfer(ctx.session, ctx.target, body.owner_user_id)
+                    ctx,
+                    leads.transfer_checked(ctx.session, _auth(ctx), ctx.target, body.owner_user_id),
                 ),
             )
         )

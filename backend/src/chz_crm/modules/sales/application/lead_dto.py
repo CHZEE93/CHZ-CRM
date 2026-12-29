@@ -73,6 +73,11 @@ class LeadDisqualifyIn(ApiRequest):
 class LeadReopenIn(ApiRequest):
     #: 재개 사유(필수, 감사에 남는다)
     reason: str = Field(min_length=1, max_length=500)
+    #: 재개 뒤 담당자(P7 §7, 선택). 없거나 null이면 지금 담당자를 둔다. 지금 담당자가 비활성이면 필수(없으면 409
+    #: `INACTIVE_ASSIGNEE`, `nextAction: CHOOSE_ASSIGNEE`). 지금 담당자와 다르면 `lead.transfer` 권한도 필요(403).
+    #: 새 담당자는 같은 기업의 활성 구성원(아니면 409 `INACTIVE_ASSIGNEE`)이고 `lead.read`를 FULL로 가져야 한다
+    #: (아니면 422 `ownerUserId`·`INVALID_CHOICE`)
+    owner_user_id: UUID | None = None
 
 
 class LeadTransferIn(ApiRequest):

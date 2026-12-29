@@ -2,7 +2,7 @@
 import { describeError, type ErrorDisplay } from '../api/errorCatalog';
 import { isApiError } from '../api/problem';
 import type { ResolvedAction } from '../detail/actions';
-import { permissionLabel } from './permissionLabels';
+import type { LabelOf } from './roles';
 
 export const ROLES_TEXT = {
   system: '기본 역할',
@@ -14,7 +14,7 @@ export const ROLES_TEXT = {
   restored: '함께 바뀌었던 권한이 고른 값으로 돌아왔습니다.',
 } as const;
 
-export const names = (permissions: readonly string[]) => permissions.map((p) => `'${permissionLabel(p)}'`).join(', ');
+export const names = (permissions: readonly string[], labelOf: LabelOf) => permissions.map((p) => `'${labelOf(p)}'`).join(', ');
 
 const SELF = '자신에게 배정된 역할은 바꿀 수 없습니다. 다른 관리자에게 요청해 주세요.';
 const TOGGLE_PROTECTED = '기본 역할은 비활성화하거나 다시 켤 수 없습니다.';

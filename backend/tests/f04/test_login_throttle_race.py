@@ -44,8 +44,12 @@ WIDE_POOLS = {
 LONG_WAIT = 30
 
 
-def _seed_row(admin_engine: Engine, key: str, *, failed: int = 1, locked: bool = False) -> None:
+def _seed_row(
+    admin_engine: Engine, key: str, *, failed: int = 1, locked: bool = False, stale: bool = False
+) -> None:
+    """`locked` = 끝난 잠금. `stale` = 마지막 실패가 25시간 전(P7 §3-4: 끝난 잠금 행도 24시간이 지나야 정리 대상)."""
     locked_until = T0 - timedelta(seconds=5) if locked else None
+    updated_at = T0 - timedelta(hours=25) if stale else T0
     with admin_engine.connect() as conn:
         conn.execute(text("DELETE FROM login_throttle WHERE key_hash = :k"), {"k": key})
         conn.execute(
@@ -53,7 +57,7 @@ def _seed_row(admin_engine: Engine, key: str, *, failed: int = 1, locked: bool =
                 "INSERT INTO login_throttle (key_hash, failed_count, locked_until, updated_at) "
                 "VALUES (:k, :f, :l, :t)"
             ),
-            {"k": key, "f": failed, "l": locked_until, "t": T0},
+            {"k": key, "f": failed, "l": locked_until, "t": updated_at},
         )
 
 
@@ -92,7 +96,7 @@ def test_lock_waiter_survives_row_deleted_by_lock_holder(
 ) -> None:
     """A가 행을 잠근 채 지우고 커밋하는 동안 B가 같은 키로 `lock_throttle`: B는 새 행을 얻는다(예외 없음)."""
     key = throttle_key(f"race-{new_id()}@f04.test")
-    _seed_row(admin_engine, key, locked=True)  # 잠금이 끝난 행: 정리 대상이기도 하다
+    _seed_row(admin_engine, key, locked=True, stale=True)  # 잠금이 끝나고 24시간 지난 행: 정리 대상
     holding = threading.Event()
     release = threading.Event()
 
@@ -173,7 +177,7 @@ def test_concurrent_logins_same_account_never_500(
 def test_concurrent_failures_are_all_counted(
     make_auth_app: AuthAppFactory, admin_engine: Engine
 ) -> None:
-    """동시 실패 N건 → 횟수 정확히 N, 한도(20) 안에서는 전부 401."""
+    """동시 실패 N건 → 횟수 정확히 N, 전부 401(5번째 실패도 응답은 401이고 그 뒤부터 잠긴다)."""
     n = 5
     auth = make_auth_app(**WIDE_POOLS)
     for _ in range(ROUNDS):
@@ -186,7 +190,8 @@ def test_concurrent_failures_are_all_counted(
 def test_concurrent_failures_never_pass_the_limit(
     make_auth_app: AuthAppFactory, admin_engine: Engine
 ) -> None:
-    """20회 한도: 19회 쌓인 상태에서 동시 실패 4건 → 정확히 1건만 401(20번째·잠금), 나머지는 429."""
+    """단계 잠금(P7: 15회 뒤 5회마다 15분): 19회 쌓인 상태에서 동시 실패 4건 → 정확히 1건만 401(20번째·잠금),
+    나머지는 429."""
     auth = make_auth_app(**WIDE_POOLS)
     for _ in range(ROUNDS):
         email = f"limit-{new_id()}@f04.test"
@@ -201,11 +206,13 @@ def test_concurrent_logins_with_background_purge_never_500(
 ) -> None:
     """정리 작업(다른 키의 시도마다 `purge_expired_locks`)이 이 계정의 만료 행을 지우는 사이의 동시 로그인."""
     auth = make_auth_app(**WIDE_POOLS)
-    other = create_account(owner_engine)
     for _ in range(ROUNDS):
         acct = create_account(owner_engine)
-        # 잠금 만료 행 = 정리 대상
-        _seed_row(admin_engine, throttle_key(acct.email), failed=3, locked=True)
+        other = create_account(
+            owner_engine
+        )  # 라운드마다 새 계정: 한 키에 실패가 쌓여 5회째 잠기지 않게
+        # 잠금이 끝나고 24시간 지난 행 = 정리 대상(P7 §3-4)
+        _seed_row(admin_engine, throttle_key(acct.email), failed=3, locked=True, stale=True)
         codes = _concurrent(
             auth,
             3,

@@ -75,6 +75,8 @@ export const PERM = {
   dashboardRead: 'report.read',
   leadRead: 'lead.read',
   leadCreate: 'lead.create',
+  leadTransfer: 'lead.transfer',
+  opportunityTransfer: 'opportunity.transfer',
   opportunityRead: 'opportunity.read',
   opportunityCreate: 'opportunity.create',
   opportunityChangeStage: 'opportunity.change_stage',

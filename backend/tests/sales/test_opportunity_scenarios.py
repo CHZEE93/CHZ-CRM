@@ -378,8 +378,9 @@ def test_reclose_and_transfer_performance_example_x(env: Env) -> None:
     assert _open_summary(manager, owner_a)[0] == base_a_open
 
     def reopen(s: Any) -> None:
-        target = service.load_for_command(s, mgr_auth, xid, "opportunity.reopen", lock_account=True)
-        service.reopen(s, target, ReopenIn.model_validate({"reason": "고객 재검토"}))
+        body = ReopenIn.model_validate({"reason": "고객 재검토"})
+        target = service.load_for_reopen(s, mgr_auth, xid, body)
+        service.reopen(s, mgr_auth, target, body, hooks=build_hook_registry())
 
     _run_at(env, manager, _nov(11), reopen)
     assert _closed(manager, owner_a, "LOST") == base_a_lost

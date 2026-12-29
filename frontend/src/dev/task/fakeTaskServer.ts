@@ -25,11 +25,11 @@ export const MEMBERS = [
 ];
 
 const OPPS = [
-  { id: 'op-0412', name: '라인 증설', opportunityNumber: 'OP-0412', status: 'OPEN' },
-  { id: 'op-0413', name: '공조 설비 개선', opportunityNumber: 'OP-0413', status: 'OPEN' },
-  { id: 'op-0420', name: '수주 완료 건', opportunityNumber: 'OP-0420', status: 'WON' },
+  { id: 'op-0412', name: '라인 증설', opportunityNumber: 'OP-0412', status: 'OPEN', restricted: false },
+  { id: 'op-0413', name: '공조 설비 개선', opportunityNumber: 'OP-0413', status: 'OPEN', restricted: false },
+  { id: 'op-0420', name: '수주 완료 건', opportunityNumber: 'OP-0420', status: 'WON', restricted: false },
   // 활동·Task 결합 화면(고객·Lead·영업기회 가짜 응답의 같은 id)
-  { id: 'op-0421', name: '실패한 건', opportunityNumber: 'OP-0421', status: 'LOST' },
+  { id: 'op-0421', name: '실패한 건', opportunityNumber: 'OP-0421', status: 'LOST', restricted: false },
 ];
 const LEADS = [
   { id: 'ld-101', companyName: '한빛정밀', contactName: '오세진', status: 'QUALIFIED' },
@@ -56,7 +56,7 @@ export function seedTasks(): FakeTask[] {
   const base = { description: null, cancelReason: null, completedAt: null, createdAt: '2026-11-20T01:00:00.000Z', updatedAt: NOW, reopenedFromTaskId: null, version: 1, lead: null, opportunity: null, account: null };
   return [
     { ...base, id: 't-1', title: '견적 회신 확인', status: 'OPEN', dueAt: '2026-11-27T15:00:00Z', dueDate: '2026-11-27', dueDateOnly: true, isOverdue: true, dueBucket: 'OVERDUE', owner: ME, opportunity: OPPS[0]!, account: ACCOUNTS[0]!, description: '한빛정밀 견적 회신 확인' },
-    { ...base, id: 't-2', title: '계약서 검토', status: 'OPEN', dueAt: '2026-11-28T05:30:00Z', dueDate: null, dueDateOnly: false, isOverdue: false, dueBucket: 'TODAY', owner: ME, lead: { id: LEADS[0]!.id, companyName: LEADS[0]!.companyName } },
+    { ...base, id: 't-2', title: '계약서 검토', status: 'OPEN', dueAt: '2026-11-28T05:30:00Z', dueDate: null, dueDateOnly: false, isOverdue: false, dueBucket: 'TODAY', owner: ME, lead: { id: LEADS[0]!.id, companyName: LEADS[0]!.companyName, restricted: false } },
     { ...base, id: 't-3', title: '방문 일정 확정', status: 'OPEN', dueAt: '2026-11-30T15:00:00Z', dueDate: '2026-11-30', dueDateOnly: true, isOverdue: false, dueBucket: 'THIS_WEEK', owner: OTHER, account: ACCOUNTS[1]! },
     { ...base, id: 't-4', title: '사양서 발송', status: 'OPEN', dueAt: '2026-12-10T15:00:00Z', dueDate: '2026-12-10', dueDateOnly: true, isOverdue: false, dueBucket: 'LATER', owner: ME, account: ACCOUNTS[0]! },
     { ...base, id: 't-5', title: '샘플 출고 확인', status: 'DONE', dueAt: '2026-11-20T15:00:00Z', dueDate: '2026-11-20', dueDateOnly: true, isOverdue: false, dueBucket: null, owner: ME, completedAt: '2026-11-21T03:00:00.000Z', opportunity: OPPS[1]! },
@@ -223,7 +223,7 @@ export function createFakeTaskServer({ role = 'rep', tasks = seedTasks() }: { ro
         version: 1,
         owner: { id: owner!.userId, name: owner!.displayName },
         opportunity: OPPS.find((o) => o.id === body.opportunityId) ?? null,
-        lead: body.leadId ? { id: body.leadId, companyName: LEADS.find((l) => l.id === body.leadId)?.companyName ?? '' } : null,
+        lead: body.leadId ? { id: body.leadId, companyName: LEADS.find((l) => l.id === body.leadId)?.companyName ?? '', restricted: false } : null,
         account: ACCOUNTS.find((a) => a.id === body.accountId) ?? null,
         dueAt: '',
         dueDate: null,

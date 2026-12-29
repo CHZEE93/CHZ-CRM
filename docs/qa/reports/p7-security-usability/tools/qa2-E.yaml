@@ -1,0 +1,7 @@
+# E(자동 만료): 유휴 2분(PM 결정 2026-12-28, 1~2분). 준비 동작이 세션을 늘리지 않게 하는 방법은 RUNBOOK §3
+services:
+  migrate: { image: "qa2-backend:p7" }
+  api:
+    image: qa2-backend:p7
+    environment: { CRM_LOGIN_IP_MAX_ATTEMPTS: "300", CRM_SESSION_IDLE_TIMEOUT_MINUTES: "2" }
+  worker: { image: "qa2-backend:p7" }

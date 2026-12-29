@@ -11,7 +11,7 @@
 // 비밀번호 칸이 채워진 장면은 `type=password`로 가려진 상태로만 찍는다(가상 값 — 실제 비밀번호처럼 보이지 않는 자리 표시 문자열).
 // 실패가 하나라도 있으면 종료 코드 1.
 import { chromium } from '@playwright/test';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, preview } from 'vite';
@@ -56,6 +56,8 @@ const PERMISSIONS = (
   'activity.read activity.create activity.update task.read task.create task.update task.complete task.cancel task.change_due task.reassign quotation.read quotation.create quotation.submit quotation.withdraw quotation.approve quotation.send quotation.accept quotation.evidence.read ' +
   'catalog.read catalog.manage report.read integration.read integration.retry integration.mapping.manage audit.read admin.user.manage admin.role.manage admin.company.manage admin.code.manage admin.pipeline.manage'
 ).split(' ');
+// 서버가 행마다 주는 `label`의 가짜 값
+const LABELS = Object.fromEntries([...readFileSync(new URL('../src/admin/permissionLabels.ts', import.meta.url), 'utf8').matchAll(/'([a-z_.]+\.[a-z_]+)': '([^']+)'/g)].map((m) => [m[1], m[2]]));
 const permissionRows = () =>
   PERMISSIONS.map((permission) => {
     const [resource] = permission.split('.');
@@ -67,6 +69,7 @@ const permissionRows = () =>
     const bound = !locked && pair !== permission && resource !== 'catalog' && resource !== 'integration';
     return {
       permission,
+      label: LABELS[permission] ?? permission,
       grants,
       allowedScopes,
       editable: !locked,
@@ -75,7 +78,7 @@ const permissionRows = () =>
       // 지금 계약은 문자열, A3부터 배열 — 화면이 둘 다 받는다. 여기는 배열 모양
       scopeBoundBy: !bound ? [] : permission === 'quotation.evidence.read' ? [pair, 'quotation.read'] : [pair],
       scopeBoundMode: bound ? (permission === 'report.read' ? 'SAME' : 'AT_MOST') : null,
-      notice: permission === 'integration.read' ? '회사 전체 연동 요청의 견적 내용(고객, 금액, 단가)이 보입니다.' : null,
+      notice: permission === 'integration.read' ? '기업 전체 연동 요청의 견적 내용(고객, 금액, 단가)이 보입니다.' : null,
       // 복원 확인 창: 시스템 역할의 기본값(가상). 넓어짐·추가·제거가 하나씩 있게
       defaultGrants: permission === 'lead.read' ? [{ scope: 'COMPANY', accessLevel: 'FULL' }] : permission === 'activity.read' ? [{ scope: 'OWN', accessLevel: 'FULL' }] : permission === 'task.create' ? [] : grants,
     };
@@ -109,6 +112,7 @@ function fakeApi() {
   const audit = [
     { id: ID(60), occurredAt: '2026-12-05T01:00:00Z', actor: { id: ID(2), name: '다른 관리자' }, actorType: 'USER', action: 'account.update', entityType: 'account', entityId: ID(70), changes: { name: ['가 회사', '나 회사'], businessEmail: ['***', '***'] }, reason: '등록번호 정정', requestRef: 'req-demo-0001', traceId: TRACE },
     { id: ID(61), occurredAt: '2026-12-04T05:20:00Z', actor: { id: 'u-admin', name: '서하린' }, actorType: 'USER', action: 'company_membership.update', entityType: 'company_membership', entityId: ID(71), changes: { roles: [['SALES_REP'], ['SALES_MANAGER']] }, reason: null, requestRef: null, traceId: TRACE },
+    { id: ID(62), occurredAt: '2026-12-03T02:10:00Z', actor: { id: 'u-admin', name: '서하린' }, actorType: 'USER', action: 'role.update_permissions', entityType: 'role', entityId: ID(72), changes: { permissions: [['lead.read:OWN:FULL'], ['lead.read:COMPANY:FULL', 'quotation.send:OWN:FULL', 'quotation.evidence.read:COMPANY:FULL']] }, reason: null, requestRef: null, traceId: TRACE },
   ];
   const problemBody = (status, code, extra = {}) => ({ type: 'x', title: 'T', status, code, detail: null, traceId: TRACE, errors: [], related: [], nextAction: null, ...extra });
   const actionsOf = (u) => {

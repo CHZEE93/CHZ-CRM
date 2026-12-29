@@ -32,18 +32,24 @@ assert set(get_args(TaskStatusValue)) == set(TASK_STATUSES)  # noqa: S101 - 선�
 
 
 class LinkedLeadRef(ApiModel):
-    """Lead 참조 요약 `{ id, companyName }`."""
+    """Lead 참조 요약 `{ id, companyName, restricted }`(v1.0.36, P7 §5). 요청자가 그 Lead를 읽을 수 없으면(범위 밖·
+    없어짐 — 둘을 나누지 않는다) `companyName`은 null, `restricted: true`. `id`는 늘 남는다(그 id의 조회는 404)."""
 
     id: UUID
-    company_name: str
+    company_name: str | None
+    #: 요청자가 이 Lead를 읽을 수 없어 이름을 가렸다
+    restricted: bool
 
 
 class LinkedOpportunityRef(ApiModel):
-    """영업기회 참조 요약 `{ id, name, opportunityNumber }` (api §5)."""
+    """영업기회 참조 요약 `{ id, name, opportunityNumber, restricted }` (api §5, v1.0.36 P7 §5). 요청자가 그 영업기회를
+    읽을 수 없으면 `name`·`opportunityNumber`는 null, `restricted: true`. `id`는 늘 남는다."""
 
     id: UUID
-    name: str
-    opportunity_number: str
+    name: str | None
+    opportunity_number: str | None
+    #: 요청자가 이 영업기회를 읽을 수 없어 이름·번호를 가렸다
+    restricted: bool
 
 
 # ---------------------------------------------------------------- 활동

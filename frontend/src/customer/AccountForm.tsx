@@ -164,9 +164,9 @@ export function AccountFormModal({ account, onClose, returnFocus, onSaved }: Acc
 
   const form = useAppForm<AccountValues, AccountDetail>({
     defaultValues: initial,
-    prepare: (v) =>
+    prepare: (v, base) =>
       editing
-        ? prepareUpdateAccount(api, { id: account.id, version: version }, buildAccountPatch(initial, v))
+        ? prepareUpdateAccount(api, { id: account.id, version: version }, buildAccountPatch(base, v))
         : prepareCreateAccount(api, buildAccountCreate(v, reasonShown.current, user.id)),
     onSuccess: async (res) => {
       await qc.invalidateQueries({ queryKey: ['accounts'] });
@@ -187,7 +187,7 @@ export function AccountFormModal({ account, onClose, returnFocus, onSaved }: Acc
       const latest = qc.getQueryData<{ data: AccountDetail }>(['accounts', 'detail', account.id])?.data;
       if (!latest) return;
       setVersion(latest.version);
-      const now = valuesOf(latest);
+      const now = valuesOf(latest, user.id);
       const notes: string[] = [];
       if (now.name !== initial.name) notes.push(`표시명 「${now.name}」`);
       if (now.registrationNo !== initial.registrationNo) notes.push(`등록번호 「${now.registrationNo || '없음'}」`);
@@ -196,6 +196,7 @@ export function AccountFormModal({ account, onClose, returnFocus, onSaved }: Acc
       if (now.phone !== initial.phone) notes.push(`전화 「${now.phone || '없음'}」`);
       if (!sameAddresses(now.addresses, initial.addresses)) notes.push('주소 목록');
       setLatestNote(notes);
+      return now;
     },
   });
 
@@ -212,7 +213,7 @@ export function AccountFormModal({ account, onClose, returnFocus, onSaved }: Acc
   });
   const normalized = check.normalizedRegistrationNo;
 
-  const noChange = editing && Object.keys(buildAccountPatch(initial, watched)).length === 0;
+  const noChange = editing && Object.keys(buildAccountPatch(form.baseline, watched)).length === 0;
   const blockedReason = model.blockedReason ?? (noChange ? '변경한 내용이 없습니다.' : null);
   const hasNo = t(watched.registrationNo) !== '';
 

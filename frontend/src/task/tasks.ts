@@ -6,6 +6,7 @@
  * - 기한은 `dueDate`(날짜만) 또는 `dueAt`(시각 포함) **정확히 하나**. 지연·오늘은 서버의 `isOverdue`·`dueBucket`을 그대로 쓴다 — 화면에서 다시 계산하지 않는다.
  * - 새 활동·Task를 붙일 수 있는 연결 대상의 조건은 `canLinkTask` 한 곳에 모은다(전환 완료·부적격 Lead·종료된 영업기회 허용 여부는 PM 확인 중 — 지금은 서버 동작(허용)을 따른다).
  */
+import { RESTRICTED_LINK } from '../ui/restricted';
 import type { ApiClient, ApiResponse, Submission as PostSubmission } from '../api/client';
 import type { ListParams } from '../api/list';
 import type { TaskCancelIn, TaskChangeDueIn, TaskCreateIn, TaskDetail as TaskDetailOut, TaskItem, TaskPatchIn, TaskReassignIn } from '../api/generated';
@@ -152,14 +153,15 @@ export interface TaskLink {
   kind: 'opportunity' | 'lead' | 'account';
   id: string;
   label: string;
-  to: string;
+  to?: string;
 }
 
 /** 연결 대상 → 링크 목록(영업기회 · Lead · 고객사 순) */
 export function taskLinks(t: Pick<Task, 'opportunity' | 'lead' | 'account'>): TaskLink[] {
   const out: TaskLink[] = [];
-  if (t.opportunity) out.push({ kind: 'opportunity', id: t.opportunity.id, label: t.opportunity.name, to: `/opportunities/${encodeURIComponent(t.opportunity.id)}` });
-  if (t.lead) out.push({ kind: 'lead', id: t.lead.id, label: t.lead.companyName, to: `/leads/${encodeURIComponent(t.lead.id)}` });
+  // 읽을 수 없는 거래는 이름 대신 안내, 링크 없음(P7 §5)
+  if (t.opportunity) out.push({ kind: 'opportunity', id: t.opportunity.id, ...(t.opportunity.restricted ? { label: RESTRICTED_LINK } : { label: t.opportunity.name ?? '—', to: `/opportunities/${encodeURIComponent(t.opportunity.id)}` }) });
+  if (t.lead) out.push({ kind: 'lead', id: t.lead.id, ...(t.lead.restricted ? { label: RESTRICTED_LINK } : { label: t.lead.companyName ?? '—', to: `/leads/${encodeURIComponent(t.lead.id)}` }) });
   if (t.account) out.push({ kind: 'account', id: t.account.id, label: t.account.name, to: `/accounts/${encodeURIComponent(t.account.id)}` });
   return out;
 }

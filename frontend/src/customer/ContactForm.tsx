@@ -95,7 +95,7 @@ export function ContactFormModal({ contact, account, onClose, returnFocus, onSav
 
   const form = useAppForm<ContactValues, ContactDetail>({
     defaultValues: initial,
-    prepare: (v) => (editing ? prepareUpdateContact(api, { id: contact.id, version: version }, buildContactPatch(initial, v)) : prepareCreateContact(api, buildContactCreate(v, user.id))),
+    prepare: (v, base) => (editing ? prepareUpdateContact(api, { id: contact.id, version: version }, buildContactPatch(base, v)) : prepareCreateContact(api, buildContactCreate(v, user.id))),
     onSuccess: async (res) => {
       await qc.invalidateQueries({ queryKey: ['contacts'] });
       await qc.invalidateQueries({ queryKey: ['accounts'] }); // 고객 상세의 담당자 건수·주요 담당자
@@ -108,13 +108,14 @@ export function ContactFormModal({ contact, account, onClose, returnFocus, onSav
       const latest = qc.getQueryData<{ data: ContactDetail }>(['contacts', 'detail', contact.id])?.data;
       if (!latest) return;
       setVersion(latest.version);
-      const now = contactValuesOf(latest);
+      const now = contactValuesOf(latest, account, user.id);
       const notes: string[] = [];
       if (now.name !== initial.name) notes.push(`이름 「${now.name}」`);
       if (now.jobTitle !== initial.jobTitle) notes.push(`직책 「${now.jobTitle || '없음'}」`);
       if (now.businessEmail !== initial.businessEmail) notes.push(`업무 이메일 「${now.businessEmail || '없음'}」`);
       if (now.businessPhone !== initial.businessPhone) notes.push(`업무 전화 「${now.businessPhone || '없음'}」`);
       setLatestNote(notes);
+      return now;
     },
   });
 
@@ -131,7 +132,7 @@ export function ContactFormModal({ contact, account, onClose, returnFocus, onSav
   });
   const candidates = debounced.accountId && debounced.email ? (dup.data?.data.candidates ?? []) : [];
 
-  const noChange = editing && Object.keys(buildContactPatch(initial, watched)).length === 0;
+  const noChange = editing && Object.keys(buildContactPatch(form.baseline, watched)).length === 0;
 
   const searchAccounts = async (q: string, signal: AbortSignal): Promise<readonly ComboOption[]> => {
     const res = await api.get<{ items: AccountRow[] }>('/accounts', { query: { q: q.trim() || undefined, status: 'ACTIVE', pageSize: 20, sort: 'name' }, signal });

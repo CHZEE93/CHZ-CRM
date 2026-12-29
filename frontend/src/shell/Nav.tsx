@@ -5,11 +5,11 @@
  * 활성 항목: aria-current="page" (스킬 .p-nav a[aria-current="page"] 모양).
  */
 import { useId, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
-import { useAuthOptional } from '../auth/AuthProvider';
+import { Link, useLocation } from 'react-router';
 import { useCurrentUser } from '../auth/UserContext';
 import { activeMenuKey, visibleMenu, type MenuGroup, type MenuLeaf } from '../app/menu';
 import { Icon } from './icons';
+import { useLogout } from './useLogout';
 
 function NavItem({ item, active }: { item: MenuLeaf; active: boolean }) {
   return (
@@ -61,8 +61,7 @@ function NavGroupItem({ group, activeKey }: { group: MenuGroup; activeKey?: stri
 
 export function Nav({ collapsed, onToggleCollapsed }: { collapsed: boolean; onToggleCollapsed: () => void }) {
   const user = useCurrentUser();
-  const auth = useAuthOptional();
-  const navigate = useNavigate();
+  const logout = useLogout();
   const { pathname } = useLocation();
   const menu = visibleMenu(user);
   const activeKey = activeMenuKey(pathname, menu);
@@ -125,7 +124,7 @@ export function Nav({ collapsed, onToggleCollapsed }: { collapsed: boolean; onTo
           <Icon name="settings" />
           <span>환경설정</span>
         </Link>
-        <button className="c-nav-btn" type="button" aria-label="로그아웃" title="로그아웃" data-action="logout" disabled={!auth} onClick={() => void auth?.logout().then(() => navigate('/login', { replace: true }))}>
+        <button className="c-nav-btn" type="button" aria-label="로그아웃" title="로그아웃" data-action="logout" disabled={!logout} onClick={() => logout?.()}>
           <Icon name="logout" />
           <span>로그아웃</span>
         </button>

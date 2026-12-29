@@ -151,6 +151,7 @@ def test_hook_maps_every_iam_event_type_and_fields(
         SecurityEventType.PASSWORD_CHANGE_FAILED: "FAILED",
         SecurityEventType.LOGIN_FAILED: "FAILED",
         SecurityEventType.ACCOUNT_LOCKED: "BLOCKED",
+        SecurityEventType.USER_CREATE_REJECTED: "FAILED",
     }
     assert set(expected) == set(SecurityEventType)  # iam이 유형을 늘리면 여기서 드러난다
     for event_type in SecurityEventType:
@@ -302,7 +303,7 @@ def test_login_success_failure_and_lock_leave_security_events(
     owner_engine: Engine,
     admin_engine: Engine,
 ) -> None:
-    auth = make_auth_app(login_max_failures=2)
+    auth = make_auth_app(login_lock_steps=((2, 60),))
     account: Account = create_account(owner_engine)
 
     assert login(auth.client, account).status_code == 200

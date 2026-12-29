@@ -6,15 +6,16 @@
  * 수정 · 사용/사용 안 함 · 삭제(위험, 확인 창)를 서버 행위 목록대로 그린다. 시스템 코드값은 코드·메모 필수가 잠기고 삭제할 수 없다.
  * 사용 중인 코드는 삭제 대신 비활성(409 CODE_IN_USE 문구).
  */
+import { useBasis } from '../forms/basis';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import type { ApiClient } from '../api/client';
 import { describeError } from '../api/errorCatalog';
 import { isApiErrorOf } from '../api/problem';
 import { useApi } from '../customer/api';
 import { ActionButton, resolveActions, withoutRedundantToggle, type ActionSpec } from '../detail/actions';
-import { CheckboxField, ConfirmDialog, ModalForm, TextField, useAppForm, useModalFlow } from '../forms';
+import { CheckboxField, ConfirmDialog, ErrorBanner, ModalForm, TextField, useAppForm, useModalFlow } from '../forms';
 import { ForbiddenState } from '../pages/states';
 import type { FocusTarget } from '../ui/focus';
 import { EmptyContent, ErrorContent, LoadingBox, stateAttrs } from '../ui/states';
@@ -220,7 +221,7 @@ function Editor({ api, sets, current }: { api: ApiClient; sets: CodeSet[]; curre
           pendingLabel="처리 중…"
           busy={busy}
           error={err}
-          onReload={() => void latestOf(target).then((d) => setTarget({ ...target, ...d })).then(() => setErr(null))}
+          onReload={() => latestOf(target).then((d) => setTarget({ ...target, ...d })).then(() => setErr(null), setErr)}
           onConfirm={() => void run(() => prepareSetValueActive(api, target, !target.isActive).send(), target.isActive ? `'${target.label}' 코드를 사용 안 함으로 바꿨습니다.` : `'${target.label}' 코드를 사용으로 바꿨습니다.`, false)}
           onCancel={flow.close}
           returnFocus={flow.returnFocus}
@@ -236,7 +237,7 @@ function Editor({ api, sets, current }: { api: ApiClient; sets: CodeSet[]; curre
           pendingLabel="삭제 중…"
           busy={busy}
           error={err}
-          onReload={() => void latestOf(target).then((d) => setTarget({ ...target, ...d })).then(() => setErr(null))}
+          onReload={() => latestOf(target).then((d) => setTarget({ ...target, ...d })).then(() => setErr(null), setErr)}
           onConfirm={() => void run(() => deleteValue(api, target), `'${target.label}' 코드를 삭제했습니다.`, true)}
           onCancel={flow.close}
           returnFocus={flow.returnFocus}
@@ -266,40 +267,51 @@ type ModalProps = {
 
 const intOrNull = (v: unknown) => (typeof v === 'string' && /^\d{1,9}$/.test(v.trim()) ? null : '순서는 0 이상의 정수로 입력해주세요.');
 
+const codeValuesOf = (v: CodeValue | null): Values => ({ code: v?.code ?? '', label: v?.label ?? '', sortOrder: String(v?.sortOrder ?? 0), requiresNote: v?.requiresNote ?? false });
+
 function CodeValueModal(props: ModalProps) {
   const { api, set, onClose, returnFocus, onSaved } = props;
   const edit = props.mode === 'edit';
   const value = edit ? props.value : null;
   const detail = useQuery({ ...valueQuery(api, set.id, value?.id ?? ''), enabled: edit });
-  const latest = useRef<CodeValue | null>(value);
   const fresh = detail.data?.data;
-  useLayoutEffect(() => {
-    if (fresh && latest.current && fresh.version > latest.current.version) latest.current = fresh;
-  });
+  // basis = 저장의 If-Match. 고친 입력이 없을 때만 다시 읽은 값을 따라간다
+  const { basis, rebase, follow } = useBasis<CodeValue | null>(fresh && value && fresh.version > value.version ? fresh : value);
   const actions = resolveActions(ACTION_SPECS, withoutRedundantToggle(fresh?.availableActions, ['activate', 'deactivate']));
   const canUpdate = !edit || !fresh || fresh.availableActions.some((a) => a.action === 'update' && a.enabled);
   const locked = !!value?.isSystem;
 
   const form = useAppForm<Values, CodeValueDetail>({
-    defaultValues: { code: value?.code ?? '', label: value?.label ?? '', sortOrder: String(value?.sortOrder ?? 0), requiresNote: value?.requiresNote ?? false },
-    prepare: (v) => {
+    defaultValues: codeValuesOf(value),
+    prepare: (v, base) => {
       if (props.mode === 'edit') {
-        const cur = latest.current!;
+        const cur = basis!;
         const body: Record<string, unknown> = {};
-        if (!cur.isSystem && v.code.trim() !== cur.code) body.code = v.code.trim();
-        if (v.label.trim() !== cur.label) body.label = v.label.trim();
-        if (Number(v.sortOrder) !== cur.sortOrder) body.sortOrder = Number(v.sortOrder);
-        if (!cur.isSystem && v.requiresNote !== cur.requiresNote) body.requiresNote = v.requiresNote;
-        return preparePatchValue(api, cur, body);
+        if (!cur.isSystem && v.code.trim() !== base.code) body.code = v.code.trim();
+        if (v.label.trim() !== base.label) body.label = v.label.trim();
+        if (Number(v.sortOrder) !== Number(base.sortOrder)) body.sortOrder = Number(v.sortOrder);
+        if (!cur.isSystem && v.requiresNote !== base.requiresNote) body.requiresNote = v.requiresNote;
+        return preparePatchValue(api, basis!, body);
       }
       return prepareCreateValue(api, set.id, { code: v.code.trim(), label: v.label.trim(), sortOrder: Number(v.sortOrder), requiresNote: v.requiresNote });
     },
     onSuccess: (res) => onSaved(res.data),
     onReload: async () => {
       if (props.mode !== 'edit') return;
-      latest.current = await props.reload();
+      const fresh = await props.reload();
+      rebase(fresh);
+      return codeValuesOf(fresh);
     },
   });
+
+  if (!form.dirty) follow();
+  const applied = useRef(value?.version);
+  const resync = form.rebase;
+  useEffect(() => {
+    if (form.dirty || applied.current === basis?.version) return;
+    applied.current = basis?.version;
+    resync(codeValuesOf(basis));
+  }, [form.dirty, basis, resync]);
 
   return (
     <ModalForm
@@ -330,6 +342,7 @@ function CodeValueModal(props: ModalProps) {
         return del && props.mode === 'edit' ? <ActionButton action={del} onAction={() => props.onAction('delete')} /> : undefined;
       })()}
     >
+      {detail.error && <ErrorBanner display={describeError(detail.error)} />}
       <TextField name="code" label="코드" required maxLength={64} disabled={locked} autoFocus hint="그룹 안에서 겹치지 않는 값입니다." />
       <TextField name="label" label="표시명" required maxLength={100} />
       <TextField name="sortOrder" label="순서" required inputMode="text" maxLength={9} validate={intOrNull} hint="작은 숫자가 먼저 보입니다." />

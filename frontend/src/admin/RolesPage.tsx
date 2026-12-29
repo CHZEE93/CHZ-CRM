@@ -8,6 +8,7 @@
  *   저장        `update-permissions`가 허용할 때 전체 교체(If-Match). 저장 전 변경 요약, 넓히는 변경이 있으면 확인 창
  *   상태·복원    `deactivate`·`reactivate`·`restore-defaults` — `RoleActionDialog`
  */
+import { OwnershipWarningBanner, warningsOf, type Warnings } from './OwnershipWarnings';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
@@ -18,9 +19,12 @@ import { detailQuery, queryKeys } from '../api/query';
 import { useAuthOptional } from '../auth/AuthProvider';
 import { useApi } from '../customer/api';
 import { ActionButton, collapseBlockedPair, resolveActions, withoutRedundantToggle, type ActionSpec } from '../detail/actions';
-import { ConfirmDialog, DISCARD_TEXT, ErrorBanner, LeaveGuard, ModalForm, TextField, useAppForm, useModalFlow, validationSummary } from '../forms';
+import { ConfirmDialog, DISCARD_TEXT, ErrorBanner, LeaveGuard, ModalForm, TextField, useAppForm, useModalFlow, useReloadLock, validationSummary } from '../forms';
 import { lookupKeys } from '../lookups/queries';
 import { ForbiddenState } from '../pages/states';
+import { InputLostLine } from '../forms/InputLostLine';
+import { sendingFor } from '../api/session';
+import { useInputLost } from '../forms/unsaved';
 import type { FocusTarget } from '../ui/focus';
 import { EmptyContent, ErrorContent, LoadingBox, stateAttrs } from '../ui/states';
 import { useToast } from '../ui/toast';
@@ -29,13 +33,14 @@ import { trimmedTooLong } from './names';
 import { RoleActionDialog } from './RoleActionDialog';
 import { ChangeList, WidenedNotice } from './RoleChanges';
 import { ROLES_TEXT, names, roleErrorDisplay, withReason } from './roleText';
-import { permissionLabel, resourceLabel, resourceOf } from './permissionLabels';
+import { resourceLabel, resourceOf } from './permissionLabels';
 import {
   NONE_LABEL,
   boundOf,
   changedRows,
   effectiveOf,
   grantsText,
+  labelsOf,
   prepareCopyRole,
   prepareRenameRole,
   putPermissions,
@@ -48,6 +53,7 @@ import {
   type Bound,
   type Cascade,
   type Changes,
+  type LabelOf,
   type PermissionRow,
   type RoleAction,
   type RoleDetail,
@@ -104,6 +110,7 @@ function Roles({ api, roles }: { api: ApiClient; roles: readonly RoleSummary[] }
   const id = sp.get('role') ?? roles[0]?.id ?? null;
   const detail = useQuery({ ...detailQuery<RoleDetail>(api, ROLES_RESOURCE, id ?? ''), enabled: !!id });
   const flow = useModalFlow<'copy'>();
+  const inputLost = useInputLost(); // 편집하던 역할이 없어지거나 볼 수 없게 됐을 때(screen-spec §10)
   const [source, setSource] = useState<RoleDetail | null>(null);
   // 복사 성공: 새 역할의 편집표가 그려지면 그 이름으로
   const settle = useSettleFocus({ open: flow.key !== null, version: detail.data?.data.id, find: () => document.getElementById('role-name') });
@@ -136,9 +143,16 @@ function Roles({ api, roles }: { api: ApiClient; roles: readonly RoleSummary[] }
         {!id ? null : !detail.data ? (
           <section className="p-card c-rec-main" aria-label="권한" {...stateAttrs(detail.isError ? 'error' : 'loading', 'role-detail')}>
             {isApiErrorOf(detail.error, 'forbidden') ? (
-              <ForbiddenState traceId={describeError(detail.error).traceId ?? undefined} />
+              <ForbiddenState traceId={describeError(detail.error).traceId ?? undefined} inputLost={inputLost} />
             ) : detail.isError ? (
-              <ErrorContent error={detail.error} title="역할을 불러오지 못했습니다." onRetry={() => void detail.refetch()} />
+              <>
+                <ErrorContent error={detail.error} title="역할을 불러오지 못했습니다." onRetry={() => void detail.refetch()} />
+                {inputLost && flow.key === null && (
+                  <p className="c-latest-note">
+                    <InputLostLine />
+                  </p>
+                )}
+              </>
             ) : (
               <LoadingBox text="역할을 불러오고 있습니다…" />
             )}
@@ -201,24 +215,32 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
   const flow = useModalFlow<'rename' | 'widen' | 'guard' | RoleAction>();
   const [asked, setAsked] = useState<RoleAction>('deactivate');
   const [draft, setDraft] = useState<Draft | null>(null);
+  /** 화면 안 권한 편집의 입력 묶음(forms/unsaved) */
+  const [bundle] = useState(() => ({}));
   const [busy, setBusy] = useState(false);
   const inflight = useRef(false);
+  const lock = useReloadLock();
+  /** 불러오는 동안 고른 권한 — 되돌려 골랐어도 고친 것으로 남긴다 */
+  const pickedMeanwhile = useRef<Record<string, string> | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [rowErrors, setRowErrors] = useState<Readonly<Record<string, string>>>({});
   const [reloaded, setReloaded] = useState(false);
   const [failures, setFailures] = useState(0);
+  /** 저장·복원 응답의 담당자 경고(P7 §6). 역할을 옮기면 이 패널이 새로 만들어져 사라진다 */
+  const [warnings, setWarnings] = useState<Warnings | null>(null);
   // 보이는 변경이 있는 동안에만 고치기 시작한 때의 값을 붙든다
   const held = !!draft && changedRows(draft.base.permissions, effectiveOf(draft.base.permissions, draft.picked).changes).length > 0;
   const view = held ? draft!.base : role;
   const picked: Changes = draft?.picked ?? {};
   const rows = view.permissions;
   const { changes, cascaded } = effectiveOf(rows, picked);
+  const labelOf = labelsOf(rows);
   const cascadeList = Object.entries(cascaded);
-  const [announcement, resetAnnouncement] = useCascadeAnnouncement(cascadeList.length ? `함께 바뀐 권한: ${cascadeList.map(([p, c]) => `${permissionLabel(p)} ${c.to === '' ? '빠짐' : '좁아짐'}`).join(', ')}.` : '');
+  const [announcement, resetAnnouncement] = useCascadeAnnouncement(cascadeList.length ? `함께 바뀐 권한: ${cascadeList.map(([p, c]) => `${labelOf(p)} ${c.to === '' ? '빠짐' : '좁아짐'}`).join(', ')}.` : '');
   const changed = changedRows(rows, changes);
   const widened = widenedRows(rows, changes);
   const dirty = changed.length > 0;
-  const mismatched = changed.length === 0 ? [] : rows.filter((r) => r.editable && mismatchOf(r, boundOf(r, rows, changes), changes));
+  const mismatched = changed.length === 0 ? [] : rows.filter((r) => r.editable && mismatchOf(r, boundOf(r, rows, changes), changes, labelOf));
 
   // 성공 뒤: 반대 전환 버튼이 생겼으면 그리로, 아니면 역할 이름
   const next = useRef<string>('');
@@ -228,6 +250,8 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
   const resolved = resolveActions(SPECS, withoutRedundantToggle(role.availableActions, ['deactivate', 'reactivate']));
   const save = resolved.primary ? withReason(resolved.primary, role.assignedCount) : null;
   const canEdit = !!save?.enabled;
+  // 저장하지 않은 변경이 있으면 다시 읽은 응답에서 수정 행위가 빠져도 편집 표·저장 줄을 남긴다 — 거절을 그 자리에 보인다(QA2-P7-09)
+  const editing = canEdit || held;
   const { actions: headActions, blocked } = collapseBlockedPair(
     resolved.secondary.map((a) => withReason(a, role.assignedCount)).map((a) => (dirty && a.enabled && !ROLE_ACTIONS.includes(a.action) ? { ...a, enabled: false, reason: ROLES_TEXT.dirty } : a)),
     ['deactivate', 'reactivate'],
@@ -257,6 +281,7 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
     const next: Record<string, string> = { ...picked };
     if (sameAsServer(row, value)) delete next[row.permission];
     else next[row.permission] = value;
+    if (pickedMeanwhile.current) pickedMeanwhile.current[row.permission] = value;
     setDraft(Object.keys(next).length ? { base: view, picked: next } : null);
     setReloaded(false);
     const after = effectiveOf(rows, next).changes;
@@ -276,25 +301,37 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
 
   /** 412: 입력은 두고 최신 값을 비교 기준·If-Match로 바꾼다 */
   const reload = () =>
-    void latest()
-      .then((fresh) => {
-        setDraft(draft ? { base: fresh, picked } : null);
+    lock.run(async () => {
+      const touched: Record<string, string> = {};
+      pickedMeanwhile.current = touched;
+      try {
+        const fresh = await latest();
+        setDraft((now) => {
+          const kept = { ...now?.picked, ...touched };
+          return Object.keys(kept).length ? { base: fresh, picked: kept } : null;
+        });
         clearErrors();
         setReloaded(true);
         flow.close();
-      })
-      .catch((e: unknown) => setError(e));
+      } catch (e) {
+        setError(e);
+      } finally {
+        pickedMeanwhile.current = null;
+      }
+    });
 
   const submit = async () => {
-    if (inflight.current || !dirty) return;
+    if (inflight.current || lock.locked.current || !dirty) return;
     inflight.current = true;
     setBusy(true);
     clearErrors();
     setReloaded(false);
+    setWarnings(null);
     const body = replacementOf(rows, changes);
     try {
-      const res = await putPermissions(api, view, body);
+      const res = await sendingFor(bundle, () => putPermissions(api, view, body));
       qc.setQueryData(queryKeys.detail(ROLES_RESOURCE, view.id), res);
+      setWarnings(warningsOf(res.data));
       setDraft(null);
       resetAnnouncement();
       refreshRoleData(qc);
@@ -357,6 +394,7 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
             {a.reason}
           </p>
         ))}
+      {warnings && <OwnershipWarningBanner warnings={warnings} onClose={() => setWarnings(null)} />}
       {/* 낭독용(늘 있는 영역) — 눈으로 보는 목록은 아래 */}
       <p className="c-sr" role="status" data-slot="cascade-announce">
         {announcement}
@@ -369,7 +407,7 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
           <ul className="c-banner-list">
             {cascadeList.map(([p, c]) => (
               <li key={p}>
-                {permissionLabel(p)}: {c.to === '' ? '빠짐' : `좁아짐 (${scopeLabel(c.from)} → ${scopeLabel(c.to)})`} — {names(c.by)} 때문
+                {labelOf(p)}: {c.to === '' ? '빠짐' : `좁아짐 (${scopeLabel(c.from)} → ${scopeLabel(c.to)})`} — {names(c.by, labelOf)} 때문
               </li>
             ))}
           </ul>
@@ -394,21 +432,21 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
                   </th>
                 </tr>
                 {g.map((r) => (
-                  <PermissionLine key={r.permission} row={r} rows={rows} changes={changes} picked={picked[r.permission] !== undefined} cascade={cascaded[r.permission]} editable={canEdit && r.editable} disabled={busy} error={rowErrors[r.permission]} onChange={(v) => setScope(r, v)} />
+                  <PermissionLine key={r.permission} row={r} rows={rows} changes={changes} picked={picked[r.permission] !== undefined} cascade={cascaded[r.permission]} editable={editing && r.editable} disabled={busy} error={rowErrors[r.permission]} onChange={(v) => setScope(r, v)} />
                 ))}
               </tbody>
             ))}
           </table>
         </div>
       )}
-      {save && (
+      {(save || held) && (
         <div className="c-gridbody-pad" data-slot="role-save-area">
           {display && (
             <ErrorBanner
               display={display}
               summary={display.code === 'VALIDATION_ERROR' ? validationSummary(display.fieldMessages.length) : undefined}
               extra={unplaced}
-              actions={display.kind === 'versionConflict' ? [{ key: 'reload', label: '최신 내용 불러오기', onClick: reload }] : undefined}
+              actions={display.kind === 'versionConflict' ? [{ key: 'reload', label: '최신 내용 불러오기', onClick: () => void reload() }] : undefined}
             />
           )}
           {reloaded && (
@@ -419,7 +457,7 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
           {dirty && (
             <div data-slot="change-summary">
               <h3 className="c-perm-h">변경 요약 {changed.length}건</h3>
-              <ChangeList rows={changed.filter((r) => !cascaded[r.permission])} changes={changes} />
+              <ChangeList labelOf={labelOf} rows={changed.filter((r) => !cascaded[r.permission])} changes={changes} />
               {CASCADE_GROUPS.map((g) => {
                 const list = changed.filter((r) => cascaded[r.permission] && (changes[r.permission] === '') === g.removed);
                 return list.length === 0 ? null : (
@@ -427,7 +465,7 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
                     <h4 className="c-perm-h">
                       {g.title} {list.length}건
                     </h4>
-                    <ChangeList rows={list} changes={changes} cascaded={cascaded} />
+                    <ChangeList labelOf={labelOf} rows={list} changes={changes} cascaded={cascaded} />
                   </div>
                 );
               })}
@@ -445,30 +483,32 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
                 되돌리기
               </button>
             )}
-            <button
-              className="p-btn primary"
-              type="button"
-              data-action="update-permissions"
-              disabled={busy || (canEdit && !dirty)}
-              aria-disabled={!canEdit || undefined}
-              title={canEdit ? (dirty ? undefined : '변경한 내용이 없습니다.') : (save.reason ?? undefined)}
-              onClick={() => {
-                if (canEdit) onSave();
-              }}
-            >
-              {busy ? (
-                <>
-                  <span className="c-spin" aria-hidden="true" /> 저장 중…
-                </>
-              ) : (
-                save.label
-              )}
-            </button>
+            {save && (
+              <button
+                className="p-btn primary"
+                type="button"
+                data-action="update-permissions"
+                disabled={busy || lock.reloading || (canEdit && !dirty)}
+                aria-disabled={!canEdit || undefined}
+                title={canEdit ? (dirty ? undefined : '변경한 내용이 없습니다.') : (save.reason ?? undefined)}
+                onClick={() => {
+                  if (canEdit) onSave();
+                }}
+              >
+                {busy ? (
+                  <>
+                    <span className="c-spin" aria-hidden="true" /> 저장 중…
+                  </>
+                ) : (
+                  save.label
+                )}
+              </button>
+            )}
           </div>
         </div>
       )}
       {/* 라우터의 이탈 확인은 하나만 걸 수 있다 — 고친 것이 있을 때만 건다(그때는 입력 창이 열리지 않는다) */}
-      {dirty && <LeaveGuard when />}
+      {dirty && <LeaveGuard when bundle={bundle} />}
 
       {flow.key === 'widen' && (
         <ConfirmDialog
@@ -518,6 +558,7 @@ function RolePanel({ api, role, onCopy }: { api: ApiClient; role: RoleDetail; on
             clearErrors();
             refreshRoleData(qc);
             void auth?.refresh().catch(() => undefined);
+            setWarnings(warningsOf(res.data));
             // 이미 기본값이면 version이 그대로다 — 연 버튼이 남아 있으므로 거기로 돌아간다
             if (res.data.version === before) flow.close();
             else {
@@ -570,15 +611,16 @@ function groupsOf(rows: readonly PermissionRow[]): PermissionRow[][] {
 }
 
 /** 지금 선택이 묶인 범위 밖이면 무엇이 왜 맞지 않는지 */
-function mismatchOf(row: PermissionRow, bound: Bound | null, changes: Changes): string | null {
+function mismatchOf(row: PermissionRow, bound: Bound | null, changes: Changes, labelOf: LabelOf): string | null {
   if (!bound || scopesOf(row, changes).every(bound.allows)) return null;
-  if (bound.limit === null) return `${names(bound.by)} 권한(전체 보기)이 없어 줄 수 없습니다. 해제하거나 ${names(bound.by)} 권한을 먼저 주세요.`;
-  if (bound.mode === 'SAME') return `${names(bound.by)} 범위(${scopeLabel(bound.limit)})와 같아야 합니다. 범위를 바꿔 주세요.`;
-  return `${names(bound.by)} 범위(${scopeLabel(bound.limit)})보다 넓습니다. 범위를 바꿔 주세요.`;
+  if (bound.limit === null) return `${names(bound.by, labelOf)} 권한(전체 보기)이 없어 줄 수 없습니다. 해제하거나 ${names(bound.by, labelOf)} 권한을 먼저 주세요.`;
+  if (bound.mode === 'SAME') return `${names(bound.by, labelOf)} 범위(${scopeLabel(bound.limit)})와 같아야 합니다. 범위를 바꿔 주세요.`;
+  return `${names(bound.by, labelOf)} 범위(${scopeLabel(bound.limit)})보다 넓습니다. 범위를 바꿔 주세요.`;
 }
 
 function PermissionLine({ row, rows, changes, picked, cascade, editable, disabled, error, onChange }: { row: PermissionRow; rows: readonly PermissionRow[]; changes: Changes; picked: boolean; cascade: Cascade | undefined; editable: boolean; disabled: boolean; error: string | undefined; onChange: (value: string) => void }) {
-  const name = permissionLabel(row.permission);
+  const labelOf = labelsOf(rows);
+  const name = row.label;
   const noteId = `perm-note-${row.permission}`;
   const bound = editable ? boundOf(row, rows, changes) : null;
   const current = scopesOf(row, changes);
@@ -586,22 +628,22 @@ function PermissionLine({ row, rows, changes, picked, cascade, editable, disable
   const allowed = row.allowedScopes.filter((s) => !bound || bound.allows(s));
   // 지금 값이 선택지 밖이어도 조용히 바꾸지 않고 그대로 보인다
   const options: string[] = value && !(allowed as string[]).includes(value) ? [...allowed, value] : allowed;
-  const mismatch = editable ? mismatchOf(row, bound, changes) : null;
+  const mismatch = editable ? mismatchOf(row, bound, changes, labelOf) : null;
   // 고를 것도 해제할 것도 없는 행. 직접 고친 행은 잠그지 않는다(초점 유지)
   const unselectable = options.length === 0 && !picked;
   const limited =
     !mismatch && bound && allowed.length < row.allowedScopes.length
       ? bound.limit === null
-        ? `${names(bound.by)} 권한(전체 보기)이 없어 줄 수 없습니다.`
-        : `${names(bound.by)} 범위(${scopeLabel(bound.limit)})에 맞는 선택지만 보입니다.`
+        ? `${names(bound.by, labelOf)} 권한(전체 보기)이 없어 줄 수 없습니다.`
+        : `${names(bound.by, labelOf)} 범위(${scopeLabel(bound.limit)})에 맞는 선택지만 보입니다.`
       : null;
-  const together = cascade ? `${names(cascade.by)} 때문에 함께 ${cascade.to === '' ? '빠집니다' : '좁아졌습니다'}.` : null;
+  const together = cascade ? `${names(cascade.by, labelOf)} 때문에 함께 ${cascade.to === '' ? '빠집니다' : '좁아졌습니다'}.` : null;
   const locked = !row.editable ? row.lockedMessage : null;
   const notes = [row.notice, together, mismatch, error, limited, locked].filter(Boolean);
   return (
     <tr data-permission={row.permission} data-changed={changes[row.permission] !== undefined || undefined} data-cascaded={cascade ? (cascade.to === '' ? 'removed' : 'narrowed') : undefined}>
       <td>
-        <b>{name}</b> {name !== row.permission && <span className="p-hint">{row.permission}</span>}
+        <b>{name}</b>
         {notes.length > 0 && (
           <div id={noteId}>
             {row.notice && (
@@ -686,19 +728,18 @@ function CopyModal({ api, source, onClose, returnFocus, onSaved }: { api: ApiCli
 function RenameModal({ api, role, latest, onClose, returnFocus, onSaved }: { api: ApiClient; role: RoleDetail; latest: () => Promise<RoleDetail>; onClose: () => void; returnFocus?: FocusTarget | null; onSaved: (res: Awaited<ReturnType<ReturnType<typeof prepareRenameRole>['send']>>) => void }) {
   // If-Match는 창을 연 때의 버전 — 412 뒤 `최신 내용 불러오기`를 눌러야 새 버전을 쓴다(입력은 그대로)
   const base = useRef(role);
-  const [current, setCurrent] = useState(role.name);
   const form = useAppForm<{ name: string }, RoleDetail>({
     defaultValues: { name: role.name },
     prepare: (v) => prepareRenameRole(api, base.current, v.name.trim()),
     onSuccess: onSaved,
     onReload: async () => {
       base.current = await latest();
-      setCurrent(base.current.name);
+      return { name: base.current.name };
     },
   });
   const name = form.methods.watch('name');
   return (
-    <ModalForm form={form} title="역할 이름을 바꿉니다." submitLabel="저장" pendingLabel="저장 중…" onClose={onClose} returnFocus={returnFocus} blockedReason={name.trim() === current ? '변경한 내용이 없습니다.' : null}>
+    <ModalForm form={form} title="역할 이름을 바꿉니다." submitLabel="저장" pendingLabel="저장 중…" onClose={onClose} returnFocus={returnFocus} blockedReason={name.trim() === form.baseline.name ? '변경한 내용이 없습니다.' : null}>
       <TextField name="name" label="역할 이름" required validate={nameTooLong} autoFocus />
     </ModalForm>
   );

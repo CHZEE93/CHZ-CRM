@@ -7,10 +7,12 @@
  *
  *   CRM_LIVE_API=… CRM_LIVE_ADMIN_EMAIL=… CRM_LIVE_ADMIN_PASSWORD=… npx vitest run tests/live-roles.test.ts
  */
+import { READ_END_WORDS, WRITE_ACTIONS, endWord } from '../src/auth/writeActions';
 import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { prepareCopyRole, prepareRenameRole, prepareRoleAction, putPermissions, effectiveOf, replacementOf, type RoleDetail, type RoleSummary } from '../src/admin/roles';
 import type { AdminRoleList, AdminUserOut, MeOut } from '../src/api/generated';
+import { permissionLabel } from '../src/admin/permissionLabels';
 import { PERMISSION_CATALOG } from '../src/auth/permissionCatalog';
 import { liveClient, liveSignIn } from './helpers/liveClient';
 import { failure, fieldsOf, tagOf } from './helpers/liveRecords';
@@ -67,14 +69,20 @@ describe.skipIf(!base || !adminEmail || !adminPassword)('실제 백엔드 — �
   it('편집표: 권한 목록 전체가 표 순서, 행의 필드, ETag = version', async () => {
     const res = await admin.api.get<RoleDetail>(`/admin/roles/${byCode('SALES_REP').id}`);
     expect(res.data.permissions.map((p) => p.permission)).toEqual([...PERMISSION_CATALOG]);
+    // 권한 키의 끝 낱말은 화면의 행위 동사 목록이나 read·manage·approve 중 하나다(tests/write-actions.test.ts와 같은 기준 — ci.sh의 frontend 이미지에는 backend/src가 없어 여기서 실서버로 본다)
+    expect(res.data.permissions.map((p) => p.permission).filter((k) => !WRITE_ACTIONS.has(endWord(k)) && !READ_END_WORDS.has(endWord(k)))).toEqual([]);
     for (const p of res.data.permissions) {
-      expect(Object.keys(p).sort()).toEqual(['allowedScopes', 'defaultGrants', 'editable', 'grants', 'lockedMessage', 'lockedReason', 'notice', 'permission', 'scopeBoundBy', 'scopeBoundMode']);
+      expect(Object.keys(p).sort()).toEqual(['allowedScopes', 'defaultGrants', 'editable', 'grants', 'label', 'lockedMessage', 'lockedReason', 'notice', 'permission', 'scopeBoundBy', 'scopeBoundMode']);
       expect(Array.isArray(p.scopeBoundBy)).toBe(true);
       expect(Array.isArray(p.defaultGrants)).toBe(true); // 복원 대상 시스템 역할
       expect(p.editable ? p.lockedMessage : typeof p.lockedMessage).toBe(p.editable ? null : 'string');
     }
+    // 감사 화면은 화면의 표(permissionLabels.ts)로 이름을 그린다 — 서버의 label과 글자 그대로 같아야 하고, 표에 없는 권한이 있으면 안 된다(PM 결정 2026-12-27)
+    const rows = res.data.permissions;
+    expect(rows.filter((p) => permissionLabel(p.permission) === p.permission).map((p) => p.permission)).toEqual([]);
+    expect(rows.map((p) => [p.permission, permissionLabel(p.permission)])).toEqual(rows.map((p) => [p.permission, p.label]));
     // 안내가 붙는 행은 연동 요청 조회 하나
-    expect(res.data.permissions.filter((p) => p.notice !== null).map((p) => [p.permission, p.notice])).toEqual([['integration.read', '회사 전체 연동 요청의 견적 내용(고객, 금액, 단가)이 보입니다.']]);
+    expect(res.data.permissions.filter((p) => p.notice !== null).map((p) => [p.permission, p.notice])).toEqual([['integration.read', '기업 전체 연동 요청의 견적 내용(고객, 금액, 단가)이 보입니다.']]);
     const boundBy = (permission: string) => res.data.permissions.find((p) => p.permission === permission)!.scopeBoundBy;
     expect([boundBy('quotation.read'), boundBy('quotation.evidence.read'), boundBy('quotation.send')]).toEqual([['opportunity.read'], ['opportunity.read', 'quotation.read'], ['quotation.read']]);
     expect(res.version).toBe(res.data.version);

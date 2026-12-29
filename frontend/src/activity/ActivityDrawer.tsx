@@ -30,7 +30,7 @@ export function ActivityDrawer({ item, context, onClose, onEdit }: { item: Activ
   // 단건 응답은 어느 레코드의 타임라인에서 열었는지 모른다 — `fromLead`는 목록 항목의 값을 이어 쓴다
   const a: ActivityItem = detail ? { ...detail, fromLead: detail.fromLead || item.fromLead } : item;
   const update = detail?.availableActions.find((x) => x.action === 'update');
-  const links = linksOf(a).filter((l) => canAny(user, [l.perm]));
+  const links = linksOf(a).filter((l) => !l.to || canAny(user, [l.perm]));
   void context; // 서랍은 연결 대상을 모두 보여 준다(자기 레코드 포함 — 어디에 붙은 활동인지 한눈에)
 
   // 없어졌거나 볼 수 없게 된 활동은 목록에서 가져온 값도 보이지 않는다
@@ -89,7 +89,7 @@ export function ActivityDrawer({ item, context, onClose, onEdit }: { item: Activ
                   {links.map((l, i) => (
                     <span key={l.key}>
                       {i > 0 && ' · '}
-                      {l.noun} <Link className="p-link" to={l.to}>{l.text}</Link>
+                      {l.noun} {l.to ? <Link className="p-link" to={l.to}>{l.text}</Link> : l.text}
                     </span>
                   ))}
                 </span>

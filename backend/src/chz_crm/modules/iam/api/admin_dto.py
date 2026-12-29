@@ -77,6 +77,8 @@ class RolePermissionRowOut(ApiModel):
 
     #: `<resource>.<action>`(api §3.2). 열거형이 아니라 문자열
     permission: str
+    #: 권한의 사람이 읽는 이름(v1.0.33). 모든 행에 값이 있다 — 표시용이며 판단은 `permission`으로 한다
+    label: str
     #: 이 역할의 현재 값. 비어 있으면 권한 없음. `account.read`·`contact.read`만 범위가 둘일 수 있다(O + S)
     grants: list[RoleGrantOut]
     #: 권한 교체 요청에 쓸 수 있는 범위. `catalog.*`·`integration.*`는 COMPANY만. 편집할 수 없는 권한은 빈 배열
@@ -112,6 +114,35 @@ class AdminRoleDetailOut(AdminRoleOut):
 
     permissions: list[RolePermissionRowOut]
     available_actions: list[AvailableAction]
+
+
+#: 담당자 경고 배열 상한(P7 §6-1)
+OWNERSHIP_WARNINGS_LIMIT = 50
+
+
+class OwnershipWarningOut(ApiModel):
+    """이 변경 뒤 본인이 읽을 수 없는 종류의 열린 거래를 담당한 사람(v1.0.36, P7 §6-1, 오너 C-8 — 경고만).
+
+    건수는 **변경 뒤 상태** 기준이다: 그 사람이 읽을 수 없는 종류(Lead = `lead.read` FULL 없음, 영업기회 =
+    `opportunity.read` FULL 없음)의 열린 건수를 실제로 센다(앞선 변경에서 이미 못 보게 된 종류도 센다). 계속 읽을 수
+    있는 종류는 0. 거래명은 싣지 않는다."""
+
+    user_id: UUID
+    display_name: str
+    #: 읽을 수 없는 열린 Lead(NEW·CONTACTING·QUALIFIED) 건수. Lead를 계속 읽을 수 있으면 0
+    open_leads: int
+    #: 읽을 수 없는 진행 중 영업기회(OPEN) 건수. 영업기회를 계속 읽을 수 있으면 0
+    open_opportunities: int
+
+
+class AdminRoleChangeOut(AdminRoleDetailOut):
+    """역할 권한 교체(`PUT /admin/roles/{id}/permissions`)·기본값 복원 응답 = 역할 단건 + 담당자 경고(v1.0.36, P7
+    §6-1). 경고 대상은 이 역할을 가진 활성 구성원이다. 바뀐 것이 없어도(version 그대로) 변경 뒤 상태로 계산한다."""
+
+    #: 두 건수 중 하나라도 1 이상인 사람만, displayName 오름차순(같으면 userId 오름차순), 최대 50명. 없으면 빈 배열
+    ownership_warnings: list[OwnershipWarningOut]
+    #: 기준을 만족하는 전체 사람 수(50명 상한 전). 없으면 0
+    ownership_warnings_total: int
 
 
 def _name_errors(data: Mapping[str, Any]) -> list[tuple[str, str, str]]:
@@ -190,6 +221,16 @@ class AdminUserOut(AdminUserItem):
     """단건·생성·수정·역할 배정·상태 전환 응답. `availableActions`: update·assign-roles·deactivate·reactivate."""
 
     available_actions: list[AvailableAction]
+
+
+class AdminUserRolesOut(AdminUserOut):
+    """역할 배정(`PUT /admin/users/{id}/roles`) 응답 = 사용자 단건 + 담당자 경고(v1.0.36). 경고 대상은 그 사용자 한
+    명뿐이다."""
+
+    #: 두 건수 중 하나라도 1 이상인 사람만, displayName 오름차순(같으면 userId 오름차순), 최대 50명. 없으면 빈 배열
+    ownership_warnings: list[OwnershipWarningOut]
+    #: 기준을 만족하는 전체 사람 수(50명 상한 전). 없으면 0
+    ownership_warnings_total: int
 
 
 class UserCreateIn(ApiRequest):

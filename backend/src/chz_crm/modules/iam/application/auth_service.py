@@ -37,9 +37,11 @@ from chz_crm.modules.iam.domain.auth import (
     SessionPolicy,
     SessionState,
     after_failure,
+    is_stale,
     mask_email,
     normalize_email,
     session_state,
+    unlocked,
 )
 from chz_crm.modules.iam.infrastructure import identity_repository as repo
 from chz_crm.modules.iam.infrastructure import passwords
@@ -48,6 +50,7 @@ from chz_crm.modules.iam.infrastructure.models import (
     INACTIVE,
     AppUser,
     CompanyMembership,
+    LoginThrottle,
     UserSession,
 )
 from chz_crm.modules.iam.public import (
@@ -225,9 +228,14 @@ def _apply_attempt(
         wait = math.ceil((state.locked_until - now).total_seconds())
         _purge(session, policy, now, key)
         return _Verdict(ok=False, reason=Reason.ACCOUNT_LOCKED, retry_after=max(1, wait))
-    if state.lock_expired(now):
-        state = CLEARED
-        event(EventType.ACCOUNT_UNLOCKED, Reason.LOCK_EXPIRED)
+    state, expired = _settle(throttle, policy, now)
+    if expired:
+        # 잠금 이벤트와 같은 이메일 키 + 계정이 있으면 로그인 성공 이벤트와 같은 기본 기업(기업별 조회에서 보이게)
+        event(
+            EventType.ACCOUNT_UNLOCKED,
+            Reason.LOCK_EXPIRED,
+            company_id=candidate.company_id if candidate is not None else None,
+        )
 
     reason: Reason | None = None
     user: AppUser | None = None
@@ -260,6 +268,23 @@ def _apply_attempt(
     event(EventType.LOGIN_SUCCEEDED, company_id=candidate.company_id)
     _purge(session, policy, now, key)
     return _Verdict(ok=True)
+
+
+def _settle(
+    throttle: LoginThrottle, policy: AuthPolicy, now: datetime
+) -> tuple[LockoutState, bool]:
+    """잠기지 않은 키 행의 지금 셀 상태(P7 §3-3·4). 끝난 잠금은 `locked_until`만 비우고 횟수는 둔다(해제 이벤트 대상이면
+    두 번째 값 True — 행을 비운 뒤라 같은 잠금의 해제 이벤트는 한 번만 남는다). 마지막 실패(`updated_at`) 뒤
+    `throttle_stale_after`(24시간)가 지났으면 0에서 다시 센다. `updated_at`은 실패 시각만 뜻하므로 건드리지 않는다."""
+    state = LockoutState(failed_count=throttle.failed_count, locked_until=throttle.locked_until)
+    expired = state.lock_expired(now)
+    if expired:
+        state = unlocked(state)
+        throttle.locked_until = None
+    if state.failed_count and is_stale(throttle.updated_at, now, policy.throttle_stale_after):
+        state = CLEARED
+        throttle.failed_count = 0
+    return state, expired
 
 
 def _purge(session: Session, policy: AuthPolicy, now: datetime, keep: str) -> None:
@@ -357,6 +382,8 @@ def _create_session(
             session_id=row.id,
             csrf_token_hash=row.csrf_token_hash,
             must_change_password=user is not None and user.must_change_password,
+            idle_expires_at=row.idle_expires_at,
+            absolute_expires_at=row.absolute_expires_at,
         )
 
     principal: Principal = database.unit_of_work(now=now, tenant=tenant).run(create)
@@ -416,6 +443,8 @@ def authenticate(
             session_id=row.id,
             csrf_token_hash=row.csrf_token_hash,
             must_change_password=user is not None and user.must_change_password,
+            idle_expires_at=row.idle_expires_at,
+            absolute_expires_at=row.absolute_expires_at,
         )
 
     result: Principal | _Rejection = database.unit_of_work(now=now, tenant=None).run(check)
@@ -514,23 +543,30 @@ def unlock_account(
     now: datetime,
     actor_user_id: UUID,
     settings: Settings,
+    company_id: UUID | None = None,
 ) -> bool:
-    """운영 관리자의 수동 잠금 해제(owner-decisions §6). 그 사용자 이메일 키의 실패 횟수·잠금을 지운다.
-    잠겨 있지 않으면 False. `settings`는 실패 제한 키(HMAC 비밀 키)를 얻는 데 쓴다.
+    """운영 관리자의 수동 잠금 해제(owner-decisions §6·§8 C-5, P7 §3). 그 사용자 이메일 키의 로그인 실패 횟수·잠금을
+    지운다(잠겨 있지 않아도 횟수는 0 — P7 §3-5 "초기화: 수동 해제"). 잠겨 있었을 때만 True와 보안 이벤트
+    `ACCOUNT_UNLOCKED`(사유 `MANUAL`, 행위자)를 남긴다. 비밀번호 변경 오입력 잠금(다른 키)은 건드리지 않는다.
+    `settings`는 실패 제한 키(HMAC 비밀 키)를 얻는 데 쓴다.
 
-    호출하는 쪽 트랜잭션(관리 행위)에서 부르고, 보안 이벤트도 같은 세션에 기록한다(행위가 롤백되면 함께 롤백).
-    사용자 관리 API는 이 Task 범위 밖이다.
+    이벤트는 잠금 이벤트(`ACCOUNT_LOCKED`)와 같은 이메일 키(`email_hmac`·`email_masked`)로 짝지어지고, `company_id`는
+    해제한 관리 행위의 기업이다(대상은 그 기업의 구성원 — 기업별 감사 조회에서 보이게, P7 검수 보완).
+
+    호출하는 쪽 트랜잭션(관리 행위 `POST /admin/users/{id}/actions/unlock-login`)에서 부르고, 보안 이벤트도 같은
+    세션에 기록한다(행위가 롤백되면 함께 롤백). 키 행을 잠근 뒤 판단하므로 같은 키의 로그인 시도와는 행 잠금 순서로
+    차례가 정해진다.
     """
     user = repo.get_user(session, user_id)
     if user is None:
         return False
-    key = tokens.login_key(policy_from_settings(settings).throttle_secret, user.email)
+    normalized = normalize_email(user.email)
+    key = tokens.login_key(policy_from_settings(settings).throttle_secret, normalized)
     throttle = repo.lock_throttle(session, key, now)
-    if not LockoutState(throttle.failed_count, throttle.locked_until).is_locked(now):
-        if throttle.failed_count == 0:
-            session.delete(throttle)  # 방금 만든 빈 행을 남기지 않는다
+    was_locked = LockoutState(throttle.failed_count, throttle.locked_until).is_locked(now)
+    session.delete(throttle)  # 횟수·잠금 초기화 = 행 삭제(방금 만든 빈 행도 남기지 않는다)
+    if not was_locked:
         return False
-    session.delete(throttle)
     _record(
         hooks,
         session,
@@ -538,11 +574,56 @@ def unlock_account(
             event_type=EventType.ACCOUNT_UNLOCKED,
             occurred_at=now,
             user_id=user_id,
+            company_id=company_id,
+            email_hmac=key,
+            email_masked=mask_email(normalized),
             reason=Reason.MANUAL,
             actor_user_id=actor_user_id,
         ),
     )
     return True
+
+
+def record_user_create_rejected(
+    database: Database,
+    hooks: HookRegistry,
+    settings: Settings,
+    *,
+    now: datetime,
+    company_id: UUID,
+    actor_user_id: UUID,
+    email: str,
+    client_ip: str | None,
+    reason: contracts.SecurityEventReason,
+) -> None:
+    """사용자 등록 거절 보안 이벤트 `USER_CREATE_REJECTED`(P7 §4·C-6, PM 판정). 등록 트랜잭션은 되돌아가므로 보조 풀의
+    독립 트랜잭션으로 쓴다. 이메일 원문 없이 HMAC(로그인 실패 제한 키와 같은 키·정규화)과 가린 이메일만 남기고,
+    기존 사용자(다른 기업일 수 있음)의 id는 남기지 않는다. 기록이 실패해도 응답은 바뀌지 않는다(로그만)."""
+    normalized = normalize_email(email)
+    event = contracts.SecurityEvent(
+        event_type=EventType.USER_CREATE_REJECTED,
+        occurred_at=now,
+        company_id=company_id,
+        actor_user_id=actor_user_id,
+        email_hmac=tokens.login_key(throttle_secret(settings), normalized),
+        email_masked=mask_email(normalized),
+        client_ip=client_ip,
+        reason=reason,
+    )
+    try:
+        database.unit_of_work(now=now, tenant=None, aux=True).run(
+            lambda s: _record(hooks, s, event)
+        )
+    except Exception:
+        ports.logger.exception(
+            "security event record failed",
+            extra={
+                "fields": {
+                    "event": "security_event.record_failed",
+                    "securityEventType": event.event_type.value,
+                }
+            },
+        )
 
 
 def reset_password_by_email(
@@ -736,11 +817,8 @@ def _check_current_password(
         event(EventType.PASSWORD_CHANGE_FAILED, Reason.ACCOUNT_LOCKED)
         _purge(session, policy, now, key)
         return _CurrentCheck(ok=False, retry_after=_locked_wait(state, now))
-    if state.lock_expired(now):
-        state = CLEARED
-        throttle.failed_count = 0
-        throttle.locked_until = None
-        throttle.updated_at = now
+    state, expired = _settle(throttle, policy, now)
+    if expired:
         event(EventType.ACCOUNT_UNLOCKED, Reason.LOCK_EXPIRED, detail=PASSWORD_CHANGE_SCOPE)
 
     user = repo.get_user(session, principal.user_id)
@@ -930,8 +1008,7 @@ def policy_from_settings(settings: Settings) -> AuthPolicy:
             absolute_timeout=timedelta(hours=settings.session_absolute_timeout_hours),
         ),
         lockout=LockoutPolicy(
-            max_failures=settings.login_max_failures,
-            lock_duration=timedelta(seconds=settings.login_lock_seconds),
+            steps=tuple((n, timedelta(seconds=s)) for n, s in settings.login_lock_steps)
         ),
         throttle_secret=throttle_secret(settings),
         throttle_stale_after=timedelta(hours=settings.login_throttle_stale_hours),

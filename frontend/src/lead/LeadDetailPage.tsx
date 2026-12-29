@@ -31,6 +31,8 @@ import { StageBar, type StageDef, type StageMoveRequest } from '../detail/StageB
 import { StageMoveDialogs } from '../detail/StageMoveDialogs';
 import { TabPanel, Tabs, useTabIds, useTabParam, type TabDef } from '../detail/Tabs';
 import { useModalFlow } from '../forms';
+import { useBasis } from '../forms/basis';
+import { useNarrowedView } from '../forms/narrowed';
 import { useRecordNav } from '../list/useRecordNav';
 import { RecordHeader } from '../shell/RecordHeader';
 import { useToast } from '../ui/toast';
@@ -92,9 +94,13 @@ function LeadView({ d, crumbs, recordNav }: { d: LeadDetail; crumbs: { label: st
   const tabs: TabDef[] = [...TABS, ...(canAny(me, [PERM.activityRead]) ? [{ id: 'activity', label: '활동', count: d.relatedCounts.activities }] : [])];
   const [tab, selectTab] = useTabParam(tabs);
   const flow = useModalFlow<Layer>();
+  useNarrowedView(d, flow.close);
   const settle = useSettleFocus({ open: flow.key !== null, version: d.version }); // 행위 성공으로 연 버튼이 사라질 때의 초점(ui/useSettleFocus)
   const [err, setErr] = useState<unknown>(null);
   const [move, setMove] = useState<StageMoveRequest | null>(null);
+  // 단계 이동 확인 창은 연 때의 Lead와 version으로만 보낸다
+  const { basis: moveTarget, follow } = useBasis(d);
+  if (!move) follow();
   const [moving, setMoving] = useState(false);
   const open = OPEN.includes(d.status);
   const find = (name: string) => d.availableActions.find((a) => a.action === name);
@@ -134,9 +140,9 @@ function LeadView({ d, crumbs, recordNav }: { d: LeadDetail; crumbs: { label: st
   const confirmMove = async (req: StageMoveRequest) => {
     setMoving(true);
     try {
-      await prepareMove(api, d, req.to.id as 'CONTACTING' | 'QUALIFIED').send();
+      await prepareMove(api, moveTarget, req.to.id as 'CONTACTING' | 'QUALIFIED').send();
       await qc.invalidateQueries({ queryKey: ['leads'] });
-      toast(LEAD_TEXT.moved(d.companyName, req.to.label));
+      toast(LEAD_TEXT.moved(moveTarget.companyName, req.to.label));
       setMove(null);
       setErr(null);
     } catch (e) {
