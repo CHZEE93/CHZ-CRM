@@ -1363,8 +1363,13 @@ async function shownAs(field, want) {
 async function reloadHeld(p, name) {
   let release;
   const gate = new Promise((r) => (release = r));
+  let caught;
+  const reading = new Promise((r) => (caught = r));
   const hold = async (route) => {
-    if (route.request().method() === 'GET') await gate;
+    if (route.request().method() === 'GET') {
+      caught();
+      await gate;
+    }
     await route.continue();
   };
   let writes = 0;
@@ -1375,10 +1380,11 @@ async function reloadHeld(p, name) {
   p.on('request', count);
   try {
     await p.getByRole('button', { name: RELOAD }).last().click();
-    await sleep(500);
+    await reading; // 다시 읽는 조회가 나가 붙잡혔다
     const disabled = await lastLayer(p).locator('[data-action="submit"]').isDisabled();
     await lastLayer(p).locator('form').evaluate((f) => f.requestSubmit());
-    await sleep(500);
+    // 저장이 나간다면 제출 처리 안에서 바로 나간다 — 화면이 두 번 그려질 때까지 왕복하면 요청 알림이 먼저 닿아 있다
+    await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     check(disabled && writes === 0, `${name}: 불러오는 동안 저장 버튼 ${disabled ? '잠김' : '켜짐'}, 제출 뒤 나간 저장 ${writes}건`);
   } finally {
     p.off('request', count);
@@ -1560,7 +1566,8 @@ async function userRolesRebased({ a, a2 }) {
         await others(u.id);
         await later();
         await backToWindow(a);
-        await sleep(4000);
+        // 다시 읽은 것이 화면에 닿은 것을 본 뒤에 판정한다(닿지 않으면 여기서 실패)
+        await lastLayer(a).getByText(/현재 역할:.*연동 운영자/).waitFor({ timeout: RESPONSE_MS });
         check(idle && (await save().isDisabled()) && (await roles(u.id)) === theirs, `${name}: 배경 재조회 전후 저장 잠김(${idle} → ${await save().isDisabled()}), 서버 ${await roles(u.id)}`);
         continue;
       }
@@ -1570,7 +1577,7 @@ async function userRolesRebased({ a, a2 }) {
       await reloadHeld(a, name);
       await reloaded();
       if (which === 'B') await box('SALES_MANAGER').uncheck();
-      await sleep(500);
+      await lastLayer(a).locator('[data-role="INTEGRATION_OPERATOR"] input:checked').waitFor({ timeout: RESPONSE_MS });
       const shown = await box('INTEGRATION_OPERATOR').isChecked();
       check(first.status() === 412 && shown && (await save().isDisabled()) && (await roles(u.id)) === theirs, `${name}: ${first.status()} → 불러온 뒤 남이 더한 역할 ${shown ? '체크' : '해제'}, 저장 ${(await save().isDisabled()) ? '잠김' : '켜짐'}, 서버 ${await roles(u.id)}`);
       if (which === 'B') {

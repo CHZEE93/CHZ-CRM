@@ -182,7 +182,8 @@ export function UserRolesModal({ api, user, reload, onClose, returnFocus, onSave
     prepare: (v) => prepareAssignRoles(api, latest.current, sendableRoles(v.roles, choices.data)),
     onSuccess: (res) => onSaved(res.data),
     onReload: async () => {
-      const fresh = await reload();
+      // 선택지(꺼짐 여부·새 역할)도 함께 읽는다 — 옛 선택지로 거르면 체크 칸과 보내는 값이 갈린다. 하나라도 못 읽으면 아무것도 바꾸지 않는다
+      const [fresh] = await Promise.all([reload(), choices.refetch({ throwOnError: true })]);
       if (!fresh) return;
       latest.current = fresh;
       return { roles: [...fresh.roles] };

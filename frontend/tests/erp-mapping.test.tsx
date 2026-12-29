@@ -3,7 +3,7 @@
  * P6-FE-b ERP 매핑 점검 (screen-spec §9.4, api-conventions §10.2): 대상 전환 · 필터 · 정렬 · 페이지 · 등록·정정 · 412 · 422 · 404 · 403 ·
  * 읽기 전용 · 이중 제출 방지 · 연동 요청 서랍과의 캐시 연동. 응답은 계약 기준 가짜 응답 계층(scripts/mapping-fake.mjs) — 실서버 대조 아님.
  */
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createMappingFake, defaultMappings, TRACE, type MappingFake } from '../scripts/mapping-fake.mjs';
@@ -195,6 +195,42 @@ describe('등록·정정', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(puts(fake).map((p) => p.headers['if-match'])).toEqual(['"1001"', '"1002"']);
     expect(puts(fake)[0]!.headers['idempotency-key']).not.toBe(puts(fake)[1]!.headers['idempotency-key']);
+  });
+
+  // 대상을 찾는 조회가 끝난 뒤에도 목록 재조회를 기다리는 동안이 있다. 그때 version만 먼저 바뀌면 칸·비교 기준은 옛 값인 채 새 version이 된다
+  it('412 뒤 불러오기: `현재 값`·version은 목록 재조회까지 끝난 뒤 칸과 함께 바뀐다', async () => {
+    const u = user();
+    const fake = createMappingFake();
+    let gate: Promise<void> | null = null;
+    let waiting = 0;
+    renderAppAt('/admin/erp-mapping', async (r) => {
+      const url = new URL(r.url, 'http://x');
+      if (gate && r.method === 'GET' && url.pathname.endsWith('/integration/mappings') && url.searchParams.get('pageSize') !== '200') {
+        waiting += 1;
+        await gate;
+      }
+      return fake.handle(r);
+    }, OPERATOR);
+    await waitFor(() => expect(rows().length).toBeGreaterThan(0));
+    await u.click(rowButton('P-0001'));
+    const d = await dialog();
+    const uom = within(d).getByRole('textbox', { name: /동등 단위/ });
+    await u.clear(uom);
+    await u.type(uom, 'BOX');
+    fake.touch('p-1', { erpId: 'ERP-I-EA-5555' });
+    await u.click(within(d).getByRole('button', { name: '매핑 정정' }));
+    const reload = await within(d).findByRole('button', { name: '최신 내용 불러오기' });
+    let release = () => {};
+    gate = new Promise<void>((done) => (release = done));
+    await u.click(reload);
+    await waitFor(() => expect(waiting).toBeGreaterThan(0));
+    await act(() => new Promise<void>((r) => setTimeout(r, 0)));
+    expect(d.textContent, '아직 옛 값').toContain('현재 값 ERP-I-EA-0001');
+    expect(within(d).getByRole('textbox', { name: /대상 Item/ })).toHaveProperty('value', 'ERP-I-EA-0001');
+    release();
+    gate = null;
+    await waitFor(() => expect(d.textContent).toContain('현재 값 ERP-I-EA-5555'));
+    expect(within(d).getByRole('textbox', { name: /대상 Item/ })).toHaveProperty('value', 'ERP-I-EA-5555');
   });
 
   it.each([

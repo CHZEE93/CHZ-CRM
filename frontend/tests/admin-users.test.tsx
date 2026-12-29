@@ -782,6 +782,86 @@ describe('서버 역할 목록 (P6 FE-A1)', () => {
       expect(sent()[1]).toEqual(['SALES_REP']);
     });
 
+    // 선택지(꺼짐 여부·새 역할)도 불러올 때 다시 읽는다 — 체크 목록과 보내는 값이 같아야 한다
+    it('G. 열 때 꺼져 있던 역할을 남이 다시 켜면, 불러온 뒤 체크에 보이고 빠지지 않는다', async () => {
+      server.mode.roles = [...ROLES, OFF];
+      server.rows[2]!.roles = ['SALES_REP', 'CUSTOM_2'];
+      const { user, dlg } = await openRoles(3);
+      await waitFor(() => expect(dlg.querySelector('[data-slot="inactive-roles-notice"]')).toBeTruthy());
+      server.mode.roles = [...ROLES, { ...OFF, isActive: true }];
+      othersAdd();
+      await saveAndReload(user, dlg);
+      expect(box(dlg, '단기 지원').checked).toBe(true);
+      expect(box(dlg, '연동 운영자').checked).toBe(true);
+      expect(dlg.querySelector('[data-slot="inactive-roles-notice"]'), '빠진다는 안내가 없다').toBeNull();
+      expect(submitRoles(dlg).disabled, '보낼 것이 없다').toBe(true);
+      await user.click(box(dlg, '영업 관리자'));
+      await user.click(submitRoles(dlg));
+      await waitFor(() => expect(sent()).toHaveLength(2));
+      expect([...sent()[1]!].sort()).toEqual(['CUSTOM_2', 'INTEGRATION_OPERATOR', 'SALES_MANAGER', 'SALES_REP']);
+    });
+
+    it('H. 창을 연 뒤 새로 만든 역할을 남이 배정하면, 불러온 뒤 체크 칸에 보인다', async () => {
+      const { user, dlg } = await openRoles(3);
+      await waitFor(() => expect(box(dlg, '영업 관리자')).toBeTruthy());
+      await user.click(box(dlg, '영업 관리자'));
+      server.mode.roles = [...ROLES, CUSTOM];
+      server.rows[2]!.roles = ['SALES_REP', 'CUSTOM_1'];
+      server.rows[2]!.version += 1;
+      await saveAndReload(user, dlg);
+      // 내가 고친 목록이라 내 목록이 남는다. 새 역할은 선택지에 보인다
+      expect(box(dlg, '지역 영업').checked).toBe(false);
+      await user.click(box(dlg, '영업 관리자'));
+      await waitFor(() => expect(box(dlg, '지역 영업').checked, '고친 것을 되돌리면 최신 목록').toBe(true));
+      expect(submitRoles(dlg).disabled).toBe(true);
+    });
+
+    it('선택지를 읽지 못하면 불러오기 실패다: 목록·version이 그대로라 다시 저장하면 412', async () => {
+      const { user, dlg } = await openRoles(3);
+      await waitFor(() => expect(box(dlg, '영업 관리자')).toBeTruthy());
+      await user.click(box(dlg, '영업 관리자'));
+      othersAdd();
+      await user.click(submitRoles(dlg));
+      const reload = await within(dlg).findByRole('button', { name: '최신 내용 불러오기' });
+      server.mode.rolesFail = true;
+      await user.click(reload);
+      await waitFor(() => expect(submitRoles(dlg).disabled).toBe(false), { timeout: 4000 });
+      expect(within(dlg).getByRole('button', { name: '최신 내용 불러오기' }), '412 안내가 남는다').toBeTruthy();
+      expect(dlg.textContent).toContain('현재 역할: ');
+      server.mode.rolesFail = false;
+      await user.click(submitRoles(dlg));
+      await waitFor(() => expect(sent()).toHaveLength(2));
+      expect(calls('PUT', /roles/)[1]!.headers.get('If-Match')).toBe('"1"');
+    });
+
+    it('불러오는 동안의 잠금은 선택지를 다 읽을 때까지다', async () => {
+      const inner = server.fetch;
+      let gate: Promise<void> | null = null;
+      server.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (gate && String(input).includes('/admin/roles')) await gate;
+        return inner(input, init);
+      }) as typeof fetch;
+      const { user, dlg } = await openRoles(3);
+      await waitFor(() => expect(box(dlg, '영업 관리자')).toBeTruthy());
+      await user.click(box(dlg, '영업 관리자'));
+      othersAdd();
+      await user.click(submitRoles(dlg));
+      const reload = await within(dlg).findByRole('button', { name: '최신 내용 불러오기' });
+      let release = () => {};
+      gate = new Promise<void>((done) => (release = done));
+      const before = calls('GET', new RegExp(`/admin/users/${ID(3)}$`)).length;
+      await user.click(reload);
+      await waitFor(() => expect(calls('GET', new RegExp(`/admin/users/${ID(3)}$`)).length).toBeGreaterThan(before));
+      await act(() => new Promise<void>((r) => setTimeout(r, 0)));
+      expect(submitRoles(dlg).disabled, '선택지를 읽는 중').toBe(true);
+      release();
+      gate = null;
+      await waitFor(() => expect(submitRoles(dlg).disabled).toBe(false));
+      await user.click(submitRoles(dlg));
+      await waitFor(() => expect(sent()).toHaveLength(2));
+      expect(calls('PUT', /roles/)[1]!.headers.get('If-Match')).toBe('"2"');
+    });
+
     it('C. 배경 재조회로 사용자의 역할이 바뀌어도 저장이 저절로 켜지지 않는다. 그 뒤 고쳐 저장하면 412', async () => {
       const client = createQueryClient();
       const user = userEvent.setup();

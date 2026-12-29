@@ -161,6 +161,7 @@ export function describeReloadUntouched(surfaces: readonly ReloadSurface[]) {
       await pause(30);
       return shownValue(await find(s.field!.at));
     };
+    const reloadGone = () => waitFor(() => expect([...document.querySelectorAll('button')].filter((b) => b.textContent?.trim() === RELOAD), '불러오기가 끝났다').toHaveLength(0));
     /** 버튼과 Enter(폼 제출) — 둘 다 아무것도 보내지 않아야 한다 */
     const pressBoth = async () => {
       const button = document.querySelector<HTMLButtonElement>(CONFIRM) ?? scope().querySelector<HTMLButtonElement>(SUBMIT);
@@ -174,7 +175,8 @@ export function describeReloadUntouched(surfaces: readonly ReloadSurface[]) {
     if (variant === '불러오기 실패') {
       broken = true;
       fireEvent.click(reload);
-      await pause(200);
+      // 잠금이 풀릴 때까지(읽기가 실패로 끝날 때까지)
+      await waitFor(() => expect((document.querySelector<HTMLButtonElement>(CONFIRM) ?? scope().querySelector<HTMLButtonElement>(SUBMIT))?.disabled).toBe(false));
       broken = false;
       if (s.field && !s.mine.some(([at]) => at === s.field!.at)) expect(shownValue(document.querySelector<HTMLInputElement>(s.field.at)!), '실패하면 연 때의 값').toBe(opening);
       await submit();
@@ -186,7 +188,6 @@ export function describeReloadUntouched(surfaces: readonly ReloadSurface[]) {
       let release = () => {};
       gate = new Promise<void>((r) => (release = r));
       fireEvent.click(reload);
-      await pause(60);
       await pressBoth();
       // 확인 창이 떠 있으면 뒤의 칸은 손댈 수 없다
       const typing = !!s.field && !document.querySelector(CONFIRM);
@@ -194,7 +195,7 @@ export function describeReloadUntouched(surfaces: readonly ReloadSurface[]) {
       await pressBoth();
       await act(async () => release());
       gate = null;
-      await pause(300);
+      await reloadGone();
       await submit();
       await waitFor(() => expect(writes).toHaveLength(sentBefore + 1));
       expect(writes.at(-1)!.ifMatch, '불러온 뒤의 version').toBeGreaterThanOrEqual(OTHERS);
