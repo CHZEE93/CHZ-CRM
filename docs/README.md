@@ -1,6 +1,6 @@
 # CHZ CRM 설계 문서
 
-**버전 1.0 · 2026-11-30** · PHASE 0~1 설계 산출물(5개 Bot + PM)을 한 곳에 모은 문서 세트입니다.
+**버전 1.1 · 2026-12-30** · PHASE 0~1 설계 산출물을 모은 문서 세트에 PHASE 2~7의 설계·검수·매뉴얼 문서를 더했습니다. PHASE 7까지의 상태입니다.
 
 ## 오너 결정 출처
 
@@ -18,7 +18,13 @@
 | [master-prompt.md](project/master-prompt.md) | 오너 원문 마스터 프롬프트(2026-11-29) |
 | [integrated-plan.md](project/integrated-plan.md) | PHASE 0~1 통합 개발 계획 v1: 범위, Bot 간 조정, 오너 결정(§4), WBS, 위험 |
 | [phase2-execution-plan.md](project/phase2-execution-plan.md) | PHASE 2 Foundation 실행 계획: Task·순서·브랜치·병합 규칙·관문 |
-| [mvp-acceptance.md](project/mvp-acceptance.md) | PHASE 5 MVP 인수 안내: 실행·계정·기능·시나리오·품질 근거·한계·백로그 |
+| [phase3-execution-plan.md](project/phase3-execution-plan.md) | PHASE 3 수직 단위 실행 계획 |
+| [mvp-acceptance.md](project/mvp-acceptance.md) | PHASE 5 MVP 인수 안내: 실행·계정·기능·시나리오·품질 근거·한계 |
+| [backlog.md](project/backlog.md) | 남은 일의 정본(PHASE 7 완료 시점) |
+| [tasks/F-06b.md](project/tasks/F-06b.md) | Task 명세: F-06b |
+| [tasks/P6-roles-stages.md](project/tasks/P6-roles-stages.md) | PHASE 6 설계: 역할·권한 수정, 파이프라인 단계 관리 |
+| [tasks/P6-BE-A3-leak-survey.md](project/tasks/P6-BE-A3-leak-survey.md) | PHASE 6 권한 우회 노출 조사 |
+| [tasks/P7-security-usability.md](project/tasks/P7-security-usability.md) | PHASE 7 설계: 세션·로그인 보안과 사용성 보완 |
 
 ### requirements/: 요구사항 (Domain Expert)
 
@@ -48,6 +54,7 @@
 
 | 파일 | 설명 |
 |---|---|
+| [crm-layout-principles.md](ux/crm-layout-principles.md) | CRM 레이아웃 원칙(화면 관련 문서 중 우선) |
 | [design-system-mapping.md](ux/design-system-mapping.md) | 디자인 시스템(Web_Design_Pallet) → CRM 매핑 |
 | [ui-sitemap.md](ux/ui-sitemap.md) | UI 사이트맵·정보 구조 |
 | [screen-spec-draft.md](ux/screen-spec-draft.md) | 화면 명세(개정 2) |
@@ -62,6 +69,14 @@
 | [test-scenarios.md](qa/test-scenarios.md) | 업무 인수 시나리오 |
 | [test-plan.md](qa/test-plan.md) | MVP 검증 계획 |
 | [rtm-template.md](qa/rtm-template.md) | 요구사항 추적표(RTM) |
+| [scenarios/P6-roles-stages-qa.md](qa/scenarios/P6-roles-stages-qa.md) | PHASE 6 검수 시나리오 |
+| [scenarios/P7-security-usability-qa.md](qa/scenarios/P7-security-usability-qa.md) | PHASE 7 검수 시나리오 |
+| [reports/QA-P2-FE.md](qa/reports/QA-P2-FE.md) | PHASE 2 Frontend 검수 |
+| [reports/QA-P4-integration-day1.md](qa/reports/QA-P4-integration-day1.md) · [QA-P4-integration.md](qa/reports/QA-P4-integration.md) · [QA-P4-final-recheck.md](qa/reports/QA-P4-final-recheck.md) | PHASE 4 통합 검수·재검수 |
+| [reports/perf-p4.md](qa/reports/perf-p4.md) | PHASE 4 성능 점검 |
+| [reports/QA-P5-ui-a11y.md](qa/reports/QA-P5-ui-a11y.md) | PHASE 5 디자인·접근성 검수 |
+| [reports/QA-P6-roles-stages.md](qa/reports/QA-P6-roles-stages.md) | PHASE 6 검수 |
+| [reports/QA-P7-security-usability.md](qa/reports/QA-P7-security-usability.md) | PHASE 7 검수(실행 방법: [RUNBOOK](qa/reports/p7-security-usability/RUNBOOK.md)) |
 
 ### backend/: 구현 위험 (Backend)
 
@@ -69,6 +84,16 @@
 |---|---|
 | [backend-risk-review.md](backend/backend-risk-review.md) | Backend 구현 쟁점 검토(2차·3차, §10 오너 결정 반영 결과가 최종) |
 | [backend-risk-review-round1.md](backend/backend-risk-review-round1.md) | 1차 사전 검토 전문(R1~R17 선택지·트레이드오프). 원래 파일명은 backend-risk-review-v1.md |
+| [tech-facts-verification.md](backend/tech-facts-verification.md) · [tech-facts-transcript.md](backend/tech-facts-transcript.md) | 기술 사실 확인과 실행 기록 |
+| [rls-spike-report.md](backend/rls-spike-report.md) | RLS 스파이크 판정 |
+| [f09-boundaries-ci.md](backend/f09-boundaries-ci.md) | 모듈 경계·동기 훅·CI |
+| [review-checklist.md](backend/review-checklist.md) | 리뷰 체크리스트 |
+
+### manual/: 사용자 매뉴얼 (Frontend)
+
+| 파일 | 설명 |
+|---|---|
+| [README.md](manual/README.md) | 사용자 매뉴얼(v1.2) 원본과 다시 만드는 법. 원본은 [content/manual.yaml](manual/content/manual.yaml) |
 
 ## 이관 메모
 

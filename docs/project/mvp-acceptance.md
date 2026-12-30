@@ -133,7 +133,7 @@ cd frontend && npm ci && npm run dev        # Node 24 이상(package.json engine
   | 경로 | 상태 | 대신 쓰는 곳 |
   |---|---|---|
   | `/admin/roles` 역할·권한 | 자리 표시 | 역할은 고정 4종입니다. 역할 배정은 `/admin/users`에서 합니다 |
-  | `/admin/pipeline` 파이프라인 단계 | 자리 표시 | 단계 관리 화면은 백로그 4번(공통 코드 트리·단계 관리 화면)입니다 |
+  | `/admin/pipeline` 파이프라인 단계 | 자리 표시 | 단계 관리 화면은 인수 당시 백로그였습니다 |
   | `/admin/erp-mapping` ERP 매핑 점검 | 자리 표시 | 매핑 정정은 `/admin/integrations` 행 서랍에서 합니다 |
 
 - 위 세 경로를 뺀 표의 모든 경로와 `/settings`는 실제 화면이 연결돼 있습니다.
@@ -233,21 +233,9 @@ cd frontend && npm ci && npm run dev        # Node 24 이상(package.json engine
 
 ## 7. MVP 이후 백로그와 ERP 연계 기준 문서
 
-### 7-1. 백로그 (PM 목록)
+### 7-1. 백로그
 
-1. 실제 ERP 어댑터, 운영 결정(prod+http 시 api 일관성. OBS-1, PM item 136)
-2. 동시 사용자 확장(다중 프로세스·연결 풀·로그인 IP 제한 공유. perf-p4 §4.1, backend README)
-3. 견적 ERP 상태 자동 갱신
-4. 공통 코드 트리·단계 관리 화면(v9-fe-admin "만들지 않은 것") — 단계 관리는 PHASE 6에서 구현됨(2026-12-27 덧붙임, §3)
-5. 재개 시 소유자 지정(수용 예외) — Lead·영업기회 재개는 PHASE 7에서 구현됨(2026-12-28 덧붙임, P7 §7)
-6. 일괄 이관 요약 감사 노출(OBS-2, PM item 136)
-7. 다기업 이메일 노출(api-conventions §6.2) — PHASE 7에서 중립 문구·횟수 제한으로 완화(2026-12-28 덧붙임, P7 §4). 초대 방식은 하지 않음
-8. 감사 키 표기 통일(api-conventions v1.0.21 "`changes` 키 표기 결정 대기")
-9. 비밀번호 변경 누진 잠금 — PHASE 7에서 구현됨(2026-12-28 덧붙임, P7 §3)
-10. outbox DEAD 재처리 API
-11. 관리자 비밀번호 재설정 API(api-conventions §9: "관리자용 재설정 API는 없다(P1)")
-
-3·9·10번은 저장소 문서에 기록이 없습니다. 근거는 PM 결정(2026-12-12~13, PM item 136)입니다.
+남은 일은 [backlog.md](backlog.md) 한 곳에 정리합니다(2026-12-30). 인수 당시의 목록은 그 문서로 옮겼고, PHASE 6·7에서 끝난 항목은 뺐습니다.
 
 ### 7-2. 다음 시스템(ERP) 연계 기준 문서
 

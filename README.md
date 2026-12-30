@@ -3,7 +3,7 @@
 업종 중립 B2B CRM입니다. 범용 제조업 운영·시뮬레이션 플랫폼(CRM → ERP → MES/POP → WMS)의 첫 시스템입니다.
 
 - 저장소: <https://github.com/CHZEE93/CHZ-CRM>
-- 상태: **MVP 완료** — `main` `98ec9d4` (2026-12-16, PHASE 5 MVP 인수 병합, 오너 승인)
+- 상태: **PHASE 7 완료** — `main` `90c401d6` (2026-12-29, 보안·데이터 보완과 사용성 개선 + 사용자 매뉴얼 v1.2, 오너 승인)
 
 ## 목차
 
@@ -14,7 +14,7 @@
 5. [저장소 구조](#5-저장소-구조)
 6. [개발 흐름](#6-개발-흐름)
 7. [품질 현황](#7-품질-현황)
-8. [알려진 한계와 MVP 이후 로드맵](#8-알려진-한계와-mvp-이후-로드맵)
+8. [알려진 한계와 백로그](#8-알려진-한계와-백로그)
 9. [문서 링크 모음](#9-문서-링크-모음)
 
 ---
@@ -33,11 +33,13 @@ CHZ CRM은 여러 업종이 함께 쓸 수 있는 **B2B CRM 핵심 기능**을 �
 
 ### 상태
 
-| 항목 | 내용 |
-|---|---|
-| 단계 | PHASE 5 MVP 인수 완료 |
-| 기준 커밋 | `main` `98ec9d4` (2026-12-16) — develop `acdd9ed`을 main에 병합 |
-| 인수 안내 | [docs/project/mvp-acceptance.md](docs/project/mvp-acceptance.md) |
+| 단계 | `main` 병합 | 내용 |
+|---|---|---|
+| PHASE 5 MVP 인수 | `98ec9d4` (2026-12-16) | [MVP 인수 안내](docs/project/mvp-acceptance.md) |
+| PHASE 6 사용성 보완 | `5fbfa2bd` (2026-12-27) | 역할·권한 편집, 파이프라인 단계 관리, ERP 매핑 점검, 사용자 전환 보안 수정 — [P6 설계](docs/project/tasks/P6-roles-stages.md) |
+| PHASE 7 보안·사용성 | `90c401d6` (2026-12-29, = develop `0b196a02`) | 세션·로그인 보안, 저장하지 않은 입력 보호, 동시 수정 보호 — [P7 설계](docs/project/tasks/P7-security-usability.md) |
+
+사용법은 [사용자 매뉴얼](docs/manual/README.md)(v1.2), 남은 일은 [백로그](docs/project/backlog.md)에 있습니다.
 
 ### 비전
 
@@ -49,32 +51,38 @@ CRM → ERP → MES/POP → WMS 순으로 **독립 시스템**을 만들고 서�
 
 ### 2-1. 기능 단위
 
-이름은 [mvp-acceptance.md](docs/project/mvp-acceptance.md) §3 그대로입니다.
-
 | 단위 | 기능 | 화면 경로 |
 |---|---|---|
-| V1 고객 | 고객사·담당자·주소, 보관·재활성화, 중복 확인 | `/accounts`, `/accounts/:id`, `/contacts`, `/contacts/:id` |
-| V2 Lead | Lead 상태 전이, 전환 | `/leads`, `/leads/:id` |
-| V3 영업기회 | 단계 이동·이력, Lost·재개, 이관, 테이블·Kanban | `/opportunities`, `/opportunities/:id` |
+| V1 고객 | 고객사·담당자·주소, 보관·재활성화, 중복 확인, 소유자 이관 | `/accounts`, `/accounts/:id`, `/contacts`, `/contacts/:id` |
+| V2 Lead | Lead 상태 전이, 전환, 부적격·재개 | `/leads`, `/leads/:id` |
+| V3 영업기회 | 단계 이동·이력, 실패·재개, 이관, 테이블·Kanban | `/opportunities`, `/opportunities/:id` |
 | V4 활동·Task | 활동 기록, Task·지연 | `/activities`, `/tasks`, 홈 `/` |
 | V5 카탈로그 | 상품·단위·가격 | `/products`, `/products/:id` |
 | V6 견적 | 금액 계산, 계보·개정·라인, 승인·발송·수락 | `/quotes`, `/quotes/:lineageId`, `/quotes/approvals` |
-| V7 ERP 요청 | 수주 요청 큐·Worker·Mock ERP·재개·매핑 정정 | `/admin/integrations` |
+| V7 ERP 요청 | 수주 요청 큐·Worker·Mock ERP·재개·매핑 정정, 매핑 점검 | `/admin/integrations`, `/admin/erp-mapping` |
 | V8 대시보드 | 파이프라인·실적·견적 현황 집계 | `/dashboard` |
-| V9 관리 | 사용자·역할 배정, 기업 설정, 공통 코드, Audit Log | `/admin/users`, `/admin/company`, `/admin/codes`, `/admin/audit-log` |
-| MVP 추가 ① | 구성원 비활성화 시 소유 레코드 이관 | `/admin/users` |
-| MVP 추가 ② | 첫 로그인 비밀번호 변경 강제 | `/password-change` |
-| MVP 추가 ②a | 비밀번호 변경 오입력 제한(20회 뒤 429) | `/password-change` |
+| V9 관리 | 사용자, 역할·권한, 기업 설정, 공통 코드, 파이프라인 단계, Audit Log | `/admin/users`, `/admin/roles`, `/admin/company`, `/admin/codes`, `/admin/pipeline`, `/admin/audit-log` |
+
+PHASE 6·7에서 더해진 것:
+
+- **역할·권한 편집**(`/admin/roles`): 역할 복사, 이름 변경, 권한·범위 수정, 비활성화, 기본값 복원. 담당자가 자기 거래를 못 보게 되는 변경은 경고합니다.
+- **파이프라인 단계 관리**(`/admin/pipeline`): 진행 단계 추가·이름·순서·비활성화, 견적 발송 가능 여부.
+- **로그인 보호**: 연속 실패 5회 1분, 10회 5분, 15회부터 5회마다 15분 잠금. 운영 관리자가 사용자 화면에서 로그인 잠금을 풀 수 있습니다.
+- **세션 보호**: 만료되면 요청이 없어도 화면을 가리고 로그인 창을 띄웁니다. 다른 탭에서 사용자가 바뀌면 이 탭도 다시 엽니다.
+- **입력 보호**: 다른 사람이 먼저 저장하면 덮어쓰지 않고 `최신 내용 불러오기`를 안내합니다. 저장하지 않은 입력이 사라지면 알립니다.
+- **담당자와 권한**: 재개할 때 담당자가 비활성이면 새 담당자를 고릅니다. 볼 권한이 없는 Lead·영업기회의 이름은 Task·활동·홈에서 숨깁니다.
+
+화면 동작 규칙의 정본은 [화면 명세](docs/ux/screen-spec-draft.md) §9·§10입니다.
 
 ### 2-2. 역할별로 할 수 있는 일
 
-역할은 고정 4종입니다. 권한 표의 단일 원천은 [api-conventions.md](docs/architecture/api-conventions.md) §3.2입니다. 아래는 요약입니다.
+처음에는 기본 역할 4종이 있고, 운영 관리자가 복사해 새 역할을 만들거나 권한을 바꿀 수 있습니다(운영 관리자 역할의 권한은 바꿀 수 없습니다). 기본 권한표의 단일 원천은 [api-conventions.md](docs/architecture/api-conventions.md) §3.2입니다. 아래는 기본값 요약입니다.
 
 | 역할 | 할 수 있는 일(요약) |
 |---|---|
 | 영업 담당자 | 자기 소유 고객·담당자·Lead·기회·활동·Task 생성·수정, 견적 작성·승인 요청·발송·수락 기록, 자기 대시보드. 다른 담당자의 고객·담당자는 요약만 조회 |
 | 영업 관리자 | 기업 전체 영업 레코드, 견적 승인·반려(자기 제출본 제외), 이관·재개(Lead·기회), Task 재배정, 기업 대시보드 |
-| 운영 관리자 | 사용자·역할 배정·기업 설정·공통 코드, 감사 조회, 상품 관리, 보관 고객 재활성화. **영업 레코드(Lead·기회·견적·활동·Task·대시보드) 권한은 없음** |
+| 운영 관리자 | 사용자·역할·권한·기업 설정·공통 코드·파이프라인 단계, 로그인 잠금 해제, 감사 조회, 상품 관리, 보관 고객 재활성화. **영업 레코드(Lead·기회·견적·활동·Task·대시보드) 권한은 없음** |
 | 연동 운영자 | ERP 연동 요청 조회·재시도·매핑 등록·정정. 고객·담당자 요약 조회, 상품 조회 |
 
 - 권한이 없으면 403, 범위 밖 레코드는 404입니다.
@@ -82,15 +90,8 @@ CRM → ERP → MES/POP → WMS 순으로 **독립 시스템**을 만들고 서�
 
 ### 2-3. 화면 목록
 
-- 로그인 `/login`, 개인 환경설정 `/settings`, 첫 로그인 비밀번호 변경 `/password-change`는 실제 화면입니다.
-- 2-1 표의 모든 경로는 실제 화면이 연결돼 있습니다.
-- 아래 관리 화면 3개는 메뉴와 경로만 있는 **자리 표시** 화면입니다("이후 작업에서 만듭니다" 안내만 나옵니다).
-
-| 경로 | 상태 | 대신 쓰는 곳 |
-|---|---|---|
-| `/admin/roles` 역할·권한 | 자리 표시 | 역할은 고정 4종. 역할 배정은 `/admin/users` |
-| `/admin/pipeline` 파이프라인 단계 | 자리 표시 | 단계 관리 화면은 MVP 이후 백로그 |
-| `/admin/erp-mapping` ERP 매핑 점검 | 자리 표시 | 매핑 정정은 `/admin/integrations` 행 서랍 |
+- 로그인 `/login`, 개인 환경설정 `/settings`, 첫 로그인 비밀번호 변경 `/password-change`.
+- 2-1 표의 모든 경로와 위 세 화면은 실제 화면이 연결돼 있습니다(자리 표시 화면은 없습니다).
 
 업무 흐름(상품 등록 → 고객 → Lead 전환 → 기회 → 견적 승인·발송·수락 → ERP 요청 → 대시보드)은 [mvp-acceptance.md](docs/project/mvp-acceptance.md) §4에 단계별로 있습니다.
 
@@ -292,7 +293,7 @@ docker compose run --rm -e CRM_RESET_PASSWORD migrate python -m chz_crm.reset_pa
 | [frontend/](frontend/README.md) | React SPA. `src/`, `tests/`(Vitest·실서버 대조 `live-*`), `scripts/`(화면 점검·생성 스크립트), `docs/`(화면 작업 기록·점검 결과) |
 | [docs/](docs/README.md) | 설계·요구사항·UX·QA·프로젝트 문서 |
 | [mockups/](mockups/README.md) | 정적 HTML 목업 2차(FE-01b). 화면 점검의 계산 스타일 대조 원천 |
-| `scripts/` | `ci.sh`(한 명령 전체 검증), `compose-smoke.sh`(Compose 기동 스모크), `lib/` |
+| `scripts/` | `ci.sh`(한 명령 전체 검증), `compose-smoke.sh`(Compose 기동 스모크), `dev-seed.sh`, 매뉴얼용 `manual-backend.sh`·`build-manual.mjs`, `lib/` |
 | [compose.yaml](compose.yaml) | 개발 환경: `db`·`migrate`·`api`·`worker`, `test` 프로필 |
 | [.env.example](.env.example) | 환경 변수 예시 |
 | [AGENTS.md](AGENTS.md) | 에이전트 공통 운영 규칙(`CLAUDE.md`가 참조) |
@@ -301,12 +302,13 @@ docker compose run --rm -e CRM_RESET_PASSWORD migrate python -m chz_crm.reset_pa
 
 | 폴더 | 내용 |
 |---|---|
-| `docs/project/` | 마스터 프롬프트, 통합 계획, PHASE 2·3 실행 계획, MVP 인수 안내, Task 명세(`tasks/`) |
+| `docs/project/` | 마스터 프롬프트, 통합 계획, PHASE 2·3 실행 계획, MVP 인수 안내, [백로그](docs/project/backlog.md), Task 명세(`tasks/`, PHASE 6·7 설계 포함) |
 | `docs/requirements/` | 제품 비전, 도메인 조사, MVP 범위, 기능 요구사항, 업무 시나리오, 백로그 초안 |
 | `docs/architecture/` | 아키텍처, 오너 결정표, 데이터 모델, 트랜잭션·정합성 규칙, API 규약, ERP 연동 계약, ADR |
 | `docs/backend/` | 구현 위험 검토, 기술 사실 확인, RLS 스파이크, CI 경계, 리뷰 체크리스트 |
 | `docs/ux/` | 레이아웃 원칙, 디자인 시스템 매핑, 사이트맵, 화면 명세, 사용자 흐름 |
-| `docs/qa/` | 테스트 계획·시나리오·RTM, `reports/`(QA·성능 보고서와 증거) |
+| `docs/qa/` | 테스트 계획·시나리오·RTM, `scenarios/`(PHASE 6·7), `reports/`(QA·성능 보고서와 증거) |
+| `docs/manual/` | 사용자 매뉴얼 원본(`content/manual.yaml`)·화면 캡처·다시 만드는 법 |
 
 전체 색인은 [docs/README.md](docs/README.md)에 있습니다.
 
@@ -346,10 +348,10 @@ bash scripts/ci.sh live                            # 실서버 대조만
 
 | 단계 | 내용 |
 |---|---|
-| 백엔드 | ruff, ruff format 검사, mypy, import-linter, 업무 시각 검사, float 검사, OpenAPI 변경 검출, 마이그레이션 검사, pytest(실제 PostgreSQL) |
+| 백엔드 | ruff, ruff format 검사, mypy, import-linter, 업무 시각 검사, float 검사, 직접 SQL 검사, OpenAPI 변경 검출, 마이그레이션 검사, pytest(실제 PostgreSQL) |
 | 프론트엔드 | lint, typecheck, test(Vitest), check:api(생성 타입 diff), check:contrast(토큰 대비), build |
 | 화면 점검 | Playwright 이미지에서 `npm run checks`(`*-check` 스크립트, 목업 대조 포함) |
-| 실서버 대조(live) | 빈 볼륨으로 db → migrate → 시드(admin → dev-users) → api·Worker(Mock ERP)를 띄우고 `frontend/tests/live-*.test.ts` 실행. 통과 수가 기준(238)보다 적거나 건너뛴 테스트가 있으면 실패 |
+| 실서버 대조(live) | 빈 볼륨으로 db → migrate → 시드(admin → dev-users) → api·Worker(Mock ERP)를 띄우고 `frontend/tests/live-*.test.ts` 실행. 통과 수가 기준(274)보다 적거나 건너뛴 테스트가 있으면 실패 |
 
 - 여러 작업이 같은 PC·Docker 엔진을 쓰므로 `CRM_CI_PROJECT`는 작업마다 고유하게 정합니다.
 - 반복 중에는 관련 단계만 돌리고, `ci.sh` 전체는 병합 요청 직전 1회 돌립니다.
@@ -362,27 +364,32 @@ bash scripts/ci.sh live                            # 실서버 대조만
 
 ## 7. 품질 현황
 
-### 7-1. 최종 `ci.sh` (develop `9ce112c`)
+### 7-1. 최종 `ci.sh` (`1245f9a`, 제품 코드는 `main` `90c401d6`과 같음)
 
 | 항목 | 결과 |
 |---|---|
-| 종료 코드 | **0** (2026-12-13, 약 31분) |
-| backend pytest | 3,685 통과 · 0 실패 · 819 건너뜀 |
-| vitest | 1,300 통과 |
-| 화면 점검 | 18종 PASS |
-| live(실서버 대조) | 238 통과 · 0 실패 · 0 건너뜀 |
+| 종료 코드 | **0** (2026-12-29, 약 61분) |
+| backend pytest | 6,327 통과 · 0 실패 · 2,035 건너뜀 |
+| frontend 단위(Vitest) | 3,075 통과 · 0 실패 · 282 건너뜀 |
+| 화면 점검 | 19종 PASS |
+| live(실서버 대조) | 274 통과 · 0 실패 · 0 건너뜀 |
 
-출처: [mvp-acceptance.md](docs/project/mvp-acceptance.md) §5 (Frontend 보고, 로그는 저장소에 보관하지 않음)
+실행 로그는 저장소 밖에 있습니다.
 
 ### 7-2. QA 판정
 
 | 보고서 | 판정 |
 |---|---|
-| [QA-P4-integration.md](docs/qa/reports/QA-P4-integration.md) | CONDITIONAL PASS. 미해결 Critical·High·Medium 제품 결함 0건, 필수 11종·MVP 추가 3건 PASS |
-| [QA-P4-final-recheck.md](docs/qa/reports/QA-P4-final-recheck.md) | 독립 재검수: 필수 기능 PASS 11/11, 종합 CONDITIONAL PASS, 제품 결함 0건 |
-| [QA-P5-ui-a11y.md](docs/qa/reports/QA-P5-ui-a11y.md) | 전체 화면 디자인·접근성: 마지막 재확인(develop `200edbf`) CONDITIONAL PASS. 미해결 높음·중간 0, 낮음 1(P5-11 백로그) |
+| [QA-P7-security-usability.md](docs/qa/reports/QA-P7-security-usability.md) | PHASE 7 판정 **CONDITIONAL PASS**, 열린 결함 0건. 보고서의 `1245f9a` 권고 Gate는 "잔여 위험과 미실행 항목을 받아들이는 전제의 PASS"(U-1) |
+| [QA-P6-roles-stages.md](docs/qa/reports/QA-P6-roles-stages.md) | CONDITIONAL PASS. 남긴 낮음 결함은 PHASE 7에서 처리 |
+| [QA-P5-ui-a11y.md](docs/qa/reports/QA-P5-ui-a11y.md) | 전체 화면 디자인·접근성: CONDITIONAL PASS(P5-11 백로그) |
+| [QA-P4-integration.md](docs/qa/reports/QA-P4-integration.md) · [QA-P4-final-recheck.md](docs/qa/reports/QA-P4-final-recheck.md) | MVP 인수: CONDITIONAL PASS, 필수 기능 PASS 11/11 |
 
-그 밖의 보고서·증거: [docs/qa/reports/](docs/qa/reports/) (`QA-P2-FE.md`, `QA-P4-integration-day1.md`, `p4-*`, `p5-ui-a11y/`)
+확인하지 못한 것:
+
+- PC 절전 복귀·시계 변경 뒤의 세션 만료
+- 영업기회 등록 창의 403·404
+- Firefox. WebKit은 `1245f9a`에서 돌리지 않았습니다.
 
 ### 7-3. 성능
 
@@ -398,38 +405,26 @@ bash scripts/ci.sh live                            # 실서버 대조만
 - 여유가 작은 주된 원인은 api가 단일 uvicorn 프로세스라는 점입니다.
 - 인덱스 3개 적용 후(마이그레이션 0022) 담당자 목록 깊은 쪽 p95가 778ms → 67ms로 줄었습니다.
 - 측정은 단일 PC·WSL에서, 다른 작업이 함께 돌 때 했습니다.
+- MVP(PHASE 4) 때의 측정이며 PHASE 6·7 뒤에는 다시 재지 않았습니다.
 
 출처: [perf-p4.md](docs/qa/reports/perf-p4.md), [mvp-acceptance.md](docs/project/mvp-acceptance.md) §5
 
 ---
 
-## 8. 알려진 한계와 MVP 이후 로드맵
-
-자세한 목록과 근거는 [mvp-acceptance.md](docs/project/mvp-acceptance.md) §6·§7에 있습니다.
+## 8. 알려진 한계와 백로그
 
 ### 8-1. 알려진 한계 (요약)
 
-- **운영 시작 불가**: 실제 ERP 연동과 운영 배포는 MVP 범위 밖입니다. `CRM_ENV=prod`에서 mock 어댑터면 api·Worker가 시작하지 않고, 실제 어댑터(`http`)는 아직 구현되지 않았습니다.
-- **로그인 IP 시도 제한**은 api 프로세스 메모리에 있어 재시작하면 초기화되고, 인스턴스마다 따로 셉니다.
-- **비밀번호 변경**에는 사용자 기준 제한만 있고 IP 기준 제한은 없습니다.
-- `EMAIL_ALREADY_REGISTERED` 응답이 다른 기업 등록 여부를 드러냅니다(다기업 운영 전 대책 필요).
-- 수용 예외·관찰: 재활성화 시 소유자 재지정 미룸, OBS-1(prod+http에서 Worker만 실패), OBS-2(일괄 이관 요약이 감사 조회에 없음), OBS-3(비밀번호 변경 422 두 단계).
-- QA 미실행 항목: 성능 QA 판정, 감사 기록 1년 보존, 오입력 제한 24시간 창 경계(고정 시계 시험으로만 확인).
-- 화면 대비 예외 9건: [contrast-exceptions.md](frontend/docs/contrast-exceptions.md)
+- **운영 시작 불가**: 실제 ERP 연동과 운영 배포는 아직 범위 밖입니다. `CRM_ENV=prod`에서 mock 어댑터면 api·Worker가 시작하지 않고, 실제 어댑터(`http`)는 구현되지 않았습니다.
+- **배포 서버 조건**: HTML에 `no-store`를 붙이지 않으면 뒤로 가기 때 앞사람 화면이 한 장면 보일 수 있습니다.
+- **요청 제한**(로그인 IP 제한, 사용자 등록 거절 제한)은 api 프로세스 메모리에 있어 재시작하면 초기화되고, 인스턴스마다 따로 셉니다.
+- **목록 덮어쓰기**: 사용자 역할이나 고객사 주소를 두 사람이 함께 고치면 나중에 저장한 목록 전체가 남습니다.
+- **다른 기업 이메일**: 등록 거절 문구를 중립으로 바꾸고 횟수를 제한했지만, 짐작할 여지는 남습니다.
+- 화면 대비 예외: [contrast-exceptions.md](frontend/docs/contrast-exceptions.md)
 
-### 8-2. MVP 이후 백로그
+### 8-2. 백로그
 
-1. 실제 ERP 어댑터와 운영 결정
-2. 동시 사용자 확장(다중 프로세스·연결 풀·로그인 IP 제한 공유)
-3. 견적 ERP 상태 자동 갱신
-4. 공통 코드 트리·단계 관리 화면
-5. 재개 시 소유자 지정
-6. 일괄 이관 요약 감사 노출
-7. 다기업 이메일 노출 대책
-8. 감사 키 표기 통일
-9. 비밀번호 변경 누진 잠금
-10. outbox DEAD 재처리 API
-11. 관리자 비밀번호 재설정 API
+남은 일은 [docs/project/backlog.md](docs/project/backlog.md) 한 곳에 정리합니다(운영 배포 전 필수 / 데이터·보안 / 사용성 / 시험·코드 정리).
 
 ### 8-3. 다음 시스템(ERP) 연계 기준 문서
 
@@ -441,8 +436,8 @@ bash scripts/ci.sh live                            # 실서버 대조만
 
 | 분류 | 문서 |
 |---|---|
-| 인수 | [MVP 인수 안내](docs/project/mvp-acceptance.md) |
-| 목표·계획 | [마스터 프롬프트](docs/project/master-prompt.md) · [통합 계획](docs/project/integrated-plan.md) · [PHASE 2 실행 계획](docs/project/phase2-execution-plan.md) · [PHASE 3 실행 계획](docs/project/phase3-execution-plan.md) |
+| 인수·사용 | [MVP 인수 안내](docs/project/mvp-acceptance.md) · [사용자 매뉴얼](docs/manual/README.md) · [백로그](docs/project/backlog.md) |
+| 목표·계획 | [마스터 프롬프트](docs/project/master-prompt.md) · [통합 계획](docs/project/integrated-plan.md) · [PHASE 2 실행 계획](docs/project/phase2-execution-plan.md) · [PHASE 3 실행 계획](docs/project/phase3-execution-plan.md) · [P6 설계](docs/project/tasks/P6-roles-stages.md) · [P7 설계](docs/project/tasks/P7-security-usability.md) |
 | 요구사항 | [제품 비전](docs/requirements/product-vision.md) · [MVP 범위](docs/requirements/mvp-scope.md) · [기능 요구사항](docs/requirements/functional-requirements.md) · [업무 시나리오](docs/requirements/business-scenarios.md) |
 | 설계 | [아키텍처](docs/architecture/architecture.md) · [오너 결정표](docs/architecture/owner-decisions.md) · [트랜잭션·정합성 규칙](docs/architecture/transaction-and-consistency-rules.md) |
 | 데이터 모델 | [data-model.md](docs/architecture/data-model.md) |

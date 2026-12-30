@@ -115,18 +115,23 @@ def list_x(query: Annotated[ListQuery, Depends(X_LIST.parse_request)], uow: Unit
 
 - `POST /api/v1/auth/login` `{email, password}` → 200 `/auth/me`와 같은 본문 + 세션 쿠키
   (`crm_session`, `HttpOnly; Secure; SameSite=Lax; Path=/`, 절대 12시간). 실패는 이유와 관계없이 같은 401
-  `UNAUTHENTICATED`. 같은 계정 연속 20회 실패 → 1분 잠금(맞는 비밀번호도 429 `ACCOUNT_LOCKED` + `Retry-After`),
-  같은 IP 분당 20회 초과 → 429 `RATE_LIMITED`. 수치는 모두 설정(`.env.example`).
+  `UNAUTHENTICATED`. 같은 계정 연속 실패는 단계별 잠금(P7): 5회 1분, 10회 5분, 15회와 그 뒤 5회마다 15분(잠긴 동안은
+  맞는 비밀번호도 429 `ACCOUNT_LOCKED` + `Retry-After`). 설정은 `CRM_LOGIN_LOCK_STEPS`·`CRM_LOGIN_THROTTLE_STALE_HOURS`이고,
+  없앤 `CRM_LOGIN_MAX_FAILURES`·`CRM_LOGIN_LOCK_SECONDS`가 남아 있으면 시작할 때 오류다. 같은 IP 분당 20회 초과 → 429
+  `RATE_LIMITED`. 운영 관리자는 `POST /admin/users/{id}/actions/unlock-login`으로 로그인 잠금을 푼다.
+  사용자 등록의 이메일 거절은 관리자당 1시간 10건을 넘으면 429(`CRM_USER_CREATE_REJECT_MAX`·
+  `CRM_USER_CREATE_REJECT_WINDOW_SECONDS`). 수치는 모두 설정(`.env.example`).
 - 문서 경로(`/docs`·`/redoc`·`/openapi.json`)는 `CRM_DOCS_ENABLED`(true/false)로 켜고 끈다. 비우면 `CRM_ENV=prod`에서만 꺼진다(404·공개 목록에서 제외). OpenAPI 스냅샷 검사(`openapi_check`)와 `ci.sh`는 이 값과 무관하다.
 - 실패 횟수·잠금은 **정규화 이메일의 HMAC 키**(`login_throttle`, 비밀 키 `CRM_LOGIN_THROTTLE_KEY` 필수 — 없으면 API가
-  시작하지 않는다)로 센다. 없는 계정도 똑같이 잠기고 같은 응답을 받는다. 성공하면 그 행을 지우고, 끝난 잠금 행은
-  로그인 시도 때 최대 100건씩 함께 지운다.
+  시작하지 않는다)로 센다. 없는 계정도 똑같이 잠기고 같은 응답을 받는다. 성공하면 그 행을 지운다. 잠겨 있지 않고
+  마지막 실패 뒤 24시간이 지난 행은 로그인 시도 때 최대 100건씩 함께 지운다.
 - **IP 시도 제한은 API 프로세스 메모리에 있다.** 재시작하면 초기화되고, API 인스턴스가 여럿이면 인스턴스마다 따로
   센다 — 여러 인스턴스로 늘릴 때는 공유 저장소(DB 등)로 옮겨야 한다.
 - 로그인 POST는 `Origin`(없으면 `Referer`)의 출처가 허용 출처(`CRM_AUTH_ALLOWED_ORIGINS`, 비우면 요청 자신의 출처)
   여야 한다. 둘 다 없거나 다르면 403 `CSRF_FAILED`.
 - `GET /api/v1/auth/me` → 사용자, 현재 기업, `roles`·`permissions`(F-05 제공자), `companySettings`
-  `{baseCurrency, currencyMinorUnit(F-08 제공자), timezone, locale}`, `stages`(F-08 제공자), `csrfToken`.
+  `{baseCurrency, currencyMinorUnit(F-08 제공자), timezone, locale}`, `stages`(F-08 제공자), `csrfToken`,
+  `session`(유휴·절대 만료까지 남은 초와 유휴 제한 초).
 - `POST /api/v1/auth/logout` (인증 → `X-CSRF-Token`) → 204, 세션 즉시 무효.
 - 세션: DB(`user_session`)에 토큰·CSRF 토큰 해시만. 유휴 30분·절대 12시간 중 먼저 닿는 쪽(401 `SESSION_EXPIRED`).
   요청마다 사용자·membership 활성을 다시 확인한다.
@@ -271,7 +276,8 @@ iam.lock_assignable_member(session, company_id=…, user_id=new_owner)   # 소�
   `/auth/me` 권한 = 권한표, 메뉴 목록 200·그 밖 403, 조회(/lookups 4종·/pipeline-stages·코드셋 4종) 200·비어 있지 않음을
   확인한다. 새 목록 화면·코드셋을 만들면 그 파일의 `LISTS`·`MENU_LISTS`·`CODE_SETS`에 더한다.
 - **실서버 대조**(ci.sh `live`, 필수 단계): 빈 볼륨 db + migrate + README 시드 절차(`provisioning admin` → `dev-users`) + api를 별도 Compose 프로젝트로
-  띄우고 프론트 `tests/live-backend.test.ts`를 돌린다. PHASE 3 수직 단위는 이 단계 통과가 병합 조건이다.
+  띄우고 프론트 `tests/live-*.test.ts`를 돌린다(통과 수가 `ci.sh`의 `LIVE_MIN_PASSED`(274)보다 적거나 건너뛴 시험이 있으면
+  실패). PHASE 3 수직 단위부터 이 단계 통과가 병합 조건이다.
 
 ## 고객·담당자 (V1, C-01·C-02)
 
@@ -366,7 +372,7 @@ docker compose up -d --scale worker=2      # 리더 잠금: 1개만 폴링, 나�
 **한 명령 전체 검증 (CI)** — 저장소 루트에서. 실패가 하나라도 있으면 종료 코드 1.
 
 ```sh
-bash scripts/ci.sh                  # 백엔드 9단계 + 프론트엔드(lint·typecheck·test·check:api·build) + 실서버 대조(live)
+bash scripts/ci.sh                  # 백엔드 10단계 + 프론트엔드(lint·typecheck·test·check:api·check:contrast·build·화면 점검 19종) + 실서버 대조(live)
 bash scripts/ci.sh mypy pytest      # 백엔드 일부 단계만 / bash scripts/ci.sh frontend / bash scripts/ci.sh live
 bash scripts/compose-smoke.sh       # 빈 볼륨 기동 → 마이그레이션 → 헬스 200 → Worker 리더 1개 → 정리
 ```
