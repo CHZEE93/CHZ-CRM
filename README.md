@@ -181,8 +181,16 @@ PHASE 6·7에서 더해진 것:
 
 자세한 절차와 근거는 [mvp-acceptance.md](docs/project/mvp-acceptance.md) §1, [backend/README.md](backend/README.md), [frontend/README.md](frontend/README.md)에 있습니다. 여기서는 순서만 요약합니다.
 
-> **Windows 바로 실행**: 저장소 루트의 `start-dev.bat`(더블클릭 또는 cmd)이 Docker 기동 → api 대기 → 프론트 창 → 브라우저를 한 번에 합니다. 처음 한 번은 `.env`를 만든 뒤 `start-dev.bat --init`(npm ci + 계정 시드, 비밀번호는 `.env`·환경 변수에서만 읽음). `--project 이름`·`--dry-run` 지원.
+> **Windows 바로 실행**: 저장소 루트의 `start-dev.bat`(더블클릭 또는 cmd)이 Docker 기동 → api 대기 → 프론트 창 → 브라우저를 한 번에 합니다. 처음 한 번은 `.env`를 만든 뒤 `start-dev.bat --init`(npm ci + 계정 시드, 비밀번호 `CRM_SEED_ADMIN_PASSWORD`·`CRM_SEED_DEV_PASSWORD`는 `.env`·환경 변수에서만 읽음). `--project 이름`·`--dry-run` 지원.
+> **주의(이름 바꿔 띄우기)**: 이미지 태그 `chz-crm-backend:dev`는 `--project`나 `-p`로 이름을 바꿔도 공유됩니다. 다른 이름으로 빌드하면 기존 태그를 덮어씁니다.
 > 끝낼 때는 `stop-dev.bat`(`docker compose stop`만 — DB 데이터는 지우지 않습니다). 아래 4-1~4-5는 같은 일을 손으로 하는 절차입니다.
+
+저장소를 먼저 받습니다.
+
+```sh
+git clone https://github.com/CHZEE93/CHZ-CRM.git
+cd CHZ-CRM
+```
 
 ### 4-1. 사전 요구
 
@@ -195,7 +203,7 @@ PHASE 6·7에서 더해진 것:
 ```sh
 wsl -u root
 export DOCKER_HOST=unix:///mnt/wsl/docker-desktop/shared-sockets/guest-services/docker.sock
-cd /mnt/c/Users/user/orca/projects/chz-crm        # 저장소 경로
+cd /mnt/c/<clone한 폴더>        # 예: C:\work\CHZ-CRM → /mnt/c/work/CHZ-CRM
 ```
 
 ### 4-2. `.env` 만들기
@@ -211,9 +219,12 @@ cp .env.example .env
 | `POSTGRES_DB` · `POSTGRES_USER` · `POSTGRES_PASSWORD` | DB 부트스트랩 슈퍼유저(마이그레이션용) |
 | `CRM_LOGIN_THROTTLE_KEY` | 로그인 실패 제한 키. 32자 이상, 없으면 api가 시작하지 않음. 만드는 방법은 `.env.example` 주석 |
 | `CRM_DB_OWNER_PASSWORD` · `CRM_DB_APP_PASSWORD` · `CRM_DB_WORKER_PASSWORD` | DB 역할 3종 비밀번호 |
+| `CRM_SEED_ADMIN_PASSWORD` | 최초 관리자 비밀번호(12자 이상). `start-dev.bat --init`을 쓸 때 `.env`에 필요 |
 | `CRM_SEED_DEV_PASSWORD` | 개발 사용자 3명 공통 비밀번호(12자 이상) |
 
 나머지는 기본값이 있습니다(`CRM_ENV=dev`, `CRM_ERP_ADAPTER=mock`, `CRM_ERP_MOCK_SCENARIO=ACCEPT`, api 포트 8000 등). 전체 목록은 [.env.example](.env.example)에 있습니다.
+
+`start-dev.bat`은 `.env`의 `CRM_API_HOST_PORT`를 쓰지 않습니다. 포트를 바꾸려면 cmd에서 `set CRM_API_HOST_PORT=…`, `set CRM_FRONT_PORT=…` 뒤에 실행합니다.
 
 ### 4-3. 백엔드 기동
 
@@ -222,11 +233,13 @@ docker compose up -d --build                # db → migrate(일회성 alembic u
 curl http://127.0.0.1:8000/api/v1/health    # {"status":"ok","database":"ok"}
 ```
 
+`up` 직후 몇 초는 응답이 없을 수 있습니다. 잠시 뒤 다시 실행합니다.
+
 `migrate` 서비스가 마이그레이션을 먼저 끝내야 `api`·`worker`가 뜹니다. `compose.yaml`에 프론트 서비스는 없습니다.
 
 ### 4-4. 시드: 최초 관리자 → 개발 사용자 (순서 그대로)
 
-비밀번호는 환경 변수로만 넘깁니다. 저장소에 고정 계정·비밀번호는 없습니다.
+아래 명령은 비밀번호를 환경 변수로 넘깁니다. `start-dev.bat --init`은 `.env`에서도 읽습니다. 저장소에 고정 계정·비밀번호는 없습니다.
 
 ```sh
 read -rs CRM_SEED_ADMIN_PASSWORD && export CRM_SEED_ADMIN_PASSWORD   # 12자 이상, 직접 정함
@@ -380,7 +393,7 @@ bash scripts/ci.sh live                            # 실서버 대조만
 
 | 보고서 | 판정 |
 |---|---|
-| [QA-P7-security-usability.md](docs/qa/reports/QA-P7-security-usability.md) | PHASE 7 판정 **CONDITIONAL PASS**, 열린 결함 0건. 보고서의 `1245f9a` 권고 Gate는 "잔여 위험과 미실행 항목을 받아들이는 전제의 PASS"(U-1) |
+| [QA-P7-security-usability.md](docs/qa/reports/QA-P7-security-usability.md) | PHASE 7 판정 **CONDITIONAL PASS**, 열린 결함 0건. |
 | [QA-P6-roles-stages.md](docs/qa/reports/QA-P6-roles-stages.md) | CONDITIONAL PASS. 남긴 낮음 결함은 PHASE 7에서 처리 |
 | [QA-P5-ui-a11y.md](docs/qa/reports/QA-P5-ui-a11y.md) | 전체 화면 디자인·접근성: CONDITIONAL PASS(P5-11 백로그) |
 | [QA-P4-integration.md](docs/qa/reports/QA-P4-integration.md) · [QA-P4-final-recheck.md](docs/qa/reports/QA-P4-final-recheck.md) | MVP 인수: CONDITIONAL PASS, 필수 기능 PASS 11/11 |
@@ -388,8 +401,9 @@ bash scripts/ci.sh live                            # 실서버 대조만
 확인하지 못한 것:
 
 - PC 절전 복귀·시계 변경 뒤의 세션 만료
-- 영업기회 등록 창의 403·404
 - Firefox. WebKit은 `1245f9a`에서 돌리지 않았습니다.
+
+영업기회 등록 창의 403·404는 2026-12-30에 Chromium에서 각 3/3 통과했습니다. 404는 QA 전용 DB에서 고객사 행을 지워 만든 조건입니다.
 
 ### 7-3. 성능
 

@@ -19,7 +19,7 @@
 ```sh
 wsl -u root
 export DOCKER_HOST=unix:///mnt/wsl/docker-desktop/shared-sockets/guest-services/docker.sock
-cd /mnt/c/Users/user/orca/projects/chz-crm        # 저장소 경로
+cd /mnt/c/<clone한 폴더>        # 예: C:\work\CHZ-CRM → /mnt/c/work/CHZ-CRM
 ```
 
 ### 1-2. `.env` 만들기
@@ -35,6 +35,7 @@ cp .env.example .env
 | `POSTGRES_DB` · `POSTGRES_USER` · `POSTGRES_PASSWORD` | DB 부트스트랩 슈퍼유저. 마이그레이션에 씁니다 |
 | `CRM_LOGIN_THROTTLE_KEY` | 로그인 실패 제한 키. 32자 이상이며, 없으면 api가 시작하지 않습니다. 만드는 방법은 `.env.example` 주석에 있습니다 |
 | `CRM_DB_OWNER_PASSWORD` · `CRM_DB_APP_PASSWORD` · `CRM_DB_WORKER_PASSWORD` | DB 역할 3종 비밀번호 |
+| `CRM_SEED_ADMIN_PASSWORD` | 최초 관리자 비밀번호(12자 이상). `start-dev.bat --init`을 쓸 때 `.env`에 필요 |
 | `CRM_SEED_DEV_PASSWORD` | 개발 사용자 3명이 함께 쓰는 비밀번호. 12자 이상 |
 
 나머지 값은 모두 기본값이 있습니다(기본 `CRM_ERP_ADAPTER=mock`, `CRM_ERP_MOCK_SCENARIO=ACCEPT`, api 포트 8000).
@@ -45,6 +46,8 @@ cp .env.example .env
 docker compose up -d --build                # db → migrate(일회성 alembic upgrade head) → api, worker
 curl http://127.0.0.1:8000/api/v1/health    # {"status":"ok","database":"ok"}
 ```
+
+`up` 직후 몇 초는 응답이 없을 수 있습니다. 잠시 뒤 다시 실행합니다.
 
 마이그레이션은 `migrate` 서비스가 자동으로 먼저 실행합니다. api·worker는 마이그레이션이 성공한 뒤에 뜹니다.
 
