@@ -1,7 +1,7 @@
 # CHZ CRM — frontend
 
 React + TypeScript + Vite SPA (ADR-004). 스타일은 디자인 스킬 `pallet.css` 원본(무수정) + 배치용 Tailwind.
-현재는 **FE-03a 앱 셸·라우팅** + **FE-03b API 클라이언트·타입 생성** + **FE-03c 목록 뷰 공통 컴포넌트** + **FE-04 로그인·세션·권한 기반 메뉴**(`/auth/me` 연동)까지다: 내비·상단바·라우터와 화면별 자리 표시(`준비 중`), 공통 API 클라이언트(`src/api/`), 목록 뷰 공통 컴포넌트(`src/list/`·`src/ui/` — 목록 머리·필터·그리드·페이지네이션·상태 5종·목록↔상세 맥락)와 개발 전용 예시 화면(`/dev/list`)이 있다. 도메인 화면은 아직 없다.
+PHASE 7까지의 도메인 화면이 모두 연결돼 있다(경로는 `src/app/screens.ts`). 화면 규칙의 정본은 [`docs/ux/screen-spec-draft.md`](../docs/ux/screen-spec-draft.md)이고, 아래 기록은 공통 기반을 만들 때의 것이다.
 결과 기록: [`docs/fe-02-build-check.md`](docs/fe-02-build-check.md) (골격·Tailwind 공존), [`docs/fe-03a-shell.md`](docs/fe-03a-shell.md) (셸·라우팅), [`docs/fe-03b-api-client.md`](docs/fe-03b-api-client.md) (API 클라이언트·타입 생성·오류 매핑표), [`docs/fe-03c-list-view.md`](docs/fe-03c-list-view.md) (목록 뷰 — 사용법·결정·확인 결과), [`docs/webfont-proposal.md`](docs/webfont-proposal.md) (웹폰트 제안), [`docs/fe-04-auth.md`](docs/fe-04-auth.md) (로그인·세션·권한 메뉴 — 구조·결정·확인 결과·FE-05로 넘길 것).
 
 ## 실제 백엔드에 붙여 개발하기 (FE-04)
@@ -62,7 +62,7 @@ npm run dev          # 개발 서버
 npm run build        # tsc -b → vite build → 빌드 CSS 검사(check-built-css)
 npm run lint         # ESLint (chz/no-theme-escape, chz/no-color-literal 포함)
 npm run typecheck    # tsc -b
-npm test             # Vitest
+npm test             # Vitest (1245f9a의 ci.sh: 3075 통과·282 건너뜀 — 건너뜀에는 CRM_LIVE_API가 없는 live-* 가 든다)
 npm run gen:api      # ../backend/openapi/openapi.json → src/api/generated/ (생성물은 커밋)
 npm run check:api    # 다시 생성해 커밋본과 비교 — 다르면 실패 (CI 단계)
 npm run verify:pallet            # pallet.css 해시 검증 (--remote: 원격 원본과 바이트 비교, gh 필요)
@@ -75,7 +75,7 @@ npm run form-check               # devtools 모드로 따로 빌드해 /dev/form
 npm run check:contrast           # FE-05: 토큰 조합 × 두 테마 대비 계산(브라우저 불필요, CI 프론트 단계) — scripts/contrast-pairs.json·contrast-exceptions.json (docs/contrast-exceptions.md)
 npm run theme-check              # FE-05: 다크 보충·3선택지·720 이하 진입점·인쇄 라이트·입력 유지 확인 (docs/theme-check, docs/fe-05-theme.md)
 npm run contrast-all             # FE-05: 그려진 값 기준 대비 전수 검사 — 빌드 후 shell/list/detail/form/theme-check를 두 테마로 차례로(로컬 전용: Chromium 필요)
-npm run checks                   # 화면 점검 10종(shell·list·detail·form·login·theme·customer·catalog·lead·opportunity-check)을 순서대로 — 하나가 실패해도 끝까지 돌고 실패 목록과 함께 종료 코드 1 (`npm run checks -- lead-check` 처럼 일부만도 가능)
+npm run checks                   # 화면 점검 19종(shell·list·detail·form·login·theme·customer·catalog·lead·opportunity·activity·task·approval·accept·quotation·dashboard·integration·admin·home-mapping-check)을 순서대로 — 하나가 실패해도 끝까지 돌고 실패 목록과 함께 종료 코드 1 (`npm run checks -- lead-check` 처럼 일부만도 가능)
 ```
 
 ### 화면 점검(*-check)과 CI
@@ -83,6 +83,8 @@ npm run checks                   # 화면 점검 10종(shell·list·detail·form
 - **브라우저 준비**: `cd frontend && npx playwright install chromium` (Linux는 `--with-deps` 추가). 없으면 `npm run checks`가 무엇이 없는지 한 줄로 알리고 실패한다. 개별 `npm run <이름>-check`는 직접 돌려도 되지만 `shell-check`는 먼저 `npm run build`가 필요하다(`npm run checks`는 `dist`가 없으면 알아서 빌드).
 - **로컬 실행은 문서를 갱신한다**: 점검은 `docs/<이름>-check/*.md`와 `docs/screenshots/*.png`를 덮어쓴다(결과 기록 용도). 관련 없는 파일은 `git checkout`으로 되돌린다.
 - **`scripts/ci.sh`에서**: 프론트 단계 뒤에 Playwright 공식 이미지(`CRM_CI_PLAYWRIGHT_IMAGE`, 기본 `mcr.microsoft.com/playwright:v1.65.1-noble` — **태그는 `@playwright/test` 버전과 같게** 올린다)로 `<접두사>-frontend:screen` 이미지를 만들어 `npm run checks`를 돈다(`bash scripts/ci.sh screen`으로 이 단계만). 일회용 컨테이너라 작업 트리의 docs·스크린샷은 바뀌지 않는다. 급할 때는 `CRM_CI_SKIP_SCREEN_CHECKS=1`(SUMMARY에 SKIP으로 남는다).
+- **실서버 브라우저 대조(수동, CI 아님)**: `npm run live-<이름>-flow`. 띄워 둔 백엔드(`CRM_DEV_API`)에 붙는다. PHASE 6·7에서 `live-roles-flow`·`live-pipeline-flow`·`live-p7-flow`가 늘었다. 필요한 환경 변수와 백엔드 준비는 각 `scripts/live-*-flow.mjs` 머리말에 있다.
+- **사용자 매뉴얼**: `npm run manual:screenshots`·`npm run manual:build` — 절차는 [`docs/manual/README.md`](../docs/manual/README.md).
 - **새 `*-check`를 만들면** `scripts/run-checks.mjs`의 `CHECKS` 배열에 이름을 더한다(빠뜨리면 `npm run checks`가 처음에 실패한다). 외부 자원이 필요한 `compare`와 실서버가 필요한 `live-*-flow`는 대상이 아니다.
 
 ## 구조
