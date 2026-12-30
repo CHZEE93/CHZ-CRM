@@ -2,8 +2,9 @@
 
 업종 중립 B2B CRM입니다. 범용 제조업 운영·시뮬레이션 플랫폼(CRM → ERP → MES/POP → WMS)의 첫 시스템입니다.
 
+- **처음 넘겨받는다면:** [인수인계서](docs/HANDOVER.md) — 설치·계정·기능·검증·남은 일
 - 저장소: <https://github.com/CHZEE93/CHZ-CRM>
-- 상태: **PHASE 7 완료** — `main` `90c401d6` (2026-12-29, 보안·데이터 보완과 사용성 개선 + 사용자 매뉴얼 v1.2, 오너 승인)
+- 상태: **PHASE 7 완료, 2026-12-30 개발 마감** — 제품 코드 기준 `90c401d6` (2026-12-29, 보안·데이터 보완과 사용성 개선, 오너 승인), 그 뒤는 문서만 바뀜
 
 ## 목차
 
@@ -39,7 +40,7 @@ CHZ CRM은 여러 업종이 함께 쓸 수 있는 **B2B CRM 핵심 기능**을 �
 | PHASE 6 사용성 보완 | `5fbfa2bd` (2026-12-27) | 역할·권한 편집, 파이프라인 단계 관리, ERP 매핑 점검, 사용자 전환 보안 수정 — [P6 설계](docs/project/tasks/P6-roles-stages.md) |
 | PHASE 7 보안·사용성 | `90c401d6` (2026-12-29, = develop `0b196a02`) | 세션·로그인 보안, 저장하지 않은 입력 보호, 동시 수정 보호 — [P7 설계](docs/project/tasks/P7-security-usability.md) |
 
-사용법은 [사용자 매뉴얼](docs/manual/README.md)(v1.2), 남은 일은 [백로그](docs/project/backlog.md)에 있습니다.
+사용법은 [사용자 매뉴얼](docs/manual/README.md)(v1.2.1), 남은 일은 [백로그](docs/project/backlog.md)에 있습니다.
 
 ### 비전
 

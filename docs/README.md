@@ -2,6 +2,8 @@
 
 **버전 1.1 · 2026-12-30** · PHASE 0~1 설계 산출물을 모은 문서 세트에 PHASE 2~7의 설계·검수·매뉴얼 문서를 더했습니다. PHASE 7까지의 상태입니다.
 
+처음 넘겨받는 개발자·운영자는 [인수인계서(HANDOVER.md)](HANDOVER.md)부터 읽습니다.
+
 ## 오너 결정 출처
 
 설계 문서끼리 다르게 적혀 있으면 아래 두 문서의 오너 결정이 우선합니다.
@@ -93,7 +95,7 @@
 
 | 파일 | 설명 |
 |---|---|
-| [README.md](manual/README.md) | 사용자 매뉴얼(v1.2) 원본과 다시 만드는 법. 원본은 [content/manual.yaml](manual/content/manual.yaml) |
+| [README.md](manual/README.md) | 사용자 매뉴얼(v1.2.1) 원본과 다시 만드는 법. 원본은 [content/manual.yaml](manual/content/manual.yaml) |
 
 ## 이관 메모
 
