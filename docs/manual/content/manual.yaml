@@ -15,13 +15,14 @@
 meta:
   title: CHZ CRM 사용자 매뉴얼
   subtitle: 영업 담당자 · 영업 관리자 · 연동 운영자 · 운영 관리자를 위한 화면 사용 안내
-  version: v1.2
+  version: v1.2.1
   baselineLabel: PHASE 7 · develop c2b6304
-  date: 2026-12-29
+  date: 2026-12-30
   history:
     - { version: v1.0, baseline: "MVP · main 09ef1d9 (화면 캡처: develop c4959ac)", date: "2026-12-20", note: "첫 판. 0~10장 (10장: 알려진 한계)" }
     - { version: v1.1, baseline: "PHASE 6 · develop 66444c3 + fix/qa2-p6 4b6a76e", date: "2026-12-27", note: "홈, 역할·권한, 파이프라인 단계, ERP 매핑 점검, ERP 상태 자동 확인, 다시 로그인 안내를 더함" }
     - { version: v1.2, baseline: "PHASE 7 · develop c2b6304", date: "2026-12-29", note: "단계별 로그인 잠금과 잠금 해제, 화면 자동 가림, 다른 탭의 사용자 전환, 재개 담당자 선택, 접근 권한이 없는 거래, 담당자 경고를 더함" }
+    - { version: v1.2.1, baseline: "PHASE 7 · develop c2b6304", date: "2026-12-30", note: "「통합 검색」 안내를 고침(아직 동작하지 않음). 화면은 다시 캡처하지 않음" }
 
 nextVersion:
   - "Phase가 끝날 때마다 바뀐 화면을 다시 캡처해 이 매뉴얼을 갱신합니다(절차: docs/manual/README.md)."
@@ -108,7 +109,7 @@ chapters:
           - { key: logout, step: 4 }
         steps:
           - "왼쪽 「주 메뉴」에서 업무 화면을 고릅니다. 역할에 따라 보이는 메뉴가 다릅니다."
-          - "위쪽 「통합 검색」 칸으로 검색합니다."
+          - "위쪽 「통합 검색」 칸은 아직 동작하지 않습니다. 각 목록의 검색 칸을 쓰세요."
           - "왼쪽 아래 「환경설정」에서 화면 테마를 바꿉니다."
           - "일을 마치면 왼쪽 아래 「로그아웃」을 누릅니다."
         tips:

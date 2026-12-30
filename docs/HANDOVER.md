@@ -6,7 +6,7 @@
 
 - 화면에 보이는 이름은 「」로 적었습니다.
 - 문서와 코드가 다르면 **코드가 맞습니다**.
-- 「실행해 보지 않음」은 이 문서를 쓰면서 직접 돌려 보지 않았다는 뜻입니다. 이 문서를 쓰는 동안에는 Docker와 전체 검증을 돌리지 않았습니다.
+- 「2026-12-30 별도 시험 환경에서 확인」은 개발 데이터와 분리한 Compose 프로젝트에서 직접 돌려 본 명령입니다(계정 만들기, 5장, `compose.override.yaml`). `start-dev.bat`, 비밀번호 재설정 명령, 전체 검증(`ci.sh`)은 이 문서를 쓰면서 돌리지 않았습니다.
 
 ## 목차
 
@@ -36,7 +36,7 @@ CHZ CRM은 기업 간 거래(B2B)를 위한 고객관리 시스템입니다. 특
 | 항목 | 내용 |
 |---|---|
 | 저장소 | <https://github.com/CHZEE93/CHZ-CRM> |
-| 기준 버전 | `main` `12a817b4` (2026-12-30 마감) |
+| 기준 버전 | 제품 코드 기준 `90c401d6`(2026-12-29), 그 뒤는 문서만 바뀜(`.env.example`은 주석 한 줄). 2026-12-30 개발 마감 |
 | 상태 | 개발 마감. 로컬 개발 환경에서 동작합니다. **운영(실서비스) 시작은 아직 불가**합니다([13장](#13-알려진-한계와-남은-일)) |
 | 용어 | **PHASE**: 개발 단계 번호(1~7까지 끝남). **Task**: 앱 안의 할 일 기능. 문서에 나오는 「PM」「Architect」「QA」「Bot」은 개발 당시의 역할 이름입니다 |
 
@@ -179,7 +179,7 @@ python3 -c "import secrets; print(secrets.token_urlsafe(48))"
 | `CRM_ERP_MOCK_SCENARIO` | 모의 ERP 동작 | `ACCEPT` |
 | `CRM_INTEGRATION_*` | 재시도 간격, 점유 만료, 한 번에 처리할 건수 | `[60,300,900]`초 등 |
 
-바꾸려면 저장소 루트에 `compose.override.yaml`을 만들어 해당 서비스의 `environment`에 넣는 방법이 있습니다. `docker compose`를 `-f` 없이 실행하면 이 파일을 자동으로 읽습니다. **실행해 보지 않음.** 이 파일은 `.gitignore`에 없으니 커밋하지 않게 주의합니다.
+바꾸려면 저장소 루트에 `compose.override.yaml`을 만들어 해당 서비스의 `environment`에 넣는 방법이 있습니다. `docker compose`를 `-f` 없이 실행하면 이 파일을 자동으로 읽습니다(2026-12-30 별도 시험 환경에서 확인). 이 파일은 `.gitignore`에 없으니 커밋하지 않게 주의합니다.
 
 ```yaml
 # compose.override.yaml (예: 모의 ERP가 거절하게 만들기)
@@ -188,6 +188,15 @@ services:
     environment:
       CRM_ERP_MOCK_SCENARIO: REJECT
 ```
+
+파일을 만든 뒤 적용하고 확인합니다. `REJECT`가 나오면 컨테이너에 들어간 것입니다.
+
+```sh
+docker compose up -d
+docker compose exec -T worker printenv CRM_ERP_MOCK_SCENARIO
+```
+
+되돌리려면 넣은 줄을 지우고 `docker compose up -d`를 다시 실행합니다.
 
 전체 설정 목록의 정본은 `backend/src/chz_crm/shared/config.py`입니다.
 
@@ -276,7 +285,7 @@ npm run dev -- --port 5180
 
 ### 4.1 계정 만들기(시드)
 
-「시드」는 처음 필요한 데이터를 넣는 일입니다. 순서는 **관리자 먼저, 개발 사용자 다음**입니다. WSL 셸에서 저장소 루트 기준입니다.
+「시드」는 처음 필요한 데이터를 넣는 일입니다. 순서는 **관리자 먼저, 개발 사용자 다음**입니다. WSL 셸에서 저장소 루트 기준입니다. 아래 두 `docker compose run` 명령은 2026-12-30 별도 시험 환경에서 확인했습니다.
 
 ```sh
 read -rs CRM_SEED_ADMIN_PASSWORD && export CRM_SEED_ADMIN_PASSWORD   # 12자 이상
@@ -352,11 +361,19 @@ docker compose run --rm -e CRM_RESET_PASSWORD migrate python -m chz_crm.reset_pa
 
 ## 5. 데이터 관리
 
-저장소에는 백업·복원 스크립트와 정해진 절차가 **없습니다.** 아래 백업·복원 명령은 `compose.yaml` 설정에 맞춰 쓴 것이며 **모두 실행해 보지 않았습니다.** 실제 자료를 넣기 전에 반드시 연습해 보십시오.
+저장소에는 백업·복원 스크립트와 자동화가 **없습니다.** 손으로 하는 아래 명령은 2026-12-30 별도 시험 환경에서 확인했습니다. 시드 계정과 고객사·Lead 몇 건을 넣고 백업한 뒤, 볼륨을 지우고 새 빈 볼륨에 복원했습니다. 다음이 복원 전후에 같았습니다.
+
+- 테이블 38개의 건수와 소유자(모두 `crm_owner`)
+- RLS(회사별 데이터 분리) 정책 37개, 테이블 권한, DB 역할 속성과 비밀번호
+- api 상태 확인, 4개 계정 로그인, 고객사·Lead 목록
+
+다른 PC로 옮기는 것은 직접 해 보지 않았습니다. 실제 자료를 넣기 전에 한 번 연습해 보십시오.
 
 모든 명령은 WSL 셸의 저장소 루트 기준입니다. 백업 파일은 저장소 밖에 둡니다. 개인정보가 들어 있습니다.
 
-### 5.1 백업 (실행해 보지 않음)
+### 5.1 백업
+
+2026-12-30 별도 시험 환경에서 확인. `db`가 켜져 있어야 합니다.
 
 ```sh
 # 데이터베이스
@@ -367,24 +384,30 @@ docker compose exec -T db sh -c 'pg_dumpall -U "$POSTGRES_USER" --globals-only' 
 
 `.env`도 따로 안전하게 보관합니다. DB 비밀번호와 로그인 제한 키가 필요합니다.
 
-### 5.2 복원 (실행해 보지 않음)
+### 5.2 복원
+
+2026-12-30 별도 시험 환경에서 확인. 다른 PC라면 저장소, 백업할 때의 `.env`, 백업 파일 두 개가 필요합니다.
 
 > ⚠ **경고:** 첫 줄의 `down -v`는 지금 DB의 **모든 데이터를 지웁니다.** 되돌릴 수 없습니다. 백업 파일이 있는지 먼저 확인하십시오.
 
 ```sh
 docker compose down -v                      # ⚠ 지금 데이터 삭제
 docker compose up -d db                     # 빈 DB
-docker compose ps                           # db가 healthy가 될 때까지 확인
+until docker compose exec -T db pg_isready -h 127.0.0.1 -q; do sleep 2; done   # DB 준비 대기
 docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < ../chz_crm_roles.sql
-docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < ../chz_crm.dump
+docker compose exec -T db sh -c 'pg_restore --exit-on-error -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < ../chz_crm.dump
 docker compose up -d --build                # migrate가 남은 구조 변경을 적용한 뒤 api·worker 기동
 ```
 
-- 역할 복원 때 부트스트랩 계정이 이미 있다는 오류 한 건은 예상되는 것입니다.
+- 역할 복원 때 `ERROR:  role "crm_bootstrap" already exists` 한 줄은 예상되는 것입니다(계정 이름은 `POSTGRES_USER`).
+- `pg_restore`는 아무것도 출력하지 않고 끝나면 성공입니다. 오류가 나면 거기서 멈춥니다. 그때는 `down -v`부터 다시 합니다.
+- 대기 줄의 `-h 127.0.0.1`은 빼지 않습니다. 처음 만드는 DB가 준비를 끝내기 전의 임시 서버를 건너뛰기 위한 것입니다.
 - `.env`의 `POSTGRES_*`는 백업할 때와 같게 둡니다. 역할 SQL이 비밀번호를 백업 시점 값으로 되돌리므로 `CRM_DB_*_PASSWORD`도 같게 둡니다.
 - 복원 뒤에는 로그인, 목록 건수, 견적 번호를 확인합니다.
 
 ### 5.3 초기화
+
+2026-12-30 별도 시험 환경에서 확인. 지운 뒤 빈 DB가 만들어지고 계정 만들기가 다시 됐습니다.
 
 > ⚠ **경고:** 아래 명령은 **모든 데이터를 지웁니다.**
 
@@ -397,7 +420,9 @@ docker compose up -d --build
 - `docker compose stop`이나 `docker compose down`(`-v` 없음)은 데이터를 지우지 않습니다.
 - `docker volume rm chz-crm_db-data`, `docker volume prune`도 ⚠ 데이터를 지울 수 있습니다.
 
-### 5.4 DB 직접 들여다보기 (실행해 보지 않음)
+### 5.4 DB 직접 들여다보기
+
+2026-12-30 별도 시험 환경에서 확인. 나올 때는 `\q`를 칩니다.
 
 ```sh
 docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
@@ -1142,7 +1167,7 @@ task/<ID>-<이름> 또는 docs/<주제>   (develop에서 만듦)
 
 ### 10.5 마지막 검증 결과
 
-`ci.sh` 전체는 커밋 `1245f9a`에서 2026-12-29에 돌렸습니다. `main` `12a817b4`와 비교하면 `backend/src`, `frontend/src`, `compose.yaml`은 같고 `scripts/`는 매뉴얼 생성 스크립트 하나만 다릅니다.
+`ci.sh` 전체는 커밋 `1245f9a`에서 2026-12-29에 돌렸습니다. 제품 코드 기준 `90c401d6`와 비교하면 `backend/src`, `frontend/src`, `compose.yaml`은 같고 `scripts/`는 매뉴얼 생성 스크립트 하나만 다릅니다.
 
 | 항목 | 결과 |
 |---|---|
@@ -1252,7 +1277,7 @@ docker compose logs migrate
 
 - 실제 ERP 연동과 운영 배포가 없습니다. 지금은 `CRM_ENV=prod`로 시작할 수 없습니다.
 - 「통합 검색」과 알림 버튼은 동작하지 않습니다.
-- 백업·복원 절차와 스크립트가 저장소에 없습니다.
+- 백업·복원 스크립트와 자동화가 없습니다. 손으로 하는 명령은 [5장](#5-데이터-관리)에 있습니다.
 - 운영용 화면 배포 구성(웹 서버, HTTPS, 컨테이너)이 없습니다.
 - `.env`의 선택 설정 대부분이 컨테이너에 전달되지 않습니다.
 - 로그인 IP 제한과 사용자 등록 거절 제한은 api 메모리에 있습니다.
@@ -1268,7 +1293,8 @@ docker compose logs migrate
 - PC 절전 복귀·시계 변경 뒤의 세션 만료
 - Firefox 전체, 마지막 코드의 WebKit(Safari 계열)
 - 감사 기록 1년 보관
-- 이 문서의 백업·복원·초기화 명령과 `compose.override.yaml` 방법
+- 백업 파일을 다른 PC로 옮겨 복원하기(같은 PC의 새 볼륨에서만 확인)
+- 이 문서를 쓰면서 `start-dev.bat`·`stop-dev.bat`, 비밀번호 재설정 명령, `ci.sh`는 돌리지 않았습니다
 
 ### 13.3 남은 일 (백로그)
 
@@ -1281,20 +1307,26 @@ docker compose logs migrate
 | 2-18 | 멈춘(DEAD) ERP 알림 이벤트 재처리 |
 | 3-1 | 연결이 끊겼을 때 「저장됐는지 확인할 수 없습니다」 안내 |
 | 3-3, 3-4 | 볼 수 없는 담당자의 거래 일괄 이관 화면, 화면에서 비밀번호 재설정 |
+| 3-18 | 상단 「통합 검색」과 알림이 자리만 있음 |
 | 4-1~4-3 | 감사 항목 이름 검사 자동화, 만료·브라우저 확인 |
 | 4-10, 4-11 | 이미지 태그 분리, `start-dev.bat`이 `.env` 포트 읽기 |
 
 ### 13.4 운영 배포 전 필수
 
-| # | 할 일 |
+번호는 [백로그](project/backlog.md)와 같습니다.
+
+| 번호 | 할 일 |
 |---|---|
-| 1 | 실제 ERP 어댑터를 만들거나 「연동 없이 운영」을 허용할지 정합니다 |
-| 2 | 운영 설정에서 ERP 어댑터가 맞지 않으면 api와 worker가 똑같이 시작을 거부하게 합니다 |
-| 3 | 배포 서버가 HTML에 `Cache-Control: no-store`를 붙이게 합니다 |
-| 4 | 여러 프로세스로 늘릴 수 있게 DB 연결 수와 제한 기록 저장소를 손봅니다 |
-| 5 | 비활성 담당자의 열린 거래가 있는지 점검합니다 |
-| 6 | 프록시의 접속자 IP 전달과 잠금 설정을 확인합니다 |
-| 7 | (추가 권장) 백업·복원 절차를 만들고 연습합니다. 컨테이너에 운영 설정이 전달되게 배포 구성을 만듭니다. `.env` 자리표시자 값을 모두 바꿉니다 |
+| 1-1 | 실제 ERP 어댑터를 만들거나 「연동 없이 운영」을 허용할지 정합니다 |
+| 1-2 | 운영 설정에서 ERP 어댑터가 맞지 않으면 api와 worker가 똑같이 시작을 거부하게 합니다 |
+| 1-3 | 배포 서버가 HTML에 `Cache-Control: no-store`를 붙이게 합니다 |
+| 1-4 | 여러 프로세스로 늘릴 수 있게 DB 연결 수와 제한 기록 저장소를 손봅니다 |
+| 1-5 | 비활성 담당자의 열린 거래가 있는지 점검합니다 |
+| 1-6 | 프록시의 접속자 IP 전달과 잠금 설정을 확인합니다 |
+| 1-7 | `.env`의 선택 설정이 컨테이너에 전달되게 합니다 |
+| 1-8 | 백업·복원 절차를 정하고 자동화합니다 |
+
+`.env`의 자리표시자 값도 모두 바꿉니다.
 
 ---
 

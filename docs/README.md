@@ -95,7 +95,7 @@
 
 | 파일 | 설명 |
 |---|---|
-| [README.md](manual/README.md) | 사용자 매뉴얼(v1.2) 원본과 다시 만드는 법. 원본은 [content/manual.yaml](manual/content/manual.yaml) |
+| [README.md](manual/README.md) | 사용자 매뉴얼(v1.2.1) 원본과 다시 만드는 법. 원본은 [content/manual.yaml](manual/content/manual.yaml) |
 
 ## 이관 메모
 
