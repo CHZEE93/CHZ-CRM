@@ -19,7 +19,7 @@
 ```sh
 wsl -u root
 export DOCKER_HOST=unix:///mnt/wsl/docker-desktop/shared-sockets/guest-services/docker.sock
-cd /mnt/c/<clone한 폴더>        # 예: C:\work\CHZ-CRM → /mnt/c/work/CHZ-CRM
+cd /mnt/c/<clone한 폴더>        # 예: C:\work\CHZ_CRM → /mnt/c/work/CHZ_CRM
 ```
 
 ### 1-2. `.env` 만들기
