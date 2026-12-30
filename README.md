@@ -3,7 +3,7 @@
 업종 중립 B2B CRM입니다. 범용 제조업 운영·시뮬레이션 플랫폼(CRM → ERP → MES/POP → WMS)의 첫 시스템입니다.
 
 - **처음 넘겨받는다면:** [인수인계서](docs/HANDOVER.md) — 설치·계정·기능·검증·남은 일
-- 저장소: <https://github.com/CHZEE93/CHZ-CRM>
+- 저장소: <https://github.com/CHZEE93/CHZ_CRM>
 - 상태: **PHASE 7 완료, 2026-12-30 개발 마감** — 제품 코드 기준 `90c401d6` (2026-12-29, 보안·데이터 보완과 사용성 개선, 오너 승인), 그 뒤는 문서만 바뀜
 
 ## 목차
@@ -189,8 +189,8 @@ PHASE 6·7에서 더해진 것:
 저장소를 먼저 받습니다.
 
 ```sh
-git clone https://github.com/CHZEE93/CHZ-CRM.git
-cd CHZ-CRM
+git clone https://github.com/CHZEE93/CHZ_CRM.git
+cd CHZ_CRM
 ```
 
 ### 4-1. 사전 요구
@@ -204,7 +204,7 @@ cd CHZ-CRM
 ```sh
 wsl -u root
 export DOCKER_HOST=unix:///mnt/wsl/docker-desktop/shared-sockets/guest-services/docker.sock
-cd /mnt/c/<clone한 폴더>        # 예: C:\work\CHZ-CRM → /mnt/c/work/CHZ-CRM
+cd /mnt/c/<clone한 폴더>        # 예: C:\work\CHZ_CRM → /mnt/c/work/CHZ_CRM
 ```
 
 ### 4-2. `.env` 만들기

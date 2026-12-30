@@ -35,7 +35,7 @@ CHZ CRM은 기업 간 거래(B2B)를 위한 고객관리 시스템입니다. 특
 
 | 항목 | 내용 |
 |---|---|
-| 저장소 | <https://github.com/CHZEE93/CHZ-CRM> |
+| 저장소 | <https://github.com/CHZEE93/CHZ_CRM> |
 | 기준 버전 | 제품 코드 기준 `90c401d6`(2026-12-29), 그 뒤는 문서만 바뀜(`.env.example`은 주석 한 줄). 2026-12-30 개발 마감 |
 | 상태 | 개발 마감. 로컬 개발 환경에서 동작합니다. **운영(실서비스) 시작은 아직 불가**합니다([13장](#13-알려진-한계와-남은-일)) |
 | 용어 | **PHASE**: 개발 단계 번호(1~7까지 끝남). **Task**: 앱 안의 할 일 기능. 문서에 나오는 「PM」「Architect」「QA」「Bot」은 개발 당시의 역할 이름입니다 |
@@ -109,8 +109,8 @@ flowchart LR
 ### 3.2 내려받기
 
 ```sh
-git clone https://github.com/CHZEE93/CHZ-CRM.git
-cd CHZ-CRM
+git clone https://github.com/CHZEE93/CHZ_CRM.git
+cd CHZ_CRM
 ```
 
 ### 3.3 .env 변수
