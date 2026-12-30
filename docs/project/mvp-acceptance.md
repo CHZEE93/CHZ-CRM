@@ -53,7 +53,7 @@ curl http://127.0.0.1:8000/api/v1/health    # {"status":"ok","database":"ok"}
 
 ### 1-4. 시드: 최초 관리자 → 개발 사용자 (이 순서 그대로)
 
-비밀번호는 환경 변수로만 넘깁니다. 코드·저장소·`.env`에 두지 않습니다.
+아래 명령은 비밀번호를 환경 변수로 넘깁니다. `start-dev.bat --init`은 `.env`에서도 읽습니다. 코드와 저장소에는 두지 않습니다(`.env`는 커밋하지 않습니다).
 
 ```sh
 read -rs CRM_SEED_ADMIN_PASSWORD && export CRM_SEED_ADMIN_PASSWORD   # 12자 이상, 직접 정함
